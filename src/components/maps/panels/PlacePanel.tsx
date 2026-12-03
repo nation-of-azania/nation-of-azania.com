@@ -30,36 +30,44 @@ export function PlacePanel({
 
   return (
     <article className="pb-6">
-      <PanelHead
-        eyebrow={
-          <span className="inline-flex items-center gap-2">
-            <span
-              className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50"
-              style={{ background: placeColour(place) }}
-            >
-              <PlaceIcon category={place.category} className="h-3 w-3" />
+      {/*
+        Its photos, where there are any, as a guide's card has them: first, above the name, in the sidebar; on a
+        phone under the name, so the half-open sheet still says what the place is. Read in the name's order either way.
+      */}
+      <div className="flex flex-col">
+        <PanelHead
+          eyebrow={
+            <span className="inline-flex items-center gap-2">
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50"
+                style={{ background: placeColour(place) }}
+              >
+                <PlaceIcon category={place.category} className="h-3 w-3" />
+              </span>
+              {category.label}
+              {town ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <TownLink className="normal-case tracking-normal" town={town} />
+                </>
+              ) : null}
             </span>
-            {category.label}
-            {town ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <TownLink className="normal-case tracking-normal" town={town} />
-              </>
-            ) : null}
-          </span>
-        }
-        title={place.name}
-      >
-        {place.description ? (
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-700">{place.description}</p>
-        ) : null}
-        <Survey className="mt-3" point={place.point} y={place.y} />
-        {/* For those who may: the way in, right under the name. */}
-        <PlaceActions className="mt-3" place={place} />
-      </PanelHead>
-
-      {/* Its photos, where there are any: the plate under the headline. */}
-      <PlacePhotos className="mt-4" name={place.name} photos={place.photos} />
+          }
+          title={place.name}
+        >
+          {place.description ? (
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-700">{place.description}</p>
+          ) : null}
+          <Survey className="mt-3" point={place.point} y={place.y} />
+          {/* For those who may: the way in, right under the name. */}
+          <PlaceActions className="mt-3" place={place} />
+        </PanelHead>
+        <PlacePhotos
+          className="mt-4 lg:order-first lg:mt-0"
+          name={place.name}
+          photos={place.photos}
+        />
+      </div>
 
       <div className="mt-4 px-4">
         <Facts
