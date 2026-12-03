@@ -35,7 +35,8 @@ import { WorldPanel } from './WorldPanel'
  * Being the same panel, laid out the same, the page takes its place
  * without a jump. A road, a town abroad and another nation are whole
  * already: the browser holds everything their pages say, worked out by
- * the same functions the server uses (src/maps/abroad.ts).
+ * the same functions the server uses (src/maps/abroad.ts), but for the
+ * photos of those abroad, which come with the page and show as it lands.
  */
 export function Preview({ selection }: { selection: MapSelection | null }) {
   const { data, world } = useMaps()
@@ -71,6 +72,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
           <AbroadTownPanel
             capital={abroad.capital}
             nation={abroad.nation}
+            photos={undefined}
             relation={relationWith(abroad.nation?.name, data.relations)}
             route={abroad.route}
             town={abroad.town}
@@ -93,6 +95,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
             members={abroad.members}
             nation={abroad.nation}
             ours={settlements(data.towns).map((town) => ({ name: town.name, slug: town.slug, home: town.home }))}
+            photos={undefined}
             relation={relationWith(abroad.nation.name, data.relations)}
           />
         )

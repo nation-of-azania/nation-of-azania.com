@@ -3,9 +3,10 @@ import { notFound, redirect } from 'next/navigation'
 
 import { AbroadOffline, NationPanel } from '@/components/maps/panels/AbroadPanel'
 import { getAbroadNation } from '@/lib/abroad'
-import { getMapData } from '@/lib/maps'
+import { getAbroadPhotos, getMapData } from '@/lib/maps'
 import { homeNationOf, relationWith, worldSlug } from '@/maps/abroad'
 import { spoken } from '@/maps/data'
+import { abroadPhotoRow } from '@/maps/photos'
 import { settlements } from '@/maps/sites'
 import { MAPS_PATH, nationHref } from '@/maps/url'
 
@@ -15,6 +16,8 @@ import { mapsMetadata } from '../../metadata'
  * Another nation: /maps/nation/<slug>, its slug from its Towny name. Cached
  * for everyone alike, a quarter of an hour at a time (see ../../layout.tsx), each
  * rendered when first asked for. Azania's own nation is the map's front.
+ * Its photos are read as it renders, kept with it, and regenerated on
+ * their own when they're set (../../revalidate).
  */
 export const revalidate = 900
 export const dynamicParams = true
@@ -40,6 +43,7 @@ export default async function NationPage({ params }: Props) {
   const page = await getAbroadNation(slug, data)
   if (!page) notFound()
   if (page.kind === 'offline') return <AbroadOffline what="nation" />
+  const photos = await getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-nation', name: page.nation.name, slug: page.nation.slug }))
   return (
     <NationPanel
       capital={page.capital}
@@ -47,6 +51,7 @@ export default async function NationPage({ params }: Props) {
       members={page.members}
       nation={page.nation}
       ours={settlements(data.towns).map((town) => ({ name: town.name, slug: town.slug, home: town.home }))}
+      photos={photos}
       relation={relationWith(page.nation.name, data.relations)}
     />
   )

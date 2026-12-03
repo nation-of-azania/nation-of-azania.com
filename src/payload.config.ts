@@ -24,6 +24,7 @@ import { TownCensus } from './collections/maps/TownCensus'
 import { Battles } from './collections/maps/Battles'
 import { PresenceDays } from './collections/maps/PresenceDays'
 import { Towns } from './collections/maps/Towns'
+import { AbroadPhotos } from './collections/maps/AbroadPhotos'
 import { AzaniaMaps } from './globals/AzaniaMaps'
 import { Discord } from './globals/Discord'
 import { MapSnapshot } from './globals/MapSnapshot'
@@ -108,6 +109,7 @@ export default buildConfig({
     Media,
     Users,
     Towns,
+    AbroadPhotos,
     Places,
     Roads,
     Events,

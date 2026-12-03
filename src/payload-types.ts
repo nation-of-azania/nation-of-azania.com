@@ -74,6 +74,7 @@ export interface Config {
     media: Media;
     users: User;
     towns: Town;
+    'abroad-photos': AbroadPhoto;
     places: Place;
     roads: Road;
     events: Event;
@@ -103,6 +104,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     towns: TownsSelect<false> | TownsSelect<true>;
+    'abroad-photos': AbroadPhotosSelect<false> | AbroadPhotosSelect<true>;
     places: PlacesSelect<false> | PlacesSelect<true>;
     roads: RoadsSelect<false> | RoadsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
@@ -749,6 +751,26 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Photos of towns and nations abroad, set on their pages on Azania Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "abroad-photos".
+ */
+export interface AbroadPhoto {
+  id: number;
+  kind: 'town' | 'nation';
+  /**
+   * A town’s Towny id, or a nation’s name as the Rulercraft map spells it (any case; spaces or underscores).
+   */
+  key: string;
+  /**
+   * Up to 6 photos, the first at the head of the page on Azania Maps. Images only. To take them all away, delete the row.
+   */
+  photos: (number | Media)[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Drawn on Azania Maps (/maps) by mayors and cartographers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1188,6 +1210,10 @@ export interface PayloadLockedDocument {
         value: number | Town;
       } | null)
     | ({
+        relationTo: 'abroad-photos';
+        value: number | AbroadPhoto;
+      } | null)
+    | ({
         relationTo: 'places';
         value: number | Place;
       } | null)
@@ -1467,6 +1493,17 @@ export interface TownsSelect<T extends boolean = true> {
       };
   claims?: T;
   outposts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "abroad-photos_select".
+ */
+export interface AbroadPhotosSelect<T extends boolean = true> {
+  kind?: T;
+  key?: T;
+  photos?: T;
   updatedAt?: T;
   createdAt?: T;
 }

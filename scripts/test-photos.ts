@@ -4,24 +4,34 @@
  * is scaled down to before it's sent, the name it's sent under, a file's
  * weight in words, where a photo lies in the frame it's opened in, a photo
  * moved up or down the editor's sheet, the photos a document carries as
- * the map shows them, and what of the nation's settings someone other than
- * an admin may set.
+ * the map shows them, how the photos of towns and nations abroad are kept
+ * and who may set them, and what of the nation's settings someone other
+ * than an admin may set.
  *
  *   pnpm test:photos
  */
 import { mapPlace, mapTown, photoIdsOf, photosOf, type MapPhoto } from '../src/maps/data'
 import {
+  abroadPageOf,
+  abroadPhotoKey,
+  abroadPhotoRow,
+  abroadRowOf,
   beyondPhotos,
   bytesWords,
   containRect,
   fitWithin,
+  mayPictureAbroad,
+  mayPictureAnyAbroad,
   moved,
+  NO_STANDING,
   ownerKey,
   PHOTO_LONG_SIDE,
   PHOTO_QUALITIES,
   PHOTO_SEND_BYTES,
   photoFilename,
+  standingAbroad,
 } from '../src/maps/photos'
+import { cartographyOf } from '../src/maps/cartography'
 import type { Media, Place, Town } from '../src/payload-types'
 
 let failed = false
@@ -121,6 +131,79 @@ check(same(moved(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']), 'the lead moved one l
 }
 
 check(ownerKey({ kind: 'town', id: 12 }) === 'town:12' && ownerKey({ kind: 'nation' }) === 'nation', 'whose photos, as a key')
+
+// Towns and nations abroad: kept by a town's Towny id, a nation's name in any case, with spaces or underscores.
+{
+  const id = 'f3a1c2d4-0000-4000-8000-000000000001'
+  check(abroadPhotoKey('town', ` ${id} `) === id, 'a town abroad is kept by its Towny id, trimmed')
+  check(abroadPhotoKey('town', 'AbC') === 'AbC', 'and an id’s case is its own')
+  check(
+    abroadPhotoKey('nation', 'The_Balkan_Kingdom') === 'the balkan kingdom' &&
+      abroadPhotoKey('nation', '  the  BALKAN kingdom ') === 'the balkan kingdom',
+    'a nation by its name: any case, spaces or underscores, alike',
+  )
+  check(
+    same(abroadPhotoRow({ kind: 'abroad-town', id, slug: 'oasis' }), { kind: 'town', key: id }) &&
+      same(abroadPhotoRow({ kind: 'abroad-nation', name: 'New_Zealand', slug: 'new-zealand' }), { kind: 'nation', key: 'new zealand' }),
+    'an owner abroad as its row',
+  )
+  check(
+    ownerKey({ kind: 'abroad-town', id, slug: 'oasis' }) === `abroad-town:${id}` &&
+      ownerKey({ kind: 'abroad-nation', name: 'New_Zealand', slug: 'new-zealand' }) === ownerKey({ kind: 'abroad-nation', name: 'new zealand', slug: 'x' }),
+    'as a key, a nation spelt either way is the one nation; the page doesn’t enter into it',
+  )
+  check(ownerKey({ kind: 'abroad-town', id: '12', slug: 'a' }) !== ownerKey({ kind: 'town', id: 12 }), 'a town abroad is never one of Azania’s by its key')
+  check(same(abroadRowOf({ kind: 'nation', key: 'New_Zealand' }), { kind: 'nation', key: 'new zealand' }), 'a row read back, as kept')
+  check(abroadRowOf({ kind: 'place', key: 'x' }) === null && abroadRowOf({ kind: 'town', key: '  ' }) === null && abroadRowOf(null) === null, 'a row naming nothing: none')
+
+  // Where someone lives abroad, by the world's reading.
+  const world = [
+    { id: 'oasis', nation: 'New_Zealand', people: ['Kiwi_Bob', '.BedrockAnn'] },
+    { id: 'harbour', nation: 'New_Zealand', people: ['Tui'] },
+    { id: 'lonely', nation: null, people: ['Hermit'] },
+    { id: 'quarry', nation: 'New_Zealand', people: [] },
+    { id: null, nation: 'Atlantis', people: ['kiwi_bob'] },
+  ]
+  check(same(standingAbroad('KIWI_BOB', world), { towns: ['oasis'], nations: ['new zealand'] }), 'a resident, in any case: their town and its nation')
+  check(same(standingAbroad(' .bedrockann ', world), { towns: ['oasis'], nations: ['new zealand'] }), 'a Bedrock player by their dotted name')
+  check(same(standingAbroad('Hermit', world), { towns: ['lonely'], nations: [] }), 'a town of no nation: the town alone')
+  check(standingAbroad('Nobody', world) === NO_STANDING && standingAbroad(null, world) === NO_STANDING && standingAbroad('  ', world) === NO_STANDING, 'nobody there, or no name: nowhere')
+  check(same(standingAbroad('BedrockAnn', world), NO_STANDING), 'the dot is part of a Bedrock name')
+  check(!standingAbroad('kiwi_bob', world).nations.includes('atlantis'), 'a town the map gives no id counts for nothing')
+
+  const bob = standingAbroad('Kiwi_Bob', world)
+  const town = (key: string) => ({ kind: 'town' as const, key })
+  const nation = (key: string) => ({ kind: 'nation' as const, key })
+  check(mayPictureAbroad('none', bob, town('oasis')), 'a resident sets their own town’s photos, with no rank at all')
+  check(mayPictureAbroad('none', bob, nation('New_Zealand')) && mayPictureAbroad('none', bob, nation('new zealand')), 'and their nation’s, however it’s spelt')
+  check(!mayPictureAbroad('none', bob, town('harbour')), 'not another town of their nation')
+  check(!mayPictureAbroad('nation', bob, town('lonely')) && !mayPictureAbroad('nation', NO_STANDING, nation('new zealand')), 'nor anywhere else, even of the nation rank')
+  check(!mayPictureAbroad('town', NO_STANDING, town('oasis')), 'the town rank alone sets nothing abroad')
+  check(
+    mayPictureAbroad(cartographyOf({ cartography: 'world' }), NO_STANDING, town('harbour')) &&
+      mayPictureAbroad(cartographyOf({ role: 'editor' }), NO_STANDING, nation('atlantis')),
+    'the world rank and staff, anywhere abroad',
+  )
+  check(mayPictureAnyAbroad('none', bob) && !mayPictureAnyAbroad('nation', NO_STANDING) && mayPictureAnyAbroad('world', NO_STANDING), 'who may send photos for abroad at all')
+
+  // The page the map names after setting them, checked: anyone may send anything.
+  check(
+    same(abroadPageOf({ kind: 'abroad-town', id, slug: 'oasis-f3a1' }), {
+      owner: { kind: 'abroad-town', id, slug: 'oasis-f3a1' },
+      path: '/maps/abroad/oasis-f3a1',
+    }),
+    'a town abroad: its page',
+  )
+  check(abroadPageOf({ kind: 'abroad-nation', name: 'New_Zealand', slug: 'new-zealand' })?.path === '/maps/nation/new-zealand', 'a nation: its page')
+  check(abroadPageOf({ kind: 'abroad-nation', name: 'New_Zealand', slug: 'atlantis' }) === null, 'a nation’s page is its own name’s, not another’s')
+  check(
+    abroadPageOf({ kind: 'abroad-town', id, slug: '../town/x' }) === null &&
+      abroadPageOf({ kind: 'abroad-town', id, slug: 'Oasis' }) === null &&
+      abroadPageOf({ kind: 'abroad-town', id: ' ', slug: 'oasis' }) === null,
+    'no address out of the world’s pages, and none without an id',
+  )
+  check(abroadPageOf({ kind: 'town', id: 12, slug: 'oasis' }) === null && abroadPageOf(null) === null && abroadPageOf('oasis') === null, 'nothing else at all')
+}
 
 // The nation's settings: staff and the nation's cartographers set its photos from the map, and nothing else.
 check(beyondPhotos({ photos: [1, 2] }).length === 0, 'photos alone: nothing beyond')

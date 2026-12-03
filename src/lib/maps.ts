@@ -17,6 +17,7 @@ import {
   mapView,
   type MapData,
   type MapEvent,
+  type MapPhoto,
   type MapPlace,
   type MapRoad,
   type MapTown,
@@ -24,6 +25,7 @@ import {
   type Relation,
 } from '@/maps/data'
 import { spawnsFrom } from '@/maps/claims'
+import type { AbroadPhotoRow } from '@/maps/photos'
 import type { Outline } from '@/maps/geo'
 import { isStance, isTownKind, type Stance } from '@/maps/registry'
 import type { Article, Town as TownDoc } from '@/payload-types'
@@ -98,6 +100,31 @@ export const getMapData = cache(async (): Promise<MapData> => {
     return { towns: [], places: [], roads: [], events: [], relations: [], nation: NO_NATION }
   }
 })
+
+/**
+ * The photos of a town or a nation abroad (Abroad photos), for its page:
+ * read as the page renders, so they're kept with it and cost no visitor
+ * anything, and never with getMapData, which every page carries. Most
+ * have none, and no row: one small query finds that.
+ */
+export async function getAbroadPhotos(row: AbroadPhotoRow | null): Promise<MapPhoto[]> {
+  if (!row?.key) return []
+  try {
+    const payload = await getClient()
+    const { docs } = await payload.find({
+      collection: 'abroad-photos',
+      where: { and: [{ kind: { equals: row.kind } }, { key: { equals: row.key } }] },
+      limit: 1,
+      pagination: false,
+      // The media with it, their files' addresses worked out as they're read.
+      depth: 1,
+      select: { photos: true },
+    })
+    return photosOf(docs[0])
+  } catch {
+    return []
+  }
+}
 
 /** The articles that name a town, place or event among their locations. */
 export async function getArticlesAbout(

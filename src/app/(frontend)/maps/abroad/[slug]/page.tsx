@@ -3,9 +3,10 @@ import { notFound, redirect } from 'next/navigation'
 
 import { AbroadOffline, AbroadTownPanel } from '@/components/maps/panels/AbroadPanel'
 import { getAbroadTown } from '@/lib/abroad'
-import { getMapData } from '@/lib/maps'
+import { getAbroadPhotos, getMapData } from '@/lib/maps'
 import { isOldSpawnTown, OLD_SPAWN_TOWN_LANDING, relationWith, type AbroadFacts, type NationSummary } from '@/maps/abroad'
 import { spoken } from '@/maps/data'
+import { abroadPhotoRow } from '@/maps/photos'
 import { incomeWords, isSiteKind, siteTitle } from '@/maps/sites'
 import { isServerKind, serverSummary } from '@/maps/trading'
 import { abroadHref, townHref } from '@/maps/url'
@@ -19,7 +20,8 @@ import { mapsMetadata } from '../../metadata'
  * alike, a quarter of an hour at a time (see ../../layout.tsx): none is built ahead,
  * each is rendered when first asked for and kept. A town that has since
  * joined Azania goes to its own page, and the server's old spawn town to
- * the map's front.
+ * the map's front. Its photos are read as it renders, kept with it, and
+ * regenerated on their own when they're set (../../revalidate).
  */
 export const revalidate = 900
 export const dynamicParams = true
@@ -68,13 +70,20 @@ export default async function AbroadPage({ params }: Props) {
     notFound()
   }
   const relation = relationWith(page.nation?.name, data.relations)
+  const { town } = page
+  // The server's own places have no photos; a town the map gives no id, nothing to keep them by.
+  const photos =
+    town.id && !isServerKind(town.kind)
+      ? await getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-town', id: town.id, slug: town.slug }))
+      : []
   return (
     <AbroadTownPanel
       capital={page.capital}
       nation={page.nation}
+      photos={photos}
       relation={relation}
       route={page.route}
-      town={page.town}
+      town={town}
       trading={page.trading}
     />
   )

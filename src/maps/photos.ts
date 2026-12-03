@@ -1,9 +1,15 @@
+import { nationKey, worldSlug } from './abroad'
+import { livesAmong, type Cartography } from './cartography'
+import { abroadHref, nationHref } from './url'
+import type { WorldTown } from './world'
+
 /**
- * Photos on Azania Maps (a place's, a town's, the nation's), the parts that
- * need no browser: the size a photo is scaled down to before it's sent, the
- * name it's sent under, where a photo lies in the frame it's shown whole
- * in, whose photos they are, and what of the nation's settings someone
- * other than an admin may set. `pnpm test:photos`.
+ * Photos on Azania Maps (a place's, a town's, the nation's, and those of
+ * towns and nations abroad), the parts that need no browser: the size a
+ * photo is scaled down to before it's sent, the name it's sent under, where
+ * a photo lies in the frame it's shown whole in, whose photos they are and
+ * how those abroad are kept, who may set those abroad, and what of the
+ * nation's settings someone other than an admin may set. `pnpm test:photos`.
  */
 
 /** A photo's long side as sent, in pixels: the largest copy the site keeps of any image (Media → `hero`). */
@@ -72,11 +78,131 @@ export function containRect(
   return { left: (frame.width - width) / 2, top: (frame.height - height) / 2, width, height }
 }
 
-/** Whose photos: a town's (a held site's too), by its id, or Azania's own, at the head of the map's front. */
-export type PhotoOwner = { kind: 'town'; id: number } | { kind: 'nation' }
+/**
+ * Whose photos: one of Azania's towns (a held site's too), by its id;
+ * Azania's own, at the head of the map's front; or, abroad, a town (or a
+ * site another nation holds) by its Towny id, which survives renames, and
+ * another nation by its name, the one thing it's known by. Those abroad
+ * carry their page's address too (`slug`), to regenerate after a change.
+ */
+export type PhotoOwner =
+  | { kind: 'town'; id: number }
+  | { kind: 'nation' }
+  | { kind: 'abroad-town'; id: string; slug: string }
+  | { kind: 'abroad-nation'; name: string; slug: string }
 
-/** An owner as a key: "town:12", "nation". */
-export const ownerKey = (owner: PhotoOwner): string => (owner.kind === 'town' ? `town:${owner.id}` : 'nation')
+/** A town or a nation abroad, as whose photos they are. */
+export type AbroadOwner = Extract<PhotoOwner, { kind: 'abroad-town' | 'abroad-nation' }>
+
+export const isAbroadOwner = (owner: PhotoOwner): owner is AbroadOwner =>
+  owner.kind === 'abroad-town' || owner.kind === 'abroad-nation'
+
+/** An owner as a key: "town:12", "nation", "abroad-town:<Towny id>", "abroad-nation:the balkan kingdom". */
+export function ownerKey(owner: PhotoOwner): string {
+  switch (owner.kind) {
+    case 'town':
+      return `town:${owner.id}`
+    case 'nation':
+      return 'nation'
+    default: {
+      const row = abroadPhotoRow(owner)
+      return `abroad-${row.kind}:${row.key}`
+    }
+  }
+}
+
+/*
+ * Towns and nations abroad aren't in the database: their photos are kept
+ * on their own, one row per town or nation that has any (Abroad photos,
+ * src/collections/maps/AbroadPhotos.ts), by its kind and a key: a town's
+ * Towny id, a nation's name as the map spells it, matched in any case and
+ * with spaces or underscores alike, as Azania's diplomacy matches nations.
+ */
+
+export const ABROAD_PHOTO_KINDS = ['town', 'nation'] as const
+export type AbroadPhotoKind = (typeof ABROAD_PHOTO_KINDS)[number]
+
+/** A town or a nation abroad as its photos are kept. */
+export type AbroadPhotoRow = { kind: AbroadPhotoKind; key: string }
+
+export const isAbroadPhotoKind = (value: unknown): value is AbroadPhotoKind =>
+  ABROAD_PHOTO_KINDS.includes(value as AbroadPhotoKind)
+
+/** A key as kept: a town's Towny id, trimmed; a nation's name as nationKey says it ("The_Balkan_Kingdom" → "the balkan kingdom"). */
+export const abroadPhotoKey = (kind: AbroadPhotoKind, key: string): string =>
+  kind === 'town' ? key.trim() : nationKey(key)
+
+/** The row an owner abroad is kept under. */
+export const abroadPhotoRow = (owner: AbroadOwner): AbroadPhotoRow =>
+  owner.kind === 'abroad-town'
+    ? { kind: 'town', key: abroadPhotoKey('town', owner.id) }
+    : { kind: 'nation', key: abroadPhotoKey('nation', owner.name) }
+
+/** A row read back, as kept; null for one that names no town or nation. */
+export function abroadRowOf(doc: { kind?: unknown; key?: unknown } | null | undefined): AbroadPhotoRow | null {
+  if (!doc || !isAbroadPhotoKind(doc.kind) || typeof doc.key !== 'string') return null
+  const key = abroadPhotoKey(doc.kind, doc.key)
+  return key ? { kind: doc.kind, key } : null
+}
+
+/**
+ * Where someone lives abroad, by the world's reading: the towns abroad
+ * whose residents include their Minecraft name, by Towny id, and the
+ * nations of those towns, both as kept. Azania's own towns are left out
+ * by whoever reads it (they're no town abroad), and a site has no residents.
+ */
+export type AbroadStanding = { towns: string[]; nations: string[] }
+
+export const NO_STANDING: AbroadStanding = { towns: [], nations: [] }
+
+export function standingAbroad(
+  minecraftName: string | null | undefined,
+  towns: readonly Pick<WorldTown, 'id' | 'nation' | 'people'>[],
+): AbroadStanding {
+  if (!minecraftName?.trim()) return NO_STANDING
+  const homes = towns.filter((town) => town.id && livesAmong(minecraftName, town.people))
+  if (homes.length === 0) return NO_STANDING
+  return {
+    towns: homes.map((town) => abroadPhotoKey('town', town.id!)),
+    nations: [...new Set(homes.flatMap((town) => (town.nation ? [abroadPhotoKey('nation', town.nation)] : [])))],
+  }
+}
+
+/**
+ * Whether someone may set the photos of a town or a nation abroad: staff
+ * and the world rank (staff are `world`) any; anyone else, whatever their
+ * rank, the town they live in and its nation. Said once, for the server
+ * (src/access/abroad.ts) and the map in the browser alike.
+ */
+export const mayPictureAbroad = (rank: Cartography, standing: AbroadStanding, row: AbroadPhotoRow): boolean =>
+  rank === 'world' || (row.kind === 'town' ? standing.towns : standing.nations).includes(abroadPhotoKey(row.kind, row.key))
+
+/** An address of the world's pages, as worldSlug makes them. */
+const WORLD_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/**
+ * An owner abroad as the map names it after setting its photos, with the
+ * page to regenerate (src/app/(frontend)/maps/revalidate/route.ts); null
+ * for anything else, since anyone may send anything. A nation's page is
+ * its name's. A town's address is the world's to give (two towns of one
+ * name are told apart there), so it's taken as sent, in the form one has.
+ */
+export function abroadPageOf(value: unknown): { owner: AbroadOwner; path: string } | null {
+  if (!value || typeof value !== 'object') return null
+  const { kind, id, name, slug } = value as Record<string, unknown>
+  if (typeof slug !== 'string' || slug.length > 120 || !WORLD_SLUG.test(slug)) return null
+  if (kind === 'abroad-town' && typeof id === 'string' && id.trim() && id.length <= 120) {
+    return { owner: { kind, id: id.trim(), slug }, path: abroadHref(slug) }
+  }
+  if (kind === 'abroad-nation' && typeof name === 'string' && name.length <= 120 && worldSlug(name) === slug) {
+    return { owner: { kind, name, slug }, path: nationHref(slug) }
+  }
+  return null
+}
+
+/** Whether they may set any photos abroad at all, and so send them: staff, the world rank, and anyone living in a town abroad. */
+export const mayPictureAnyAbroad = (rank: Cartography, standing: AbroadStanding): boolean =>
+  rank === 'world' || standing.towns.length > 0
 
 /**
  * What a change to the nation's settings (Settings → Azania Maps) sets

@@ -1,12 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { cn } from '@/blocks/components/shared'
 import { mayPictureNation } from '@/maps/cartography'
 import type { MapPhoto } from '@/maps/data'
-import { containRect, ownerKey, type PhotoOwner } from '@/maps/photos'
+import {
+  abroadPhotoRow,
+  containRect,
+  isAbroadOwner,
+  mayPictureAbroad,
+  NO_STANDING,
+  ownerKey,
+  standingAbroad,
+  type PhotoOwner,
+} from '@/maps/photos'
 
 import { useMapsIfAny, type MapsActions } from '../context'
 import { createStore, useStore } from '../hooks'
@@ -21,7 +30,7 @@ const KEPT_MS = 60_000
 const kept = createStore<Record<string, MapPhoto[]>>({})
 
 /**
- * Photos just saved for a town or the nation (../editor/PhotosForm.tsx),
+ * Photos just saved for a town, the nation, or a town or a nation abroad (../editor/PhotosForm.tsx),
  * shown in place of the page's own for a minute, by when the regenerated
  * page has them too: the editor closes on the photos as saved, not on the
  * ones before them.
@@ -38,22 +47,43 @@ export function keepPhotos(owner: PhotoOwner, photos: MapPhoto[]): void {
   }, KEPT_MS)
 }
 
-/** Whether the visitor may change these photos: a town's, whoever may draw in it; the nation's, the nation rank and up. */
-const mayChange = (maps: MapsActions | null, owner: PhotoOwner | undefined): boolean =>
-  Boolean(maps && owner && (owner.kind === 'town' ? maps.mayEdit(owner.id) : mayPictureNation(maps.rights.rank)))
+/**
+ * Whether the visitor may change these photos, by the server's rules: a
+ * town's, whoever may draw in it; the nation's, the nation rank and up;
+ * a town's or a nation's abroad, the world rank and staff, and its
+ * residents, as the world the map holds lists them (none until it comes).
+ */
+function useMayChange(maps: MapsActions | null, owner: PhotoOwner | undefined): boolean {
+  const abroad = owner && isAbroadOwner(owner) ? owner : null
+  const name = maps?.rights.minecraftName ?? null
+  const towns = maps?.world?.towns
+  // Where they live abroad, worked out once per world: only for a page abroad, and only for someone with a name to look for.
+  const looking = abroad !== null
+  const standing = useMemo(
+    () => (looking && name && towns ? standingAbroad(name, towns) : NO_STANDING),
+    [looking, name, towns],
+  )
+  if (!maps || !owner) return false
+  if (abroad) return mayPictureAbroad(maps.rights.rank, standing, abroadPhotoRow(abroad))
+  return owner.kind === 'town' ? maps.mayEdit(owner.id) : mayPictureNation(maps.rights.rank)
+}
 
 /**
  * Photos at the head of a page, as a guide's card has them: one picture,
- * the lead, edge to edge at the head of a place, a town, a held site or
- * the nation, shown as it is with "See 6 photos" in its corner; pressed, it
+ * the lead, edge to edge at the head of a place, a town, a held site, the
+ * nation, or a town or a nation abroad, shown as it is with "See 6 photos"
+ * in its corner; pressed, it
  * opens all of them as a slideshow (Lightbox). Without any there is nothing
  * here. On a wide screen it runs up under the floating search (maps.css →
  * .az-header-photo).
  *
- * A town's and the nation's (`owner`) are changed from here, by those who
- * may: *Edit photos* in the lead's bottom corner (the top is under the search), or, while there are none,
+ * A town's, the nation's, and those of a town or a nation abroad (`owner`)
+ * are changed from here, by those who may: *Edit photos* in the lead's
+ * bottom corner (the top is under the search), or, while there are none,
  * *Add photos* where the lead would be; either opens the photos' editor in
  * the panel. A place's are changed in its own editor, with the rest of it.
+ * Photos not known yet (`undefined`: a page abroad drawn before the page
+ * itself arrives) show nothing, not even the way to add some.
  *
  * They are plain images, the copies Media made on upload: the lead's from
  * the 480- or 960-pixel one as the screen asks, the original only once
@@ -66,9 +96,10 @@ export function HeaderPhotos({
   owner,
   className,
 }: {
-  photos: MapPhoto[]
+  /** Undefined while they're on their way with the page. */
+  photos: MapPhoto[] | undefined
   name: string
-  /** Whose they are, when they're changed from the page: a town's, or the nation's. */
+  /** Whose they are, when they're changed from the page: a town's, the nation's, or one abroad. */
   owner?: PhotoOwner
   className?: string
 }) {
@@ -78,7 +109,8 @@ export function HeaderPhotos({
   const maps = useMapsIfAny()
   const saved = useStore(kept)
   const photos = (owner && saved[ownerKey(owner)]) || given
-  const may = mayChange(maps, owner)
+  const may = useMayChange(maps, owner)
+  if (!photos) return null
   const edit = () => {
     if (maps && owner) maps.edit({ kind: 'photos', of: owner, name, photos: photos.map(savedPhoto) })
   }

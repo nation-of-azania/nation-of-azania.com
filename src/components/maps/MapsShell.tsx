@@ -37,6 +37,7 @@ import {
 } from '@/maps/data'
 import { boundsOf, type Bounds, type Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
+import type { AbroadOwner } from '@/maps/photos'
 import type { LivePlayer } from '@/maps/players'
 import { PLACE_CATEGORIES, ROAD_KINDS, type MapLayer } from '@/maps/registry'
 import { azaniaSide, bySiegeWeight, siegeHeadline, siegeTitle } from '@/maps/sieges'
@@ -1036,9 +1037,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
 
   const mayEdit = useCallback((town: number | null) => mayEditIn(rights, town), [rights])
 
-  // The pages are cached for everyone: have them regenerated now, then fetch the fresh one.
-  const refresh = useCallback(() => {
-    fetch('/maps/revalidate', { method: 'POST', credentials: 'include' })
+  // The pages are cached for everyone: have them regenerated now, then fetch the fresh one. Photos abroad name their page.
+  const refresh = useCallback((abroad?: AbroadOwner) => {
+    fetch('/maps/revalidate', { method: 'POST', credentials: 'include', body: abroad ? JSON.stringify({ abroad }) : undefined })
       .catch(() => {})
       .finally(() => startTransition(() => router.refresh()))
   }, [router])
