@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { createMapFeature, editMapFeature } from '../../access/maps'
 import { isPoint, type Point } from '../../maps/geo'
 import { options, PLACE_CATEGORIES } from '../../maps/registry'
+import { PLACE_PHOTOS_MAX } from '../../maps/data'
 import { authorshipFields, pathField, pathPoints, placeOnMap, pointField, pointOf, townField } from './shared'
 
 /**
@@ -50,6 +51,16 @@ export const Places: CollectionConfig = {
       type: 'textarea',
       maxLength: 600,
       admin: { description: 'A line or two: what it is, who runs it, when it’s open.' },
+    },
+    {
+      // Photos of the place, shown on its panel on Azania Maps; uploaded there by whoever may draw it (Media → access).
+      name: 'photos',
+      type: 'upload',
+      relationTo: 'media',
+      hasMany: true,
+      maxRows: PLACE_PHOTOS_MAX,
+      filterOptions: { mimeType: { contains: 'image' } },
+      admin: { description: `Up to ${PLACE_PHOTOS_MAX} photos, the first shown first. Images only.` },
     },
     pointField({ name: 'point', label: 'Pin', required: true, height: true, description: 'Where the pin stands, in blocks.' }),
     pathField({

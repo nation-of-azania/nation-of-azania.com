@@ -1,4 +1,4 @@
-import type { Event, MapView, Place, Road, Town } from '@/payload-types'
+import type { Event, MapView, Media, Place, Road, Town } from '@/payload-types'
 import { cartographyOf, mayDrawIn, mayorTowns, ownTowns, type Cartography, type CartographyAccount } from './cartography'
 
 import {
@@ -71,11 +71,24 @@ export type MapTown = {
   updatedAt?: string
 }
 
+/** The most photos a place may have. */
+export const PLACE_PHOTOS_MAX = 6
+
+/**
+ * A place's photo, as the map shows it: the original's address and size,
+ * and the smaller copies made on upload (Media → imageSizes), which the map
+ * uses as they are, without Next's image optimisation (its monthly quota is
+ * small on the free plan). `thumb` and `card` fall back to the original.
+ */
+export type MapPhoto = { id: number; alt: string; url: string; width: number | null; height: number | null; thumb: string; card: string }
+
 export type MapPlace = {
   id: number
   name: string
   category: PlaceCategory
   description: string | null
+  /** In their order; none for most places. */
+  photos: MapPhoto[]
   point: Point
   y: number | null
   outline: Point[] | null
@@ -260,13 +273,38 @@ export function mapTown(town: Town): MapTown {
   }
 }
 
-export function mapPlace(place: Place): MapPlace | null {
+/** A media document as a place's photo; null for one that isn't an image or has no file. */
+export function mapPhoto(media: Pick<Media, 'id' | 'alt' | 'url' | 'width' | 'height' | 'mimeType' | 'sizes'>): MapPhoto | null {
+  if (!media.url || !media.mimeType?.startsWith('image/')) return null
+  return {
+    id: media.id,
+    alt: media.alt ?? '',
+    url: media.url,
+    width: media.width ?? null,
+    height: media.height ?? null,
+    thumb: media.sizes?.thumbnail?.url || media.url,
+    card: media.sizes?.card?.url || media.url,
+  }
+}
+
+/** The ids of a place's photos, in order, whether the document carries ids or the media themselves. */
+export const photoIdsOf = (place: Pick<Place, 'photos'>): number[] =>
+  (place.photos ?? []).map((photo) => (typeof photo === 'number' ? photo : photo?.id)).filter((id): id is number => typeof id === 'number')
+
+/**
+ * A place as the map shows it. Its photos come from the media documents it
+ * carries (depth 1 and up), or from `photos`, the media looked up by id, for
+ * a place read at depth 0.
+ */
+export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace | null {
   if (!isPoint([place.point?.x, place.point?.z])) return null
+  const carried = (place.photos ?? []).flatMap((photo) => (photo && typeof photo === 'object' ? [mapPhoto(photo)] : []))
   return {
     id: place.id,
     name: place.name,
     category: isPlaceCategory(place.category) ? place.category : 'other',
     description: place.description ?? null,
+    photos: (carried.length ? carried : photoIdsOf(place).map((id) => photos?.get(id) ?? null)).filter((photo): photo is MapPhoto => photo !== null),
     point: [place.point.x, place.point.z],
     y: typeof place.point.y === 'number' ? place.point.y : null,
     outline: pathOf(place.outline),

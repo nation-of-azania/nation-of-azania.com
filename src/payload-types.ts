@@ -626,6 +626,10 @@ export interface Place {
    */
   description?: string | null;
   /**
+   * Up to 6 photos, the first shown first. Images only.
+   */
+  photos?: (number | Media)[] | null;
+  /**
    * Where the pin stands, in blocks.
    */
   point: {
@@ -1465,6 +1469,7 @@ export interface PlacesSelect<T extends boolean = true> {
   name?: T;
   category?: T;
   description?: T;
+  photos?: T;
   point?:
     | T
     | {

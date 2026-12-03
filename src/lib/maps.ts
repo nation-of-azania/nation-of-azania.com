@@ -7,7 +7,9 @@ import { getTowns, type Town } from '@/lib/dynmap'
 
 import {
   mapEvent,
+  mapPhoto,
   mapPlace,
+  photoIdsOf,
   mapRoad,
   mapTown,
   mapView,
@@ -66,9 +68,23 @@ export const getMapData = cache(async (): Promise<MapData> => {
       payload.findGlobal({ slug: 'azania-maps', depth: 0 }).catch(() => null),
     ])
     const present = <T>(value: T | null): value is T => value !== null
+    // The places' photos, in one more read, only when there are any.
+    const photoIds = [...new Set(places.docs.flatMap(photoIdsOf))]
+    const media = photoIds.length
+      ? await payload.find({
+          collection: 'media',
+          where: { id: { in: photoIds } },
+          ...ALL,
+          select: { alt: true, url: true, width: true, height: true, mimeType: true, sizes: true },
+        })
+      : null
+    const photos = new Map((media?.docs ?? []).flatMap((doc) => {
+      const photo = mapPhoto(doc)
+      return photo ? [[doc.id, photo] as const] : []
+    }))
     return {
       towns: towns.docs.map(mapTown),
-      places: places.docs.map(mapPlace).filter(present),
+      places: places.docs.map((place) => mapPlace(place, photos)).filter(present),
       roads: roads.docs.map(mapRoad).filter(present),
       events: events.docs.map(mapEvent).filter(present),
       // Only the diplomacy: the rest of the settings stay with the admins.

@@ -1,9 +1,11 @@
 import {
   mapEvent,
+  mapPhoto,
   mapPlace,
   mapRoad,
   mapView,
   type MapEvent,
+  type MapPhoto,
   type MapPlace,
   type MapRoad,
   type MapViewData,
@@ -11,7 +13,7 @@ import {
 } from '@/maps/data'
 import type { RoadLanes } from '@/maps/lanes'
 import type { Stance } from '@/maps/registry'
-import type { Event, MapView, Place, Road } from '@/payload-types'
+import type { Event, MapView, Media, Place, Road } from '@/payload-types'
 
 /**
  * Azania Maps' writes go through Payload's REST API from the browser, as
@@ -108,6 +110,8 @@ export type PlaceInput = {
   description?: string
   point: { x: number; y?: number | null; z: number }
   outline?: [number, number][] | null
+  /** Media ids, in order (api.uploadPhoto). */
+  photos?: number[]
 }
 
 export type RoadInput = {
@@ -148,10 +152,32 @@ export const api = {
     return body.user ?? null
   },
   savePlace: async (id: number | null, data: PlaceInput): Promise<MapPlace> => {
+    // Depth 1, so the saved place comes back with its photos' files.
     const doc = await (id
-      ? write<Place>('PATCH', `/api/places/${id}?depth=0`, data)
-      : write<Place>('POST', '/api/places?depth=0', data))
+      ? write<Place>('PATCH', `/api/places/${id}?depth=1`, data)
+      : write<Place>('POST', '/api/places?depth=1', data))
     return mapPlace(doc)!
+  },
+  /**
+   * Uploads a photo for a place, with its alt text, and gives it back as the
+   * map shows it. Send it small: a function takes at most 4.5 MB, so the
+   * editor scales a photo down in the browser first.
+   */
+  uploadPhoto: async (file: Blob, filename: string, alt: string): Promise<MapPhoto> => {
+    const form = new FormData()
+    form.append('file', file, filename)
+    form.append('_payload', JSON.stringify({ alt }))
+    let response: Response
+    try {
+      response = await fetch('/api/media?depth=0', { method: 'POST', credentials: 'include', body: form })
+    } catch {
+      throw new ApiError(UNREACHABLE, 0)
+    }
+    if (!response.ok) throw await errorOf(response)
+    const body = (await response.json().catch(() => null)) as { doc?: Media } | null
+    const photo = body?.doc ? mapPhoto(body.doc) : null
+    if (!photo) throw new ApiError('The photo was saved, but not as an image the map can show.', 0)
+    return photo
   },
   saveRoad: async (id: number | null, data: RoadInput): Promise<MapRoad> => {
     const doc = await (id

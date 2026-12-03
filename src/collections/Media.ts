@@ -1,8 +1,9 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import { APIError, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
 
 import { isEditorOrAdmin } from '../access'
+import { canDrawOnMap, mapRightsFor } from '../access/maps'
 import { canUseAdmin } from '../access/scope'
 import { editedFilename, editStamp, renamedSizes } from '../lib/mediaNames'
 
@@ -24,6 +25,19 @@ const dirname = path.dirname(filename)
  * from here on the request asks for nothing but the focal point the image
  * now has, which is no edit.
  */
+/**
+ * Someone who may only draw on the map, not write, uploads photos of places
+ * and nothing else: an image, of a sensible size. The map scales a photo
+ * down before it's sent; this is the server's own word on it.
+ */
+const PHOTO_MAX_BYTES = 4 * 1024 * 1024
+const onlyImagesFromTheMap: CollectionBeforeChangeHook = ({ operation, req }) => {
+  if (operation !== 'create' || !req.user || canUseAdmin(req.user)) return
+  const file = req.file
+  if (!file?.mimetype?.startsWith('image/')) throw new APIError('Only photos can be added from the map.', 400, null, true)
+  if (typeof file.size === 'number' && file.size > PHOTO_MAX_BYTES) throw new APIError('That photo is too large: 4 MB at most.', 400, null, true)
+}
+
 const renameEditedImage: CollectionBeforeChangeHook = ({ collection, data, operation, originalDoc, req }) => {
   const upload = typeof collection.upload === 'object' ? collection.upload : null
   if (operation !== 'update' || !upload?.disableLocalStorage || !req.file || req.context?.skipCloudStorage) return data
@@ -47,8 +61,8 @@ export const Media: CollectionConfig = {
   },
   access: {
     read: () => true,
-    // Whoever can write somewhere; residents without grants have nothing to illustrate.
-    create: ({ req }) => canUseAdmin(req.user),
+    // Whoever can write somewhere, and whoever may draw on Azania Maps (photos of places; images only, onlyImagesFromTheMap).
+    create: async ({ req }) => canUseAdmin(req.user) || canDrawOnMap(await mapRightsFor(req)),
     update: isEditorOrAdmin,
     delete: isEditorOrAdmin,
   },
@@ -85,7 +99,7 @@ export const Media: CollectionConfig = {
     focalPoint: true,
   },
   hooks: {
-    beforeChange: [renameEditedImage],
+    beforeChange: [onlyImagesFromTheMap, renameEditedImage],
   },
   fields: [
     {
