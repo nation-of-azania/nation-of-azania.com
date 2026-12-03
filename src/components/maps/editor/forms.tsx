@@ -7,7 +7,7 @@ import { mayEditIn, roadLength, roadPoints, spoken, type MapPlace } from '@/maps
 import { samplePath, type RoadShape } from '@/maps/geo'
 import { PlaceIcon } from '@/maps/icons'
 import { distanceAlong, HAS_LANES, lanesInUse } from '@/maps/lanes'
-import { GROUP_COLOURS } from '@/maps/palette'
+import { AREA_COLOURS, GROUP_COLOURS, type AreaColour } from '@/maps/palette'
 import {
   PLACE_CATEGORIES,
   PLACE_GROUPS,
@@ -211,7 +211,8 @@ export const Actions = ({
   onClose: () => void
   onDelete?: () => void
   canSave: boolean
-  /** The last save failed: the draft is still here, and the button says so. */
+  
+/** The last save failed: the draft is still here, and the button says so. */
   failed?: boolean
 }) => (
   <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -234,6 +235,66 @@ const RightsNote = ({ ok }: { ok: boolean }) =>
       the claims shown in gold.
     </Notice>
   )
+
+/**
+ * The colour a place's area is drawn in on the map: its category's, or one
+ * of a few that stand out on any ground (palette.ts → AREA_COLOURS), for a
+ * building that doesn't show in its category's colour where it stands.
+ */
+function AreaColours({
+  value,
+  category,
+  onChange,
+}: {
+  value: AreaColour | null
+  /** The category's own colour, the first choice. */
+  category: string
+  onChange: (value: AreaColour | null) => void
+}) {
+  const choices: { value: AreaColour | null; label: string; ink: string }[] = [
+    { value: null, label: 'The category’s colour', ink: category },
+    ...(Object.entries(AREA_COLOURS) as [AreaColour, (typeof AREA_COLOURS)[AreaColour]][]).map(([key, { label, ink }]) => ({
+      value: key,
+      label,
+      ink,
+    })),
+  ]
+  return (
+    <div className="mt-3">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-ink-500" id="area-colour">
+        Area colour
+      </p>
+      <div aria-labelledby="area-colour" className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup">
+        {choices.map((choice) => {
+          const on = value === choice.value
+          return (
+            <button
+              aria-checked={on}
+              aria-label={choice.label}
+              className={cn(
+                'relative h-7 w-7 border border-ink-900/25 focus-visible:outline-saffron-500',
+                on && 'ring-2 ring-saffron-500 ring-offset-2 ring-offset-sand-50',
+              )}
+              key={choice.value ?? 'category'}
+              onClick={() => onChange(choice.value)}
+              role="radio"
+              style={{ background: choice.ink }}
+              title={choice.label}
+              type="button"
+            >
+              {choice.value === null ? (
+                // The category's own: marked as the automatic choice.
+                <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-sand-50">
+                  A
+                </span>
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 export function PlaceForm({
   editor,
@@ -287,6 +348,7 @@ export function PlaceForm({
         description: now.description.trim(),
         point: { x: point[0], z: point[1], y: Number.isFinite(y) ? y : null },
         outline: now.outline.length >= 3 ? now.outline : null,
+        areaColour: now.outline.length >= 3 ? now.areaColour : null,
         photos,
       })
       onSaved('place', place)
@@ -362,6 +424,13 @@ export function PlaceForm({
           </TextButton>
         ) : null}
       </div>
+      {draft.outline.length >= 3 ? (
+        <AreaColours
+          category={GROUP_COLOURS[PLACE_CATEGORIES[draft.category].group]}
+          onChange={(areaColour) => onChange({ ...editor, draft: { ...draft, areaColour } })}
+          value={draft.areaColour}
+        />
+      ) : null}
       {draft.point ? (
         <p className="mt-2 font-mono text-[11px] tracking-[0.06em] text-ink-500 tabular-nums">
           X {draft.point[0]} · Z {draft.point[1]}

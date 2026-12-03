@@ -15,7 +15,7 @@ import {
 } from '@/maps/data'
 import { boundsOf, roadCourse, pathLength, type Bounds, type Outline, type Point } from '@/maps/geo'
 import { ICONS } from '@/maps/icons'
-import { GROUND, GROUP_COLOURS, ROAD_STYLES } from '@/maps/palette'
+import { AREA_COLOURS, GROUND, GROUP_COLOURS, ROAD_STYLES } from '@/maps/palette'
 import { PLACE_CATEGORIES, ROAD_KINDS } from '@/maps/registry'
 import {
   holdingsOf,
@@ -416,7 +416,8 @@ async function placeCard(data: MapData, place: MapPlace, pictures: Pictures): Pr
       centre: place.point,
       span,
       outlines: place.outline ? [{ x: place.outline.map(([x]) => x), z: place.outline.map(([, z]) => z) }] : [],
-      colour,
+      // The outline in the colour chosen for its area, as the map draws it; the category keeps its own.
+      colour: place.areaColour ? AREA_COLOURS[place.areaColour].ink : colour,
       courses: roadsIn(data, bounds, null),
       marks: placesIn(data, bounds, place),
       clear: place.point,

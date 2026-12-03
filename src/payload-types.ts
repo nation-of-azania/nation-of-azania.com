@@ -657,6 +657,10 @@ export interface Place {
     | boolean
     | null;
   /**
+   * The outline’s colour on the map. Empty: the category’s colour.
+   */
+  areaColour?: ('white' | 'yellow' | 'orange' | 'red' | 'pink' | 'purple' | 'blue' | 'teal' | 'green' | 'black') | null;
+  /**
    * Set from where it is: the Azanian town whose claims hold it. Empty between towns.
    */
   town?: (number | null) | Town;
@@ -1483,6 +1487,7 @@ export interface PlacesSelect<T extends boolean = true> {
         z?: T;
       };
   outline?: T;
+  areaColour?: T;
   town?: T;
   createdBy?: T;
   updatedBy?: T;

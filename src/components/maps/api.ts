@@ -13,6 +13,7 @@ import {
   type Relation,
 } from '@/maps/data'
 import type { RoadLanes } from '@/maps/lanes'
+import type { AreaColour } from '@/maps/palette'
 import type { PhotoOwner } from '@/maps/photos'
 import type { Stance } from '@/maps/registry'
 import type { AzaniaMap, Event, MapView, Media, Place, Road, Town } from '@/payload-types'
@@ -112,6 +113,8 @@ export type PlaceInput = {
   description?: string
   point: { x: number; y?: number | null; z: number }
   outline?: [number, number][] | null
+  /** The outline's colour on the map; null for its category's. */
+  areaColour?: AreaColour | null
   /** Media ids, in order (api.uploadPhoto). */
   photos?: number[]
 }

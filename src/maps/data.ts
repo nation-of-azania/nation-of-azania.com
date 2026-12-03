@@ -14,6 +14,7 @@ import {
 } from './geo'
 import { claimParts, mainBounds, spawnsFrom, type ClaimPart, type OutpostSpawn } from './claims'
 import { parseLanes, type RoadLanes } from './lanes'
+import { isAreaColour, type AreaColour } from './palette'
 import type { MapName } from './source'
 import { isPlaceCategory } from './icons'
 import {
@@ -91,6 +92,8 @@ export type MapPlace = {
   description: string | null
   /** In their order; none for most places. */
   photos: MapPhoto[]
+  /** The colour its outline is drawn in, chosen in its editor; null for its category's (palette.ts → AREA_COLOURS). */
+  areaColour: AreaColour | null
   point: Point
   y: number | null
   outline: Point[] | null
@@ -339,6 +342,7 @@ export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace
     point: [place.point.x, place.point.z],
     y: typeof place.point.y === 'number' ? place.point.y : null,
     outline: pathOf(place.outline),
+    areaColour: isAreaColour(place.areaColour) ? place.areaColour : null,
     town: idOf(place.town),
     updatedAt: place.updatedAt,
   }

@@ -67,6 +67,28 @@ export const GROUP_COLOURS: Record<PlaceGroup, string> = {
 }
 
 /**
+ * The colours a place's area (a building's outline) may be given instead of
+ * its category's, chosen in the place's editor: strong enough to stand out
+ * from the map's ground, its greens, browns and sands, and from each other.
+ */
+export const AREA_COLOURS = {
+  white: { label: 'White', ink: '#fbf8f1' },
+  yellow: { label: 'Yellow', ink: '#f2c230' },
+  orange: { label: 'Orange', ink: '#ef7d22' },
+  red: { label: 'Red', ink: '#d63a2f' },
+  pink: { label: 'Pink', ink: '#e0559a' },
+  purple: { label: 'Purple', ink: '#8b4fc4' },
+  blue: { label: 'Blue', ink: '#2f74d0' },
+  teal: { label: 'Teal', ink: '#1aa3a3' },
+  green: { label: 'Green', ink: '#2f9e44' },
+  black: { label: 'Black', ink: '#16191f' },
+} as const
+
+export type AreaColour = keyof typeof AREA_COLOURS
+
+export const isAreaColour = (value: unknown): value is AreaColour => typeof value === 'string' && value in AREA_COLOURS
+
+/**
  * How each class of road is drawn, Google-Maps-like: a casing under a fill,
  * widths in blocks at close zoom with a floor in pixels so a street never
  * vanishes, and a dash for the kinds that aren't paved.

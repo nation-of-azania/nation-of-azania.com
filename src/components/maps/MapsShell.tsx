@@ -1135,6 +1135,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
           y: place.y != null ? String(place.y) : '',
           point: place.point,
           outline: place.outline ?? [],
+          areaColour: place.areaColour,
           photos: place.photos.map(savedPhoto),
         },
         placing: false,

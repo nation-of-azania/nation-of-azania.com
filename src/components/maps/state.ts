@@ -1,5 +1,6 @@
 import type { MapPhoto } from '@/maps/data'
 import type { Point, RoadShape } from '@/maps/geo'
+import type { AreaColour } from '@/maps/palette'
 import type { PhotoOwner } from '@/maps/photos'
 import { sameLanes, type RoadLanes } from '@/maps/lanes'
 import type { Drawing, Ink, MapLayer, PlaceCategory, RoadKind, ViewAspect } from '@/maps/registry'
@@ -48,6 +49,8 @@ export type PlaceDraft = {
   y: string
   point: Point | null
   outline: Point[]
+  /** The outline's colour on the map; null for its category's. */
+  areaColour: AreaColour | null
   /** In their order: the first is the lead. */
   photos: DraftPhoto[]
 }
@@ -149,6 +152,7 @@ export const emptyPlace = (): PlaceDraft => ({
   y: '',
   point: null,
   outline: [],
+  areaColour: null,
   photos: [],
 })
 export const emptyRoad = (): RoadDraft => ({

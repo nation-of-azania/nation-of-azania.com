@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { createMapFeature, editMapFeature } from '../../access/maps'
 import { isPoint, type Point } from '../../maps/geo'
+import { AREA_COLOURS } from '../../maps/palette'
 import { options, PLACE_CATEGORIES } from '../../maps/registry'
 import { PHOTOS_MAX } from '../../maps/data'
 import { authorshipFields, pathField, pathPoints, placeOnMap, pointField, pointOf, townField } from './shared'
@@ -68,6 +69,14 @@ export const Places: CollectionConfig = {
       min: 3,
       description: 'Optional: the building’s footprint, [[x, z], …] in blocks.',
     }),
+    {
+      // The outline's colour on the map, when its category's doesn't show well on the ground there.
+      name: 'areaColour',
+      type: 'select',
+      label: 'Area colour',
+      options: Object.entries(AREA_COLOURS).map(([value, { label }]) => ({ label, value })),
+      admin: { description: 'The outline’s colour on the map. Empty: the category’s colour.' },
+    },
     townField,
     ...authorshipFields,
   ],

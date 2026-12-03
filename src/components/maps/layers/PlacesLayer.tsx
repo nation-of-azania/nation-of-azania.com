@@ -1,6 +1,6 @@
 import type { MapPlace } from '@/maps/data'
 import { PlaceGlyph } from '@/maps/icons'
-import { GROUND, GROUP_COLOURS } from '@/maps/palette'
+import { AREA_COLOURS, GROUND, GROUP_COLOURS } from '@/maps/palette'
 import { PLACE_CATEGORIES } from '@/maps/registry'
 
 import {
@@ -38,6 +38,10 @@ const PIN = 12
 
 /** Names show from this zoom. */
 const NAMED_FROM = 0.5
+
+/** The colour a place's area (its outline) is drawn in: the one chosen for it, else its category's. */
+export const areaColourOf = (place: Pick<MapPlace, 'category' | 'areaColour'>): string =>
+  place.areaColour ? AREA_COLOURS[place.areaColour].ink : placeColour(place)
 
 export const placeColour = (place: Pick<MapPlace, 'category'>) =>
   GROUP_COLOURS[PLACE_CATEGORIES[place.category]?.group ?? 'other']
@@ -245,16 +249,25 @@ export function PlacesLayer({ projection, places, labels, selected, onSelect }: 
       {outlined
         ? pins.items.map(({ place }) =>
             place.outline ? (
-              <path
-                key={`outline-${place.id}`}
-                d={pathOf(projection, place.outline, true)}
-                fill={placeColour(place)}
-                fillOpacity={0.14}
-                stroke={placeColour(place)}
-                strokeLinejoin="round"
-                strokeOpacity={0.9}
-                strokeWidth={selected === place.id ? 2 : 1.25}
-              />
+              // A pale casing under the line, so it stands out on any ground; the area in its chosen colour, else its category's.
+              <g key={`outline-${place.id}`}>
+                <path
+                  d={pathOf(projection, place.outline, true)}
+                  fill="none"
+                  stroke={place.areaColour === 'white' ? GROUND.ink : GROUND.whitewash}
+                  strokeLinejoin="round"
+                  strokeOpacity={0.7}
+                  strokeWidth={selected === place.id ? 4.5 : 3.5}
+                />
+                <path
+                  d={pathOf(projection, place.outline, true)}
+                  fill={areaColourOf(place)}
+                  fillOpacity={0.24}
+                  stroke={areaColourOf(place)}
+                  strokeLinejoin="round"
+                  strokeWidth={selected === place.id ? 2.25 : 1.5}
+                />
+              </g>
             ) : null,
           )
         : null}

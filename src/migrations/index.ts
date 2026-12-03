@@ -40,6 +40,7 @@ import * as migration_20261105_120000_merge_hauptallee from './20261105_120000_m
 import * as migration_20261203_002520_cartography_ranks from './20261203_002520_cartography_ranks';
 import * as migration_20261203_004322_place_photos from './20261203_004322_place_photos';
 import * as migration_20261203_013602_town_photos from './20261203_013602_town_photos';
+import * as migration_20261203_162142_place_area_colour from './20261203_162142_place_area_colour';
 
 export const migrations = [
   {
@@ -250,6 +251,11 @@ export const migrations = [
   {
     up: migration_20261203_013602_town_photos.up,
     down: migration_20261203_013602_town_photos.down,
-    name: '20261203_013602_town_photos'
+    name: '20261203_013602_town_photos',
+  },
+  {
+    up: migration_20261203_162142_place_area_colour.up,
+    down: migration_20261203_162142_place_area_colour.down,
+    name: '20261203_162142_place_area_colour'
   },
 ];
