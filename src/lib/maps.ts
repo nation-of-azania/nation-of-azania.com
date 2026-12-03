@@ -9,7 +9,9 @@ import {
   mapEvent,
   mapPhoto,
   mapPlace,
+  NO_NATION,
   photoIdsOf,
+  photosOf,
   mapRoad,
   mapTown,
   mapView,
@@ -68,8 +70,8 @@ export const getMapData = cache(async (): Promise<MapData> => {
       payload.findGlobal({ slug: 'azania-maps', depth: 0 }).catch(() => null),
     ])
     const present = <T>(value: T | null): value is T => value !== null
-    // The places' photos, in one more read, only when there are any.
-    const photoIds = [...new Set(places.docs.flatMap(photoIdsOf))]
+    // The photos of the places, the towns and the nation itself, in one more read, only when there are any.
+    const photoIds = [...new Set([...places.docs, ...towns.docs, settings].flatMap(photoIdsOf))]
     const media = photoIds.length
       ? await payload.find({
           collection: 'media',
@@ -84,15 +86,16 @@ export const getMapData = cache(async (): Promise<MapData> => {
       return photo ? [[doc.id, photo] as const] : []
     }))
     return {
-      towns: towns.docs.map(mapTown),
+      towns: towns.docs.map((town) => mapTown(town, photos)),
       places: places.docs.map((place) => mapPlace(place, photos)).filter(present),
       roads: roads.docs.map(mapRoad).filter(present),
       events: events.docs.map(mapEvent).filter(present),
-      // Only the diplomacy: the rest of the settings stay with the admins.
+      // Only the diplomacy and the nation's photos: the rest of the settings stay with the admins.
       relations: relationsOf(settings?.relations),
+      nation: { photos: photosOf(settings, photos) },
     }
   } catch {
-    return { towns: [], places: [], roads: [], events: [], relations: [] }
+    return { towns: [], places: [], roads: [], events: [], relations: [], nation: NO_NATION }
   }
 })
 

@@ -1,5 +1,5 @@
 import type { Event, MapView, Media, Place, Road, Town } from '@/payload-types'
-import { cartographyOf, mayDrawIn, mayorTowns, ownTowns, type Cartography, type CartographyAccount } from './cartography'
+import { cartographyOf, isStaff, mayDrawIn, mayorTowns, ownTowns, type Cartography, type CartographyAccount } from './cartography'
 
 import {
   boundsOf,
@@ -67,15 +67,17 @@ export type MapTown = {
   parts: ClaimPart[]
   /** Of the claims, for culling. */
   bounds: Bounds | null
+  /** Its photos, in their order, the first at the head of its page; none for most towns. */
+  photos: MapPhoto[]
   /** When the record last changed; versions its link-preview card. Absent on a draft. */
   updatedAt?: string
 }
 
-/** The most photos a place may have. */
-export const PLACE_PHOTOS_MAX = 6
+/** The most photos a place, a town or the nation may have. */
+export const PHOTOS_MAX = 6
 
 /**
- * A place's photo, as the map shows it: the original's address and size,
+ * A photo, as the map shows it: the original's address and size,
  * and the smaller copies made on upload (Media → imageSizes), which the map
  * uses as they are, without Next's image optimisation (its monthly quota is
  * small on the free plan). `thumb` and `card` fall back to the original.
@@ -144,7 +146,14 @@ export type MapData = {
   events: MapEvent[]
   /** Where Azania stands with other nations (Settings → Azania Maps); the rest are neutral. */
   relations: Relation[]
+  /** Azania itself, as the map's front shows it. */
+  nation: MapNation
 }
+
+/** Azania as the map's front shows it, beyond its towns: its photos (Settings → Azania Maps), in their order. */
+export type MapNation = { photos: MapPhoto[] }
+
+export const NO_NATION: MapNation = { photos: [] }
 
 /** Azania's stance toward another Towny nation, by its name as the map spells it. */
 export type Relation = { nation: string; stance: Stance; note: string | null }
@@ -152,6 +161,8 @@ export type Relation = { nation: string; stance: Stance; note: string | null }
 /** What the signed-in person may do on the map; null fields for a visitor. */
 export type MapRights = {
   user: { id: number; name: string } | null
+  /** Editors and admins. */
+  staff: boolean
   /** Their cartography rank (src/maps/cartography.ts); staff are `world`. */
   rank: Cartography
   /** Anywhere on the map: the world rank, and staff. */
@@ -168,7 +179,7 @@ export type MapRights = {
   diplomacy: boolean
 }
 
-export const NO_RIGHTS: MapRights = { user: null, rank: 'none', anywhere: false, nation: false, towns: [], mayorOf: [], views: false, diplomacy: false }
+export const NO_RIGHTS: MapRights = { user: null, staff: false, rank: 'none', anywhere: false, nation: false, towns: [], mayorOf: [], views: false, diplomacy: false }
 
 const idOf = (value: number | { id: number } | null | undefined): number | null =>
   value == null ? null : typeof value === 'number' ? value : value.id
@@ -202,6 +213,7 @@ export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[
   const diplomacy = account.role === 'admin' || Boolean(account.diplomat)
   return {
     user: { id: account.id, name: account.name ?? '' },
+    staff: isStaff(account),
     rank,
     anywhere: rank === 'world',
     nation,
@@ -233,7 +245,12 @@ export const isSite = (town: Pick<MapTown, 'kind'>): boolean => town.kind !== 't
 /** A culture or religion as a choice: some letters, not the map's crown for none. */
 const chosen = (value: string | null | undefined): string | null => (value && /\p{L}/u.test(value) ? value.trim() : null)
 
-export function mapTown(town: Town): MapTown {
+/**
+ * A town as the map shows it. Its photos come from the media documents it
+ * carries (depth 1 and up), or from `photos`, the media looked up by id,
+ * for a town read at depth 0.
+ */
+export function mapTown(town: Town, photos?: Map<number, MapPhoto>): MapTown {
   const claims = outlinesOf(town.claims)
   const kind = isTownKind(town.kind) ? town.kind : 'town'
   const home = isPoint([town.home?.x, town.home?.z])
@@ -269,11 +286,12 @@ export function mapTown(town: Town): MapTown {
     outposts,
     parts: claimParts(claims, home, outposts, { site: kind !== 'town' }),
     bounds: boundsOf(claims.flatMap(outlineToRing)),
+    photos: photosOf(town, photos),
     updatedAt: town.updatedAt,
   }
 }
 
-/** A media document as a place's photo; null for one that isn't an image or has no file. */
+/** A media document as a photo; null for one that isn't an image or has no file. */
 export function mapPhoto(media: Pick<Media, 'id' | 'alt' | 'url' | 'width' | 'height' | 'mimeType' | 'sizes'>): MapPhoto | null {
   if (!media.url || !media.mimeType?.startsWith('image/')) return null
   return {
@@ -287,9 +305,23 @@ export function mapPhoto(media: Pick<Media, 'id' | 'alt' | 'url' | 'width' | 'he
   }
 }
 
-/** The ids of a place's photos, in order, whether the document carries ids or the media themselves. */
-export const photoIdsOf = (place: Pick<Place, 'photos'>): number[] =>
-  (place.photos ?? []).map((photo) => (typeof photo === 'number' ? photo : photo?.id)).filter((id): id is number => typeof id === 'number')
+/** Whatever carries photos: a place, a town, the nation's settings; as ids (depth 0) or the media themselves. */
+export type WithPhotos = { photos?: (number | Media | null)[] | null }
+
+/** The ids of something's photos, in order, whether the document carries ids or the media themselves. */
+export const photoIdsOf = (doc: WithPhotos | null | undefined): number[] =>
+  (doc?.photos ?? []).map((photo) => (typeof photo === 'number' ? photo : photo?.id)).filter((id): id is number => typeof id === 'number')
+
+/**
+ * Something's photos as the map shows them, in order: from the media
+ * documents it carries (read at depth 1 and up), or else looked up by id
+ * in `found` (read at depth 0, the media in a query of their own). One
+ * whose media is gone, or isn't an image, is left out.
+ */
+export function photosOf(doc: WithPhotos | null | undefined, found?: Map<number, MapPhoto>): MapPhoto[] {
+  const carried = (doc?.photos ?? []).flatMap((photo) => (photo && typeof photo === 'object' ? [mapPhoto(photo)] : []))
+  return (carried.length ? carried : photoIdsOf(doc).map((id) => found?.get(id) ?? null)).filter((photo): photo is MapPhoto => photo !== null)
+}
 
 /**
  * A place as the map shows it. Its photos come from the media documents it
@@ -298,13 +330,12 @@ export const photoIdsOf = (place: Pick<Place, 'photos'>): number[] =>
  */
 export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace | null {
   if (!isPoint([place.point?.x, place.point?.z])) return null
-  const carried = (place.photos ?? []).flatMap((photo) => (photo && typeof photo === 'object' ? [mapPhoto(photo)] : []))
   return {
     id: place.id,
     name: place.name,
     category: isPlaceCategory(place.category) ? place.category : 'other',
     description: place.description ?? null,
-    photos: (carried.length ? carried : photoIdsOf(place).map((id) => photos?.get(id) ?? null)).filter((photo): photo is MapPhoto => photo !== null),
+    photos: photosOf(place, photos),
     point: [place.point.x, place.point.z],
     y: typeof place.point.y === 'number' ? place.point.y : null,
     outline: pathOf(place.outline),
@@ -460,5 +491,6 @@ export function around(data: MapData, bounds: Bounds, reach = 6): MapData {
     roads: data.roads.filter((road) => touches(boundsOf(road.line))),
     events: data.events.filter((event) => inside(event.point)),
     relations: data.relations,
+    nation: data.nation,
   }
 }

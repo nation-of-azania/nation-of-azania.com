@@ -3,7 +3,7 @@
  *
  *   pnpm test:cartography
  */
-import { cartographyOf, mayDraw, mayDrawIn, ownTowns } from '../src/maps/cartography'
+import { cartographyOf, isStaff, mayDescribe, mayDraw, mayDrawIn, mayorTowns, mayPictureNation, ownTowns } from '../src/maps/cartography'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -31,6 +31,25 @@ check(mayDrawIn('town', [1], 1) && !mayDrawIn('town', [1], 2) && !mayDrawIn('tow
 check(mayDrawIn('nation', [], 2) && !mayDrawIn('nation', [], null), 'nation: any of Azania’s towns, not between them or abroad')
 check(mayDrawIn('world', [], null) && mayDrawIn('world', [], 2), 'world: anywhere, outside bounds included')
 check(mayDrawIn('none', [3], 3) && !mayDrawIn('none', [3], 1), 'a mayor of no rank still draws in their own town')
+
+// A town's photos are for whoever may draw in it (mayDrawIn, above); its description for its mayors and staff alone.
+check(isStaff({ role: 'editor' }) && isStaff({ role: 'admin' }) && !isStaff({ role: 'resident' }) && !isStaff(null), 'staff: editors and admins')
+{
+  const resident = { cartography: 'town', minecraftName: 'Luixtiter' }
+  const own = ownTowns(resident, towns)
+  check(mayDrawIn(cartographyOf(resident), own, 1), 'a resident of the town rank sets their town’s photos')
+  check(!mayDescribe(isStaff(resident), mayorTowns(resident), 1), 'but doesn’t write its description')
+}
+check(mayDescribe(false, mayorTowns(mayor), 3) && !mayDescribe(false, mayorTowns(mayor), 1), 'a mayor writes their own town’s description, no other')
+check(mayDrawIn('nation', [], 2) && !mayDescribe(false, [], 2), 'the nation rank sets any town’s photos, and writes no description')
+check(mayDescribe(isStaff({ role: 'editor' }), [], 2), 'staff write any town’s')
+
+// The nation's own photos, at the head of the map's front: the nation rank and up.
+check(
+  mayPictureNation(cartographyOf({ cartography: 'nation' })) && mayPictureNation(cartographyOf({ cartography: 'world' })) && mayPictureNation(cartographyOf({ role: 'editor' })),
+  'the nation’s photos: the nation and world ranks, and staff',
+)
+check(!mayPictureNation(cartographyOf({ cartography: 'town', mayorOf: [3] })) && !mayPictureNation(cartographyOf(null)), 'not a mayor or the town rank, nor a visitor')
 
 if (failed) {
   console.error('\nSome checks failed.')

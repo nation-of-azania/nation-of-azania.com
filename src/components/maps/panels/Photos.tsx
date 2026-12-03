@@ -4,40 +4,110 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { createPortal } from 'react-dom'
 
 import { cn } from '@/blocks/components/shared'
+import { mayPictureNation } from '@/maps/cartography'
 import type { MapPhoto } from '@/maps/data'
-import { containRect } from '@/maps/photos'
+import { containRect, ownerKey, type PhotoOwner } from '@/maps/photos'
 
+import { useMapsIfAny, type MapsActions } from '../context'
+import { createStore, useStore } from '../hooks'
+import { savedPhoto } from '../state'
+import { Hint } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 
+/** How long photos just saved are shown ahead of the cached page, at most: it's regenerated at once, and back well within this. */
+const KEPT_MS = 60_000
+
+/** Photos just saved from the editor, by owner (ownerKey). */
+const kept = createStore<Record<string, MapPhoto[]>>({})
+
 /**
- * A place's photos on its page, as a guide's card has them: one picture,
- * the lead, edge to edge at the head of the place, shown as it is, with
- * "See 6 photos" in its corner; pressed, it opens all of them as a slideshow
- * (Lightbox). A place with none has nothing here.
+ * Photos just saved for a town or the nation (../editor/PhotosForm.tsx),
+ * shown in place of the page's own for a minute, by when the regenerated
+ * page has them too: the editor closes on the photos as saved, not on the
+ * ones before them.
+ */
+export function keepPhotos(owner: PhotoOwner, photos: MapPhoto[]): void {
+  const key = ownerKey(owner)
+  kept.set({ ...kept.get(), [key]: photos })
+  window.setTimeout(() => {
+    const now = kept.get()
+    if (now[key] !== photos) return
+    const rest = { ...now }
+    delete rest[key]
+    kept.set(rest)
+  }, KEPT_MS)
+}
+
+/** Whether the visitor may change these photos: a town's, whoever may draw in it; the nation's, the nation rank and up. */
+const mayChange = (maps: MapsActions | null, owner: PhotoOwner | undefined): boolean =>
+  Boolean(maps && owner && (owner.kind === 'town' ? maps.mayEdit(owner.id) : mayPictureNation(maps.rights.rank)))
+
+/**
+ * Photos at the head of a page, as a guide's card has them: one picture,
+ * the lead, edge to edge at the head of a place, a town, a held site or
+ * the nation, shown as it is with "See 6 photos" in its corner; pressed, it
+ * opens all of them as a slideshow (Lightbox). Without any there is nothing
+ * here. On a wide screen it runs up under the floating search (maps.css →
+ * .az-header-photo).
+ *
+ * A town's and the nation's (`owner`) are changed from here, by those who
+ * may: *Edit photos* in the lead's bottom corner (the top is under the search), or, while there are none,
+ * *Add photos* where the lead would be; either opens the photos' editor in
+ * the panel. A place's are changed in its own editor, with the rest of it.
  *
  * They are plain images, the copies Media made on upload: the lead's from
  * the 480- or 960-pixel one as the screen asks, the original only once
  * opened. None goes through Next's optimiser, whose monthly allowance on
  * the free plan is small.
  */
-export function PlacePhotos({
-  photos,
+export function HeaderPhotos({
+  photos: given,
   name,
+  owner,
   className,
 }: {
   photos: MapPhoto[]
   name: string
+  /** Whose they are, when they're changed from the page: a town's, or the nation's. */
+  owner?: PhotoOwner
   className?: string
 }) {
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
   const close = useCallback(() => setOpen(false), [])
-  if (photos.length === 0) return null
+  const maps = useMapsIfAny()
+  const saved = useStore(kept)
+  const photos = (owner && saved[ownerKey(owner)]) || given
+  const may = mayChange(maps, owner)
+  const edit = () => {
+    if (maps && owner) maps.edit({ kind: 'photos', of: owner, name, photos: photos.map(savedPhoto) })
+  }
+
+  if (photos.length === 0) {
+    if (!may) return null
+    // Where the lead would be: the way to the first, for those who may.
+    return (
+      <div className={className}>
+        <div className="px-4 lg:pt-4">
+          <Hint text={`Photos of ${name}, for everyone: the first heads the page, and the rest open from it as a slideshow.`}>
+            <button
+              className="flex w-full items-center justify-center gap-2 border border-dashed border-sand-300 bg-sand-50 px-3 py-3 text-[14px] font-semibold tracking-wide text-sea-900 transition-colors hover:border-sea-700 hover:bg-sand-100 focus-visible:outline-saffron-500"
+              onClick={edit}
+              type="button"
+            >
+              <Icon className="h-4 w-4" name="photo" />
+              Add photos
+            </button>
+          </Hint>
+        </div>
+      </div>
+    )
+  }
   const lead = photos[0]
   const count = photos.length
 
   return (
-    <div className={cn('az-header-photo border-y border-sand-300 bg-sand-50', className)}>
+    <div className={cn('az-header-photo relative border-y border-sand-300 bg-sand-50', className)}>
       <button
         className="az-photo group relative block w-full cursor-zoom-in overflow-hidden bg-sand-200"
         onClick={(event) => {
@@ -70,6 +140,17 @@ export function PlacePhotos({
           {count > 1 ? `Open the ${count} photos of ${name}` : `Open the photo of ${name} larger`}
         </span>
       </button>
+      {may ? (
+        // In the bottom corner "See photos" leaves free (the top runs under the floating search): the same hand as the slideshow's own buttons.
+        <button
+          className="az-lightbox-button absolute bottom-3 right-3 h-8 gap-1.5 px-2.5 text-[13px] font-semibold tracking-wide"
+          onClick={edit}
+          type="button"
+        >
+          <Icon className="h-3.5 w-3.5" name="pencil" />
+          Edit photos<span className="sr-only"> of {name}</span>
+        </button>
+      ) : null}
       {open ? (
         <Lightbox name={name} onClose={close} opener={opener} photos={photos} start={0} />
       ) : null}
@@ -85,7 +166,7 @@ const shownCopy = (photo: MapPhoto, index: number): string =>
  * A photo opened large, over the whole map: the original, whole, on the
  * dark of the sea in either appearance, since a photo is judged best on a
  * ground that doesn't compete. The arrow keys and a swipe go through the
- * place's photos, Home and End to the first and last; Escape, the cross or
+ * photos, Home and End to the first and last; Escape, the cross or
  * a press beside the photo closes it. While it's open the keyboard stays
  * inside it and the map behind is out of reach; closed, the keyboard is
  * back on the photo that opened it. Its description is set beneath as a
@@ -146,7 +227,7 @@ function Lightbox({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        // Taken here, so the map's own Escape (which closes the place) waits for the next.
+        // Taken here, so the map's own Escape (which closes the page) waits for the next.
         event.preventDefault()
         event.stopPropagation()
         onClose()

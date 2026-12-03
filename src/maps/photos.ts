@@ -1,8 +1,9 @@
 /**
- * A place's photos on Azania Maps, the parts that need no browser: the size
- * a photo is scaled down to before it's sent, the name it's sent under, how
- * a place's photos are laid out on its page, and where a photo lies in the
- * frame it's shown whole in. `pnpm test:photos`.
+ * Photos on Azania Maps (a place's, a town's, the nation's), the parts that
+ * need no browser: the size a photo is scaled down to before it's sent, the
+ * name it's sent under, where a photo lies in the frame it's shown whole
+ * in, whose photos they are, and what of the nation's settings someone
+ * other than an admin may set. `pnpm test:photos`.
  */
 
 /** A photo's long side as sent, in pixels: the largest copy the site keeps of any image (Media → `hero`). */
@@ -70,6 +71,25 @@ export function containRect(
   const height = picture.height * scale
   return { left: (frame.width - width) / 2, top: (frame.height - height) / 2, width, height }
 }
+
+/** Whose photos: a town's (a held site's too), by its id, or Azania's own, at the head of the map's front. */
+export type PhotoOwner = { kind: 'town'; id: number } | { kind: 'nation' }
+
+/** An owner as a key: "town:12", "nation". */
+export const ownerKey = (owner: PhotoOwner): string => (owner.kind === 'town' ? `town:${owner.id}` : 'nation')
+
+/**
+ * What a change to the nation's settings (Settings → Azania Maps) sets
+ * besides its photos, field by field. Staff and cartographers of the
+ * nation rank may set the photos from the map; anything more is the
+ * admins' (src/globals/AzaniaMaps.ts).
+ */
+export const beyondPhotos = (data: unknown): string[] =>
+  data && typeof data === 'object'
+    ? Object.entries(data)
+        .filter(([key, value]) => key !== 'photos' && value !== undefined)
+        .map(([key]) => key)
+    : []
 
 /** A list with the item at `from` moved to `to`; the list itself when there's nothing to move. */
 export function moved<T>(list: T[], from: number, to: number): T[] {

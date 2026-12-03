@@ -3,25 +3,92 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { PLACE_PHOTOS_MAX } from '@/maps/data'
+import { PHOTOS_MAX } from '@/maps/data'
 import { bytesWords, moved, PHOTO_ALT_MAX } from '@/maps/photos'
 
-import type { DraftPhoto } from '../state'
+import { api, messageOf } from '../api'
+import type { DraftPhoto, Editor } from '../state'
 import { BUTTON, FIELD, LABEL, Notice } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon, type IconName } from '../ui/icons'
 import { PhotoError, scalePhoto } from './scale'
 
 /**
- * A place's photos, in its editor: a sheet of them in their order, the
+ * Photos in an editor, a place's (./forms.tsx → PlaceForm) or a town's
+ * or the nation's (./PhotosForm.tsx): a sheet of them in their order, the
  * first the lead. Each row is the photo, what it weighs, its description
  * and the three things done to it: earlier, later, off. A photo picked is
  * scaled down at once (./scale.ts) and waits in the draft; it's sent when
- * the place is saved (./forms.tsx → PlaceForm), with the description
- * written beside it by then, so nothing is in Media that the place doesn't
- * show. Picked through the browser's own file picker, which on a phone
- * offers the camera roll and the camera, or dropped onto the field.
+ * the draft is saved (usePhotoDraft), with the description written beside
+ * it by then, so nothing is in Media that isn't shown. Picked through the
+ * browser's own file picker, which on a phone offers the camera roll and
+ * the camera, or dropped onto the field.
  */
+
+/**
+ * The photos of a draft, for the form that holds them. They change a
+ * moment after they're picked, and one by one as they're sent: each change
+ * is made to the editor as it stands then, not as it stood when the
+ * picking or the saving began, and none once the form has closed.
+ *
+ * `sendPhotos` sends the photos not yet in Media, one at a time, each with
+ * its description, and resolves to all of them by id, in order, for the
+ * form to save. One that fails stops it (null) and says why on its own row;
+ * those sent before it stay sent, so trying again sends only the rest.
+ */
+export function usePhotoDraft<E extends Editor>(
+  editor: E,
+  onChange: (editor: E) => void,
+  photosOf: (editor: E) => DraftPhoto[],
+  withPhotos: (editor: E, photos: DraftPhoto[]) => E,
+) {
+  const latest = useRef(editor)
+  const here = useRef(true)
+  useEffect(() => {
+    latest.current = editor
+  })
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+
+  const setPhotos = (update: (current: DraftPhoto[]) => DraftPhoto[]) => {
+    const current = latest.current
+    // Closed meanwhile: a photo that arrives late doesn't open the editor again.
+    if (!here.current) return photosOf(current)
+    const photos = update(photosOf(current))
+    const next = withPhotos(current, photos)
+    latest.current = next
+    onChange(next)
+    return photos
+  }
+
+  const sendPhotos = async (): Promise<number[] | null> => {
+    for (const { key } of photosOf(latest.current)) {
+      const photo = photosOf(latest.current).find((candidate) => candidate.key === key)
+      if (!photo || photo.saved || !photo.file) continue
+      const set = (change: Partial<DraftPhoto>) =>
+        setPhotos((current) => current.map((candidate) => (candidate.key === key ? { ...candidate, ...change } : candidate)))
+      set({ state: 'sending', error: null })
+      try {
+        const saved = await api.uploadPhoto(photo.file.blob, photo.file.name, photo.alt.trim())
+        set({ saved, file: null, alt: saved.alt, state: 'idle' })
+      } catch (caught) {
+        set({ state: 'failed', error: messageOf(caught) })
+        return null
+      }
+      if (!here.current) return null
+    }
+    return photosOf(latest.current).flatMap((photo) => (photo.saved ? [photo.saved.id] : []))
+  }
+
+  return { latest, here, setPhotos, sendPhotos }
+}
+
+/** Whether every photo of a draft may be saved: each new one described. */
+export const photosReady = (photos: DraftPhoto[]): boolean => photos.every((photo) => photo.saved || photo.alt.trim())
 
 let picked = 0
 const nextKey = () => `new-${Date.now().toString(36)}-${picked++}`
@@ -172,12 +239,18 @@ export function PhotosField({
   photos,
   onPhotos,
   disabled = false,
+  whose = 'A place',
+  optional = true,
 }: {
   photos: DraftPhoto[]
   /** A change to the photos, worked out from the draft as it stands when it lands: a photo is ready a moment after it's picked. */
   onPhotos: (update: (current: DraftPhoto[]) => DraftPhoto[]) => void
-  /** While the place is being saved. */
+  /** While the draft is being saved. */
   disabled?: boolean
+  /** Whose photos, as the limit is told: "A place has 6 photos at most", "A town has…". */
+  whose?: string
+  /** Said beside the label while there are none: a place's are a part of it, optional; a page's photos are the editor's whole point. */
+  optional?: boolean
 }) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -190,7 +263,7 @@ export function PhotosField({
   const [held, setHeld] = useState<{ key: string; by: -1 | 1 } | 'add' | null>(null)
   const adder = useRef<HTMLButtonElement>(null)
 
-  const room = PLACE_PHOTOS_MAX - photos.length - preparing
+  const room = PHOTOS_MAX - photos.length - preparing
   const undescribed = photos.some((photo) => !photo.saved && !photo.alt.trim())
 
   useEffect(() => {
@@ -209,7 +282,7 @@ export function PhotosField({
     const taken = pictures.slice(0, Math.max(0, room))
     if (taken.length < pictures.length) {
       const out = pictures.length - taken.length
-      notes.push(`A place has ${PLACE_PHOTOS_MAX} photos at most: ${out === 1 ? 'one was' : `${out} were`} left out.`)
+      notes.push(`${whose} has ${PHOTOS_MAX} photos at most: ${out === 1 ? 'one was' : `${out} were`} left out.`)
     }
     setProblems(notes)
     if (taken.length === 0) return
@@ -220,7 +293,7 @@ export function PhotosField({
       try {
         const scaled = await scalePhoto(file)
         onPhotos((current) =>
-          current.length >= PLACE_PHOTOS_MAX
+          current.length >= PHOTOS_MAX
             ? current
             : [...current, { key: nextKey(), saved: null, file: scaled, alt: '', state: 'idle', error: null }],
         )
@@ -282,7 +355,7 @@ export function PhotosField({
       <p className={LABEL} id={`${id}-label`}>
         Photos
         <span className="ms-1.5 font-normal normal-case tracking-normal text-ink-400">
-          {photos.length ? `${photos.length} of ${PLACE_PHOTOS_MAX}` : 'optional'}
+          {photos.length ? `${photos.length} of ${PHOTOS_MAX}` : optional ? 'optional' : `up to ${PHOTOS_MAX}`}
         </span>
         <HintMark
           label="About photos"
@@ -329,7 +402,7 @@ export function PhotosField({
           ))}
         </Notice>
       ) : null}
-      {photos.length + Math.max(0, preparing) < PLACE_PHOTOS_MAX ? (
+      {photos.length + Math.max(0, preparing) < PHOTOS_MAX ? (
         <div className={photos.length || preparing || problems.length ? 'mt-3' : 'mt-1.5'}>
           <input
             accept="image/*"

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { mayEditIn, roadLength, roadPoints, spoken, type MapPlace } from '@/maps/data'
@@ -21,15 +21,15 @@ import { fromLocalInput } from '@/maps/time'
 
 import { GROUND } from '@/maps/palette'
 
-import { api, messageOf, saveMessageOf } from '../api'
+import { api, saveMessageOf } from '../api'
 import { useMaps } from '../context'
-import type { DraftPhoto, Editor } from '../state'
+import type { Editor } from '../state'
 import { BUTTON, FIELD, Field, Notice, TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
-import { PhotosField } from './PhotosField'
+import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
 import { withinRights } from './rights'
 import { meetingsOf, otherRoads, townOfDraft, withKeptJunctions } from './road'
 
@@ -198,7 +198,7 @@ export function CategoryPicker({
   )
 }
 
-const Actions = ({
+export const Actions = ({
   busy,
   onSave,
   onClose,
@@ -253,57 +253,16 @@ export function PlaceForm({
     draft.name.trim() &&
     ok &&
     (draft.outline.length === 0 || draft.outline.length >= 3) &&
-    draft.photos.every((photo) => photo.saved || photo.alt.trim()),
+    photosReady(draft.photos),
   )
 
-  // The photos change a moment after they're picked, and one by one as they're sent: each change is made to the
-  // editor as it stands then, not as it stood when the picking or the saving began.
-  const latest = useRef(editor)
-  const here = useRef(true)
-  useEffect(() => {
-    latest.current = editor
-  })
-  useEffect(() => {
-    here.current = true
-    return () => {
-      here.current = false
-    }
-  }, [])
-  const setPhotos = (update: (current: DraftPhoto[]) => DraftPhoto[]) => {
-    const current = latest.current
-    // Closed meanwhile: a photo that arrives late doesn't open the editor again.
-    if (!here.current) return current.draft.photos
-    const photos = update(current.draft.photos)
-    const next = { ...current, draft: { ...current.draft, photos } }
-    latest.current = next
-    onChange(next)
-    return photos
-  }
-
-  /**
-   * The photos not yet in Media are sent first, one at a time, each with
-   * its description; then the place is saved with them all, in their order.
-   * One that fails stops the save and says why on its own row; those sent
-   * before it stay sent, so trying again sends only the rest.
-   */
-  const sendPhotos = async (): Promise<number[] | null> => {
-    for (const { key } of latest.current.draft.photos) {
-      const photo = latest.current.draft.photos.find((candidate) => candidate.key === key)
-      if (!photo || photo.saved || !photo.file) continue
-      const set = (change: Partial<DraftPhoto>) =>
-        setPhotos((current) => current.map((candidate) => (candidate.key === key ? { ...candidate, ...change } : candidate)))
-      set({ state: 'sending', error: null })
-      try {
-        const saved = await api.uploadPhoto(photo.file.blob, photo.file.name, photo.alt.trim())
-        set({ saved, file: null, alt: saved.alt, state: 'idle' })
-      } catch (caught) {
-        set({ state: 'failed', error: messageOf(caught) })
-        return null
-      }
-      if (!here.current) return null
-    }
-    return latest.current.draft.photos.flatMap((photo) => (photo.saved ? [photo.saved.id] : []))
-  }
+  // The photos not yet in Media are sent first (usePhotoDraft); then the place is saved with them all, in their order.
+  const { latest, here, setPhotos, sendPhotos } = usePhotoDraft(
+    editor,
+    onChange,
+    (current) => current.draft.photos,
+    (current, photos) => ({ ...current, draft: { ...current.draft, photos } }),
+  )
 
   const save = async () => {
     if (!draft.point) return

@@ -1,6 +1,18 @@
-import type { Access, PayloadRequest } from 'payload'
+import type { Access, FieldAccess, PayloadRequest } from 'payload'
 
-import { cartographyOf, mayDraw, mayDrawIn, ownTowns, type Cartography, type CartographyAccount, type ResidentTown } from '../maps/cartography'
+import {
+  cartographyOf,
+  isStaff,
+  mayDescribe,
+  mayDraw,
+  mayDrawIn,
+  mayorTowns,
+  mayPictureNation,
+  ownTowns,
+  type Cartography,
+  type CartographyAccount,
+  type ResidentTown,
+} from '../maps/cartography'
 
 import { hasRole, type Role } from './index'
 import { getScope, NOTHING } from './scope'
@@ -99,6 +111,45 @@ export const editMapFeature: Access = async ({ req }) => {
   if (rights.towns.length) return { town: { in: rights.towns } }
   return false
 }
+
+/**
+ * Towns: change one you may draw in (staff and the nation rank any, the
+ * town rank and mayors their own). What they may change of it is said
+ * field by field: its photos (`photographTown`), its description
+ * (`describeTown`), and nothing that Towny says.
+ */
+export const editTown: Access = async ({ req }) => {
+  const rights = await mapRightsFor(req)
+  if (rights.nation) return true
+  return rights.towns.length ? { id: { in: rights.towns } } : false
+}
+
+/**
+ * The town a field's access is asked about: by its id on a save, or by the
+ * document itself when the admin works out what may be edited, which
+ * Payload asks without the id.
+ */
+const townOf = ({ id, doc }: Parameters<FieldAccess>[0]): number | null => {
+  const number = Number(id ?? (doc as { id?: unknown } | undefined)?.id)
+  return Number.isInteger(number) ? number : null
+}
+
+/** A town's photos: whoever may draw in it. */
+export const photographTown: FieldAccess = async (args) => mayDrawInTown(await mapRightsFor(args.req), townOf(args))
+
+/** A town's description: its mayors, and staff. */
+export const describeTown: FieldAccess = (args) => {
+  const town = townOf(args)
+  const account = args.req.user as MapUser
+  return town !== null && mayDescribe(isStaff(account), mayorTowns(account), town)
+}
+
+/**
+ * The photos of Azania itself, at the head of the map's front (Settings →
+ * Azania Maps → Photos): staff, and cartographers of the nation rank and
+ * up. The rest of the settings stay with the admins (src/globals/AzaniaMaps.ts).
+ */
+export const pictureNation: Access = ({ req }) => mayPictureNation(cartographyOf(req.user as MapUser))
 
 /** Whether the user may draw map views for articles: staff, cartographers of the nation and up, and anyone who writes somewhere. */
 export async function canDrawViews(req: PayloadRequest): Promise<boolean> {

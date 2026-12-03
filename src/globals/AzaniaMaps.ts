@@ -1,7 +1,10 @@
 import { revalidatePath } from 'next/cache'
-import type { GlobalAfterChangeHook, GlobalConfig } from 'payload'
+import { APIError, type GlobalAfterChangeHook, type GlobalBeforeOperationHook, type GlobalConfig } from 'payload'
 
-import { isAdmin } from '../access'
+import { hasRole, isAdmin } from '../access'
+import { pictureNation } from '../access/maps'
+import { PHOTOS_MAX, photoIdsOf } from '../maps/data'
+import { beyondPhotos } from '../maps/photos'
 import { options, STANCES } from '../maps/registry'
 
 /**
@@ -13,20 +16,41 @@ import { options, STANCES } from '../maps/registry'
  * renames it here too.
  */
 /**
- * An admin's change to the diplomacy shows on the map at once rather than
- * when its cached pages next regenerate. The sync's own writes (when it last
- * read the map) don't touch the relations and refresh nothing.
+ * A person's change to the diplomacy or the nation's photos shows on the
+ * map at once rather than when its cached pages next regenerate. The
+ * sync's own writes (when it last read the map) touch neither and refresh
+ * nothing.
  */
-const refreshDiplomacy: GlobalAfterChangeHook = ({ doc, previousDoc, req }) => {
+const refreshMaps: GlobalAfterChangeHook = ({ doc, previousDoc, req }) => {
   if (!req.user) return doc
-  const relations = (value: unknown) => JSON.stringify((value as { relations?: unknown })?.relations ?? [])
-  if (relations(doc) === relations(previousDoc)) return doc
+  const shown = (value: unknown) =>
+    JSON.stringify({
+      relations: (value as { relations?: unknown })?.relations ?? [],
+      photos: photoIdsOf(value as Parameters<typeof photoIdsOf>[0]),
+    })
+  if (shown(doc) === shown(previousDoc)) return doc
   try {
     revalidatePath('/(frontend)/maps', 'layout')
   } catch {
     // Outside a request Next can refresh from (a script, a migration): the pages catch up within a minute.
   }
   return doc
+}
+
+/**
+ * Staff and cartographers of the nation rank may set Azania's photos from
+ * the map (src/access/maps.ts → pictureNation); the rest of the settings
+ * stay with the admins. A change from anyone else that sets more than the
+ * photos is refused whole, before anything is read or written. The server's
+ * own writes (the sync, the watch, the diplomacy route) override access,
+ * and pass.
+ */
+const onlyAdminsSetMore: GlobalBeforeOperationHook = ({ args, operation, overrideAccess, req }) => {
+  if (operation !== 'update' || overrideAccess || hasRole(req.user, 'admin')) return args
+  if (beyondPhotos(args?.data).length) {
+    throw new APIError('Only admins change Azania Maps’ settings; from the map, the nation’s photos alone.', 403, null, true)
+  }
+  return args
 }
 
 /** Names picked from the Rulercraft map rather than typed (src/components/admin/WorldNameField.tsx). */
@@ -43,9 +67,10 @@ export const AzaniaMaps: GlobalConfig = {
   },
   access: {
     read: isAdmin,
-    update: isAdmin,
+    // Admins; and, for the nation's photos alone (onlyAdminsSetMore), staff and cartographers of the nation rank.
+    update: pictureNation,
   },
-  hooks: { afterChange: [refreshDiplomacy] },
+  hooks: { beforeOperation: [onlyAdminsSetMore], afterChange: [refreshMaps] },
   fields: [
     {
       name: 'nations',
@@ -120,6 +145,19 @@ export const AzaniaMaps: GlobalConfig = {
           ],
         },
       ],
+    },
+    {
+      // At the head of the map's front, "Azania at a glance"; uploaded there by staff and cartographers of the nation rank (Media → access).
+      name: 'photos',
+      label: 'Photos of Azania',
+      type: 'upload',
+      relationTo: 'media',
+      hasMany: true,
+      maxRows: PHOTOS_MAX,
+      filterOptions: { mimeType: { contains: 'image' } },
+      admin: {
+        description: `Up to ${PHOTOS_MAX} photos, the first at the head of Azania Maps’ front page. Images only. Staff and cartographers of the nation rank also set them from the map.`,
+      },
     },
     {
       type: 'row',

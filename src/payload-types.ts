@@ -457,6 +457,10 @@ export interface Town {
    */
   about?: string | null;
   /**
+   * Up to 6 photos, the first at the head of the town’s page on Azania Maps. Images only. Set there by its mayors, its residents who draw, and cartographers.
+   */
+  photos?: (number | Media)[] | null;
+  /**
    * By its nation, or listed in the settings.
    */
   azanian?: boolean | null;
@@ -1432,6 +1436,7 @@ export interface TownsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   about?: T;
+  photos?: T;
   azanian?: T;
   present?: T;
   syncedAt?: T;
@@ -1833,6 +1838,10 @@ export interface AzaniaMap {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Up to 6 photos, the first at the head of Azania Maps’ front page. Images only. Staff and cartographers of the nation rank also set them from the map.
+   */
+  photos?: (number | Media)[] | null;
   syncedAt?: string | null;
   syncNote?: string | null;
   siegeWatch?:
@@ -1940,6 +1949,7 @@ export interface AzaniaMapsSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  photos?: T;
   syncedAt?: T;
   syncNote?: T;
   siegeWatch?: T;
