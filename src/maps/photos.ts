@@ -54,29 +54,6 @@ export function bytesWords(bytes: number): string {
 }
 
 /**
- * How a place's photos lie on its page. One stands alone; two stand side by
- * side; from three, the lead runs the panel's width and the rest share a
- * strip beneath it, so a full six is the lead over a row of five. A cell's
- * shape follows how many share the strip: a screenshot's 16:9 while there's
- * room, squarer as it fills, so the strip keeps much the same height.
- */
-export type PhotoLayout = {
-  /** Whether the first photo runs the full width, above the strip. */
-  lead: boolean
-  /** How many share the strip; none for a photo alone. */
-  strip: number
-  /** A strip cell's shape, as CSS takes it. */
-  shape: '16 / 9' | '4 / 3' | '1 / 1'
-}
-
-export function photoLayout(count: number): PhotoLayout {
-  if (count <= 1) return { lead: count === 1, strip: 0, shape: '16 / 9' }
-  if (count === 2) return { lead: false, strip: 2, shape: '16 / 9' }
-  const strip = count - 1
-  return { lead: true, strip, shape: strip <= 3 ? '16 / 9' : strip === 4 ? '4 / 3' : '1 / 1' }
-}
-
-/**
  * Where a picture lies in a frame it's shown whole in, centred
  * (`object-fit: contain`): the frame's own measure, so a press beside the
  * picture can be told from one on it.

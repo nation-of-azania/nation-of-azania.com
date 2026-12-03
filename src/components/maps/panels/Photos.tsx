@@ -1,89 +1,87 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { cn } from '@/blocks/components/shared'
 import type { MapPhoto } from '@/maps/data'
-import { containRect, photoLayout } from '@/maps/photos'
+import { containRect } from '@/maps/photos'
 
 import { Icon } from '../ui/icons'
 
 /**
- * A place's photos on its page: a plate set edge to edge under the
- * place's name, as a paper sets its picture under the headline, the seams
- * between the photos as fine as the map's own tiles'. The lead runs the
- * panel's width and the rest share a strip beneath it (src/maps/photos.ts →
- * photoLayout); a place with none has nothing here at all.
+ * A place's photos on its page, as a guide's card has them: one picture,
+ * the lead, edge to edge at the head of the place; pressed, it opens all of
+ * them as a slideshow (Lightbox). The rest aren't laid out on the page, only
+ * counted in a corner of the lead. A place with none has nothing here.
  *
- * They are plain images, the copies Media made on upload: the strip's from
- * the 480-pixel one, the lead's from that or the 960-pixel one as the
- * screen asks, and the original only once a photo is opened. No image is
- * fetched before it's near the screen, and none through Next's optimiser,
- * whose monthly allowance on the free plan is small.
+ * They are plain images, the copies Media made on upload: the lead's from
+ * the 480- or 960-pixel one as the screen asks, the original only once
+ * opened. None goes through Next's optimiser, whose monthly allowance on
+ * the free plan is small.
  */
-export function PlacePhotos({ photos, name, className }: { photos: MapPhoto[]; name: string; className?: string }) {
-  const [open, setOpen] = useState<number | null>(null)
+export function PlacePhotos({
+  photos,
+  name,
+  className,
+}: {
+  photos: MapPhoto[]
+  name: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
-  const close = useCallback(() => setOpen(null), [])
+  const close = useCallback(() => setOpen(false), [])
   if (photos.length === 0) return null
-  const layout = photoLayout(photos.length)
-  const rest = layout.lead ? photos.slice(1) : photos
-
-  const cell = (photo: MapPhoto, index: number, lead: boolean, style?: CSSProperties) => (
-    <button
-      className="az-photo group relative block w-full cursor-zoom-in overflow-hidden bg-sand-200"
-      key={photo.id}
-      onClick={(event) => {
-        opener.current = event.currentTarget
-        setOpen(index)
-      }}
-      style={style}
-      type="button"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- the copies made on upload, as they are: Next's optimiser has a small monthly allowance */}
-      <img
-        alt={photo.alt}
-        className="absolute inset-0 h-full w-full object-cover transition-[filter] duration-150 group-hover:brightness-110 motion-reduce:transition-none"
-        decoding="async"
-        height={photo.height ?? undefined}
-        loading="lazy"
-        sizes={lead ? '(min-width: 1024px) 26rem, 100vw' : undefined}
-        src={lead ? photo.card : photo.thumb}
-        srcSet={lead && photo.thumb !== photo.card ? `${photo.thumb} 480w, ${photo.card} 960w` : undefined}
-        width={photo.width ?? undefined}
-      />
-      <span className="sr-only">
-        Open larger{photos.length > 1 ? `, photo ${index + 1} of ${photos.length}` : ''}
-      </span>
-    </button>
-  )
+  const lead = photos[0]
+  const count = photos.length
 
   return (
-    <div
-      aria-label={`Photos of ${name}`}
-      className={cn('border-y border-sand-300 bg-sand-50', className)}
-      role="group"
-    >
-      {layout.lead ? cell(photos[0], 0, true, { aspectRatio: '16 / 9' }) : null}
-      {layout.strip ? (
-        <div
-          className={cn('grid gap-px', layout.lead && 'mt-px')}
-          style={{ gridTemplateColumns: `repeat(${layout.strip}, minmax(0, 1fr))` }}
-        >
-          {rest.map((photo, index) => cell(photo, layout.lead ? index + 1 : index, false, { aspectRatio: layout.shape }))}
-        </div>
-      ) : null}
-      {open != null ? (
-        <Lightbox name={name} onClose={close} opener={opener} photos={photos} start={open} />
+    <div className={cn('border-y border-sand-300 bg-sand-50', className)}>
+      <button
+        className="az-photo group relative block w-full cursor-zoom-in overflow-hidden bg-sand-200"
+        onClick={(event) => {
+          opener.current = event.currentTarget
+          setOpen(true)
+        }}
+        style={{ aspectRatio: '16 / 9' }}
+        type="button"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- the copies made on upload, as they are: Next's optimiser has a small monthly allowance */}
+        <img
+          alt={lead.alt}
+          className="absolute inset-0 h-full w-full object-cover transition-[filter] duration-150 group-hover:brightness-110 motion-reduce:transition-none"
+          decoding="async"
+          height={lead.height ?? undefined}
+          sizes="(min-width: 1024px) 26rem, 100vw"
+          src={lead.card}
+          srcSet={lead.thumb !== lead.card ? `${lead.thumb} 480w, ${lead.card} 960w` : undefined}
+          width={lead.width ?? undefined}
+        />
+        {count > 1 ? (
+          // How many there are to see, in a corner: the slideshow holds them.
+          <span
+            aria-hidden="true"
+            className="absolute bottom-2 right-2 inline-flex items-center gap-1 bg-sea-950/75 px-1.5 py-0.5 font-mono text-[12px] tabular-nums text-sand-50"
+          >
+            <Icon className="h-3.5 w-3.5" name="photo" />
+            {count}
+          </span>
+        ) : null}
+        <span className="sr-only">
+          {count > 1 ? `Open the ${count} photos of ${name}` : `Open the photo of ${name} larger`}
+        </span>
+      </button>
+      {open ? (
+        <Lightbox name={name} onClose={close} opener={opener} photos={photos} start={0} />
       ) : null}
     </div>
   )
 }
 
-/** The copy of a photo the page has shown already, laid under the original while that arrives. */
-const shownCopy = (photo: MapPhoto, index: number, count: number): string =>
-  index === 0 && photoLayout(count).lead ? photo.card : photo.thumb
+/** A smaller copy of a photo, laid under the original while that arrives: the lead's the page has shown already. */
+const shownCopy = (photo: MapPhoto, index: number): string =>
+  index === 0 ? photo.card : photo.thumb
 
 /**
  * A photo opened large, over the whole map: the original, whole, on the
@@ -135,7 +133,8 @@ function Lightbox({
     const box = dialog.current
     const back = opener.current
     const others = [...root.children].filter(
-      (element): element is HTMLElement => element instanceof HTMLElement && element !== box && !element.inert,
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && element !== box && !element.inert,
     )
     for (const element of others) element.inert = true
     box?.focus()
@@ -162,7 +161,13 @@ function Lightbox({
         const stops = [...(dialog.current?.querySelectorAll<HTMLElement>('button') ?? [])]
         if (stops.length === 0) return event.preventDefault()
         const at = stops.indexOf(document.activeElement as HTMLElement)
-        const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1
+        const next = event.shiftKey
+          ? at <= 0
+            ? stops.length - 1
+            : at - 1
+          : at === stops.length - 1
+            ? 0
+            : at + 1
         event.preventDefault()
         stops[next].focus()
       } else return
@@ -236,7 +241,12 @@ function Lightbox({
             {count}
           </p>
         ) : null}
-        <button aria-label="Close the photos" className="az-lightbox-button h-10 w-10" onClick={onClose} type="button">
+        <button
+          aria-label="Close the photos"
+          className="az-lightbox-button h-10 w-10"
+          onClick={onClose}
+          type="button"
+        >
           <Icon className="h-5 w-5" name="close" />
         </button>
       </div>
@@ -249,13 +259,22 @@ function Lightbox({
         ref={stage}
       >
         <div
-          className={cn('absolute inset-0', drag === 0 && 'transition-transform duration-200 motion-reduce:transition-none')}
+          className={cn(
+            'absolute inset-0',
+            drag === 0 && 'transition-transform duration-200 motion-reduce:transition-none',
+          )}
           style={{ transform: `translateX(${drag}px)` }}
         >
           {/* The copy the page has shown already, at once; the original over it as it arrives. */}
           {full ? null : (
             // eslint-disable-next-line @next/next/no-img-element -- already fetched for the panel
-            <img alt="" aria-hidden="true" className={picture} draggable={false} src={shownCopy(photo, index, count)} />
+            <img
+              alt=""
+              aria-hidden="true"
+              className={picture}
+              draggable={false}
+              src={shownCopy(photo, index)}
+            />
           )}
           {/* eslint-disable-next-line @next/next/no-img-element -- the original, as uploaded: Next's optimiser has a small monthly allowance */}
           <img

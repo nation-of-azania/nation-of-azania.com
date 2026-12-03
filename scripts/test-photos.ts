@@ -1,13 +1,11 @@
 /**
  * A place's photos on Azania Maps (src/maps/photos.ts), checked without a
  * browser: the size a photo is scaled down to before it's sent, the name
- * it's sent under, a file's weight in words, how a place's photos are laid
- * out on its page, where a photo lies in the frame it's opened in, and a
- * photo moved up or down the editor's sheet.
+ * it's sent under, a file's weight in words, where a photo lies in the
+ * frame it's opened in, and a photo moved up or down the editor's sheet.
  *
  *   pnpm test:photos
  */
-import { PLACE_PHOTOS_MAX } from '../src/maps/data'
 import {
   bytesWords,
   containRect,
@@ -17,7 +15,6 @@ import {
   PHOTO_QUALITIES,
   PHOTO_SEND_BYTES,
   photoFilename,
-  photoLayout,
 } from '../src/maps/photos'
 
 let failed = false
@@ -53,29 +50,6 @@ check(bytesWords(412 * 1024) === '412 KB', 'kilobytes, whole')
 check(bytesWords(6.24 * 1024 * 1024) === '6.2 MB', 'megabytes, to a tenth')
 check(bytesWords(12.4 * 1024 * 1024) === '12 MB', 'whole from ten')
 check(bytesWords(300) === '300 B', 'bytes')
-
-check(same(photoLayout(0), { lead: false, strip: 0, shape: '16 / 9' }), 'no photos: nothing')
-check(same(photoLayout(1), { lead: true, strip: 0, shape: '16 / 9' }), 'one stands alone')
-check(same(photoLayout(2), { lead: false, strip: 2, shape: '16 / 9' }), 'two stand side by side')
-check(same(photoLayout(3), { lead: true, strip: 2, shape: '16 / 9' }), 'three: the lead over two')
-check(same(photoLayout(4), { lead: true, strip: 3, shape: '16 / 9' }), 'four: the lead over three')
-check(same(photoLayout(5), { lead: true, strip: 4, shape: '4 / 3' }), 'five: the strip’s cells squarer')
-check(same(photoLayout(6), { lead: true, strip: 5, shape: '1 / 1' }), 'six: the lead over a row of five squares')
-check(
-  Array.from({ length: PLACE_PHOTOS_MAX + 1 }, (_, count) => photoLayout(count)).every(
-    (layout, count) => (layout.lead ? 1 : 0) + (layout.lead || layout.strip ? layout.strip : 0) === count,
-  ),
-  'every photo has its cell, up to the most a place may have',
-)
-{
-  // The strip's height in a 416-pixel panel: much the same however many share it.
-  const heights = [4, 5, 6].map((count) => {
-    const { strip, shape } = photoLayout(count)
-    const [w, h] = shape.split(' / ').map(Number)
-    return ((416 / strip) * h) / w
-  })
-  check(Math.max(...heights) - Math.min(...heights) < 8, 'from four photos the strip keeps its height')
-}
 
 check(
   same(containRect({ width: 1000, height: 500 }, { width: 400, height: 400 }), { left: 250, top: 0, width: 500, height: 500 }),
