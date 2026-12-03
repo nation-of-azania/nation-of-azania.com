@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react'
 import type { Abroad } from '@/maps/abroad'
 import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapTown, MapViewData, Relation } from '@/maps/data'
 import type { Bounds } from '@/maps/geo'
+import type { AbroadOwner } from '@/maps/photos'
 import type { MapLayer } from '@/maps/registry'
 import type { ExtraLayer, Extras, MapSelection } from '@/maps/url'
 
@@ -57,8 +58,8 @@ export type MapsActions = {
   remove: (kind: 'place' | 'road' | 'event', id: number) => Promise<void>
   /** Whether the visitor may change a feature in this town (null: between towns). */
   mayEdit: (town: number | null) => boolean
-  /** After a save: have the cached pages regenerated, then fetch the fresh one. */
-  refresh: () => void
+  /** After a save: have the cached pages regenerated, then fetch the fresh one; after photos abroad, that page alone. */
+  refresh: (abroad?: AbroadOwner) => void
   /** A step back, or forward again, through what's been drawn this session. */
   undo: () => void
   redo: () => void

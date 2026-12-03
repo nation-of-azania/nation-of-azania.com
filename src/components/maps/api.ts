@@ -13,9 +13,9 @@ import {
   type Relation,
 } from '@/maps/data'
 import type { RoadLanes } from '@/maps/lanes'
-import type { PhotoOwner } from '@/maps/photos'
+import { abroadPhotoRow, isAbroadOwner, type AbroadOwner, type PhotoOwner } from '@/maps/photos'
 import type { Stance } from '@/maps/registry'
-import type { AzaniaMap, Event, MapView, Media, Place, Road, Town } from '@/payload-types'
+import type { AbroadPhoto, AzaniaMap, Event, MapView, Media, Place, Road, Town } from '@/payload-types'
 
 /**
  * Azania Maps' writes go through Payload's REST API from the browser, as
@@ -146,6 +146,34 @@ export type ViewInput = {
   drawings: unknown[]
 }
 
+/**
+ * A town's or a nation's photos abroad (Abroad photos): its row is found,
+ * then changed, made with its first photos, or taken away with its last,
+ * since a row is only kept while it has some. The server says again who
+ * may (src/collections/maps/AbroadPhotos.ts).
+ */
+async function savePhotosAbroad(owner: AbroadOwner, photos: number[]): Promise<MapPhoto[]> {
+  const row = abroadPhotoRow(owner)
+  const where = new URLSearchParams({
+    'where[kind][equals]': row.kind,
+    'where[key][equals]': row.key,
+    depth: '0',
+    limit: '1',
+    'select[key]': 'true',
+  })
+  const found = await request<{ docs: { id: number }[] }>(`/api/abroad-photos?${where}`, { cache: 'no-store' })
+  const id = found.docs[0]?.id
+  if (photos.length === 0) {
+    if (id) await request<unknown>(`/api/abroad-photos/${id}`, { method: 'DELETE' })
+    return []
+  }
+  // Depth 1, so the photos come back with their files.
+  const doc = id
+    ? await write<AbroadPhoto>('PATCH', `/api/abroad-photos/${id}?depth=1&select[photos]=true`, { photos })
+    : await write<AbroadPhoto>('POST', '/api/abroad-photos?depth=1&select[photos]=true', { ...row, photos })
+  return photosOf(doc)
+}
+
 export const api = {
   /** Who the visitor is, as the Registry has them; null when signed out. Throws when it can't be reached. */
   me: async (): Promise<unknown> => {
@@ -213,12 +241,14 @@ export const api = {
   saveAbout: (id: number, about: string) =>
     write<unknown>('PATCH', `/api/towns/${id}?depth=0`, { about }),
   /**
-   * Sets a town's photos, or the nation's, to these media (api.uploadPhoto),
-   * in order; resolves to them as the map shows them. A town's are on the
-   * town; the nation's on the map's settings, of which nothing else comes
-   * back (the rest is the admins').
+   * Sets a town's photos, or the nation's, or those of a town or a nation
+   * abroad, to these media (api.uploadPhoto), in order; resolves to them as
+   * the map shows them. A town's are on the town; the nation's on the map's
+   * settings, of which nothing else comes back (the rest is the admins');
+   * those abroad on a row of their own (savePhotosAbroad).
    */
   savePhotos: async (owner: PhotoOwner, photos: number[]): Promise<MapPhoto[]> => {
+    if (isAbroadOwner(owner)) return savePhotosAbroad(owner, photos)
     if (owner.kind === 'town') {
       // Depth 1, so the photos come back with their files.
       const doc = await write<Town>('PATCH', `/api/towns/${owner.id}?depth=1&select[photos]=true`, { photos })

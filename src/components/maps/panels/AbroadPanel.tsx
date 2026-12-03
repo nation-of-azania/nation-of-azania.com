@@ -11,7 +11,7 @@ import {
   type NationSummary,
   type TradingAround,
 } from '@/maps/abroad'
-import { spoken, type Relation } from '@/maps/data'
+import { spoken, type MapPhoto, type Relation } from '@/maps/data'
 import type { Bounds, Point } from '@/maps/geo'
 import { nationInk, NO_NATION } from '@/maps/palette'
 import { incomeWords, isSiteKind, resourceWords, siteTitle, type SiteFacts } from '@/maps/sites'
@@ -25,10 +25,12 @@ import { Pips, ReachBar } from '../ui/Marks'
 import { Swatch } from '../ui/Swatch'
 import { NationAllies } from './Allies'
 import { BeliefsSection } from './BeliefsChart'
+import type { Coming } from './coming'
 import { Arrival, Look, Survey } from './islands'
 import { NationPeople, Residents } from './people'
 import { EYEBROW, Facts, money, PanelHead, PanelSection } from './shared'
 import { AwayParts, partsWords } from './parts'
+import { HeaderPhotos } from './Photos'
 import { NationSieges, TownSiege } from './sieges'
 import { StanceNote } from './Stance'
 import { TradingPanel } from './TradingPanel'
@@ -39,9 +41,11 @@ import { TradingPanel } from './TradingPanel'
  * its people (for Azania's outlaw lists: ./people.tsx), where Azania
  * stands with it (./Stance.tsx, set right there by its diplomats), and
  * its place in the world — since Azania Maps keeps nothing of other
- * nations' towns: no census, no mayors, no places drawn. The server's own
- * places, its trading outposts and landmarks, have a panel of their own
- * (./TradingPanel.tsx), since they are no towns. Server-rendered
+ * nations' towns: no census, no mayors, no places drawn; only photos at
+ * the head, as Azania's own towns have (./Photos.tsx), set by their
+ * residents. The server's own places, its trading outposts and
+ * landmarks, have a panel of their own (./TradingPanel.tsx), since they
+ * are no towns. Server-rendered
  * from the world's reading (src/lib/abroad.ts), so a link unfurls and a
  * search engine reads it; the map is told where to look (Arrival), since
  * the world itself reaches the browser after the page.
@@ -111,9 +115,10 @@ const listed = (names: string[]) =>
 const SOURCE_HINT = 'Towny’s figures from the Rulercraft map, read every quarter of an hour; nothing of them is kept here.'
 
 /**
- * A town abroad: its nation, ruler, residents and claims, its spawn when
- * anyone may use it, and a site's pay; or one of the server's own places,
- * in its own panel.
+ * A town abroad: its photos at the head, as one of Azania's own towns has
+ * them, set by its residents (./Photos.tsx); its nation, ruler, residents
+ * and claims, its spawn when anyone may use it, and a site's pay; or one
+ * of the server's own places, in its own panel.
  */
 export function AbroadTownPanel({
   town,
@@ -122,6 +127,7 @@ export function AbroadTownPanel({
   route,
   capital,
   trading,
+  photos,
 }: {
   town: AbroadFacts
   nation: NationSummary | null
@@ -132,6 +138,8 @@ export function AbroadTownPanel({
   capital: HomeCapital
   /** For one of the server's own places, the trading outposts around it. */
   trading: TradingAround | null
+  /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
+  photos: Coming<MapPhoto[]>
 }) {
   if (isServerKind(town.kind)) return <TradingPanel kind={town.kind} place={town} route={route} trading={trading} />
   const fromCapital = capital && town.home ? blocksBetween(capital.home, town.home) : null
@@ -159,60 +167,72 @@ export function AbroadTownPanel({
   return (
     <article className="pb-6">
       <Arrival target={whereTo(town.fit, town.home)} />
-      <PanelHead eyebrow={eyebrow} hint={SOURCE_HINT} title={spoken(town.name)}>
-        {site ? (
-          <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-            {pays ? (
-              <>
-                <span className="font-body text-2xl font-semibold leading-none text-ink-900 tabular-nums">
-                  ${site.income!.toLocaleString('en-GB')}
-                </span>
-                <span className="text-[15px] text-ink-500">a day to {holder ?? 'whoever takes it'}</span>
-              </>
-            ) : (
-              <span className="text-[15px] text-ink-500">What it pays isn’t recorded.</span>
-            )}
-          </p>
-        ) : (
-          <div className="mt-3 flex items-center gap-3">
-            <BylineAvatar
-              byline={{
-                name: town.ruler ?? town.name,
-                avatar: town.ruler ? { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true } : undefined,
-              }}
-              size={40}
-              tone="gazette"
-            />
-            <div className="min-w-0">
-              <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Ruler</p>
-              <p className="truncate text-[15px] font-semibold text-ink-900">{town.ruler ?? 'None recorded'}</p>
-              {town.rulerBalance !== null ? (
-                <p className="text-[13px] text-ink-500">
-                  Purse <span className="font-semibold tabular-nums text-ink-700">{money(town.rulerBalance)}</span>
-                </p>
-              ) : null}
+      {/* Its photos, as one of Azania's towns has them: above the name in the sidebar, under it on a phone. */}
+      <div className="flex flex-col">
+        <PanelHead eyebrow={eyebrow} hint={SOURCE_HINT} title={spoken(town.name)}>
+          {site ? (
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+              {pays ? (
+                <>
+                  <span className="font-body text-2xl font-semibold leading-none text-ink-900 tabular-nums">
+                    ${site.income!.toLocaleString('en-GB')}
+                  </span>
+                  <span className="text-[15px] text-ink-500">a day to {holder ?? 'whoever takes it'}</span>
+                </>
+              ) : (
+                <span className="text-[15px] text-ink-500">What it pays isn’t recorded.</span>
+              )}
+            </p>
+          ) : (
+            <div className="mt-3 flex items-center gap-3">
+              <BylineAvatar
+                byline={{
+                  name: town.ruler ?? town.name,
+                  avatar: town.ruler ? { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true } : undefined,
+                }}
+                size={40}
+                tone="gazette"
+              />
+              <div className="min-w-0">
+                <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Ruler</p>
+                <p className="truncate text-[15px] font-semibold text-ink-900">{town.ruler ?? 'None recorded'}</p>
+                {town.rulerBalance !== null ? (
+                  <p className="text-[13px] text-ink-500">
+                    Purse <span className="font-semibold tabular-nums text-ink-700">{money(town.rulerBalance)}</span>
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
-        )}
-        {town.home ? (
-          <Survey
-            className="mt-3"
-            fit={town.fit}
-            fitLabel={site ? 'Fit to the site' : 'Fit to town'}
-            hint={
-              site
-                ? 'A site has no spawn of its own: that is the nearest anyone may use, and the walk from it.'
-                : town.publicSpawn === false
-                  ? 'Its own spawn is private, for its residents: that is the nearest anyone may use, and the walk.'
-                  : undefined
-            }
-            point={town.home}
-            route={route}
-            town={route?.town.name === town.name ? route.town : undefined}
-            y={64}
+          )}
+          {town.home ? (
+            <Survey
+              className="mt-3"
+              fit={town.fit}
+              fitLabel={site ? 'Fit to the site' : 'Fit to town'}
+              hint={
+                site
+                  ? 'A site has no spawn of its own: that is the nearest anyone may use, and the walk from it.'
+                  : town.publicSpawn === false
+                    ? 'Its own spawn is private, for its residents: that is the nearest anyone may use, and the walk.'
+                    : undefined
+              }
+              point={town.home}
+              route={route}
+              town={route?.town.name === town.name ? route.town : undefined}
+              y={64}
+            />
+          ) : null}
+        </PanelHead>
+        {/* A town the map gives no Towny id has nothing to keep its photos by. */}
+        {town.id ? (
+          <HeaderPhotos
+            className="mt-4 lg:order-first lg:mt-0"
+            name={spoken(town.name)}
+            owner={{ kind: 'abroad-town', id: town.id, slug: town.slug }}
+            photos={photos}
           />
         ) : null}
-      </PanelHead>
+      </div>
 
       <TownSiege townyId={town.id} />
 
@@ -291,7 +311,7 @@ export function AbroadTownPanel({
   )
 }
 
-/** Another nation: its totals, its capital, what it holds, and its towns. */
+/** Another nation: its photos at the head, set by its towns' residents; its totals, its capital, what it holds, and its towns. */
 export function NationPanel({
   nation,
   relation,
@@ -299,6 +319,7 @@ export function NationPanel({
   members,
   capital,
   ours,
+  photos,
 }: {
   nation: NationSummary
   /** Where Azania stands with it; null when neutral. */
@@ -308,6 +329,8 @@ export function NationPanel({
   /** Azania's capital, and its towns, against which this nation's reach is measured, and Azania's against it. */
   capital: HomeCapital
   ours: OurTown[]
+  /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
+  photos: Coming<MapPhoto[]>
 }) {
   const towns = members.filter((town) => town.kind === 'town')
   const sites = members
@@ -329,29 +352,38 @@ export function NationPanel({
   return (
     <article className="pb-6">
       <Arrival target={fit ? { bounds: fit } : null} />
-      <PanelHead
-        eyebrow={
-          <span className="inline-flex items-center gap-2">
-            <Swatch colour={nation.colour} />
-            Nation
-          </span>
-        }
-        hint={SOURCE_HINT}
-        title={spoken(nation.name)}
-      >
-        <p className="mt-2 text-[15px] text-ink-500">
-          {plural(towns.length, 'town')}
-          {sites.length ? ` and ${plural(sites.length, 'site')}` : ''} · {plural(nation.residents, 'resident')} ·{' '}
-          {plural(nation.chunks, 'chunk')}
-        </p>
-        {fit ? (
-          <p className="mt-2 text-[12px]">
-            <Look className={LINK} target={{ bounds: fit }}>
-              Fit to the nation
-            </Look>
+      {/* Its photos, as Azania's own on the map's front: above the name in the sidebar, under it on a phone. */}
+      <div className="flex flex-col">
+        <PanelHead
+          eyebrow={
+            <span className="inline-flex items-center gap-2">
+              <Swatch colour={nation.colour} />
+              Nation
+            </span>
+          }
+          hint={SOURCE_HINT}
+          title={spoken(nation.name)}
+        >
+          <p className="mt-2 text-[15px] text-ink-500">
+            {plural(towns.length, 'town')}
+            {sites.length ? ` and ${plural(sites.length, 'site')}` : ''} · {plural(nation.residents, 'resident')} ·{' '}
+            {plural(nation.chunks, 'chunk')}
           </p>
-        ) : null}
-      </PanelHead>
+          {fit ? (
+            <p className="mt-2 text-[12px]">
+              <Look className={LINK} target={{ bounds: fit }}>
+                Fit to the nation
+              </Look>
+            </p>
+          ) : null}
+        </PanelHead>
+        <HeaderPhotos
+          className="mt-4 lg:order-first lg:mt-0"
+          name={spoken(nation.name)}
+          owner={{ kind: 'abroad-nation', name: nation.name, slug: nation.slug }}
+          photos={photos}
+        />
+      </div>
 
       <StanceNote className="mx-4 mt-4" nation={nation.name} relation={relation} />
 

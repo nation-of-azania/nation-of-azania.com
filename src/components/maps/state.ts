@@ -14,7 +14,7 @@ import { samePoints } from './editor/points'
  */
 
 /**
- * A photo in a draft: a place's, or a town's or the nation's. One it has
+ * A photo in a draft: a place's, a town's, the nation's, or one abroad. One it has
  * already is `saved`. One just picked is `file`: scaled down in the
  * browser (editor/scale.ts) and kept here until the draft is saved, when
  * it's sent with its description; so a photo picked and taken off again,
@@ -139,7 +139,7 @@ export type Editor =
     }
   | { kind: 'views'; everyone: boolean }
   | { kind: 'about'; town: number; text: string }
-  /** A town's photos, or the nation's, at the head of its page: `name` is whose, as the editor's title says it. */
+  /** A town's photos, the nation's, or a town's or a nation's abroad, at the head of its page: `name` is whose, as the editor's title says it. */
   | { kind: 'photos'; of: PhotoOwner; name: string; photos: DraftPhoto[] }
 
 export const emptyPlace = (): PlaceDraft => ({

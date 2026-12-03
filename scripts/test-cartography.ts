@@ -3,7 +3,17 @@
  *
  *   pnpm test:cartography
  */
-import { cartographyOf, isStaff, mayDescribe, mayDraw, mayDrawIn, mayorTowns, mayPictureNation, ownTowns } from '../src/maps/cartography'
+import {
+  cartographyOf,
+  isStaff,
+  livesAmong,
+  mayDescribe,
+  mayDraw,
+  mayDrawIn,
+  mayorTowns,
+  mayPictureNation,
+  ownTowns,
+} from '../src/maps/cartography'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -50,6 +60,12 @@ check(
   'the nation’s photos: the nation and world ranks, and staff',
 )
 check(!mayPictureNation(cartographyOf({ cartography: 'town', mayorOf: [3] })) && !mayPictureNation(cartographyOf(null)), 'not a mayor or the town rank, nor a visitor')
+
+// Residency, as the map lists the residents: any case, spaces about either ignored; no name lives anywhere.
+check(livesAmong('luixtiter', ['Luixtiter', 'Canadaabc']) && livesAmong(' LUIXTITER ', [' Luixtiter']), 'a resident by name, in any case')
+check(!livesAmong('Luix', ['Luixtiter']) && !livesAmong('Luixtiter2', ['Luixtiter']), 'the whole name, not part of it')
+check(!livesAmong('', ['']) && !livesAmong(null, ['x']) && !livesAmong(undefined, []) && !livesAmong('  ', ['  ']), 'no name lives anywhere')
+check(livesAmong('.Steve', ['.steve']) && !livesAmong('Steve', ['.steve']), 'a Bedrock name keeps its dot')
 
 if (failed) {
   console.error('\nSome checks failed.')

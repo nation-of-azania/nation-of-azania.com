@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url'
 import { APIError, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
 
 import { isEditorOrAdmin } from '../access'
+import { mayPictureAnyAbroadFor } from '../access/abroad'
 import { canDrawOnMap, mapRightsFor } from '../access/maps'
 import { canUseAdmin } from '../access/scope'
 import { editedFilename, editStamp, renamedSizes } from '../lib/mediaNames'
@@ -26,9 +27,10 @@ const dirname = path.dirname(filename)
  * now has, which is no edit.
  */
 /**
- * Someone who may only draw on the map, not write, uploads photos of places
- * and nothing else: an image, of a sensible size. The map scales a photo
- * down before it's sent; this is the server's own word on it.
+ * Someone who may only draw on the map, or set the photos of a town or a
+ * nation abroad they live in, not write, uploads photos and nothing else:
+ * an image, of a sensible size. The map scales a photo down before it's
+ * sent; this is the server's own word on it.
  */
 const PHOTO_MAX_BYTES = 4 * 1024 * 1024
 const onlyImagesFromTheMap: CollectionBeforeChangeHook = ({ operation, req }) => {
@@ -61,8 +63,13 @@ export const Media: CollectionConfig = {
   },
   access: {
     read: () => true,
-    // Whoever can write somewhere, and whoever may draw on Azania Maps (photos of places; images only, onlyImagesFromTheMap).
-    create: async ({ req }) => canUseAdmin(req.user) || canDrawOnMap(await mapRightsFor(req)),
+    // Whoever can write somewhere, whoever may draw on Azania Maps, and whoever may set photos abroad (images only, onlyImagesFromTheMap).
+    // That last needs the world's residents (src/access/abroad.ts), so it's asked only of an upload itself, which carries
+    // its data, never when Payload works out what an account may do (on every signed-in visit to /session).
+    create: async ({ req, data }) =>
+      canUseAdmin(req.user) ||
+      canDrawOnMap(await mapRightsFor(req)) ||
+      (data !== undefined && (await mayPictureAnyAbroadFor(req))),
     update: isEditorOrAdmin,
     delete: isEditorOrAdmin,
   },

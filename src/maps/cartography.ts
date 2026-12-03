@@ -54,11 +54,20 @@ const idOf = (value: number | { id: number }): number | null => (typeof value ==
 export const mayorTowns = (account: CartographyAccount): number[] =>
   (account?.mayorOf ?? []).map(idOf).filter((id): id is number => typeof id === 'number')
 
+/**
+ * Whether a Minecraft name is among a town's residents as the map lists
+ * them: in any case, spaces about either ignored. No name lives anywhere.
+ */
+export function livesAmong(name: string | null | undefined, residents: readonly string[]): boolean {
+  const wanted = name?.trim().toLowerCase()
+  return Boolean(wanted) && residents.some((resident) => resident.trim().toLowerCase() === wanted)
+}
+
 /** The towns someone's Minecraft name lives in, by the residents the map lists (any case). */
 export function residentTowns(account: CartographyAccount, towns: ResidentTown[]): number[] {
-  const name = account?.minecraftName?.trim().toLowerCase()
-  if (!name) return []
-  return towns.filter((town) => town.residents.some((resident) => resident.trim().toLowerCase() === name)).map((town) => town.id)
+  const name = account?.minecraftName
+  if (!name?.trim()) return []
+  return towns.filter((town) => livesAmong(name, town.residents)).map((town) => town.id)
 }
 
 /**
@@ -93,3 +102,10 @@ export const mayDescribe = (staff: boolean, mayorOf: number[], town: number): bo
 
 /** Whether a rank may set the photos of Azania itself, at the head of the map's front: the nation rank and up (staff are `world`). */
 export const mayPictureNation = (rank: Cartography): boolean => rank === 'nation' || rank === 'world'
+
+/*
+ * Towns and nations abroad have photos too, and no drawing in them: staff
+ * and the world rank set any town's or nation's, and anyone else, whatever
+ * their rank, those of the town abroad they live in and of its nation
+ * (src/maps/photos.ts → mayPictureAbroad, by livesAmong above).
+ */

@@ -173,13 +173,26 @@ export type MapRights = {
   towns: number[]
   /** The towns they are mayor of, of those. */
   mayorOf: number[]
+  /** Their Minecraft name, as their account has it: whose residents they are, abroad (src/maps/photos.ts → standingAbroad). */
+  minecraftName: string | null
   /** May draw map views for articles. */
   views: boolean
   /** May set Azania's stance toward other nations: admins and diplomats. */
   diplomacy: boolean
 }
 
-export const NO_RIGHTS: MapRights = { user: null, staff: false, rank: 'none', anywhere: false, nation: false, towns: [], mayorOf: [], views: false, diplomacy: false }
+export const NO_RIGHTS: MapRights = {
+  user: null,
+  staff: false,
+  rank: 'none',
+  anywhere: false,
+  nation: false,
+  towns: [],
+  mayorOf: [],
+  minecraftName: null,
+  views: false,
+  diplomacy: false,
+}
 
 const idOf = (value: number | { id: number } | null | undefined): number | null =>
   value == null ? null : typeof value === 'number' ? value : value.id
@@ -194,7 +207,9 @@ export const mayEditIn = (rights: MapRights, town: number | null): boolean => ma
  * and the world rank draw anywhere, the nation rank in any of Azania's
  * towns, the town rank and mayors in their own; map views are for staff,
  * cartographers of the nation and up, and anyone granted a context to
- * write in; the diplomacy is for admins and diplomats. The pages themselves
+ * write in; the diplomacy is for admins and diplomats; and their Minecraft
+ * name says which towns abroad they live in, whose photos they may set
+ * (src/maps/photos.ts → mayPictureAbroad). The pages themselves
  * are cached for everyone alike, so this is the only thing about a visitor
  * the map needs.
  */
@@ -219,6 +234,7 @@ export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[
     nation,
     towns: own,
     mayorOf: mayorTowns(account),
+    minecraftName: account.minecraftName?.trim() || null,
     views,
     diplomacy,
   }

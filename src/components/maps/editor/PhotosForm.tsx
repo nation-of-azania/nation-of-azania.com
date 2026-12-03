@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 
-import { isSite } from '@/maps/data'
+import { isSite, type MapTown } from '@/maps/data'
+import { isAbroadOwner, type PhotoOwner } from '@/maps/photos'
+import type { WorldTown } from '@/maps/world'
 
 import { api, saveMessageOf } from '../api'
 import { useMaps } from '../context'
@@ -14,20 +16,23 @@ import { Actions } from './forms'
 import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
 
 /**
- * The photos at the head of a town's page, a held site's, or the nation's
- * on the map's front, opened from the page itself (../panels/Photos.tsx).
- * The same field as a place's (./PhotosField.tsx): picked, scaled down in
- * the browser, described, ordered; sent on saving, and then set on the
- * town, or on the map's settings for the nation, in their order. The
- * server says again who may (src/access/maps.ts): for a town, whoever may
- * draw in it; for the nation, the nation rank and up.
+ * The photos at the head of a town's page, a held site's, the nation's on
+ * the map's front, or a town's or a nation's abroad, opened from the page
+ * itself (../panels/Photos.tsx). The same field as a place's
+ * (./PhotosField.tsx): picked, scaled down in the browser, described,
+ * ordered; sent on saving, and then set on the town, on the map's
+ * settings for the nation, or on the row kept for one abroad, in their
+ * order. The server says again who may (src/access/maps.ts,
+ * src/access/abroad.ts): for a town, whoever may draw in it; for the
+ * nation, the nation rank and up; abroad, its residents, the world rank
+ * and staff. Saved abroad, only that page is regenerated.
  */
 export function PhotosForm({
   editor,
   onChange,
   onClose,
 }: EditorPanelProps & { editor: Extract<Editor, { kind: 'photos' }> }) {
-  const { data, refresh } = useMaps()
+  const { data, world, refresh } = useMaps()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** A photo wasn't sent, so nothing was saved: its row says why, and the button offers another go. */
@@ -39,8 +44,7 @@ export function PhotosForm({
     (current, photos) => ({ ...current, photos }),
   )
   const owner = editor.of
-  const town = owner.kind === 'town' ? data.towns.find((candidate) => candidate.id === owner.id) : null
-  const what = owner.kind === 'nation' ? 'the nation' : town && isSite(town) ? 'the site' : 'the town'
+  const what = whatOf(owner, (id) => data.towns.find((town) => town.id === id), (id) => world?.byId.get(id))
 
   const save = async () => {
     setBusy(true)
@@ -56,10 +60,10 @@ export function PhotosForm({
         return
       }
       const saved = await api.savePhotos(owner, ids)
-      // Shown at once, ahead of the cached page, which is asked for afresh.
+      // Shown at once, ahead of the cached page, which is asked for afresh: abroad, that page alone.
       keepPhotos(owner, saved)
       onClose()
-      refresh()
+      refresh(isAbroadOwner(owner) ? owner : undefined)
     } catch (caught) {
       setError(saveMessageOf(caught))
       setBusy(false)
@@ -78,7 +82,7 @@ export function PhotosForm({
         onPhotos={setPhotos}
         optional={false}
         photos={editor.photos}
-        whose={owner.kind === 'nation' ? 'The nation' : what === 'the site' ? 'A site' : 'A town'}
+        whose={what === 'the nation' ? 'The nation' : what === 'the site' ? 'A site' : 'A town'}
       />
       {error ? (
         <Notice className="mt-4" tone="warning">
@@ -94,4 +98,25 @@ export function PhotosForm({
       />
     </EditorFrame>
   )
+}
+
+/** What the photos are of, as the editor says it: the nation, a site, or a town, at home or abroad. */
+function whatOf(
+  owner: PhotoOwner,
+  ours: (id: number) => Pick<MapTown, 'kind'> | undefined,
+  abroad: (id: string) => Pick<WorldTown, 'kind'> | undefined,
+): 'the nation' | 'the site' | 'the town' {
+  switch (owner.kind) {
+    case 'nation':
+    case 'abroad-nation':
+      return 'the nation'
+    case 'town': {
+      const town = ours(owner.id)
+      return town && isSite(town) ? 'the site' : 'the town'
+    }
+    case 'abroad-town': {
+      const town = abroad(owner.id)
+      return town && town.kind !== 'town' ? 'the site' : 'the town'
+    }
+  }
 }
