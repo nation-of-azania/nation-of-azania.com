@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { homeNationOf, relationWith, sameNation, type Abroad } from '@/maps/abroad'
 import { heartland, type MapData, type MapRights, type MapTown, type MapViewData, type Relation } from '@/maps/data'
@@ -147,11 +147,16 @@ export type SceneProps = {
   onPointer: (point: Point | null) => void
   /** Something clicked to open; `focus`, where to look instead of at it: the outpost of a town, or its detached claims, clicked. */
   onSelect: (selection: MapSelection, focus?: Bounds) => void
+  /** A click on the map itself, on nothing that opens: what's open closes. None while nothing should (no selection, a tool, the war view). */
+  onClear?: () => void
   /** A change to the editor; `press` numbers the drag it belongs to, so undo takes the drag as one step. */
   onEditor: (update: EditorUpdate, press?: number) => void
   /** The map pulled out past its farthest zoom, to curl it up into the globe (leaflet/canvas.tsx); none while it may not be. */
   onPull?: (pull: GlobePull) => void
 }
+
+/** How long a click on the map waits before it closes what's open: longer than a double click's two halves are apart. */
+const CLEAR_AFTER_MS = 280
 
 /** Sends the map to look at a target: its bounds fitted, a view's span framed, or a spot flown to, clear of what covers the map. */
 function lookAt(map: L.Map, target: LookTarget, inset?: number | Insets): void {
@@ -273,11 +278,50 @@ export function MapScene(props: SceneProps) {
     [api, onApi],
   )
 
-  // A click on the map, while a tool wants one.
+  // A click on the map itself closes what's open, unless what was clicked opens something of its own or the
+  // click is half of a double click (a zoom). A mark may open on the press, before the click, or on the click
+  // after Leaflet has heard it; so the closing waits a moment, a mark's opening calls it off (or, just before,
+  // stops it being asked), and so does the double click.
+  const clearing = useRef(0)
+  // When a mark last opened something: some open on the press, before the click (which then closes nothing).
+  const opened = useRef(0)
+  const onClearRef = useLatest(props.onClear)
+  const keepOpen = useCallback(() => {
+    window.clearTimeout(clearing.current)
+    clearing.current = 0
+    opened.current = performance.now()
+  }, [])
+  useEffect(() => keepOpen, [keepOpen])
+  const onSelectProp = props.onSelect
+  const select = useCallback(
+    (selection: MapSelection, focus?: Bounds) => {
+      keepOpen()
+      onSelectProp(selection, focus)
+    },
+    [keepOpen, onSelectProp],
+  )
+  const siege = useCallback(
+    (townId: string | null) => {
+      keepOpen()
+      onSiege(townId)
+    },
+    [keepOpen, onSiege],
+  )
+
+  // A click on the map, while a tool wants one; else, perhaps, to close what's open.
   const onClick = useCallback(
     (point: Point) => {
       const current = editorRef.current
-      if (!current || !editorWantsClicks(current)) return
+      if (!current) {
+        if (!onClearRef.current || performance.now() - opened.current < CLEAR_AFTER_MS) return
+        window.clearTimeout(clearing.current)
+        clearing.current = window.setTimeout(() => {
+          clearing.current = 0
+          onClearRef.current?.()
+        }, CLEAR_AFTER_MS)
+        return
+      }
+      if (!editorWantsClicks(current)) return
       const at = roundPoint(point)
       const map = mapRef.current
       const nearFirst = (points: Point[]) => {
@@ -358,11 +402,12 @@ export function MapScene(props: SceneProps) {
           return
       }
     },
-    [onEditor, editorRef, dataRef],
+    [onEditor, editorRef, dataRef, onClearRef],
   )
 
-  // A double click finishes a line; the two clicks it carries are undone.
+  // A double click finishes a line; the two clicks it carries are undone. Or it zooms, and closes nothing.
   const onDoubleClick = useCallback(() => {
+    keepOpen()
     const current = editorRef.current
     if (!current) return
     const dedupe = (points: Point[]) => {
@@ -410,7 +455,7 @@ export function MapScene(props: SceneProps) {
         draft: { ...current.draft, drawings: [...current.draft.drawings, drawing] },
       })
     }
-  }, [onEditor, editorRef])
+  }, [onEditor, editorRef, keepOpen])
 
   // The siege whose card is open, with Azania's side in it and the town besieged, when it's on the map.
   const open = useMemo(() => {
@@ -455,7 +500,7 @@ export function MapScene(props: SceneProps) {
             <SiegeCard
               key={open.siege.townId}
               onClose={() => onSiege(null)}
-              onOpen={props.onSelect}
+              onOpen={select}
               side={open.side}
               siege={open.siege}
               town={open.town}
@@ -482,7 +527,7 @@ export function MapScene(props: SceneProps) {
       onReady={onReady}
       wrap
     >
-      <Layers {...props} hover={hover} />
+      <Layers {...props} hover={hover} onSelect={select} onSiege={siege} />
       <AbroadHover store={hover} />
     </MapCanvas>
   )

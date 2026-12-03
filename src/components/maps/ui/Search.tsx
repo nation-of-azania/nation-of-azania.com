@@ -59,6 +59,7 @@ export function Search({
   onPick,
   className,
   autoFocus,
+  floating = false,
 }: {
   data: MapData
   world?: Abroad | null
@@ -66,6 +67,8 @@ export function Search({
   onPick: (selection: MapSelection, focus?: Bounds) => void
   className?: string
   autoFocus?: boolean
+  /** Floating over the panel's head on a wide screen: a rounded box with a shadow of its own. */
+  floating?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -228,7 +231,7 @@ export function Search({
     <div className={cn('relative', className)}>
       <div className="relative">
         <Icon
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+          className={cn('pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400', floating ? 'left-4' : 'left-3')}
           name="search"
         />
         <input
@@ -239,7 +242,12 @@ export function Search({
           aria-label="Search Azania Maps"
           autoComplete="off"
           autoFocus={autoFocus}
-          className="h-10 w-full border border-sand-300 bg-sand-50 pl-9 pr-3 text-[15px] text-ink-900 placeholder:text-ink-400 focus:border-sea-700 focus:outline-none"
+          className={cn(
+            'w-full border bg-sand-50 text-[15px] text-ink-900 placeholder:text-ink-400 focus:border-sea-700 focus:outline-none',
+            floating
+              ? 'h-12 rounded-full border-sand-300/70 pl-10 pr-4 shadow-[0_2px_10px_rgba(22,25,31,0.2)]'
+              : 'h-10 border-sand-300 pl-9 pr-3',
+          )}
           onBlur={() => window.setTimeout(() => setOpen(false), 120)}
           onChange={(event) => {
             setQuery(event.target.value)
@@ -271,7 +279,8 @@ export function Search({
       <ul
         aria-label="Results"
         className={cn(
-          'absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-y-auto border border-sand-300 bg-sand-50 shadow-[0_8px_24px_rgba(22,25,31,0.14)]',
+          'absolute left-0 right-0 top-full z-30 max-h-80 overflow-y-auto border border-sand-300 bg-sand-50 shadow-[0_8px_24px_rgba(22,25,31,0.14)]',
+          floating ? 'mt-2 rounded-2xl py-1' : 'mt-1',
           !showList && 'hidden',
         )}
         id={listId}

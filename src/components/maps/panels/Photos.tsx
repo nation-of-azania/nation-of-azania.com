@@ -11,9 +11,9 @@ import { Icon } from '../ui/icons'
 
 /**
  * A place's photos on its page, as a guide's card has them: one picture,
- * the lead, edge to edge at the head of the place; pressed, it opens all of
- * them as a slideshow (Lightbox). The rest aren't laid out on the page, only
- * counted in a corner of the lead. A place with none has nothing here.
+ * the lead, edge to edge at the head of the place, shown as it is, with
+ * "See 6 photos" in its corner; pressed, it opens all of them as a slideshow
+ * (Lightbox). A place with none has nothing here.
  *
  * They are plain images, the copies Media made on upload: the lead's from
  * the 480- or 960-pixel one as the screen asks, the original only once
@@ -37,7 +37,7 @@ export function PlacePhotos({
   const count = photos.length
 
   return (
-    <div className={cn('border-y border-sand-300 bg-sand-50', className)}>
+    <div className={cn('az-header-photo border-y border-sand-300 bg-sand-50', className)}>
       <button
         className="az-photo group relative block w-full cursor-zoom-in overflow-hidden bg-sand-200"
         onClick={(event) => {
@@ -50,7 +50,7 @@ export function PlacePhotos({
         {/* eslint-disable-next-line @next/next/no-img-element -- the copies made on upload, as they are: Next's optimiser has a small monthly allowance */}
         <img
           alt={lead.alt}
-          className="absolute inset-0 h-full w-full object-cover transition-[filter] duration-150 group-hover:brightness-110 motion-reduce:transition-none"
+          className="absolute inset-0 h-full w-full object-cover"
           decoding="async"
           height={lead.height ?? undefined}
           sizes="(min-width: 1024px) 26rem, 100vw"
@@ -58,16 +58,14 @@ export function PlacePhotos({
           srcSet={lead.thumb !== lead.card ? `${lead.thumb} 480w, ${lead.card} 960w` : undefined}
           width={lead.width ?? undefined}
         />
-        {count > 1 ? (
-          // How many there are to see, in a corner: the slideshow holds them.
-          <span
-            aria-hidden="true"
-            className="absolute bottom-2 right-2 inline-flex items-center gap-1 bg-sea-950/75 px-1.5 py-0.5 font-mono text-[12px] tabular-nums text-sand-50"
-          >
-            <Icon className="h-3.5 w-3.5" name="photo" />
-            {count}
-          </span>
-        ) : null}
+        {/* What pressing it does, in a corner, as a guide's card says it; the picture itself is shown as it is. */}
+        <span
+          aria-hidden="true"
+          className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-sea-950/70 px-3 py-1.5 text-[13px] font-semibold text-sand-50 shadow-[0_1px_4px_rgba(0,0,0,0.3)] backdrop-blur-sm transition-colors group-hover:bg-sea-950/85"
+        >
+          <Icon className="h-4 w-4" name="photo" />
+          {count > 1 ? `See ${count} photos` : 'See the photo'}
+        </span>
         <span className="sr-only">
           {count > 1 ? `Open the ${count} photos of ${name}` : `Open the photo of ${name} larger`}
         </span>

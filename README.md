@@ -540,6 +540,19 @@ Azania Maps (`/maps`) is the nation's own map, on top of the Rulercraft map's
 pictures: a full-screen map in the Gazette's hand, with a panel beside it (a
 sheet drawn up over it on a phone) that holds whatever is open.
 
+On a wide screen it's laid out as a guide's map is. The panel runs down the
+left with its right corners rounded, the map showing on past them; the
+search floats over the panel's head, and a place's photo runs up under it to
+the very top. The map's name and who is signed in (their name opens their
+account, `/account`) sit on a veil at the top right; the controls stand in a
+column at the bottom right, their menus opening to the left (`PopoverSide` in
+`ui/chrome.tsx`). There is no way-back button: a click on the map itself
+closes what's open (`onClear` in `MapScene.tsx`, held back a moment so a
+mark's own opening or a double click's zoom wins), as Escape does. On a phone
+the name and search float over the map's top, the controls under them, and
+the sheet holds the panel. Scrollbars are thin, without arrows, and show only
+while the pointer is over what scrolls (`maps.css`).
+
 - Azania's **towns**, read from Towny: their claims, names and facts; and the **sites** the server runs and the nation holds (see *Server sites* below).
 - **Places** with a category and icon (cafés, town halls, ports, …), optionally with a building outline.
 - **Photos** of a place, up to six, the first its lead (`photos` on the place: media, images only). Whoever may draw the place adds them in its editor (`src/components/maps/editor/PhotosField.tsx`), from the file picker (a phone offers its camera roll and its camera) or dropped onto the field. Each is scaled down in the browser as it's picked (`editor/scale.ts`): drawn once on a canvas 1,920 pixels on its long side at most and saved as a JPEG at 0.85, so a phone's photo of seven megabytes is sent as some four hundred kilobytes, well inside a function's 4.5 MB a request and the server's own 4 MB for a photo from the map (`src/collections/Media.ts`), and without whatever the camera wrote into the file. Each needs its description (the media's alt text) before the place can be saved. Nothing is sent until then: on saving, the new photos go up one at a time with their descriptions, and then the place is saved with them all in their order, so a photo picked and taken off again, or a form abandoned, leaves nothing in Media. A photo that fails says why on its own row and stops the save; those sent before it stay sent, so trying again sends only the rest (only a form abandoned at that point leaves a photo in Media that no place shows, for staff to tidy). A photo taken off a place is unlinked, not deleted; a saved photo's description is changed in the admin. The rows move earlier and later, and come off, with buttons that keep the keyboard on the row. The place's page (`panels/Photos.tsx`) shows the lead alone, edge to edge, as a guide's card does: above the name in the sidebar, under it on a phone (so the half-open sheet still says what the place is), with how many there are in a corner, and nothing at all for a place without. It is a plain `<img>` of the copies Media makes on upload, the 480- or 960-pixel one as the screen asks (`srcset`), never through Next's image optimiser, whose allowance on the free plan is small. Pressed, it opens all of them as a slideshow over the whole map, each the original: arrow keys and a swipe go through them, Escape, the cross or a press beside the photo closes it, the keyboard stays inside while it's open and goes back to the photo that opened it, and the description is its caption. A place's row in a town's list carries its lead photo, small. `pnpm test:photos`.
@@ -1489,14 +1502,14 @@ forward never open or close it, and a page opened from it carries none.
   connection dropped, a deploy replaced it), a note says so to the reader
   who asked, the button stays, and a reload brings it.
 
-**Drawing on the map.** Sign in (the panel's *Sign in* comes back to the map)
+**Drawing on the map.** Sign in (*Sign in* at the map's top right comes back to the map)
 and, with rights, the pencil in the map's corner offers what you may do;
-everyone else only looks. Beside your name the panel says what you may do
-("IPaaat · draws anywhere", "Mayor of GirlieTown", "map views only"), so
+everyone else only looks. Your name, at the map's top right, says on hover what you may do
+("draws anywhere", "Mayor of GirlieTown", "map views only"), so
 nobody has to guess. Who you are is asked of the Registry once the page
 is in the browser (`/api/users/me`), and asked again, with a pause between
 tries, when the connection drops: only the Registry's own word makes a
-visitor of you. When it can't be reached at all, the panel's head says so,
+visitor of you. When it can't be reached at all, the map's top right says so,
 with *Retry*, rather than showing *Sign in* to someone who is signed in;
 it asks again of its own accord when the browser comes back online.
 

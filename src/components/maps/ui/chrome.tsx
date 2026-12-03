@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 
@@ -73,6 +73,14 @@ export function TextButton({
  * Escape, or choosing. The panel is a listbox, menu or plain group as the
  * caller says.
  */
+/**
+ * Where a popover opens from its button: below it (the default, for a row of
+ * buttons at the top of the map), or to its left, growing up from the
+ * button's foot (for the column of buttons at the map's foot, on a wide
+ * screen), as tall as there is room above.
+ */
+export const PopoverSide = createContext<'below' | 'left'>('below')
+
 export function Popover({
   icon,
   label,
@@ -91,6 +99,13 @@ export function Popover({
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
+  const side = useContext(PopoverSide)
+  // Opened to the left, it grows up from the button's foot: no taller than the room above it.
+  const [room, setRoom] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (!open || side !== 'left' || !ref.current) return
+    setRoom(Math.max(160, ref.current.getBoundingClientRect().bottom - 12))
+  }, [open, side])
 
   useEffect(() => {
     if (!open) return
@@ -125,11 +140,14 @@ export function Popover({
       {open ? (
         <div
           className={cn(
-            'absolute top-full z-20 mt-1.5 border border-sand-300 bg-sand-50 p-2 text-[15px] text-ink-900 shadow-[0_8px_24px_rgba(22,25,31,0.14)]',
+            'absolute z-20 border border-sand-300 bg-sand-50 p-2 text-[15px] text-ink-900 shadow-[0_8px_24px_rgba(22,25,31,0.14)]',
             width,
-            align === 'right' ? 'right-0' : 'left-0',
+            side === 'left'
+              ? 'bottom-0 right-full mr-1.5 overflow-y-auto'
+              : cn('top-full mt-1.5', align === 'right' ? 'right-0' : 'left-0'),
           )}
           id={id}
+          style={side === 'left' && room ? { maxHeight: room } : undefined}
         >
           {typeof children === 'function' ? children(close) : children}
         </div>

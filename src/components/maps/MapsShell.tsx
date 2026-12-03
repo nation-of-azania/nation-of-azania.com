@@ -89,7 +89,7 @@ import {
   type Editor,
   type Snapshot,
 } from './state'
-import { Notice, TextButton } from './ui/chrome'
+import { Notice, PopoverSide, TextButton } from './ui/chrome'
 import { DiplomacyButton, DrawMenu, LayerMenu, Legend, WarButton, ZoomButtons, type DrawChoice } from './ui/Controls'
 import { DiplomacyKey } from './ui/DiplomacyKey'
 import { Hint } from './ui/Hint'
@@ -1416,17 +1416,6 @@ export function MapsShell({ data: served, children }: ShellProps) {
   // While a view is drawn, the map shows the view's own layers.
   const sceneLayers = editor?.kind === 'view' ? editor.draft.layers : layers
 
-  const back = (
-    <button
-      aria-label="Back to the map"
-      className="-ml-1 inline-flex h-7 w-7 shrink-0 items-center justify-center text-sea-700 hover:text-sea-900 focus-visible:outline-saffron-500"
-      onClick={() => select(null)}
-      type="button"
-    >
-      <Icon className="h-4 w-4" name="back" />
-    </button>
-  )
-
   const content = warOn ? (
     <WarPanel
       captures={captures}
@@ -1476,19 +1465,6 @@ export function MapsShell({ data: served, children }: ShellProps) {
             Retry
           </TextButton>
         </Notice>
-      ) : null}
-      {/* Beside the map, a way back above the page; on a phone the sheet's own line has it. */}
-      {wide && selection ? (
-        <div className="border-b border-sand-300 px-4 py-2">
-          <button
-            className="-ml-1 inline-flex h-7 items-center gap-1 pr-1 text-[13px] text-sea-700 hover:text-sea-900 focus-visible:outline-saffron-500"
-            onClick={() => select(null)}
-            type="button"
-          >
-            <Icon className="h-4 w-4" name="back" />
-            Back to the map
-          </button>
-        </div>
       ) : null}
       {/* The page, or until it arrives its preview: busy meanwhile, still once it's slow or held. */}
       <div
@@ -1569,16 +1545,14 @@ export function MapsShell({ data: served, children }: ShellProps) {
         </button>
       </Hint>
     ) : !rightsKnown ? null : rights.user ? (
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] uppercase tracking-[0.16em] text-ink-500">
+      <Link
+        className="inline-flex min-w-0 items-center gap-1.5 text-[12px] uppercase tracking-[0.16em] text-ink-700 hover:text-sea-900 focus-visible:outline-saffron-500"
+        href="/account"
+        title={`Your account · ${standingOf(rights, data.towns)}`}
+      >
         <Icon className="h-3.5 w-3.5 shrink-0" name="user" />
-        <span className="truncate">
-          {rights.user.name}
-          <span className="normal-case tracking-normal text-ink-400">
-            {' '}
-            · {standingOf(rights, data.towns)}
-          </span>
-        </span>
-      </span>
+        <span className="truncate">{rights.user.name}</span>
+      </Link>
     ) : (
       <Link
         className="text-[12px] uppercase tracking-[0.16em] text-sea-700 hover:text-sea-900"
@@ -1665,26 +1639,26 @@ export function MapsShell({ data: served, children }: ShellProps) {
         {wide ? (
           <aside
             aria-label="Panel"
-            className="flex w-[26rem] shrink-0 flex-col border-r border-sand-300 bg-sand-50"
+            className="az-aside relative z-30 flex w-[26rem] shrink-0 flex-col overflow-hidden rounded-r-[1.75rem] bg-sand-50 shadow-[2px_0_12px_rgba(22,25,31,0.22)]"
+            data-float={warOn ? undefined : ''}
           >
-            {/* The war sidebar has a head of its own, and no search: nothing a fighter needs. */}
+            {/*
+              The search floats over the panel's head (a place's photo runs under it, maps.css → .az-header-photo);
+              the war sidebar has a head of its own, and no search: nothing a fighter needs.
+            */}
             {!warOn ? (
-              <header className="border-b border-sand-300 px-4 pb-3 pt-4">
-                <div className="flex items-center justify-between gap-3">
-                  <Wordmark />
-                  {account}
-                </div>
-                <Search className="mt-3" data={data} onPick={select} world={world} />
-              </header>
+              <div className="absolute left-3 right-3 top-3 z-20">
+                <Search data={data} floating onPick={select} world={world} />
+              </div>
             ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto" ref={panelRef}>
+            <div className="az-scroll min-h-0 flex-1 overflow-y-auto" ref={panelRef}>
               <div className="flex min-h-full flex-col">{content}</div>
             </div>
           </aside>
         ) : null}
 
-        {/* The map. */}
-        <div className="relative min-w-0 flex-1">
+        {/* The map: on a wide screen it runs on under the panel's rounded corners. */}
+        <div className={cn('relative min-w-0 flex-1', wide && '-ml-7')}>
           {/* Under the globe, the flat map is out of the keyboard's and the screen reader's way. */}
           <div aria-hidden={globeCover || undefined} inert={globeCover || undefined}>
             {opening ? (
@@ -1703,6 +1677,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 onMove={centreStore.set}
                 onPointer={pointerStore.set}
                 onSelect={select}
+                // A click on the map itself closes the page open beside it, as the way back did.
+                onClear={selection && !editor && !warOn ? () => select(null) : undefined}
                 rights={rights}
                 selection={selection}
                 showPast={showPast}
@@ -1758,10 +1734,10 @@ export function MapsShell({ data: served, children }: ShellProps) {
           {(ourSieges.length && !warOn) || extras.diplomacy ? (
             <div
               className={cn(
-                'pointer-events-none absolute left-3 z-10 flex flex-col items-start gap-2',
+                'pointer-events-none absolute z-10 flex flex-col items-start gap-2',
                 // Clear of the controls: beside their column on a wide map; on a phone, where their row takes the
                 // width under the search, beneath that row and beside the zoom's column.
-                wide ? 'top-3 max-w-[calc(100%-4.75rem)]' : 'top-[7.25rem] max-w-[calc(100%-4.75rem)]',
+                wide ? 'left-10 top-3 max-w-[calc(100%-18rem)]' : 'left-3 top-[7.25rem] max-w-[calc(100%-4.75rem)]',
               )}
             >
               {(warOn ? [] : ourSieges.slice(0, wide ? 2 : 1)).map(({ siege, side }) => (
@@ -1802,69 +1778,81 @@ export function MapsShell({ data: served, children }: ShellProps) {
             </div>
           ) : null}
 
-          {/*
-            The controls, and hanging under them the globe's notes, that it couldn't be loaded or drawn (./globe/GlobeHost.tsx),
-            moving none of them. The box itself lets presses through to the map (on a phone it spans the map's top corner,
-            where a road's lane may lie under a finger); its pieces take their own.
-          */}
-          <div
-            className={cn(
-              'pointer-events-none absolute right-3 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto',
-              wide ? 'top-3' : 'top-16',
-            )}
-          >
-            {/* Kept on the page, empty, from the first, so a note put in it is read out as it comes. */}
-            <div data-globe-notes="" role="status">
-              {globeUnfetched ? (
-                <Notice live={false}>
-                  The globe couldn’t be loaded; reloading the page should bring it.
-                </Notice>
-              ) : null}
-            </div>
-            <div className="flex items-start gap-2">{controls}</div>
-            {/* The players docked in a wide war view: folded, a tab over the zoom; unfolded, the list, with the zoom seated beside it rather than dropped beneath. */}
-            {(() => {
-              const zoom = (
-                <ZoomButtons
-                  globe={
-                    globeSupport
-                      ? {
-                          on: globe,
-                          disabled: Boolean(editor),
-                          onToggle: () => (globe ? leaveGlobe() : enterGlobe('curl')),
-                          onWarm: warmGlobe,
-                        }
-                      : null
-                  }
-                  onZoom={onGlobeZoom}
-                />
-              )
-              if (!(warOn && wide)) return zoom
-              const dock = (
-                <PlayersDock
-                  className="pointer-events-auto"
-                  home={homeNation}
-                  onOpen={setDockOpen}
-                  onPick={pickOnline}
-                  open={dockOpen}
-                  store={liveStore}
-                  towns={sideTowns}
-                  war={{ allegiance: allegianceOfName, siege: markSiege, watch: warFocus }}
-                />
-              )
-              return dockOpen ? (
-                <div className="flex items-start gap-2">
-                  <div className="flex flex-col items-end gap-2">{zoom}</div>
-                  {dock}
-                </div>
-              ) : (
-                <>
-                  {dock}
+          {(() => {
+            // Kept on the page, empty, from the first, so a note put in it is read out as it comes.
+            const notes = (
+              <div data-globe-notes="" role="status">
+                {globeUnfetched ? (
+                  <Notice live={false}>The globe couldn’t be loaded; reloading the page should bring it.</Notice>
+                ) : null}
+              </div>
+            )
+            const zoom = (
+              <ZoomButtons
+                globe={
+                  globeSupport
+                    ? {
+                        on: globe,
+                        disabled: Boolean(editor),
+                        onToggle: () => (globe ? leaveGlobe() : enterGlobe('curl')),
+                        onWarm: warmGlobe,
+                      }
+                    : null
+                }
+                onZoom={onGlobeZoom}
+              />
+            )
+            if (!wide)
+              return (
+                // On a phone, the controls in a row under the search, the zoom beneath; the box lets presses
+                // through to the map (it spans the map's top corner, where a road's lane may lie under a finger).
+                <div className="pointer-events-none absolute right-3 top-16 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+                  {notes}
+                  <div className="flex items-start gap-2">{controls}</div>
                   {zoom}
-                </>
+                </div>
               )
-            })()}
-          </div>
+            return (
+              <>
+                {/*
+                  Top right, as a guide's map has it: the map's name, and who is signed in (their account a press
+                  away), on a veil of the panel's paper; under them the globe's notes, and in the war view the
+                  players docked.
+                */}
+                <div className="pointer-events-none absolute right-3 top-3 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+                  <div className="flex max-w-[26rem] items-center gap-3 rounded-full border border-sand-300/60 bg-sand-50/70 py-1.5 pl-3 pr-4 shadow-[0_1px_4px_rgba(22,25,31,0.12)] backdrop-blur-sm">
+                    <Wordmark small />
+                    {account ? (
+                      <>
+                        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-sand-300" />
+                        {account}
+                      </>
+                    ) : null}
+                  </div>
+                  {notes}
+                  {warOn ? (
+                    <PlayersDock
+                      className="pointer-events-auto"
+                      home={homeNation}
+                      onOpen={setDockOpen}
+                      onPick={pickOnline}
+                      open={dockOpen}
+                      store={liveStore}
+                      towns={sideTowns}
+                      war={{ allegiance: allegianceOfName, siege: markSiege, watch: warFocus }}
+                    />
+                  ) : null}
+                </div>
+                {/* Bottom right: the controls in a column over the zoom, their menus opening to the left. */}
+                <PopoverSide.Provider value="left">
+                  <div className="pointer-events-none absolute bottom-3 right-3 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+                    <div className="flex flex-col items-end gap-2">{controls}</div>
+                    {zoom}
+                  </div>
+                </PopoverSide.Provider>
+              </>
+            )
+          })()}
 
           {/*
             The foot of the map, measured against the map's own width (a container, since the
@@ -1874,7 +1862,11 @@ export function MapsShell({ data: served, children }: ShellProps) {
             (layers/SpotMenu.tsx), and who's online is the players button's list.
           */}
           <div
-            className="pointer-events-none absolute bottom-3 left-3 right-3 z-10 flex flex-col items-start gap-2 @container"
+            className={cn(
+              'pointer-events-none absolute bottom-3 z-10 flex flex-col items-start gap-2 @container',
+              // On a wide map, clear of the panel's corner and of the controls' column at the right.
+              wide ? 'left-10 right-[4.5rem]' : 'left-3 right-3',
+            )}
             data-globe-foot=""
           >
             <StatusNote className="pointer-events-auto max-w-md" status={status} />
@@ -1904,13 +1896,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
             page={warOn ? `war:${warFocus ? `${warFocus.kind}:${'townId' in warFocus ? warFocus.townId : warFocus.name}` : ''}` : page}
             state={sheet}
           >
-            {/* One line of tools over the page: the way back, and the account. The war sidebar has its own head. */}
+            {/* One line over the page: the account (a tap on the map closes what's open). The war sidebar has its own head. */}
             {!warOn ? (
-              <div className="flex items-center gap-3 border-b border-sand-300 px-4 py-1.5">
-                {selection && !editor ? back : null}
-                <div className="min-w-0 flex-1" />
-                {account}
-              </div>
+              <div className="flex items-center justify-end gap-3 border-b border-sand-300 px-4 py-1.5">{account}</div>
             ) : null}
             <div className="flex min-h-full flex-col">{content}</div>
           </Sheet>

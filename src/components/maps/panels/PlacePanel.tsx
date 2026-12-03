@@ -31,8 +31,9 @@ export function PlacePanel({
   return (
     <article className="pb-6">
       {/*
-        Its photos, where there are any, as a guide's card has them: first, above the name, in the sidebar; on a
-        phone under the name, so the half-open sheet still says what the place is. Read in the name's order either way.
+        Its photos, where there are any, as a guide's card has them: first, at the very top of the sidebar, under the
+        floating search (maps.css → .az-header-photo); on a phone under the name, so the half-open sheet still says
+        what the place is. Read in the name's order either way.
       */}
       <div className="flex flex-col">
         <PanelHead
@@ -63,7 +64,7 @@ export function PlacePanel({
           <PlaceActions className="mt-3" place={place} />
         </PanelHead>
         <PlacePhotos
-          className="mt-4 lg:order-first lg:mt-0"
+          className="mt-4"
           name={place.name}
           photos={place.photos}
         />

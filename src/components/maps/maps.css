@@ -1859,3 +1859,72 @@ html[data-az-theme='dark'] .az-maps:not([data-theme]) {
     outline-offset: -2px;
   }
 }
+
+/*
+ * Scrollbars on Azania Maps: a thin rounded thumb and no arrows, out of
+ * sight until the pointer is over what scrolls. Chromium and Safari take the
+ * ::-webkit-scrollbar rules (which `scrollbar-width` and `scrollbar-color`
+ * would switch off, so those are kept to Firefox, below).
+ */
+.az-maps {
+  --az-scroll-thumb: rgba(22, 25, 31, 0.3);
+  --az-scroll-thumb-hover: rgba(22, 25, 31, 0.5);
+}
+.az-maps[data-theme='dark'],
+.az-maps .az-war {
+  --az-scroll-thumb: rgba(251, 248, 241, 0.28);
+  --az-scroll-thumb-hover: rgba(251, 248, 241, 0.48);
+}
+.az-maps ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.az-maps ::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.az-maps ::-webkit-scrollbar-track,
+.az-maps ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.az-maps ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: transparent;
+}
+.az-maps :hover::-webkit-scrollbar-thumb {
+  background-color: var(--az-scroll-thumb);
+}
+.az-maps ::-webkit-scrollbar-thumb:hover,
+.az-maps ::-webkit-scrollbar-thumb:active {
+  background-color: var(--az-scroll-thumb-hover);
+}
+@supports (-moz-appearance: none) {
+  .az-maps * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .az-maps *:hover {
+    scrollbar-color: var(--az-scroll-thumb) transparent;
+  }
+}
+
+/*
+ * The wide panel's head: the search floats over it (MapsShell), so what the
+ * panel holds starts below the search, and a header photo (panels/Photos.tsx)
+ * runs up under the search to the very top, as a guide's card has its
+ * picture. Not on a phone, where the sheet keeps the name first.
+ */
+.az-aside[data-float] {
+  --az-float: 4.5rem;
+}
+.az-aside[data-float] .az-scroll {
+  padding-top: var(--az-float);
+}
+.az-aside[data-float] .az-header-photo {
+  order: -1;
+  margin-top: calc(-1 * var(--az-float));
+  border-top-width: 0;
+}
