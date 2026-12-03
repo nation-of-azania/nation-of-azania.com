@@ -9,6 +9,7 @@ import { ComingClippings, ComingText, type Coming } from './coming'
 import { GrowthChart, GrowthChartComing, Spark } from './GrowthChart'
 import { AboutActions, AddHere, EmptyNote, EventsList, RulerPurse, Survey, TownBank } from './islands'
 import { AwayParts, partsWords } from './parts'
+import { HeaderPhotos } from './Photos'
 import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow } from './shared'
 import { TownSiege } from './sieges'
 
@@ -20,9 +21,10 @@ function foundedOn(raw: string | null): string | null {
 }
 
 /**
- * A town's page: Towny's facts with the ruler's head, the mayor's own
- * lines, its outposts and any claims detached from it (src/maps/claims.ts,
- * each shown on the map on request), its growth from the census, its
+ * A town's page: its photos at the head (./Photos.tsx), Towny's facts with
+ * the ruler's head, the mayor's own lines, its outposts and any claims
+ * detached from it (src/maps/claims.ts, each shown on the map on
+ * request), its growth from the census, its
  * places and events, and what the papers have written about it. Drawn by
  * the shell the moment the town is opened, before its page arrives, with
  * the record, the census and the papers still to come (./coming.tsx).
@@ -61,33 +63,45 @@ export function TownPanel({
 
   return (
     <article className="pb-6">
-      <PanelHead
-        eyebrow={town.nation ? `Town · ${spoken(town.nation)}` : 'Town · without a nation'}
-        title={spoken(town.name)}
-      >
-        <div className="mt-3 flex items-center gap-3">
-          <BylineAvatar
-            byline={{
-              name: town.ruler ?? town.name,
-              avatar: town.ruler
-                ? { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true }
-                : undefined,
-            }}
-            size={40}
-            tone="gazette"
-          />
-          <div className="min-w-0">
-            <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Ruler</p>
-            <p className="truncate text-[15px] font-semibold text-ink-900">
-              {town.ruler ?? 'None recorded'}
-            </p>
-            <RulerPurse townyId={town.townyId} />
+      {/*
+        Its photos, as a place's: first, above the name, in the sidebar; on a phone under the name and the ruler, so the
+        half-open sheet still says what the town is. Read in the name's order either way.
+      */}
+      <div className="flex flex-col">
+        <PanelHead
+          eyebrow={town.nation ? `Town · ${spoken(town.nation)}` : 'Town · without a nation'}
+          title={spoken(town.name)}
+        >
+          <div className="mt-3 flex items-center gap-3">
+            <BylineAvatar
+              byline={{
+                name: town.ruler ?? town.name,
+                avatar: town.ruler
+                  ? { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true }
+                  : undefined,
+              }}
+              size={40}
+              tone="gazette"
+            />
+            <div className="min-w-0">
+              <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Ruler</p>
+              <p className="truncate text-[15px] font-semibold text-ink-900">
+                {town.ruler ?? 'None recorded'}
+              </p>
+              <RulerPurse townyId={town.townyId} />
+            </div>
           </div>
-        </div>
-        {town.home ? (
-          <Survey className="mt-3" fit={main} point={town.home} town={town} y={64} />
-        ) : null}
-      </PanelHead>
+          {town.home ? (
+            <Survey className="mt-3" fit={main} point={town.home} town={town} y={64} />
+          ) : null}
+        </PanelHead>
+        <HeaderPhotos
+          className="mt-4 lg:order-first lg:mt-0"
+          name={spoken(town.name)}
+          owner={{ kind: 'town', id: town.id }}
+          photos={town.photos}
+        />
+      </div>
 
       <TownSiege townyId={town.townyId} />
 

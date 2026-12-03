@@ -1,7 +1,8 @@
 import type { CollectionBeforeDeleteHook, CollectionConfig, FieldAccess } from 'payload'
 
-import { hasRole, isAdmin } from '../../access'
-import { getMapRights } from '../../access/maps'
+import { isAdmin } from '../../access'
+import { describeTown, editTown, photographTown } from '../../access/maps'
+import { PHOTOS_MAX } from '../../maps/data'
 import { options, TOWN_KINDS } from '../../maps/registry'
 
 /** Copied from the Rulercraft map by the sync (src/lib/towns.ts); nobody edits it by hand. */
@@ -16,8 +17,11 @@ const dropCensus: CollectionBeforeDeleteHook = async ({ id, req }) => {
  * Azania's towns, as Towny has them on the Rulercraft map. The sync creates
  * and updates them, keyed on Towny's own town id so a rename keeps the town's
  * history, places and mayors. A town that leaves the nation or falls stays
- * here, marked, rather than taking its places with it. A town's mayors may
- * write its description; the rest is the map's.
+ * here, marked, rather than taking its places with it. Two things are
+ * written for a town on Azania Maps, each by its own people: its photos,
+ * by whoever may draw in it, and its description, by its mayors (and
+ * staff, for both). The rest is the map's, and the sync never touches
+ * those two.
  */
 export const Towns: CollectionConfig = {
   slug: 'towns',
@@ -32,11 +36,8 @@ export const Towns: CollectionConfig = {
   access: {
     read: () => true,
     create: () => false,
-    update: ({ req }) => {
-      if (hasRole(req.user, 'editor', 'admin')) return true
-      const { towns } = getMapRights(req.user)
-      return towns.length ? { id: { in: towns } } : false
-    },
+    // Whoever may draw in the town; what each may change is said on the fields: photos, the description, nothing synced.
+    update: editTown,
     delete: isAdmin,
   },
   hooks: { beforeDelete: [dropCensus] },
@@ -59,9 +60,24 @@ export const Towns: CollectionConfig = {
     {
       name: 'about',
       type: 'textarea',
+      // Its mayors' and staff's alone, though more may change the town's photos.
+      access: { update: describeTown },
       admin: { description: 'A few lines about the town, written by its mayor. Shown on its page on Azania Maps.' },
       validate: (value: null | string | undefined) =>
         !value || value.length <= 600 || 'At most 600 characters.',
+    },
+    {
+      // At the head of its page on Azania Maps; uploaded there by whoever may draw in the town (Media → access).
+      name: 'photos',
+      type: 'upload',
+      relationTo: 'media',
+      hasMany: true,
+      maxRows: PHOTOS_MAX,
+      filterOptions: { mimeType: { contains: 'image' } },
+      access: { update: photographTown },
+      admin: {
+        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the town’s page on Azania Maps. Images only. Set there by its mayors, its residents who draw, and cartographers.`,
+      },
     },
     {
       type: 'row',

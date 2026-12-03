@@ -8,11 +8,13 @@ import { Icon } from '../ui/icons'
 import { ComingClippings, ComingText, type Coming } from './coming'
 import { AboutActions, AddHere, EmptyNote, EventsList, Survey } from './islands'
 import { AwayParts, partsWords } from './parts'
+import { HeaderPhotos } from './Photos'
 import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow } from './shared'
 import { TownSiege } from './sieges'
 
 /**
- * A held site's page: what it is and what it pays the nation, the way
+ * A held site's page: its photos at the head, as a town's (./Photos.tsx);
+ * what it is and what it pays the nation, the way
  * there, its terms said kindly, its outposts, places and events, and what
  * the papers have written about it. No ruler's head, residents or growth
  * chart: the ruler is the server's bot, nobody lives there, and the claims
@@ -56,41 +58,50 @@ export function SitePanel({
 
   return (
     <article className="pb-6">
-      <PanelHead
-        eyebrow={
-          <span className="inline-flex items-center gap-2">
-            <SiteBadge className="h-5 w-5" facts={facts} />
-            {title}
-            <span aria-hidden="true">·</span>
-            <span>held by Azania</span>
-          </span>
-        }
-        title={spoken(town.name)}
-      >
-        {/* What it pays, as the figure that matters: the treasury's line. */}
-        <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-          {pays ? (
-            <>
-              <span className="font-body text-2xl font-semibold leading-none text-saffron-600 tabular-nums">
-                ${facts.income!.toLocaleString('en-GB')}
-              </span>
-              <span className="text-[15px] text-ink-500">a day to the nation that holds it</span>
-            </>
-          ) : (
-            <span className="text-[15px] text-ink-500">What it pays isn’t recorded.</span>
-          )}
-        </p>
-        {town.home ? (
-          <Survey
-            className="mt-3"
-            fit={main}
-            fitLabel="Fit to the site"
-            hint="A site has no spawn of its own: that is the nearest town’s, and the walk from it."
-            point={town.home}
-            y={64}
-          />
-        ) : null}
-      </PanelHead>
+      {/* Its photos, as a town's: above the name in the sidebar, under it on a phone. */}
+      <div className="flex flex-col">
+        <PanelHead
+          eyebrow={
+            <span className="inline-flex items-center gap-2">
+              <SiteBadge className="h-5 w-5" facts={facts} />
+              {title}
+              <span aria-hidden="true">·</span>
+              <span>held by Azania</span>
+            </span>
+          }
+          title={spoken(town.name)}
+        >
+          {/* What it pays, as the figure that matters: the treasury's line. */}
+          <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+            {pays ? (
+              <>
+                <span className="font-body text-2xl font-semibold leading-none text-saffron-600 tabular-nums">
+                  ${facts.income!.toLocaleString('en-GB')}
+                </span>
+                <span className="text-[15px] text-ink-500">a day to the nation that holds it</span>
+              </>
+            ) : (
+              <span className="text-[15px] text-ink-500">What it pays isn’t recorded.</span>
+            )}
+          </p>
+          {town.home ? (
+            <Survey
+              className="mt-3"
+              fit={main}
+              fitLabel="Fit to the site"
+              hint="A site has no spawn of its own: that is the nearest town’s, and the walk from it."
+              point={town.home}
+              y={64}
+            />
+          ) : null}
+        </PanelHead>
+        <HeaderPhotos
+          className="mt-4 lg:order-first lg:mt-0"
+          name={spoken(town.name)}
+          owner={{ kind: 'town', id: town.id }}
+          photos={town.photos}
+        />
+      </div>
 
       <TownSiege townyId={town.townyId} />
 
@@ -135,7 +146,7 @@ export function SitePanel({
 
       <AwayParts away={away} from={town.home} of="site" town={town.name} />
 
-      {/* Staff and cartographers may write a few lines: how it was taken, what's built there. */}
+      {/* Staff, and whoever an admin gave the site (as a town's mayor), may write a few lines: how it was taken, what's built there. */}
       {empty('about') ? null : (
         <PanelSection action={record === undefined ? null : <AboutActions about={record?.about ?? null} town={town} />} title="About">
           {record === undefined ? (

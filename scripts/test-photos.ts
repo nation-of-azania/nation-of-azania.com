@@ -1,21 +1,28 @@
 /**
- * A place's photos on Azania Maps (src/maps/photos.ts), checked without a
- * browser: the size a photo is scaled down to before it's sent, the name
- * it's sent under, a file's weight in words, where a photo lies in the
- * frame it's opened in, and a photo moved up or down the editor's sheet.
+ * Photos on Azania Maps (src/maps/photos.ts, src/maps/data.ts), a place's,
+ * a town's and the nation's, checked without a browser: the size a photo
+ * is scaled down to before it's sent, the name it's sent under, a file's
+ * weight in words, where a photo lies in the frame it's opened in, a photo
+ * moved up or down the editor's sheet, the photos a document carries as
+ * the map shows them, and what of the nation's settings someone other than
+ * an admin may set.
  *
  *   pnpm test:photos
  */
+import { mapPlace, mapTown, photoIdsOf, photosOf, type MapPhoto } from '../src/maps/data'
 import {
+  beyondPhotos,
   bytesWords,
   containRect,
   fitWithin,
   moved,
+  ownerKey,
   PHOTO_LONG_SIDE,
   PHOTO_QUALITIES,
   PHOTO_SEND_BYTES,
   photoFilename,
 } from '../src/maps/photos'
+import type { Media, Place, Town } from '../src/payload-types'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -70,6 +77,58 @@ check(same(moved(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']), 'the lead moved one l
   const list = ['a', 'b']
   check(moved(list, 0, -1) === list && moved(list, 1, 2) === list && moved(list, 1, 1) === list, 'nowhere to go: the same list')
 }
+
+// The photos a document carries, as the map shows them: a place's, a town's, the nation's settings alike.
+{
+  const media = (id: number, mimeType = 'image/jpeg', url: string | null = `/media/${id}.jpg`) =>
+    ({
+      id,
+      alt: `Photo ${id}`,
+      url,
+      mimeType,
+      width: 1920,
+      height: 1080,
+      sizes: { thumbnail: { url: `/media/${id}-480.jpg` }, card: { url: `/media/${id}-960.jpg` } },
+    }) as unknown as Media
+  const shown = (id: number): MapPhoto => ({
+    id,
+    alt: `Photo ${id}`,
+    url: `/media/${id}.jpg`,
+    width: 1920,
+    height: 1080,
+    thumb: `/media/${id}-480.jpg`,
+    card: `/media/${id}-960.jpg`,
+  })
+  const found = new Map([3, 1, 2].map((id) => [id, shown(id)]))
+
+  check(same(photoIdsOf({ photos: [3, media(1), null, 2] }), [3, 1, 2]), 'ids in order, whether ids or media, a gap left out')
+  check(photoIdsOf(null).length === 0 && photoIdsOf({}).length === 0 && photoIdsOf({ photos: null }).length === 0, 'nothing carried: no ids')
+  check(same(photosOf({ photos: [2, 3, 1] }, found).map((photo) => photo.id), [2, 3, 1]), 'read at depth 0: looked up by id, in the document’s order')
+  check(same(photosOf({ photos: [2, 9, 1] }, found).map((photo) => photo.id), [2, 1]), 'a photo whose media is gone is left out')
+  check(photosOf({ photos: [1, 2] }).length === 0, 'ids and nothing to look them up in: none')
+  check(same(photosOf({ photos: [media(4), media(5)] }), [shown(4), shown(5)]), 'read at depth 1: the media carried, as the map shows them')
+  check(
+    same(photosOf({ photos: [media(4), media(6, 'audio/mpeg'), media(7, 'image/png', null)] }).map((photo) => photo.id), [4]),
+    'what isn’t an image, or has no file, is left out',
+  )
+  check(photosOf({ photos: [] }, found).length === 0 && photosOf(null, found).length === 0, 'none carried: none shown')
+
+  const town = mapTown({ id: 12, name: 'GirlieTown', slug: 'girlietown', townyId: 'abc', photos: [3, 1], claims: [], updatedAt: '', createdAt: '' } as unknown as Town, found)
+  check(same(town.photos.map((photo) => photo.id), [3, 1]), 'a town carries its photos, the lead first')
+  check(mapTown({ id: 13, name: 'Bare', slug: 'bare', townyId: 'def', claims: [], updatedAt: '', createdAt: '' } as unknown as Town, found).photos.length === 0, 'a town without: none, not undefined')
+  const place = mapPlace({ id: 5, name: 'Café', category: 'cafe', point: { x: 1, z: 2 }, photos: [2], updatedAt: '', createdAt: '' } as unknown as Place, found)
+  check(same(place?.photos.map((photo) => photo.id), [2]), 'a place the same way')
+}
+
+check(ownerKey({ kind: 'town', id: 12 }) === 'town:12' && ownerKey({ kind: 'nation' }) === 'nation', 'whose photos, as a key')
+
+// The nation's settings: staff and the nation's cartographers set its photos from the map, and nothing else.
+check(beyondPhotos({ photos: [1, 2] }).length === 0, 'photos alone: nothing beyond')
+check(beyondPhotos({ photos: [] }).length === 0, 'none at all: still only the photos')
+check(same(beyondPhotos({ photos: [1], relations: [] }), ['relations']), 'the diplomacy too: beyond')
+check(same(beyondPhotos({ nations: [{ name: 'X' }], syncNote: 'hi' }), ['nations', 'syncNote']), 'the Towny nations and the result: beyond')
+check(beyondPhotos({ photos: [1], siegeWatch: undefined }).length === 0, 'a field left undefined sets nothing')
+check(beyondPhotos(null).length === 0 && beyondPhotos('photos').length === 0, 'no object: nothing')
 
 if (failed) process.exit(1)
 console.log('\nAll photo checks passed.')

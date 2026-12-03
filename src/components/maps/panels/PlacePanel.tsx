@@ -7,7 +7,7 @@ import type { Article } from '@/payload-types'
 
 import { placeColour } from '../layers/PlacesLayer'
 import { ComingClippings, type Coming } from './coming'
-import { PlacePhotos } from './Photos'
+import { HeaderPhotos } from './Photos'
 import { EventsList, PlaceActions, Survey } from './islands'
 import { ArticleLinks, Facts, PanelHead, PanelSection, TownLink } from './shared'
 
@@ -62,7 +62,7 @@ export function PlacePanel({
           {/* For those who may: the way in, right under the name. */}
           <PlaceActions className="mt-3" place={place} />
         </PanelHead>
-        <PlacePhotos
+        <HeaderPhotos
           className="mt-4 lg:order-first lg:mt-0"
           name={place.name}
           photos={place.photos}

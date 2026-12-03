@@ -4,6 +4,7 @@ import {
   mapPlace,
   mapRoad,
   mapView,
+  photosOf,
   type MapEvent,
   type MapPhoto,
   type MapPlace,
@@ -12,8 +13,9 @@ import {
   type Relation,
 } from '@/maps/data'
 import type { RoadLanes } from '@/maps/lanes'
+import type { PhotoOwner } from '@/maps/photos'
 import type { Stance } from '@/maps/registry'
-import type { Event, MapView, Media, Place, Road } from '@/payload-types'
+import type { AzaniaMap, Event, MapView, Media, Place, Road, Town } from '@/payload-types'
 
 /**
  * Azania Maps' writes go through Payload's REST API from the browser, as
@@ -210,6 +212,24 @@ export const api = {
   },
   saveAbout: (id: number, about: string) =>
     write<unknown>('PATCH', `/api/towns/${id}?depth=0`, { about }),
+  /**
+   * Sets a town's photos, or the nation's, to these media (api.uploadPhoto),
+   * in order; resolves to them as the map shows them. A town's are on the
+   * town; the nation's on the map's settings, of which nothing else comes
+   * back (the rest is the admins').
+   */
+  savePhotos: async (owner: PhotoOwner, photos: number[]): Promise<MapPhoto[]> => {
+    if (owner.kind === 'town') {
+      // Depth 1, so the photos come back with their files.
+      const doc = await write<Town>('PATCH', `/api/towns/${owner.id}?depth=1&select[photos]=true`, { photos })
+      return photosOf(doc)
+    }
+    const body = await request<{ result?: AzaniaMap }>('/api/globals/azania-maps?depth=1&select[photos]=true', {
+      method: 'POST',
+      body: JSON.stringify({ photos }),
+    })
+    return photosOf(body.result)
+  },
   remove: (collection: 'places' | 'roads' | 'events' | 'map-views', id: number) =>
     request<unknown>(`/api/${collection}/${id}`, { method: 'DELETE' }),
   view: async (id: number): Promise<MapViewData | null> => {

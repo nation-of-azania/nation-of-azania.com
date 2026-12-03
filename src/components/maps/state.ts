@@ -1,5 +1,6 @@
 import type { MapPhoto } from '@/maps/data'
 import type { Point, RoadShape } from '@/maps/geo'
+import type { PhotoOwner } from '@/maps/photos'
 import { sameLanes, type RoadLanes } from '@/maps/lanes'
 import type { Drawing, Ink, MapLayer, PlaceCategory, RoadKind, ViewAspect } from '@/maps/registry'
 
@@ -13,11 +14,11 @@ import { samePoints } from './editor/points'
  */
 
 /**
- * A photo in a place's draft. One the place has already is `saved`. One
- * just picked is `file`: scaled down in the browser (editor/scale.ts) and
- * kept here until the place is saved, when it's sent with its description;
- * so a photo picked and taken off again, or a form abandoned, leaves
- * nothing in Media.
+ * A photo in a draft: a place's, or a town's or the nation's. One it has
+ * already is `saved`. One just picked is `file`: scaled down in the
+ * browser (editor/scale.ts) and kept here until the draft is saved, when
+ * it's sent with its description; so a photo picked and taken off again,
+ * or a form abandoned, leaves nothing in Media.
  */
 export type DraftPhoto = {
   /** Its own for as long as the draft lives: the row's key. */
@@ -138,6 +139,8 @@ export type Editor =
     }
   | { kind: 'views'; everyone: boolean }
   | { kind: 'about'; town: number; text: string }
+  /** A town's photos, or the nation's, at the head of its page: `name` is whose, as the editor's title says it. */
+  | { kind: 'photos'; of: PhotoOwner; name: string; photos: DraftPhoto[] }
 
 export const emptyPlace = (): PlaceDraft => ({
   name: '',

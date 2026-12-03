@@ -38,10 +38,13 @@ export type ResidentTown = { id: number; residents: string[] }
 
 const isCartography = (value: unknown): value is Cartography => CARTOGRAPHY.includes(value as Cartography)
 
+/** Editors and admins. */
+export const isStaff = (account: CartographyAccount): boolean => account?.role === 'editor' || account?.role === 'admin'
+
 /** Someone's rank: staff draw anywhere; else as set, none when unset. */
 export function cartographyOf(account: CartographyAccount): Cartography {
   if (!account) return 'none'
-  if (account.role === 'editor' || account.role === 'admin') return 'world'
+  if (isStaff(account)) return 'world'
   return isCartography(account.cartography) ? account.cartography : 'none'
 }
 
@@ -77,3 +80,16 @@ export function mayDrawIn(rank: Cartography, own: number[], town: number | null)
 
 /** Whether they may draw at all. */
 export const mayDraw = (rank: Cartography, own: number[]): boolean => rank === 'world' || rank === 'nation' || own.length > 0
+
+/*
+ * A town's own page has two things written for it rather than read from
+ * Towny. Its photos are for whoever may draw in it (mayDrawIn): its mayors
+ * and residents of the town rank, the nation rank and up, and staff. Its
+ * description is its mayors' own, and staff's.
+ */
+
+/** Whether they may write a town's description: its mayors, and staff. */
+export const mayDescribe = (staff: boolean, mayorOf: number[], town: number): boolean => staff || mayorOf.includes(town)
+
+/** Whether a rank may set the photos of Azania itself, at the head of the map's front: the nation rank and up (staff are `world`). */
+export const mayPictureNation = (rank: Cartography): boolean => rank === 'nation' || rank === 'world'

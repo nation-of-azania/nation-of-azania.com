@@ -15,6 +15,7 @@ import { BeliefsSection } from './BeliefsChart'
 import type { Coming } from './coming'
 import { StatTile } from './GrowthChart'
 import { EventsList, LayerToggle } from './islands'
+import { HeaderPhotos } from './Photos'
 import { OtherSieges, OurSieges } from './sieges'
 import { EYEBROW, PanelSection } from './shared'
 import { DiplomatHint } from './Stance'
@@ -22,7 +23,8 @@ import { YourViews } from './views'
 import { WorldTeaser } from './WorldTeaser'
 
 /**
- * The map's own front: the nation at a glance (its totals, with the
+ * The map's own front: the nation's photos at the head (./Photos.tsx),
+ * the nation at a glance (its totals, with the
  * census's trend beneath), what it holds, where it stands with the other
  * nations, what's on, and the towns.
  * Server-rendered, so a search engine and a reader without JavaScript get
@@ -48,12 +50,21 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
 
   return (
     <div className="pb-6">
-      <header className="px-4 pt-4">
-        <p className={EYEBROW}>The Nation of Azania</p>
-        <h1 className="mt-1 font-display text-2xl leading-tight text-sea-950">
-          Azania at a glance
-        </h1>
-      </header>
+      {/* The nation's photos, as a town's: above the title in the sidebar, under it on a phone. */}
+      <div className="flex flex-col">
+        <header className="px-4 pt-4">
+          <p className={EYEBROW}>The Nation of Azania</p>
+          <h1 className="mt-1 font-display text-2xl leading-tight text-sea-950">
+            Azania at a glance
+          </h1>
+        </header>
+        <HeaderPhotos
+          className="mt-4 lg:order-first lg:mt-0"
+          name="Azania"
+          owner={{ kind: 'nation' }}
+          photos={data.nation.photos}
+        />
+      </div>
       {/* A siege Azania is in leads the front, before anything else. */}
       <OurSieges />
       <div className="mt-4 grid grid-cols-3 gap-2 px-4">

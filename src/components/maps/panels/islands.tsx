@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
+import { mayDescribe } from '@/maps/cartography'
 import {
   spoken,
   type MapEvent,
@@ -360,10 +361,10 @@ export function EventActions({ event, className }: { event: MapEvent; className?
   )
 }
 
-/** A mayor writes their town's few lines; staff too. */
+/** A mayor writes their town's few lines; staff too. Its photos are for more (./Photos.tsx), its description theirs alone. */
 export function AboutActions({ town, about }: { town: MapTown; about: string | null }) {
-  const { mayEdit, editAbout } = useMaps()
-  if (!mayEdit(town.id)) return null
+  const { rights, editAbout } = useMaps()
+  if (!mayDescribe(rights.staff, rights.mayorOf, town.id)) return null
   return (
     <TextButton className="px-2.5 py-1.5" onClick={() => editAbout(town, about ?? '')}>
       <Icon className="h-3.5 w-3.5" name="pencil" />{' '}
@@ -380,7 +381,7 @@ export function AboutActions({ town, about }: { town: MapTown; about: string | n
  * them aren't drawn.
  */
 export function EmptyNote({ town, missing, about }: { town: MapTown; missing: ('about' | 'places' | 'events' | 'papers')[]; about: string | null }) {
-  const { mayEdit } = useMaps()
+  const { mayEdit, rights } = useMaps()
   if (!missing.length) return null
   const words: Record<(typeof missing)[number], string> = {
     about: 'no description',
@@ -390,16 +391,17 @@ export function EmptyNote({ town, missing, about }: { town: MapTown; missing: ('
   }
   const said = missing.map((what) => words[what])
   const line = said.length === 1 ? said[0] : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`
-  const editor = mayEdit(town.id)
+  const describes = missing.includes('about') && mayDescribe(rights.staff, rights.mayorOf, town.id)
+  const adds = (missing.includes('places') || missing.includes('events')) && mayEdit(town.id)
   return (
     <section className="mt-5 border-t border-sand-300 px-4 pt-3">
       <p className="az-arrive text-[14px] italic leading-relaxed text-ink-500">
         Nothing here yet: {line}.
       </p>
-      {editor ? (
+      {describes || adds ? (
         <div className="mt-2 flex flex-wrap gap-2">
-          {missing.includes('about') ? <AboutActions about={about} town={town} /> : null}
-          {missing.includes('places') || missing.includes('events') ? <AddHere town={town} /> : null}
+          {describes ? <AboutActions about={about} town={town} /> : null}
+          {adds ? <AddHere town={town} /> : null}
         </div>
       ) : null}
     </section>
