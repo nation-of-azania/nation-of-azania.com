@@ -163,8 +163,10 @@ export function Look({
 /**
  * The survey line: coordinates (players see them with F3), a Look, and the
  * way there as a player can actually travel — `/t spawn <town>` for the
- * nearest town, with the walk from its home block, copied by a click. A
- * town's own line names its own spawn. A private spawn is said plainly,
+ * town whose claims hold the spot, or the nearest town, with the walk from
+ * its home block (or `/t outpost` and the walk from an outpost's spawn,
+ * src/maps/spawn.ts → spawnRoute), copied by a click. A town's own line
+ * names its own spawn. A private spawn is said plainly,
  * since a player would otherwise try it: only the town's residents can use
  * it. Why the way there is another town's spawn (a site, a trading
  * outpost) is a hint on the mark beside it.
@@ -200,7 +202,7 @@ export function Survey({
   const route =
     given !== undefined ? given : town ? routeFrom(town, town.home ?? point) : spawnRoute(point, data.towns)
   const command = route?.command ?? null
-  const closed = route?.town.publicSpawn === false
+  const closed = route?.publicSpawn === false
   return (
     <div className={cn('space-y-1', className)}>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[12px] tracking-[0.06em] text-ink-500 tabular-nums">
@@ -253,7 +255,7 @@ export function Survey({
           {hint ? <HintMark label="About the way there" text={hint} /> : null}
           {/* A private spawn: a lock and the word, the whole of it as the hint and for a screen reader, not a sentence under every card. */}
           {closed ? (
-            <Hint text={town ? `Its spawn is private: only ${spoken(town.name)}’s residents can use it.` : privateSpawnNote(route.town)}>
+            <Hint text={town ? `Its spawn is private: only ${spoken(town.name)}’s residents can use it.` : privateSpawnNote(route)}>
               <span className="inline-flex items-center gap-1 text-[12px] italic text-ink-500" tabIndex={0}>
                 <Icon className="h-3 w-3" name="lock" />
                 private

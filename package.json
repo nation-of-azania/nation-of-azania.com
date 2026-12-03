@@ -25,6 +25,7 @@
     "test:uvlock": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-uvlock.ts",
     "test:globe": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-globe.ts",
     "test:claims": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-claims.ts",
+    "test:spawn": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-spawn.ts",
     "test:sieges": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-sieges.ts",
     "test:beliefs": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-beliefs.ts",
     "test:world-stats": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-world-stats.ts",

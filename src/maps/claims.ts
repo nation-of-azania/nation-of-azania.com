@@ -225,10 +225,20 @@ export const mainBounds = (parts: ClaimPart[]): Bounds | null => parts.find((par
 export const partFocus = (parts: ClaimPart[], index: number | null | undefined): Bounds | undefined =>
   index != null && index > 0 ? parts[index]?.bounds : undefined
 
-/** The part of a town holding a block, by its claims; null when none does. */
+/** The part of a town holding a block, by its claims; null when none does. Parts whose box is elsewhere aren't measured. */
 export function partAt(parts: ClaimPart[], claims: Outline[], block: Point): ClaimPart | null {
   const middle = blockMiddle(block)
-  return parts.find((part) => part.claims.some((i) => claims[i] && inRing(middle, outlineToRing(claims[i])))) ?? null
+  const [x, z] = middle
+  return (
+    parts.find(
+      ({ bounds, claims: held }) =>
+        x >= bounds.minX &&
+        x <= bounds.maxX &&
+        z >= bounds.minZ &&
+        z <= bounds.maxZ &&
+        held.some((i) => claims[i] && inRing(middle, outlineToRing(claims[i]))),
+    ) ?? null
+  )
 }
 
 /** The part a claim belongs to, by the claim's index; null for none (a claim too broken to draw). */

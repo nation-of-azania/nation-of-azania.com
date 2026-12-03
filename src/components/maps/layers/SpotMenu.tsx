@@ -148,7 +148,7 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
               <span aria-live="polite">{copiedWay ? 'Copied' : route.command}</span>
             </button>
             {route.then ? <span className="text-ink-500">, {route.then}</span> : null}
-            {route.town.publicSpawn === false ? <span className="block text-[13px] italic text-saffron-600">{privateSpawnNote(route.town)}</span> : null}
+            {route.publicSpawn === false ? <span className="block text-[13px] italic text-saffron-600">{privateSpawnNote(route)}</span> : null}
           </p>
         ) : null}
         {toBanner !== null && siege ? (
