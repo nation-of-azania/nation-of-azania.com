@@ -49,6 +49,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   OnTop,
+  OWN_MOVE,
   toLatLng,
   toPoint,
   useLeaflet,
@@ -265,7 +266,7 @@ export function MapScene(props: SceneProps) {
     (map: L.Map) => {
       mapRef.current = map
       map.on('movestart', () => {
-        if (!owning.current) moves.current++
+        if (!owning.current && !(map as L.Map & { [OWN_MOVE]?: boolean })[OWN_MOVE]) moves.current++
       })
       const size = map.getSize()
       setViewport({ width: size.x, height: size.y })

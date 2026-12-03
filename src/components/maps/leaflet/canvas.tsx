@@ -39,6 +39,10 @@ import { AzaniaTileLayer, MAX_ZOOM, MIN_NATIVE_ZOOM } from './tiles'
  * as the map repeats east and west (./home.ts). What the rest of the map
  * needs of them is exported again from here.
  */
+
+/** Set on the map while it moves itself to keep the world still as its box changes: no move of the reader's. */
+export const OWN_MOVE = 'azaniaOwnMove'
+
 export { AzaniaCRS, AzaniaWrappingCRS, toLatLng, toLatLngBounds, toPoint } from './crs'
 export { MAX_ZOOM, MIN_NATIVE_ZOOM } from './tiles'
 
@@ -853,8 +857,24 @@ export function MapCanvas({
       if (real(point)) handlers.current.onDoubleClick?.(point, event)
     })
 
-    // The map's box changes when a panel opens beside it.
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }))
+    // The map's box changes when a panel opens beside it, or folds to a strip. The world stays where it was on the
+    // screen, the box's edge moving over it, rather than riding along with the box's left edge: when the left edge
+    // moves, the map pans by as much. That pan is the map's own, not the reader's (OWN_MOVE).
+    let left = container.getBoundingClientRect().left
+    const observer = new ResizeObserver(() => {
+      const now = container.getBoundingClientRect().left
+      const moved = now - left
+      left = now
+      map.invalidateSize({ pan: false })
+      if (Math.abs(moved) < 0.5) return
+      const flagged = map as L.Map & { [OWN_MOVE]?: boolean }
+      flagged[OWN_MOVE] = true
+      try {
+        map.panBy([moved, 0], { animate: false })
+      } finally {
+        flagged[OWN_MOVE] = false
+      }
+    })
     observer.observe(container)
 
     settle()

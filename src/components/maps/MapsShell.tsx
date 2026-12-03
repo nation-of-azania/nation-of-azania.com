@@ -100,6 +100,7 @@ import { Search } from './ui/Search'
 import { Sheet, type SheetState } from './ui/Sheet'
 import { WhatsOnStrip } from './ui/WhatsOn'
 import { Wordmark } from './ui/Wordmark'
+import { Crest } from '@/components/site/Crest'
 import { SiegeBadge } from './ui/Siege'
 import { useWar } from './war'
 import { useMotionTracking } from './motion'
@@ -930,6 +931,10 @@ export function MapsShell({ data: served, children }: ShellProps) {
   )
 
   // A click on part of a town: where to look once its page lands (focusFor), or, for the town already open, at once.
+  // The panel, on a wide screen, folded to a strip while nothing is open (see `folded`); unfolded by hand to Azania's
+  // front, until the map is clicked or something is opened and closed again.
+  const [frontOpen, setFrontOpen] = useState(false)
+
   const select = useCallback(
     (next: MapSelection | null, focus?: Bounds) => {
       // In the war view a click on the map chooses for the sidebar and opens no page: a town's nation, or the nation itself.
@@ -946,6 +951,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
         return
       }
       setEditor(null)
+      setFrontOpen(false)
       const settled = settle(next, data, world)
       const open = Boolean(settled && sameSelection(settled, selectionOf(pathRef.current)) && !askedRef.current)
       focusFor.current = settled && focus && !open ? { selection: settled, target: { bounds: focus } } : null
@@ -1404,10 +1410,11 @@ export function MapsShell({ data: served, children }: ShellProps) {
       }
       if (viewing) setViewing(null)
       else if (selection) select(null)
+      else if (frontOpen) setFrontOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [editor, selection, viewing, select, undo, redo, leaveGlobe, warOn, warFocus, focusWar])
+  }, [editor, selection, viewing, select, undo, redo, leaveGlobe, warOn, warFocus, focusWar, frontOpen])
 
   const described = describe(data, world, selection)
   const canDraw = rights.nation || rights.towns.length > 0
@@ -1623,6 +1630,12 @@ export function MapsShell({ data: served, children }: ShellProps) {
         ? `Still loading ${askedName}: the connection is slow.`
         : `Loading ${askedName}…`
 
+  // On a wide screen in the regular view, the panel folds to a strip while nothing is open, so the world has the
+  // room; a press on the strip unfolds Azania's front. The war view, the diplomacy layer, drawing and an article's
+  // highlights keep it open: there the panel is what they're about.
+  const folded =
+    wide && !warOn && !editor && !selection && !asked && !viewing && !viewProblem && !extras.diplomacy && !frontOpen
+
   return (
     <MapsContext.Provider value={actions}>
       <div
@@ -1639,22 +1652,46 @@ export function MapsShell({ data: served, children }: ShellProps) {
         {wide ? (
           <aside
             aria-label="Panel"
-            className="az-aside relative z-30 flex w-[26rem] shrink-0 flex-col overflow-hidden rounded-r-[1.75rem] bg-sand-50 shadow-[2px_0_12px_rgba(22,25,31,0.22)]"
-            data-float={warOn ? undefined : ''}
+            className={cn(
+              'az-aside relative z-30 flex shrink-0 flex-col overflow-hidden rounded-r-[1.75rem] bg-sand-50 shadow-[2px_0_12px_rgba(22,25,31,0.22)]',
+              folded ? 'w-14' : 'w-[26rem]',
+            )}
+            data-float={warOn || folded ? undefined : ''}
           >
-            {/*
-              The search floats over the panel's head (a place's photo runs under it, maps.css → .az-header-photo);
-              the war sidebar has a head of its own, and no search: nothing a fighter needs.
-            */}
-            {!warOn ? (
-              <div className="absolute left-3 right-3 top-3 z-20">
-                <Search data={data} floating onPick={select} world={world} />
+            {folded ? (
+              // Folded: a strip down the map's left, Azania's name set along it, unfolding the front.
+              <Hint text="Azania at a glance: its towns, people and holdings.">
+                <button
+                  aria-expanded={false}
+                  aria-label="Open the panel: Azania at a glance"
+                  className="group flex h-full w-full flex-col items-center gap-5 pt-5 text-sea-900 hover:bg-sand-100 focus-visible:outline-saffron-500"
+                  onClick={() => setFrontOpen(true)}
+                  type="button"
+                >
+                  <Crest className="h-7 w-auto shrink-0 text-sea-800 transition-colors group-hover:text-sea-600" />
+                  <span className="rotate-180 font-mark text-[15px] uppercase tracking-[0.4em] [writing-mode:vertical-rl]">
+                    Azania
+                  </span>
+                  <Icon className="mb-6 mt-auto h-4 w-4 rotate-180 text-ink-400 group-hover:text-sea-900" name="back" />
+                </button>
+              </Hint>
+            ) : (
+              <div className="az-scroll min-h-0 flex-1 overflow-y-auto" ref={panelRef}>
+                <div className="flex min-h-full flex-col">{content}</div>
               </div>
-            ) : null}
-            <div className="az-scroll min-h-0 flex-1 overflow-y-auto" ref={panelRef}>
-              <div className="flex min-h-full flex-col">{content}</div>
-            </div>
+            )}
           </aside>
+        ) : null}
+
+        {/*
+          The search, floating: over the panel's head while it's open (a page's header photo runs up under it,
+          maps.css → .az-header-photo), over the map beside the strip while it's folded. The war sidebar has a head
+          of its own, and no search: nothing a fighter needs.
+        */}
+        {wide && !warOn ? (
+          <div className={cn('absolute top-3 z-40 w-[24.5rem]', folded ? 'left-[4.25rem]' : 'left-3')}>
+            <Search data={data} floating onPick={select} world={world} />
+          </div>
         ) : null}
 
         {/* The map: on a wide screen it runs on under the panel's rounded corners. */}
@@ -1677,8 +1714,10 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 onMove={centreStore.set}
                 onPointer={pointerStore.set}
                 onSelect={select}
-                // A click on the map itself closes the page open beside it, as the way back did.
-                onClear={selection && !editor && !warOn ? () => select(null) : undefined}
+                // A click on the map itself closes the page open beside it, or folds the front unfolded by hand.
+                onClear={
+                  editor || warOn ? undefined : selection ? () => select(null) : frontOpen ? () => setFrontOpen(false) : undefined
+                }
                 rights={rights}
                 selection={selection}
                 showPast={showPast}
@@ -1737,7 +1776,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 'pointer-events-none absolute z-10 flex flex-col items-start gap-2',
                 // Clear of the controls: beside their column on a wide map; on a phone, where their row takes the
                 // width under the search, beneath that row and beside the zoom's column.
-                wide ? 'left-10 top-3 max-w-[calc(100%-18rem)]' : 'left-3 top-[7.25rem] max-w-[calc(100%-4.75rem)]',
+                wide
+                  ? cn('left-10 max-w-[calc(100%-18rem)]', folded ? 'top-[4.5rem]' : 'top-3')
+                  : 'left-3 top-[7.25rem] max-w-[calc(100%-4.75rem)]',
               )}
             >
               {(warOn ? [] : ourSieges.slice(0, wide ? 2 : 1)).map(({ siege, side }) => (

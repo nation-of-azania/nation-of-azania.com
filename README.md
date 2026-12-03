@@ -540,10 +540,16 @@ Azania Maps (`/maps`) is the nation's own map, on top of the Rulercraft map's
 pictures: a full-screen map in the Gazette's hand, with a panel beside it (a
 sheet drawn up over it on a phone) that holds whatever is open.
 
-On a wide screen it's laid out as a guide's map is. The panel runs down the
-left with its right corners rounded, the map showing on past them; the
-search floats over the panel's head, and a place's photo runs up under it to
-the very top. The map's name and who is signed in (their name opens their
+On a wide screen it's laid out as a guide's map is. While nothing is open
+the panel is folded to a strip down the left, Azania's name set along it, so
+the world has the room; a press on the strip unfolds Azania's front, and a
+click on the map folds it again. Opening anything unfolds the panel (the war
+view, the diplomacy layer, drawing and an article's highlights keep it
+open), and as it folds and unfolds the world stays where it is on the screen
+(`leaflet/canvas.tsx` pans by as much as the map's box moved). Unfolded, it
+runs down the left with its right corners rounded, the map showing on past
+them; the search floats over the panel's head (over the map beside the strip
+when folded), and a page's header photo runs up under it to the very top. The map's name and who is signed in (their name opens their
 account, `/account`) sit on a veil at the top right; the controls stand in a
 column at the bottom right, their menus opening to the left (`PopoverSide` in
 `ui/chrome.tsx`). There is no way-back button: a click on the map itself
