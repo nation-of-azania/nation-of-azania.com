@@ -23,7 +23,7 @@ import {
   townFit,
   isSite,
   mapRightsOf,
-  NO_RIGHTS,
+  mayEditIn,
   roadPoints,
   spoken,
   type MapData,
@@ -209,23 +209,27 @@ const sameRelations = (a: Relation[], b: Relation[]): boolean =>
 /**
  * What a signed-in person may do on the map, in a few words beside their
  * name, so nobody has to guess their rights: "draws anywhere" for staff and
- * cartographers, "Mayor of GirlieTown", "map views only" for a writer.
- * Nobody is mayor of a held site, so someone given one to draw in "draws
- * at Africa Quarry".
+ * the world rank, "draws in Azania's towns" for the nation rank, "Mayor of
+ * GirlieTown" or "draws in Luixville" (a town they live in) below that,
+ * "map views only" for a writer. Nobody is mayor of a held site, so someone
+ * given one to draw in "draws in Africa Quarry".
  */
 function standingOf(rights: MapRights, towns: MapTown[]): string {
   if (rights.anywhere) return 'draws anywhere'
+  if (rights.nation) return 'draws in Azania’s towns'
   if (rights.towns.length) {
-    const held = rights.towns
-      .map((id) => towns.find((town) => town.id === id))
-      .filter((town): town is MapTown => Boolean(town))
-    const mayorOf = held.filter((town) => !isSite(town)).map((town) => spoken(town.name))
-    const drawsAt = held.filter(isSite).map((town) => spoken(town.name))
+    const named = (ids: number[]) =>
+      ids.map((id) => towns.find((town) => town.id === id)).filter((town): town is MapTown => Boolean(town))
+    const mayorOf = named(rights.mayorOf).filter((town) => !isSite(town)).map((town) => spoken(town.name))
+    // Held sites a mayorship was given for, and the towns they draw in as a resident.
+    const drawsAt = named(rights.towns.filter((id) => !rights.mayorOf.includes(id)))
+      .concat(named(rights.mayorOf).filter(isSite))
+      .map((town) => spoken(town.name))
     const words = [
       ...(mayorOf.length ? [`Mayor of ${mayorOf.join(' and ')}`] : []),
-      ...(drawsAt.length ? [`draws at ${drawsAt.join(' and ')}`] : []),
+      ...(drawsAt.length ? [`draws in ${drawsAt.join(' and ')}`] : []),
     ]
-    return words.length ? words.join(' · ') : 'Mayor'
+    return words.length ? words.join(' · ') : 'draws in their towns'
   }
   if (rights.views) return 'map views only'
   return 'reader'
@@ -277,7 +281,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
   // since the page is the same for everyone. A flaky connection is no answer:
   // the question is asked again, with a pause between tries, and only the
   // Registry's own word turns a signed-in person into a visitor.
-  const [rights, setRights] = useState<MapRights>(NO_RIGHTS)
+  // The account as /session gave it; the rights are worked out from it and Azania's towns (the ones they live in).
+  const [session, setSession] = useState<unknown>(null)
+  const rights = useMemo<MapRights>(() => mapRightsOf(session, data.towns), [session, data.towns])
   const [rightsStatus, setRightsStatus] = useState<RightsStatus>('asking')
   const [rightsAttempt, setRightsAttempt] = useState(0)
   useEffect(() => {
@@ -288,14 +294,14 @@ export function MapsShell({ data: served, children }: ShellProps) {
         .me()
         .then((user) => {
           if (cancelled) return
-          setRights(mapRightsOf(user))
+          setSession(user)
           setRightsStatus('known')
         })
         .catch((error: unknown) => {
           if (cancelled) return
           // The Registry answered, and said no: a visitor.
           if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-            setRights(NO_RIGHTS)
+            setSession(null)
             setRightsStatus('known')
           } else if (attempt + 1 < RIGHTS_RETRIES.length) {
             handle = window.setTimeout(() => ask(attempt + 1), RIGHTS_RETRIES[attempt + 1])
@@ -1021,10 +1027,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
     go(next)
   }
 
-  const mayEdit = useCallback(
-    (town: number | null) => rights.anywhere || (town != null && rights.towns.includes(town)),
-    [rights],
-  )
+  const mayEdit = useCallback((town: number | null) => mayEditIn(rights, town), [rights])
 
   // The pages are cached for everyone: have them regenerated now, then fetch the fresh one.
   const refresh = useCallback(() => {
@@ -1405,7 +1408,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
   }, [editor, selection, viewing, select, undo, redo, leaveGlobe, warOn, warFocus, focusWar])
 
   const described = describe(data, world, selection)
-  const canDraw = rights.anywhere || rights.towns.length > 0
+  const canDraw = rights.nation || rights.towns.length > 0
   const liveEvents = data.events.filter((event) => eventPhase(event, now) === 'now').length
   const upcoming = data.events.filter((event) => eventPhase(event, now) === 'upcoming').length
   // While a view is drawn, the map shows the view's own layers.

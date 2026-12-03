@@ -330,9 +330,9 @@ export function PlaceActions({ place, className }: { place: MapPlace; className?
 }
 
 export function RoadActions({ road, className }: { road: MapRoad; className?: string }) {
-  const { mayEdit, rights, editRoad, remove } = useMaps()
-  // A road between towns is national: for those who draw anywhere.
-  if (road.town == null ? !rights.anywhere : !mayEdit(road.town)) return null
+  const { mayEdit, editRoad, remove } = useMaps()
+  // A road between towns is national: for those who draw anywhere (mayEdit says so for a road in no town).
+  if (!mayEdit(road.town)) return null
   return (
     <FeatureActions
       className={className}

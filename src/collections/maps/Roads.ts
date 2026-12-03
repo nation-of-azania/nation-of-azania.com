@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig, PayloadRequest } from 'payload'
 
-import { createMapFeature, editMapFeature, getMapRights } from '../../access/maps'
+import { createMapFeature, editMapFeature, mapRightsFor, mayDrawInTown } from '../../access/maps'
 import { isPoint, roadCourse, samplePath, type Point } from '../../maps/geo'
 import { followMoves, sharedInto, snapToRoads, type JunctionRoad } from '../../maps/junctions'
 import { followLaneEnds, HAS_LANES, lanesProblem, parseLanes } from '../../maps/lanes'
@@ -67,11 +67,8 @@ const shareNodes: CollectionAfterChangeHook = async ({ doc, previousDoc, operati
   const line = lineOf(doc.line)
   if (line.length < 2) return doc
   const others = await otherRoads(req, doc.id)
-  const rights = getMapRights(req.user)
-  const mayChange = (road: JunctionRoad) => {
-    const town = (road as Other).town
-    return !req.user || rights.anywhere || (town != null && rights.towns.includes(town))
-  }
+  const rights = await mapRightsFor(req)
+  const mayChange = (road: JunctionRoad) => !req.user || mayDrawInTown(rights, (road as Other).town ?? null)
   const changed = new Map<Other['id'], { line: Point[]; corners?: number[] }>()
   if (operation === 'update') {
     for (const moved of followMoves(lineOf(previousDoc?.line), line, others, mayChange)) {

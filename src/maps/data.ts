@@ -1,4 +1,5 @@
 import type { Event, MapView, Place, Road, Town } from '@/payload-types'
+import { cartographyOf, mayDrawIn, mayorTowns, ownTowns, type Cartography, type CartographyAccount } from './cartography'
 
 import {
   boundsOf,
@@ -138,47 +139,64 @@ export type Relation = { nation: string; stance: Stance; note: string | null }
 /** What the signed-in person may do on the map; null fields for a visitor. */
 export type MapRights = {
   user: { id: number; name: string } | null
-  /** Staff or cartographer: draw anywhere. */
+  /** Their cartography rank (src/maps/cartography.ts); staff are `world`. */
+  rank: Cartography
+  /** Anywhere on the map: the world rank, and staff. */
   anywhere: boolean
-  /** Town ids they are mayor of. */
+  /** Any of Azania's towns: the nation rank and up. */
+  nation: boolean
+  /** Their own towns, by id: mayorships, and from the town rank up the towns they live in. */
   towns: number[]
+  /** The towns they are mayor of, of those. */
+  mayorOf: number[]
   /** May draw map views for articles. */
   views: boolean
   /** May set Azania's stance toward other nations: admins and diplomats. */
   diplomacy: boolean
 }
 
-export const NO_RIGHTS: MapRights = { user: null, anywhere: false, towns: [], views: false, diplomacy: false }
+export const NO_RIGHTS: MapRights = { user: null, rank: 'none', anywhere: false, nation: false, towns: [], mayorOf: [], views: false, diplomacy: false }
 
 const idOf = (value: number | { id: number } | null | undefined): number | null =>
   value == null ? null : typeof value === 'number' ? value : value.id
 
+/** Whether these rights may draw or change what lies in `town` (null: in none of Azania's towns), by the server's rule. */
+export const mayEditIn = (rights: MapRights, town: number | null): boolean => mayDrawIn(rights.rank, rights.towns, town)
+
 /**
  * The visitor's rights on the map, worked out in the browser from their
- * own account (/session), by the server's rule (src/access/maps.ts):
- * staff and cartographers draw anywhere, mayors inside their towns, and
- * map views are for staff, cartographers and anyone granted a context to
- * write in, and the diplomacy is for admins and diplomats. The pages
- * themselves are cached for everyone alike, so this is the only thing about
- * a visitor the map needs.
+ * own account (/session) and Azania's towns (for the ones they live in), by
+ * the server's rule (src/access/maps.ts, src/maps/cartography.ts): staff
+ * and the world rank draw anywhere, the nation rank in any of Azania's
+ * towns, the town rank and mayors in their own; map views are for staff,
+ * cartographers of the nation and up, and anyone granted a context to
+ * write in; the diplomacy is for admins and diplomats. The pages themselves
+ * are cached for everyone alike, so this is the only thing about a visitor
+ * the map needs.
  */
-export function mapRightsOf(user: unknown): MapRights {
-  const account = user as {
+export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[] = []): MapRights {
+  const account = user as (CartographyAccount & {
     id?: number
     name?: string
-    role?: string | null
-    cartographer?: boolean | null
     diplomat?: boolean | null
-    mayorOf?: (number | { id: number })[] | null
     contextAccess?: { context?: number | { id: number } | null; level?: string | null }[] | null
-  } | null
+  }) | null
   if (!account || typeof account.id !== 'number') return NO_RIGHTS
-  const anywhere = account.role === 'editor' || account.role === 'admin' || Boolean(account.cartographer)
-  const towns = (account.mayorOf ?? []).map(idOf).filter((id): id is number => id !== null)
-  const views =
-    anywhere || (account.contextAccess ?? []).some((grant) => idOf(grant.context) !== null && Boolean(grant.level))
+  const rank = cartographyOf(account)
+  const nation = rank === 'world' || rank === 'nation'
+  const own = ownTowns(account, towns.map((town) => ({ id: town.id, residents: town.names })))
+  const views = nation || (account.contextAccess ?? []).some((grant) => idOf(grant.context) !== null && Boolean(grant.level))
   const diplomacy = account.role === 'admin' || Boolean(account.diplomat)
-  return { user: { id: account.id, name: account.name ?? '' }, anywhere, towns, views, diplomacy }
+  return {
+    user: { id: account.id, name: account.name ?? '' },
+    rank,
+    anywhere: rank === 'world',
+    nation,
+    towns: own,
+    mayorOf: mayorTowns(account),
+    views,
+    diplomacy,
+  }
 }
 
 const pathOf = (value: unknown): Point[] | null =>

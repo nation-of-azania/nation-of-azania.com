@@ -535,7 +535,7 @@ const Layers = memo(function Layers({
   const drawing = Boolean(
     editor && (editor.kind === 'place' || editor.kind === 'road' || editor.kind === 'event'),
   )
-  const emphasised = drawing && !rights.anywhere ? rights.towns : undefined
+  const emphasised = drawing && !rights.anywhere ? (rights.nation ? data.towns.map((town) => town.id) : rights.towns) : undefined
   const viewLayers = viewing?.layers
   const show = (layer: MapLayer) =>
     layers.includes(layer) && (!viewLayers || viewLayers.includes(layer))

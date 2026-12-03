@@ -37,6 +37,7 @@
     "test:fights": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-fights.ts",
     "test:alliances": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-alliances.ts",
     "test:motion": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-motion.ts",
+    "test:cartography": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-cartography.ts",
     "test:outlook": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-outlook.ts",
     "test:marks": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-marks.ts",
     "test:quiet-watch": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-quiet-watch.ts",

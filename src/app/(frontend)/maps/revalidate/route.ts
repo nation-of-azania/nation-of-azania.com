@@ -2,7 +2,7 @@ import config from '@payload-config'
 import { revalidatePath } from 'next/cache'
 import { createLocalReq, getPayload } from 'payload'
 
-import { canDrawOnMap, canDrawViews, canSetDiplomacy, getMapRights } from '@/access/maps'
+import { canDrawOnMap, canDrawViews, canSetDiplomacy, mapRightsFor } from '@/access/maps'
 
 /**
  * Regenerates the cached pages of Azania Maps at once, called by the map
@@ -19,11 +19,8 @@ export const dynamic = 'force-dynamic'
 export async function POST(request: Request) {
   const payload = await getPayload({ config })
   const { user } = await payload.auth({ headers: request.headers })
-  const may =
-    user &&
-    (canDrawOnMap(getMapRights(user)) ||
-      canSetDiplomacy(user) ||
-      (await canDrawViews(await createLocalReq({ user }, payload))))
+  const req = user ? await createLocalReq({ user }, payload) : null
+  const may = req && (canDrawOnMap(await mapRightsFor(req)) || canSetDiplomacy(user) || (await canDrawViews(req)))
   if (!may) return Response.json({ revalidated: false }, { status: 403 })
   // The layout's own path, route group and all: that is the tag every page beneath it carries.
   revalidatePath('/(frontend)/maps', 'layout')

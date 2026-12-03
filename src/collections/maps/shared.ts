@@ -1,7 +1,7 @@
 import { APIError, type CollectionBeforeChangeHook, type Field, type PayloadRequest } from 'payload'
 
 import { hasRole } from '../../access'
-import { getMapRights } from '../../access/maps'
+import { mapRightsFor, mayDrawInTown } from '../../access/maps'
 import { inOutlines, isCoordinate, isPoint, samplePath, type Outline, type Point } from '../../maps/geo'
 
 /** A block position as two number fields, x and z, with an optional height. */
@@ -161,9 +161,16 @@ export const placeOnMap =
     const points = await geometry(doc, req)
     const town = await townHolding(req, points)
     if (req.user && !req.context[JUNCTIONS]) {
-      const rights = getMapRights(req.user)
-      if (!rights.anywhere && (town == null || !rights.towns.includes(town))) {
-        throw new APIError('Mayors draw inside their own town’s claims. This reaches outside them.', 403, null, true)
+      const rights = await mapRightsFor(req)
+      if (!mayDrawInTown(rights, town)) {
+        throw new APIError(
+          rights.nation
+            ? 'You draw inside Azania’s towns. This reaches outside their claims.'
+            : 'You draw inside your own towns’ claims. This reaches outside them.',
+          403,
+          null,
+          true,
+        )
       }
       if (operation === 'create') data.createdBy = req.user.id
       data.updatedBy = req.user.id

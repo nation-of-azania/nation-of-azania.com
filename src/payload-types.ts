@@ -412,9 +412,9 @@ export interface User {
    */
   mayorOf?: (number | Town)[] | null;
   /**
-   * Draw anywhere on Azania Maps, including national roads and places between towns.
+   * Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
    */
-  cartographer?: boolean | null;
+  cartography?: ('none' | 'town' | 'nation' | 'world') | null;
   /**
    * Set where Azania stands with other nations (allied, at war, …) from their panels on Azania Maps. Admins can always.
    */
@@ -1400,7 +1400,7 @@ export interface UsersSelect<T extends boolean = true> {
         id?: T;
       };
   mayorOf?: T;
-  cartographer?: T;
+  cartography?: T;
   diplomat?: T;
   updatedAt?: T;
   createdAt?: T;

@@ -1586,7 +1586,7 @@ something was being fetched.
   - Nobody is mayor of a site. Someone given one to draw in is said to "draw at" it beside their name, and a place there names the site, not a mayor.
 - **Who draws:**
   - Admins make a member **mayor** of towns (Users → Azania Maps). A mayor draws and edits places, roads and events inside those towns' claims, and writes the town's description. The claims are checked on every save.
-  - **Cartographers**, editors and admins draw anywhere, including national roads between towns.
+  - Each account also has a **cartography** rank (Users → Azania Maps → Cartography; `src/maps/cartography.ts`, `pnpm test:cartography`), each taking in the one before: *None*; *Their own towns*, the towns they are mayor of and the towns their Minecraft name lives in (as the Rulercraft map lists the residents); *All of Azania's towns*, inside any town's claims; *International and outside bounds*, anywhere, national roads between towns and drawing abroad included. A mayor always draws in their own towns, whatever their rank; editors and admins draw anywhere. Beside their name on the map it reads "draws anywhere", "draws in Azania's towns", "Mayor of GirlieTown" or "draws in Luixville".
   - **Diplomats** (Users → Azania Maps) and admins set Azania's stance toward other nations from their panels (see *Diplomacy* above).
   - Map views belong to whoever drew them and are for anyone who writes articles.
   - Every edit to a place, road or event keeps a version, so vandalism is one restore away.

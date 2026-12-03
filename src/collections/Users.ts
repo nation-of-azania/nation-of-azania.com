@@ -3,6 +3,7 @@ import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
 import { hasRole, isAdmin, isAdminField } from '../access'
 import { canUseAdmin, LEVEL_LABELS, LEVELS } from '../access/scope'
 import { minecraftNameField } from '../fields/minecraftName'
+import { CARTOGRAPHY, CARTOGRAPHY_LABELS } from '../maps/cartography'
 
 /**
  * Byline profiles take their name and Minecraft name from the owner when
@@ -171,13 +172,16 @@ export const Users: CollectionConfig = {
           },
         },
         {
-          name: 'cartographer',
-          type: 'checkbox',
-          label: 'Cartographer',
-          defaultValue: false,
+          // How far they may draw on Azania Maps (src/maps/cartography.ts).
+          name: 'cartography',
+          type: 'select',
+          label: 'Cartography',
+          defaultValue: 'none',
+          options: CARTOGRAPHY.map((value) => ({ label: CARTOGRAPHY_LABELS[value], value })),
           access: { create: isAdminField, update: isAdminField },
           admin: {
-            description: 'Draw anywhere on Azania Maps, including national roads and places between towns.',
+            description:
+              'Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
             condition: (data) => data?.role !== 'editor',
           },
         },

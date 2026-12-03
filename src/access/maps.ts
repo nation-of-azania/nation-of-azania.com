@@ -1,44 +1,84 @@
 import type { Access, PayloadRequest } from 'payload'
 
+import { cartographyOf, mayDraw, mayDrawIn, ownTowns, type Cartography, type CartographyAccount, type ResidentTown } from '../maps/cartography'
+
 import { hasRole, type Role } from './index'
 import { getScope, NOTHING } from './scope'
 
 /**
  * Who may draw on Azania Maps. Places, roads and events belong to the town
- * whose claims hold them:
- *  - staff (editors, admins) and cartographers draw anywhere, including
- *    between towns (national roads, landmarks);
- *  - a mayor draws inside their own towns' claims, and edits what is there;
- *  - everyone else looks.
- * Mayors and cartographers are granted by admins on the user's account
- * (Users → Azania Maps). Map views, the highlights drawn for articles, belong
- * to whoever drew them and are for people who write articles.
+ * whose claims hold them (none, between towns or abroad), and each account
+ * has a cartography rank (src/maps/cartography.ts), set by admins under
+ * Users → Azania Maps:
+ *  - none: looks only;
+ *  - town: inside their own towns: those they are mayor of, and those their
+ *    Minecraft name lives in;
+ *  - nation: inside any of Azania's towns;
+ *  - world: anywhere, between towns, abroad and outside every town;
+ *  - a mayor always draws in their own towns, and staff (editors, admins)
+ *    anywhere.
+ * Map views, the highlights drawn for articles, belong to whoever drew them
+ * and are for people who write articles.
  */
 export type MapRights = {
-  /** Staff or cartographer: anywhere on the map. */
+  rank: Cartography
+  /** Anywhere on the map: the world rank, and staff. */
   anywhere: boolean
-  /** Town ids the user is mayor of. */
+  /** Any of Azania's towns: the nation rank and up. */
+  nation: boolean
+  /** Their own towns, by id: mayorships, and from the town rank up the towns they live in (once looked up). */
   towns: number[]
 }
 
-type MapUser = {
-  id?: number
-  role?: Role | null
-  cartographer?: boolean | null
-  mayorOf?: (number | { id: number })[] | null
-} | null
+type MapUser = CartographyAccount & { id?: number }
 
-const idOf = (value: number | { id: number }) => (typeof value === 'number' ? value : value.id)
-
-export function getMapRights(user: unknown): MapRights {
-  const candidate = user as MapUser
-  return {
-    anywhere: hasRole(candidate, 'editor', 'admin') || Boolean(candidate?.cartographer),
-    towns: (candidate?.mayorOf ?? []).map(idOf).filter((id): id is number => typeof id === 'number'),
-  }
+/**
+ * Someone's rights from their account alone: their rank and mayorships.
+ * The towns they live in need the towns' residents; mapRightsFor adds them.
+ */
+export function getMapRights(user: unknown, residentsOf: ResidentTown[] = []): MapRights {
+  const account = user as MapUser
+  const rank = cartographyOf(account)
+  return { rank, anywhere: rank === 'world', nation: rank === 'world' || rank === 'nation', towns: ownTowns(account, residentsOf) }
 }
 
-export const canDrawOnMap = (rights: MapRights): boolean => rights.anywhere || rights.towns.length > 0
+const RESIDENTS_KEY = 'azaniaResidents'
+
+/** Azania's towns and their residents, read once per request, only for someone of the town rank with a Minecraft name. */
+async function residentsFor(req: PayloadRequest): Promise<ResidentTown[]> {
+  const account = req.user as MapUser
+  if (cartographyOf(account) !== 'town' || !account?.minecraftName?.trim()) return []
+  const cached = req.context[RESIDENTS_KEY] as Promise<ResidentTown[]> | undefined
+  if (cached) return cached
+  const promise = req.payload
+    .find({
+      collection: 'towns',
+      where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }] },
+      limit: 0,
+      depth: 0,
+      pagination: false,
+      select: { residents: true },
+      req,
+    })
+    .then(({ docs }) =>
+      docs.map((town) => ({
+        id: town.id,
+        residents: Array.isArray(town.residents) ? town.residents.filter((name): name is string => typeof name === 'string') : [],
+      })),
+    )
+  req.context[RESIDENTS_KEY] = promise
+  return promise
+}
+
+/** Someone's rights in full, the towns they live in included. */
+export async function mapRightsFor(req: PayloadRequest): Promise<MapRights> {
+  return getMapRights(req.user, await residentsFor(req))
+}
+
+/** Whether these rights may draw or change what lies in `town` (null: in none of Azania's towns). */
+export const mayDrawInTown = (rights: MapRights, town: number | null): boolean => mayDrawIn(rights.rank, rights.towns, town)
+
+export const canDrawOnMap = (rights: MapRights): boolean => mayDraw(rights.rank, rights.towns)
 
 /**
  * Who may set Azania's stance toward other nations from Azania Maps: admins,
@@ -46,23 +86,24 @@ export const canDrawOnMap = (rights: MapRights): boolean => rights.anywhere || r
  * also under Settings → Azania Maps, for admins.
  */
 export const canSetDiplomacy = (user: unknown): boolean =>
-  hasRole(user as MapUser, 'admin') || Boolean((user as { diplomat?: boolean | null } | null)?.diplomat)
+  hasRole(user as { role?: Role | null } | null, 'admin') || Boolean((user as { diplomat?: boolean | null } | null)?.diplomat)
 
 /** Places, roads, events: create if you may draw anywhere at all (the town is checked on save). */
-export const createMapFeature: Access = ({ req }) => canDrawOnMap(getMapRights(req.user))
+export const createMapFeature: Access = async ({ req }) => canDrawOnMap(await mapRightsFor(req))
 
-/** Places, roads, events: change what lies in your towns, or anything for staff and cartographers. */
-export const editMapFeature: Access = ({ req }) => {
-  const rights = getMapRights(req.user)
+/** Places, roads, events: change what lies where you may draw. */
+export const editMapFeature: Access = async ({ req }) => {
+  const rights = await mapRightsFor(req)
   if (rights.anywhere) return true
+  if (rights.nation) return { town: { exists: true } }
   if (rights.towns.length) return { town: { in: rights.towns } }
   return false
 }
 
-/** Whether the user may draw map views for articles: staff, cartographers, and anyone who writes somewhere. */
+/** Whether the user may draw map views for articles: staff, cartographers of the nation and up, and anyone who writes somewhere. */
 export async function canDrawViews(req: PayloadRequest): Promise<boolean> {
   if (!req.user) return false
-  if (getMapRights(req.user).anywhere) return true
+  if (getMapRights(req.user).nation) return true
   const scope = await getScope(req)
   return scope.levels.size > 0
 }

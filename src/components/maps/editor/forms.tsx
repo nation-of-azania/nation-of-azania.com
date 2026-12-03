@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { roadLength, roadPoints, spoken, type MapPlace } from '@/maps/data'
+import { mayEditIn, roadLength, roadPoints, spoken, type MapPlace } from '@/maps/data'
 import { samplePath, type RoadShape } from '@/maps/geo'
 import { PlaceIcon } from '@/maps/icons'
 import { distanceAlong, HAS_LANES, lanesInUse } from '@/maps/lanes'
@@ -702,8 +702,7 @@ export function EventForm({
 
   // The places the person may hold an event at.
   const places = data.places.filter(
-    (candidate) =>
-      rights.anywhere || (candidate.town != null && rights.towns.includes(candidate.town)),
+    (candidate) => mayEditIn(rights, candidate.town),
   )
   const townName = (candidate: MapPlace) => {
     const town = data.towns.find((t) => t.id === candidate.town)

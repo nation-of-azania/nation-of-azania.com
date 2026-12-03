@@ -37,6 +37,7 @@ import * as migration_20261104_142400_guest_column from './20261104_142400_guest
 import * as migration_20261104_150000_road_junctions from './20261104_150000_road_junctions';
 import * as migration_20261104_233645_road_lanes from './20261104_233645_road_lanes';
 import * as migration_20261105_120000_merge_hauptallee from './20261105_120000_merge_hauptallee';
+import * as migration_20261203_002520_cartography_ranks from './20261203_002520_cartography_ranks';
 
 export const migrations = [
   {
@@ -227,11 +228,16 @@ export const migrations = [
   {
     up: migration_20261104_233645_road_lanes.up,
     down: migration_20261104_233645_road_lanes.down,
-    name: '20261104_233645_road_lanes'
+    name: '20261104_233645_road_lanes',
   },
   {
     up: migration_20261105_120000_merge_hauptallee.up,
     down: migration_20261105_120000_merge_hauptallee.down,
     name: '20261105_120000_merge_hauptallee',
+  },
+  {
+    up: migration_20261203_002520_cartography_ranks.up,
+    down: migration_20261203_002520_cartography_ranks.down,
+    name: '20261203_002520_cartography_ranks'
   },
 ];
