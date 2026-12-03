@@ -159,8 +159,11 @@ Residents without grants are kept out of `/admin` and sent to `/account`.
 ### Your account
 
 Everyone manages their own account on `/account`, not in the admin panel:
-display name, Minecraft name (their head on bylines; byline profiles follow
-a change) and password. Changing the password asks for the current one and
+display name and password. The Minecraft name (their head on bylines;
+byline profiles follow a change) is shown there but set by admins alone
+(Users → *Minecraft name*), since on Azania Maps it decides which towns
+someone lives in, and so may draw in or picture: nobody may claim another
+player's name. Changing the password asks for the current one and
 signs every other device out (`src/app/(frontend)/account/actions.ts`). The
 actions run as the signed-in user with access control on, so nobody can
 change their own access level. Forgotten passwords are reset by an admin

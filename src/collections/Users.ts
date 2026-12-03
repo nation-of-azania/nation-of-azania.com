@@ -86,7 +86,14 @@ export const Users: CollectionConfig = {
           'Shown in the admin panel, and as the byline of articles without a byline profile.',
       },
     },
-    minecraftNameField('Used as the default name and head on this person’s byline profiles.'),
+    {
+      // Admins' alone to set: it decides, on Azania Maps, which towns someone lives in and so may draw in or
+      // picture (src/maps/cartography.ts, src/access/abroad.ts), so nobody may claim another player's name.
+      ...minecraftNameField(
+        'Used as the default name and head on this person’s byline profiles, and on Azania Maps to tell which towns they live in. Only admins may change it.',
+      ),
+      access: { update: isAdminField },
+    },
     {
       // Permissions only. In-world roles ("Co-Leader", "Editor-in-Chief") live
       // on byline profiles (src/collections/Profiles.ts). The stored values

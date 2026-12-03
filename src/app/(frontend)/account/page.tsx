@@ -330,11 +330,16 @@ export default async function AccountPage() {
         <section aria-labelledby="your-account" className="mt-16">
           <SectionHeading id="your-account" eyebrow="In your keeping" title="Your account" />
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-500">
-            Your name, your head and your password are yours to change here, with no need to ask
-            an administrator.
+            Your name and your password are yours to change here, with no need to ask an
+            administrator; your Minecraft name, which decides the towns you may draw in on Azania
+            Maps, is set by one.
           </p>
           <div className="mt-8 grid gap-6 md:grid-cols-2">
-            <DetailsForm name={user.name} minecraftName={user.minecraftName ?? ''} />
+            <DetailsForm
+              minecraftName={user.minecraftName ?? ''}
+              minecraftNameLocked={user.role !== 'admin'}
+              name={user.name}
+            />
             <PasswordForm username={user.username} />
           </div>
         </section>

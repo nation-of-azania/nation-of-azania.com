@@ -392,7 +392,7 @@ export interface User {
    */
   name: string;
   /**
-   * Used as the default name and head on this person’s byline profiles.
+   * Used as the default name and head on this person’s byline profiles, and on Azania Maps to tell which towns they live in. Only admins may change it.
    */
   minecraftName?: string | null;
   /**

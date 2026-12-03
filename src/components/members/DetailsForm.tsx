@@ -6,13 +6,15 @@ import { type AccountFormState, updateAccount } from '@/app/(frontend)/account/a
 import { BylineAvatar } from '@/components/site/BylineAvatar'
 import { isMinecraftName, minecraftHeadUrl, type ResolvedByline } from '@/components/site/format'
 
-import { Field, FormStatus, SubmitButton } from './FormControls'
+import { Field, FormStatus, labelClass, SubmitButton } from './FormControls'
 
 type Props = {
   /** The display name on record. */
   name: string
   /** The Minecraft name on record, or "" for none. */
   minecraftName: string
+  /** Set by admins alone: shown here, not edited (anyone but an admin). */
+  minecraftNameLocked?: boolean
 }
 
 /**
@@ -35,7 +37,7 @@ function useSettled<T>(value: T, delayMs: number): T {
  * re-rendered by the action on success, so the header and standing follow
  * the saved details.
  */
-export function DetailsForm({ name: savedName, minecraftName: savedMinecraftName }: Props) {
+export function DetailsForm({ name: savedName, minecraftName: savedMinecraftName, minecraftNameLocked = false }: Props) {
   const [name, setName] = useState(savedName)
   const [minecraftName, setMinecraftName] = useState(savedMinecraftName)
   const [submission, setSubmission] = useState(0)
@@ -134,6 +136,17 @@ export function DetailsForm({ name: savedName, minecraftName: savedMinecraftName
           }}
           error={errorFor('name')}
         />
+        {minecraftNameLocked ? (
+          // Admins' to change: it decides the towns someone may draw in on Azania Maps.
+          <div className="flex flex-col gap-1.5">
+            <p className={labelClass}>Minecraft name</p>
+            <p className="font-mono text-[15px] text-ink-700">{savedMinecraftName || '—'}</p>
+            <p className="text-xs leading-relaxed text-ink-500">
+              Set by an administrator, as it decides which towns you may draw in on Azania Maps. Ask
+              one to change it.
+            </p>
+          </div>
+        ) : (
         <Field
           label="Minecraft name"
           labelNote="optional"
@@ -152,6 +165,7 @@ export function DetailsForm({ name: savedName, minecraftName: savedMinecraftName
           }}
           error={errorFor('minecraftName')}
         />
+        )}
 
         <div>
           <FormStatus state={shownState} announceKey={submission} />

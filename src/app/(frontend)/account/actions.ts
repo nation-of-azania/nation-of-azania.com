@@ -51,6 +51,8 @@ export async function updateAccount(
   if (!user) return signedOut
 
   const name = String(formData.get('name') ?? '').trim()
+  // The Minecraft name is admins' alone to change (Users → minecraftName): anyone else's form doesn't send it.
+  const mayRename = user.role === 'admin'
   const minecraftName = String(formData.get('minecraftName') ?? '').trim()
   if (!name) return { ok: false, errors: { name: 'Enter the name to show for your account.' } }
   if (name.length > 60) return { ok: false, errors: { name: 'Keep it to 60 characters.' } }
@@ -59,7 +61,7 @@ export async function updateAccount(
     await payload.update({
       collection: 'users',
       id: user.id,
-      data: { name, minecraftName: minecraftName || null },
+      data: mayRename ? { name, minecraftName: minecraftName || null } : { name },
       overrideAccess: false,
       user,
     })
