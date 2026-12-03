@@ -365,8 +365,9 @@ export async function MapBlock({
   const now = clock()
 
   // The way there as a player has it: the town's own spawn, or, from
-  // coordinates or for a site (which is nobody's spawn), the nearest public
-  // one and the walk from its home block.
+  // coordinates or for a site (which is nobody's spawn), the spawn of the
+  // town whose claims they are in, else the nearest public one, and the
+  // walk from it (src/maps/spawn.ts → spawnRoute).
   const route =
     town && !site
       ? routeFrom(
@@ -517,7 +518,9 @@ type VoiceOf = (typeof VOICES)[Tone]
 /**
  * How a player gets there: `/t spawn <Town>` to copy — the command players
  * have, where `/tp` is staff's — then the walk from the home block, and a
- * word when only the town's residents may use its spawn.
+ * word when only the town's residents may use its spawn. A spot in one of
+ * a town's outposts starts at the outpost's spawn (`/t outpost 1`), whose
+ * command doesn't name the town, so the word does.
  */
 function SpawnLine({ route, voice }: { route: SpawnRoute; voice: VoiceOf }) {
   return (
@@ -527,7 +530,11 @@ function SpawnLine({ route, voice }: { route: SpawnRoute; voice: VoiceOf }) {
         {route.then ? <span className="opacity-70">, {route.then}</span> : null}
       </span>
       <CopyCommand className={voice.button} text={route.command} />
-      {route.publicSpawn === false ? <span className="italic opacity-70">spawn is private</span> : null}
+      {route.publicSpawn === false ? (
+        <span className="italic opacity-70">
+          {route.outpost ? `${spoken(route.town.name)}’s outpost, for its residents` : 'spawn is private'}
+        </span>
+      ) : null}
     </span>
   )
 }

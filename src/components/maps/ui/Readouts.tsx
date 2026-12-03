@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { spoken, type MapTown } from '@/maps/data'
+import type { SpawnOutpost } from '@/maps/spawn'
 import { formatDate } from '@/components/site/format'
 
 /** Copies text and says so for a moment; quiet when the clipboard is out of reach. */
@@ -23,9 +24,11 @@ export function useCopy(): [copied: boolean, copy: (text: string) => void] {
   return [copied, copy]
 }
 
-/** Said of a spawn only its residents may use. */
-export const privateSpawnNote = (town: Pick<MapTown, 'name'>): string =>
-  `${spoken(town.name)}’s spawn is private: only its residents can use it.`
+/** Said of a spawn only its residents may use: the town's own, or one of its outposts', whose command doesn't name the town. */
+export const privateSpawnNote = ({ town, outpost }: { town: Pick<MapTown, 'name'>; outpost?: SpawnOutpost | null }): string =>
+  outpost
+    ? `${outpost.name ? `${spoken(outpost.name)}, ` : ''}${spoken(town.name)}’s outpost: only its residents can use it.`
+    : `${spoken(town.name)}’s spawn is private: only its residents can use it.`
 
 export type MapStatus = { online: boolean; checkedAt: string; townsReadAt: string | null }
 

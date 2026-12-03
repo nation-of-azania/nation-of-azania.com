@@ -483,7 +483,8 @@ coordinates as a survey reference and the way there as a player has it:
 players have no `/tp`, only `/t spawn <town>`, so a town's figure offers
 `/t spawn GirlieTown` with a *Copy* button (and says when the town's spawn
 is private, for its residents alone), and a figure on coordinates names the
-nearest public spawn and the walk from its home block — "/t spawn Oasis,
+spawn of the town whose claims they fall in, or else the nearest public
+spawn, and the walk from it — "/t spawn Oasis,
 then 700 blocks east" (`src/maps/spawn.ts`, shared with the live map's
 panels) — then a quiet link to the live map at the same spot.
 
@@ -812,11 +813,17 @@ carries what's already drawn into place until the fresh render lands.
   the world's reading.
 - **Getting there.** Players have no `/tp`, so what's offered to copy is
   what they can type: `/t spawn <Town>` for a town, and for anything else
-  the nearest town's spawn with the walk from its home block ("then 40
-  blocks north-east"). Public spawns are preferred within reason; a town
-  whose spawn is private (Towny's *Public Teleport* off) wears a lock and
-  the word beside its command, the whole of it as the hint — only its
-  residents can use it. Coordinates stay on the page, as F3
+  a town's spawn with the walk from it ("then 40 blocks north-east",
+  `src/maps/spawn.ts` → `spawnRoute`). A spot in a town's claims is
+  reached from that town's own spawn whenever no other is nearer, public
+  or private: its home block in the town itself, and in one of its
+  outposts the outpost's spawn (`/t outpost 1`, by Towny's number, for
+  its residents alone); claims detached from both have no spawn of their
+  own. Anywhere else it is the nearest town's spawn, public ones preferred
+  within reason (twice the distance, or 500 blocks more). A spawn that is
+  private (Towny's *Public Teleport* off, or an outpost's) wears a lock and
+  the word beside its command, the whole of it as the hint — only the
+  town's residents can use it. Coordinates stay on the page, as F3
   shows them.
 - **Tools.** Search across towns, held sites (by name or by kind: "diamond"
   finds the quarry), places, roads and events, and once the world has
@@ -1972,6 +1979,7 @@ import map. Without that handler, the production admin panel renders blank.
 | `pnpm test:beliefs`       | Towns' cultures and religions, and a nation's shares.       |
 | `pnpm test:lists`         | Lists rendered down to players, and their changelog's sums. |
 | `pnpm test:curves`        | Map views' curved lines and the way their arrowheads point. |
+| `pnpm test:spawn`         | The way to a spot: which town's spawn or outpost, and the walk. |
 
 ## Project layout
 

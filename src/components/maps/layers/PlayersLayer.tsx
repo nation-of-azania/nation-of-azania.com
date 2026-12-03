@@ -19,7 +19,7 @@ import { RecordMarks, recordWords, ScoreBadge } from '../ui/Fighter'
 import { L, toLatLng, useLeaflet } from '../leaflet/canvas'
 import { monogramOf } from '../ui/Head'
 import { Icon } from '../ui/icons'
-import { useCopy } from '../ui/Readouts'
+import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { LOW_HEALTH } from '../ui/Vitals'
 import type { Allegiance } from '../warView'
 
@@ -723,6 +723,7 @@ function PlayerCard({
               <span aria-live="polite">{copiedWay ? 'Copied' : route.command}</span>
             </button>
             {route.then ? <span className="text-ink-500">{route.then}</span> : null}
+            {route.publicSpawn === false ? <span className="w-full text-[12px] italic text-saffron-600">{privateSpawnNote(route)}</span> : null}
           </p>
         ) : null}
       </div>
