@@ -75,7 +75,8 @@ export const getMapData = cache(async (): Promise<MapData> => {
           collection: 'media',
           where: { id: { in: photoIds } },
           ...ALL,
-          select: { alt: true, url: true, width: true, height: true, mimeType: true, sizes: true },
+          // The file's name too: a media document's address is worked out from it as it's read, and comes back empty without.
+          select: { alt: true, url: true, filename: true, width: true, height: true, mimeType: true, sizes: true },
         })
       : null
     const photos = new Map((media?.docs ?? []).flatMap((doc) => {
