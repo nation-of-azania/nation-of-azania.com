@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { mayEditIn, roadLength, roadPoints, spoken, type MapPlace } from '@/maps/data'
@@ -21,14 +21,15 @@ import { fromLocalInput } from '@/maps/time'
 
 import { GROUND } from '@/maps/palette'
 
-import { api, saveMessageOf } from '../api'
+import { api, messageOf, saveMessageOf } from '../api'
 import { useMaps } from '../context'
-import type { Editor } from '../state'
+import type { DraftPhoto, Editor } from '../state'
 import { BUTTON, FIELD, Field, Notice, TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
+import { PhotosField } from './PhotosField'
 import { withinRights } from './rights'
 import { meetingsOf, otherRoads, townOfDraft, withKeptJunctions } from './road'
 
@@ -244,26 +245,90 @@ export function PlaceForm({
   const { draft } = editor
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A photo wasn't sent, so nothing was saved: its row says why, and the button offers another go. */
+  const [photoFailed, setPhotoFailed] = useState(false)
   const ok = withinRights([...(draft.point ? [draft.point] : []), ...draft.outline], data, rights)
   const canSave = Boolean(
     draft.point &&
     draft.name.trim() &&
     ok &&
-    (draft.outline.length === 0 || draft.outline.length >= 3),
+    (draft.outline.length === 0 || draft.outline.length >= 3) &&
+    draft.photos.every((photo) => photo.saved || photo.alt.trim()),
   )
+
+  // The photos change a moment after they're picked, and one by one as they're sent: each change is made to the
+  // editor as it stands then, not as it stood when the picking or the saving began.
+  const latest = useRef(editor)
+  const here = useRef(true)
+  useEffect(() => {
+    latest.current = editor
+  })
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+  const setPhotos = (update: (current: DraftPhoto[]) => DraftPhoto[]) => {
+    const current = latest.current
+    // Closed meanwhile: a photo that arrives late doesn't open the editor again.
+    if (!here.current) return current.draft.photos
+    const photos = update(current.draft.photos)
+    const next = { ...current, draft: { ...current.draft, photos } }
+    latest.current = next
+    onChange(next)
+    return photos
+  }
+
+  /**
+   * The photos not yet in Media are sent first, one at a time, each with
+   * its description; then the place is saved with them all, in their order.
+   * One that fails stops the save and says why on its own row; those sent
+   * before it stay sent, so trying again sends only the rest.
+   */
+  const sendPhotos = async (): Promise<number[] | null> => {
+    for (const { key } of latest.current.draft.photos) {
+      const photo = latest.current.draft.photos.find((candidate) => candidate.key === key)
+      if (!photo || photo.saved || !photo.file) continue
+      const set = (change: Partial<DraftPhoto>) =>
+        setPhotos((current) => current.map((candidate) => (candidate.key === key ? { ...candidate, ...change } : candidate)))
+      set({ state: 'sending', error: null })
+      try {
+        const saved = await api.uploadPhoto(photo.file.blob, photo.file.name, photo.alt.trim())
+        set({ saved, file: null, alt: saved.alt, state: 'idle' })
+      } catch (caught) {
+        set({ state: 'failed', error: messageOf(caught) })
+        return null
+      }
+      if (!here.current) return null
+    }
+    return latest.current.draft.photos.flatMap((photo) => (photo.saved ? [photo.saved.id] : []))
+  }
 
   const save = async () => {
     if (!draft.point) return
     setBusy(true)
     setError(null)
+    setPhotoFailed(false)
     try {
-      const y = draft.y.trim() === '' ? null : Number(draft.y)
+      const photos = await sendPhotos()
+      if (!photos) {
+        if (here.current) {
+          setPhotoFailed(true)
+          setBusy(false)
+        }
+        return
+      }
+      const now = latest.current.draft
+      const point = now.point ?? draft.point
+      const y = now.y.trim() === '' ? null : Number(now.y)
       const place = await api.savePlace(editor.id, {
-        name: draft.name.trim(),
-        category: draft.category,
-        description: draft.description.trim(),
-        point: { x: draft.point[0], z: draft.point[1], y: Number.isFinite(y) ? y : null },
-        outline: draft.outline.length >= 3 ? draft.outline : null,
+        name: now.name.trim(),
+        category: now.category,
+        description: now.description.trim(),
+        point: { x: point[0], z: point[1], y: Number.isFinite(y) ? y : null },
+        outline: now.outline.length >= 3 ? now.outline : null,
+        photos,
       })
       onSaved('place', place)
     } catch (caught) {
@@ -386,6 +451,7 @@ export function PlaceForm({
             value={draft.y}
           />
         </Field>
+        <PhotosField disabled={busy} onPhotos={setPhotos} photos={draft.photos} />
       </div>
       {error ? (
         <Notice className="mt-4" tone="warning">
@@ -395,7 +461,7 @@ export function PlaceForm({
       <Actions
         busy={busy}
         canSave={canSave}
-        failed={error != null}
+        failed={error != null || photoFailed}
         onClose={onClose}
         onDelete={
           editor.id

@@ -59,6 +59,8 @@ const PATHS = {
   heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
   /** A shield: armour. */
   shield: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z',
+  /** A picture in its frame, hills under a sun: a photo of a place. */
+  photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
 } as const
 
 export type IconName = keyof typeof PATHS

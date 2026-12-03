@@ -95,7 +95,7 @@ export function Facts({ items }: { items: { label: string; value: ReactNode; hin
   )
 }
 
-/** A place as a row: its pin, name and category. */
+/** A place as a row: its pin, name and category, and its lead photo, small, where it has one. */
 export function PlaceRow({ place, town }: { place: MapPlace; town?: MapTown | null }) {
   return (
     <Link
@@ -117,6 +117,19 @@ export function PlaceRow({ place, town }: { place: MapPlace; town?: MapTown | nu
           {town ? ` · ${spoken(town.name)}` : ''}
         </span>
       </span>
+      {place.photos[0] ? (
+        // Beside its name, so no words of its own. The smallest copy made on upload, fetched only near the screen.
+        // eslint-disable-next-line @next/next/no-img-element -- as it is: Next's optimiser has a small monthly allowance
+        <img
+          alt=""
+          className="h-10 w-[3.25rem] shrink-0 bg-sand-200 object-cover"
+          decoding="async"
+          height={40}
+          loading="lazy"
+          src={place.photos[0].thumb}
+          width={52}
+        />
+      ) : null}
     </Link>
   )
 }

@@ -1,3 +1,4 @@
+import type { MapPhoto } from '@/maps/data'
 import type { Point, RoadShape } from '@/maps/geo'
 import { sameLanes, type RoadLanes } from '@/maps/lanes'
 import type { Drawing, Ink, MapLayer, PlaceCategory, RoadKind, ViewAspect } from '@/maps/registry'
@@ -11,6 +12,34 @@ import { samePoints } from './editor/points'
  * collections; the scene projects it.
  */
 
+/**
+ * A photo in a place's draft. One the place has already is `saved`. One
+ * just picked is `file`: scaled down in the browser (editor/scale.ts) and
+ * kept here until the place is saved, when it's sent with its description;
+ * so a photo picked and taken off again, or a form abandoned, leaves
+ * nothing in Media.
+ */
+export type DraftPhoto = {
+  /** Its own for as long as the draft lives: the row's key. */
+  key: string
+  saved: MapPhoto | null
+  file: { blob: Blob; name: string; width: number; height: number; /** The file's weight as picked. */ before: number } | null
+  /** Its description, written here until it's sent; a saved photo's is its own. */
+  alt: string
+  state: 'idle' | 'sending' | 'failed'
+  /** Why it wasn't sent, in the server's words. */
+  error: string | null
+}
+
+export const savedPhoto = (photo: MapPhoto): DraftPhoto => ({
+  key: `saved-${photo.id}`,
+  saved: photo,
+  file: null,
+  alt: photo.alt,
+  state: 'idle',
+  error: null,
+})
+
 export type PlaceDraft = {
   name: string
   category: PlaceCategory
@@ -18,6 +47,8 @@ export type PlaceDraft = {
   y: string
   point: Point | null
   outline: Point[]
+  /** In their order: the first is the lead. */
+  photos: DraftPhoto[]
 }
 
 export type RoadDraft = {
@@ -115,6 +146,7 @@ export const emptyPlace = (): PlaceDraft => ({
   y: '',
   point: null,
   outline: [],
+  photos: [],
 })
 export const emptyRoad = (): RoadDraft => ({
   name: '',

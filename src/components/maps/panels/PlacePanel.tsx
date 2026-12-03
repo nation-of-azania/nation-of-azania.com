@@ -7,10 +7,11 @@ import type { Article } from '@/payload-types'
 
 import { placeColour } from '../layers/PlacesLayer'
 import { ComingClippings, type Coming } from './coming'
+import { PlacePhotos } from './Photos'
 import { EventsList, PlaceActions, Survey } from './islands'
 import { ArticleLinks, Facts, PanelHead, PanelSection, TownLink } from './shared'
 
-/** A place's page: what it is, where, the events held there, and the papers' coverage, which is still to come while the shell shows the page before it arrives. */
+/** A place's page: what it is, where, its photos, the events held there, and the papers' coverage, which is still to come while the shell shows the page before it arrives. */
 export function PlacePanel({
   place,
   data,
@@ -56,6 +57,9 @@ export function PlacePanel({
         {/* For those who may: the way in, right under the name. */}
         <PlaceActions className="mt-3" place={place} />
       </PanelHead>
+
+      {/* Its photos, where there are any: the plate under the headline. */}
+      <PlacePhotos className="mt-4" name={place.name} photos={place.photos} />
 
       <div className="mt-4 px-4">
         <Facts

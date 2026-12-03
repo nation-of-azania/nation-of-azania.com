@@ -1796,3 +1796,66 @@ html[data-az-theme='dark'] .az-maps:not([data-theme]) {
     color: var(--az-mark-soft);
   }
 }
+
+/*
+ * A place's photos (panels/Photos.tsx). On the page, a photo takes the
+ * keyboard's ring inside its own edge, where the seam to the next would
+ * otherwise cut it. Opened large, it stands on the dark of the sea in
+ * either appearance, so these colours are said outright rather than taken
+ * from the tokens, which turn with the appearance.
+ */
+.az-photo:focus-visible {
+  outline: none;
+}
+.az-photo:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--color-saffron-500),
+    inset 0 0 0 3px rgba(10, 27, 42, 0.6);
+  pointer-events: none;
+}
+.az-lightbox {
+  background: rgba(10, 27, 42, 0.97);
+  color: #f5efe2;
+  animation: az-arrive 160ms ease-out both;
+}
+.az-lightbox-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fbf8f1;
+  background: rgba(10, 27, 42, 0.55);
+  border: 1px solid rgba(251, 248, 241, 0.28);
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+.az-lightbox-button:hover {
+  background: rgba(10, 27, 42, 0.85);
+  border-color: rgba(251, 248, 241, 0.7);
+}
+.az-lightbox-button:focus-visible {
+  outline: 2px solid #d8962c;
+  outline-offset: 2px;
+}
+.az-lightbox-button[aria-disabled='true'] {
+  opacity: 0.3;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .az-lightbox {
+    animation: none;
+  }
+  .az-lightbox-button {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .az-photo:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
