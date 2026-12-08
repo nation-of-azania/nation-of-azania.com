@@ -36,8 +36,9 @@ const ANALYSIS = 'genocide-tutorial-001'
 const NOTE = 'Decree: Official denouncement of Imperial Avalonia'
 
 const ALL_CLASSES = ['Indefinite', 'War crime', 'Moral code']
-const LEADERS = ['Its_Pandaz', 'Juizy1']
-const PARTICIPANTS = ['Hutmore', 'Pesimkos', 'clacck', 'BTriangle', 'KlutchItUp', 'ClaytonPlayzMC', 'Im_Wentzer', 'quadecaelite68']
+// Pesimkos among the initiators, as the record has it since its correction (20261208_120000_pesimkos_initiator).
+const LEADERS = ['Its_Pandaz', 'Juizy1', 'Pesimkos']
+const PARTICIPANTS = ['Hutmore', 'clacck', 'BTriangle', 'KlutchItUp', 'ClaytonPlayzMC', 'Im_Wentzer', 'quadecaelite68']
 
 const log = (payload: Payload, message: string) => payload.logger.info(`[sanctions] ${message}`)
 

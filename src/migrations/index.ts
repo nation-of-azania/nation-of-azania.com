@@ -43,6 +43,7 @@ import * as migration_20261203_013602_town_photos from './20261203_013602_town_p
 import * as migration_20261203_162142_place_area_colour from './20261203_162142_place_area_colour';
 import * as migration_20261203_162937_abroad_photos from './20261203_162937_abroad_photos';
 import * as migration_20261203_164849_join_area_colour_and_abroad_photos from './20261203_164849_join_area_colour_and_abroad_photos';
+import * as migration_20261208_120000_pesimkos_initiator from './20261208_120000_pesimkos_initiator';
 
 export const migrations = [
   {
@@ -269,5 +270,10 @@ export const migrations = [
     up: migration_20261203_164849_join_area_colour_and_abroad_photos.up,
     down: migration_20261203_164849_join_area_colour_and_abroad_photos.down,
     name: '20261203_164849_join_area_colour_and_abroad_photos'
+  },
+  {
+    up: migration_20261208_120000_pesimkos_initiator.up,
+    down: migration_20261208_120000_pesimkos_initiator.down,
+    name: '20261208_120000_pesimkos_initiator',
   },
 ];
