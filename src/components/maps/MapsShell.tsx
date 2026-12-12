@@ -169,7 +169,10 @@ function describe(
     }
     case 'nation': {
       const found = world?.nationBySlug.get(selection.slug)
-      return found ? { title: spoken(found.name), kind: 'Nation' } : null
+      if (found) return { title: spoken(found.name), kind: 'Nation' }
+      // Gone from the map, but still on Azania's list: its page says so.
+      const listed = world ? data.relations.find((relation) => worldSlug(relation.nation) === selection.slug) : null
+      return listed ? { title: spoken(listed.nation), kind: 'Nation · not on the map' } : null
     }
     case 'world':
       return { title: 'The world in numbers', kind: 'Rulercraft' }

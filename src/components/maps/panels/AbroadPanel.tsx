@@ -561,6 +561,26 @@ export function NationPanel({
   )
 }
 
+/**
+ * A nation Azania holds a stance toward that is no longer on the
+ * Rulercraft map, fallen, disbanded or renamed: its name, that it's gone,
+ * and the stance, which admins and diplomats change or take off the list
+ * right here, since the map has nothing else of it to open.
+ */
+export function GoneNationPanel({ name, relation }: { name: string; relation: Relation }) {
+  return (
+    <article className="pb-6">
+      <PanelHead eyebrow="Nation" title={spoken(name)}>
+        <p className="mt-2 text-[15px] leading-relaxed text-ink-500">
+          Not on the Rulercraft map just now: it may have fallen, disbanded or taken a new name. Azania’s stance
+          toward it stands until it’s changed or taken off the list.
+        </p>
+      </PanelHead>
+      <StanceNote className="mx-4 mt-4" gone nation={name} relation={relation} />
+    </article>
+  )
+}
+
 /** While the Rulercraft map can't be read and nothing of the world is kept: said plainly, and nothing more. */
 export function AbroadOffline({ what }: { what: 'town' | 'nation' }) {
   return (

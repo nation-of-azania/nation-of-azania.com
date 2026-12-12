@@ -28,7 +28,8 @@ const inSiege = (nation: string, sieges: Siege[]): boolean =>
  * The key to the diplomacy layer, on the map while it's on, and the way
  * about it: the stances from friend to foe, each with the nations Azania
  * holds it toward, every one a button that opens the nation and brings
- * the map to it, with the admins' line about it on hover; a nation in a
+ * the map to it, with the admins' line about it on hover (one gone from
+ * the map, greyed, opens a page of its stance alone); a nation in a
  * siege wears the siege's swords beside its name. Every nation not named
  * is neutral, and the key says how many. On a phone (`compact`) it folds
  * to its eyebrow and a row of counts, and opens on a tap. Its × turns
@@ -119,11 +120,17 @@ export function DiplomacyKey({
                           </button>
                         </Hint>
                       ) : (
-                        <Hint text={`${spoken(relation.nation)} isn’t on the Rulercraft map just now.${relation.note ? ` ${relation.note}` : ''}`}>
-                          <span className="inline-flex items-center gap-1 px-1 py-0.5 text-[13px] font-semibold leading-snug text-ink-400" tabIndex={0}>
+                        <Hint
+                          text={`${relation.note ? `${relation.note} · ` : ''}Not on the Rulercraft map just now · Opens Azania’s stance toward it.`}
+                        >
+                          <button
+                            className="inline-flex max-w-full items-center gap-1 border border-transparent px-1 py-0.5 text-left text-[13px] font-semibold leading-snug text-ink-400 hover:border-sand-300 hover:bg-sand-100 hover:text-ink-700 focus-visible:outline-saffron-500"
+                            onClick={() => select({ kind: 'nation', slug: worldSlug(relation.nation) })}
+                            type="button"
+                          >
                             <span className="truncate">{spoken(relation.nation)}</span>
                             {besieged ? <SiegeHint /> : null}
-                          </span>
+                          </button>
                         </Hint>
                       )}
                     </li>

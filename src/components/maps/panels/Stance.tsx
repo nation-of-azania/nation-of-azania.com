@@ -36,14 +36,17 @@ export function StanceNote({
   nation,
   relation: served,
   quietWhenNeutral = false,
+  gone = false,
   className,
 }: {
-  /** The nation's name as the map spells it. */
+  /** The nation's name as the map spells it, or as Azania's list does for one gone from the map. */
   nation: string
   /** The stance as the page was rendered; null for neutral. */
   relation: Relation | null
   /** On a town's page, a neutral nation isn't worth a line, unless the reader may set the stance. */
   quietWhenNeutral?: boolean
+  /** A nation no longer on the map: nothing of it to show there, and its page goes with it once it's off the list. */
+  gone?: boolean
   className?: string
 }) {
   const maps = useMapsIfAny()
@@ -61,7 +64,7 @@ export function StanceNote({
       style={{ borderColor: colour.line, background: `color-mix(in srgb, ${colour.line} 9%, transparent)` }}
     >
       {editing && maps ? (
-        <StanceForm nation={nation} onDone={() => setEditing(false)} relation={relation} />
+        <StanceForm gone={gone} nation={nation} onDone={() => setEditing(false)} relation={relation} />
       ) : (
         <div className="flex items-start gap-2.5">
           <StanceSwatch className="mt-1" stance={stance} />
@@ -72,7 +75,7 @@ export function StanceNote({
             {relation?.note ? <p className="mt-0.5 text-[14px] leading-snug text-ink-700">{relation.note}</p> : null}
             {maps ? (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-                <LayerToggle className={LINK} layer="diplomacy" off="Hide the diplomacy layer" on="Show on the map" />
+                {gone ? null : <LayerToggle className={LINK} layer="diplomacy" off="Hide the diplomacy layer" on="Show on the map" />}
                 {mayEdit ? (
                   <button className={cn('inline-flex items-center gap-1', LINK)} onClick={() => setEditing(true)} type="button">
                     <Icon className="h-3 w-3" name="pencil" /> Set the stance
@@ -92,10 +95,21 @@ export function StanceNote({
  * readers, and Save. Saved through the Registry as the signed-in person,
  * whose refusal is shown as it came; a save that never got there leaves
  * the choice where it is, to try again. Neutral takes the nation off the
- * list, since every nation not named is neutral.
+ * list, since every nation not named is neutral; for a nation gone from
+ * the map, that's the end of its page too, so the map's front opens.
  */
-function StanceForm({ nation, relation, onDone }: { nation: string; relation: Relation | null; onDone: () => void }) {
-  const { setRelations, refresh } = useMaps()
+function StanceForm({
+  nation,
+  relation,
+  gone,
+  onDone,
+}: {
+  nation: string
+  relation: Relation | null
+  gone: boolean
+  onDone: () => void
+}) {
+  const { setRelations, refresh, select } = useMaps()
   const id = useId()
   const was: Stance | 'neutral' = relation?.stance ?? 'neutral'
   const [stance, setStance] = useState<Stance | 'neutral'>(was)
@@ -114,6 +128,7 @@ function StanceForm({ nation, relation, onDone }: { nation: string; relation: Re
       setRelations(relations)
       refresh()
       onDone()
+      if (gone && stance === 'neutral') select(null)
     } catch (caught) {
       setError(saveMessageOf(caught))
       setBusy(false)
