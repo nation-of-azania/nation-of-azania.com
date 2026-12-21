@@ -44,9 +44,9 @@ import { savesData } from './connection'
  * layer through a pan; one more layer costs a GPU next to nothing.)
  *
  * The sheet comes from the server as one picture of some 150–200 KB, made
- * from the coarsest tiles and kept at the CDN (src/maps/sheet.ts). While
- * it's slow in coming (a deploy empties the CDN, and the server makes it
- * afresh), or should it fail, it's made here from the tiles themselves:
+ * from the coarsest tiles and kept at the CDN (src/maps/sheet.ts). Should
+ * it fail, or still not have come after WHOLE_WAIT_MS, it's made here from
+ * the tiles themselves:
  * the tile layer's own from the same cache, 684 of them and 2.5 MB,
  * twelve at a time, those nearest the reader first. On the live map it's
  * asked for once its first tiles are in and the browser has a moment; at
@@ -62,8 +62,16 @@ export const SHEET_ZOOM = -6
 
 /** Tiles fetched at once, should the sheet have to be made here from the tiles. */
 const AT_ONCE = 12
-/** How long the server's sheet may take before the tiles are fetched meanwhile, in ms: a deploy leaves the CDN without it until it's made again. */
-const WHOLE_WAIT_MS = 2500
+/**
+ * How long the server's sheet may take before the tiles are fetched
+ * meanwhile, in ms. Each of the CDN's regions keeps its own copy, and the
+ * first reader in a region to ask after a deploy, or after six quiet
+ * hours, waits some five seconds while it's made or fetched: at 2.5 s
+ * that reader's browser went on to ask the site's tile route for up to
+ * 684 tiles meanwhile, each a function on the free plan (CLAUDE.md). The
+ * tiles are for a sheet that fails, not one that's slow.
+ */
+const WHOLE_WAIT_MS = 9000
 /** How often the tiles that have arrived are drawn into the sheet, in ms; and while a zoom is under way. */
 const DRAW_EVERY_MS = 150
 const DRAW_WHILE_ZOOMING_MS = 400

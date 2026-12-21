@@ -3,7 +3,17 @@
 import L from 'leaflet'
 
 import { TILE_SIZE } from '@/maps/geo'
-import { cachedTileUrl, MAPS, WORLD_EAST, WORLD_NORTH, WORLD_SOUTH, WORLD_WEST, WORLD_WIDTH } from '@/maps/source'
+import {
+  cachedTileUrl,
+  dynmapTileUrl,
+  MAPS,
+  voidRows,
+  WORLD_EAST,
+  WORLD_NORTH,
+  WORLD_SOUTH,
+  WORLD_WEST,
+  WORLD_WIDTH,
+} from '@/maps/source'
 
 import { savesData } from './connection'
 import { toLatLngBounds } from './crs'
@@ -22,6 +32,25 @@ const AHEAD_TILES = 2
 /** A 1×1 transparent PNG: what a tile shows while the map can't be reached, so the backdrop shows through. */
 const EMPTY_TILE =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+
+/**
+ * Where a tile comes from: the Rulercraft map itself, as its own map has
+ * it, so the slippy map costs the site nothing. Through the site's cache
+ * (src/app/(frontend)/maps/tiles), each tile was a request to the CDN and,
+ * three times in four, a function, every one metered on Vercel's free plan
+ * (CLAUDE.md): on 20 December 2026 a few readers panning about pulled
+ * 71,000 tiles and two thirds of that day's CPU. Ground the map hasn't
+ * drawn comes back from it as a transparent picture, and a tile that
+ * doesn't come at all (the map down) as the empty one, so the sheet shows
+ * through either way. Only a tile reaching past a pole still goes through
+ * the site's cache, which clears the void Dynmap paints black there: a row
+ * of tiles at each edge, at the levels whose tiles don't end on it.
+ */
+export function tileUrl(level: number, column: number, row: number): string {
+  const { from, to } = voidRows(level, row)
+  if (from >= to) return EMPTY_TILE
+  return from > 0 || to < TILE_SIZE ? cachedTileUrl('flat', level, column, row) : dynmapTileUrl('flat', level, column, row)
+}
 
 /** The pixels a world's width takes at `zoom`. */
 export const worldWidthPx = (map: L.Map, zoom: number): number =>
@@ -62,7 +91,7 @@ type MoveEvent = { type?: string; pinch?: boolean; flyTo?: boolean }
 const leaflet = L.TileLayer.prototype as unknown as GridInternals
 
 /**
- * The Rulercraft map's tiles through the site's cache (src/maps/source.ts);
+ * The Rulercraft map's tiles, straight from the map itself (tileUrl, below);
  * only the native levels are ever asked for, and only over the sheet the
  * map draws: beyond it to the north and south lies nothing, and to the
  * east and west, when the world wraps, an echo's tiles are the sheet's own.
@@ -124,7 +153,7 @@ export class AzaniaTileLayer extends L.TileLayer {
   }
 
   getTileUrl(coords: L.Coords): string {
-    return cachedTileUrl('flat', -coords.z, coords.x, coords.y)
+    return tileUrl(-coords.z, coords.x, coords.y)
   }
 
   /**

@@ -48,8 +48,9 @@ const KEEP_MS = 60 * 60 * 1000
 /** How long the data cache keeps a whole sheet before making it again in the background, in seconds. */
 const STORE_S = 6 * 60 * 60
 
+// Six hours in the browser too, as at the CDN: a reader who opens the map again that day asks for nothing.
 const WHOLE = {
-  'Cache-Control': 'public, max-age=3600',
+  'Cache-Control': 'public, max-age=21600',
   'Vercel-CDN-Cache-Control': 'max-age=21600, stale-while-revalidate=2592000, stale-if-error=2592000',
 }
 const PATCHY = {

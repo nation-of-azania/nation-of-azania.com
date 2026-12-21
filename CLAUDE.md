@@ -29,8 +29,12 @@ Before adding or changing anything that runs on the server, ask:
   costs.
 - **Can the browser do it instead?** Live data the browser can read goes
   straight to it: the Rulercraft live feed through the `/maps/feed` rewrite
-  (`next.config.ts`), which runs no function. External rewrites, static files
-  and the CDN cost no CPU; functions do.
+  (`next.config.ts`), which runs no function, and the map's tiles straight
+  from map.rulercraft.com (`leaflet/tiles.ts` → `tileUrl`). External
+  rewrites, static files and the CDN cost no CPU; functions do. A request
+  per tile, per marker or per anything a reader pans across adds up fast:
+  on 20 December 2026 tiles through the site's own route were 55,000
+  function calls in a day, two thirds of its CPU.
 - **Is it cached?** Route handlers set `Vercel-CDN-Cache-Control` with
   `stale-while-revalidate`; pages use ISR no faster than a quarter of an hour
   (`revalidate = 900` on the map's pages), refreshed on demand when their

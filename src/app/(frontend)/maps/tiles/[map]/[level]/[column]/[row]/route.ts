@@ -8,6 +8,14 @@ import { dynmapTileUrl, isMapName, MAPS, TILE_SIZE, voidRows } from '@/maps/sour
  *
  *   /maps/tiles/flat/2/41/58.jpg   (map, Dynmap level, column, row)
  *
+ * The slippy map takes its tiles straight from the Rulercraft map
+ * (src/components/maps/leaflet/tiles.ts → tileUrl), since each one asked
+ * for here is a CDN request and, at a miss, a function. What still comes
+ * through here: a tile reaching past a pole, whose void is cleared, and
+ * the level-5 tiles the browser draws the world's sheet from when
+ * /maps/sheet.webp is slow (a canvas may read only pictures of its own
+ * site, and the Rulercraft map sends no CORS headers).
+ *
  * The Rulercraft map serves its tiles uncached and is down now and then, so
  * the CDN keeps each tile: fresh for an hour, then refreshed in the
  * background whenever someone looks (so nobody waits on the map), and the
@@ -35,13 +43,13 @@ const CACHED = { 'Cache-Control': BROWSER, 'Vercel-CDN-Cache-Control': CDN }
  * The coarsest levels, each tile hundreds of chunks across, barely change
  * from one hour to the next, and the world beneath the live map is made
  * of every level-5 tile (/maps/sheet, or the browser itself when that's
- * slow): kept six hours at the CDN and one in the browser, so that costs
- * the server a few hundred reads a quarter of a day, not every quarter of
- * an hour.
+ * slow): kept six hours at the CDN and in the browser, so that costs the
+ * server a few hundred reads a quarter of a day, not every quarter of an
+ * hour, and a reader who opens the map again that day asks for none.
  */
 const COARSE_FROM_LEVEL = 4
 const COARSE = {
-  'Cache-Control': 'public, max-age=3600',
+  'Cache-Control': 'public, max-age=21600',
   'Vercel-CDN-Cache-Control': 'max-age=21600, stale-while-revalidate=2592000, stale-if-error=2592000',
 }
 

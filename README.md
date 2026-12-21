@@ -582,8 +582,8 @@ and road styles in `src/maps/icons.tsx` and `src/maps/palette.ts`.
 **Reading the map.** Leaflet draws it (`src/components/maps/leaflet`),
 taught Dynmap's projection: zoom 0 is the tiles' own scale, two pixels a
 block, and zooming closer scales the blocks up pixel for pixel. Tiles come
-through the site's cache, and are only ever asked for at Dynmap's own
-levels; a zoom in between scales the nearest, and the map zooms out two and
+straight from the Rulercraft map (`leaflet/tiles.ts` → `tileUrl`; see
+*Tiles* below), and are only ever asked for at Dynmap's own levels; a zoom in between scales the nearest, and the map zooms out two and
 a half levels past the coarsest (to −7.5), where the whole world fits
 beside the panel: down to −6 the level-5 tiles are drawn smaller, and past
 that the world is one picture, the level-5 tiles drawn once into a canvas
@@ -1631,9 +1631,10 @@ something was being fetched.
   - **Diplomats** (Users → Azania Maps) and admins set Azania's stance toward other nations from their panels (see *Diplomacy* above).
   - Map views belong to whoever drew them and are for anyone who writes articles.
   - Every edit to a place, road or event keeps a version, so vandalism is one restore away.
-- **Tiles:** `/maps/tiles/<map>/<level>/<column>/<row>.jpg`. The CDN keeps a tile fresh for 15 minutes, then refreshes it in the background the next time someone looks, so nobody waits on the Rulercraft map. Browsers keep a tile 5 minutes and then check back by its ETag. The two coarsest levels (4 and 5) are kept 6 hours at the CDN and an hour in the browser, as is `/maps/sheet.webp`, the whole world as one picture made from level 5. While the map errors, the CDN keeps serving the last good tile for a month.
-  - New building shows on Azania Maps about 15 minutes after the Rulercraft map draws it; the Rulercraft map itself often lags behind the game.
-  - Ground the map hasn't drawn comes back as an empty, cached tile.
+- **Tiles:** the slippy map takes them straight from the Rulercraft map (`map.rulercraft.com`), as its own map does, so they cost the site nothing. Until December 2026 they came through the site's cache, and on 20 December a few readers panning about pulled 71,000 tiles through it: two thirds of that day's function CPU and nearly all its CDN requests (CLAUDE.md). Don't route them back through the site.
+  - New building shows on Azania Maps as soon as the Rulercraft map draws it; the Rulercraft map itself often lags behind the game.
+  - Ground the map hasn't drawn comes back from it as a transparent picture, and while the map is down its tiles don't come at all: either way the world's sheet shows through (`/maps/sheet.webp`, the whole world as one picture made from level 5, kept 6 hours at the CDN and in the browser). The browser makes the sheet from the level-5 tiles itself only if the server's hasn't come in 9 seconds (`leaflet/sheet.ts` → `WHOLE_WAIT_MS`); at 2.5 seconds, the first reader in each CDN region after a deploy or a quiet spell asked the tile route for up to 684 tiles.
+  - The site's own tile route, `/maps/tiles/<map>/<level>/<column>/<row>.jpg`, is still there for what the browser can't take from the map: a tile reaching past a pole, whose void it clears, and the level-5 tiles the browser draws the sheet from when `/maps/sheet.webp` is slow (a canvas can read only its own site's pictures, and the Rulercraft map sends no CORS headers). The CDN keeps those an hour (levels 4 and 5 six hours, in the browser too) and goes on serving the last good one for a month while the map errors.
   - `/maps/status` says whether the map is answering.
 - **Articles:** an article can name the towns, places and events it's about (*On Azania Maps* in the sidebar). The article shows them as chips, in its paper's own hand, that open them on the map, and the town, place or event lists the article in return.
 
