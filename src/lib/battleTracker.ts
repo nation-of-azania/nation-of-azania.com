@@ -16,6 +16,7 @@ import {
   packTimes,
   unpackMoments,
   unpackTimes,
+  watchClosely,
   type Allegiance,
   type Fighter,
   type FighterSide,
@@ -45,19 +46,34 @@ import { getWorld } from './world'
  * through a battle anyway.
  *
  * What it costs: a function kept alive through battle sessions, a small
- * read of the map every five seconds (less often than the Rulercraft
- * map's own page reads it), and a write every five minutes. Held to
+ * read of the map every five seconds while a fight or a try at a banner may
+ * be on and every fifteen otherwise (less often than the Rulercraft map's
+ * own page reads it), over one connection kept open
+ * (src/lib/livePlayers.ts), and a write every five minutes. Held to
  * MONTHLY_HOURS of reading a month, a third of what the free plan's
- * memory-time allows, so it can't crowd out the rest of the site.
+ * memory-time allows, and to its share of the month's CPU
+ * (src/lib/cpuMeter.ts), so it can't crowd out the rest of the site; each
+ * stint logs its CPU, the reading's and the saving's apart.
  */
 
 /**
- * A reading this often: SiegeWar looks every 20 seconds, so this sees every
- * look four times over, and a death and its respawn within one or two
- * readings (src/maps/fights.ts → FIGHT.respawnWithinSeconds). Each reading is
- * the server's compute, which the free plan meters, so not more often.
+ * A reading this often while a fight or a try at a banner may be on
+ * (watchClosely in src/maps/fights.ts): SiegeWar looks every 20 seconds, so
+ * this sees every look four times over, and a death and its respawn within
+ * one or two readings (FIGHT.respawnWithinSeconds). Each reading is the
+ * server's compute, which the free plan meters, so not more often.
  */
 export const READ_EVERY_MS = 5000
+/**
+ * And this often otherwise: nobody at a banner, one side alone holding it,
+ * or no battle on yet. Well inside FIGHT.gapSeconds, so the readings still
+ * cover the hour, and a stay's start is caught within the slack a
+ * capture's timing allows (captureCompleted). A third of the readings
+ * while a battle is a vigil; on the three battles logged from the map
+ * (pnpm test:fights), 23–57% fewer, every fighter's side, tries held,
+ * deaths and minutes in the zones the same.
+ */
+export const READ_QUIET_EVERY_MS = 15_000
 /** A stint that has seen no battle on this long after it began stops: the next ask starts another. */
 const NO_BATTLE_AFTER_MS = 60_000
 /** Whether a siege may still be laid this session and fought at once: its first ten minutes (and one more for the marker). */
@@ -133,6 +149,13 @@ const markOf = (siege: LiveSiege | Siege, t: number): Mark => {
   return { t, banner: banner.side, holders: banner.holders, attacker: points?.attacker ?? 0, defender: points?.defender ?? 0 }
 }
 
+/** Each resident's town, by lower-cased name: a player's side looked up at every reading. */
+function residentsOf(world: World | null): Map<string, WorldTown> {
+  const towns = new Map<string, WorldTown>()
+  for (const town of world?.towns ?? []) for (const person of town.people) if (!towns.has(person.toLowerCase())) towns.set(person.toLowerCase(), town)
+  return towns
+}
+
 /** A player's town, by the world's resident lists. */
 function townOf(name: string, world: World | null): WorldTown | null {
   const wanted = name.toLowerCase()
@@ -186,7 +209,20 @@ async function spend(now: number, seconds: number): Promise<void> {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export type TrackResult = { status: 'tracked' | 'busy' | 'over budget' | 'no battle'; battles: string[]; readings: number }
+export type TrackResult = {
+  status: 'tracked' | 'busy' | 'over budget' | 'no battle'
+  battles: string[]
+  readings: number
+  /** Of them, those taken at the quiet pace (READ_QUIET_EVERY_MS). */
+  quiet?: number
+  /** The stint's CPU seconds, reading and saving apart (as the meter counts them: src/lib/cpuMeter.ts). */
+  cpu?: { reading: number; saving: number }
+}
+
+const cpuSince = (start: NodeJS.CpuUsage): number => {
+  const used = process.cpuUsage(start)
+  return (used.user + used.system) / 1e6
+}
 
 /**
  * Reads the map until `until` (a time), keeping every battle's players near
@@ -204,12 +240,19 @@ export async function trackBattles(payloadOf: () => Promise<Payload>, sieges: Si
   if ((await cpuSpent('tracker', began)) >= CPU_SHARE_S.tracker) return { status: 'over budget', battles: [], readings: 0 }
   if (!(await takeLease(until))) return { status: 'busy', battles: [], readings: 0 }
 
+  const readingFrom = process.cpuUsage()
   const read = feed()
   // The world as the map has it: who lives where (sides), and the towns' claims by each banner.
   const world = await getWorld()
+  const residents = residentsOf(world)
+  const sideNow = (name: string, siege: Siege): FighterSide => sideOf(residents.get(name.toLowerCase()) ?? null, siege)
+  const heldBy = (siege: Siege) => bannerOf(siege).side
   const battles = new Map<string, Battle>()
   const latest = new Map<string, Siege>(sieges.map((siege) => [siege.townId, siege]))
   let readings = 0
+  let quiet = 0
+  // Read often until a reading says nothing can be missed (watchClosely).
+  let pace = READ_EVERY_MS
   // Each player's last reading, to tell deaths and teleports; dead fighters followed for their first teleport.
   const lastFix = new Map<string, Fix>()
   const follows = await loadFollows()
@@ -284,11 +327,19 @@ export async function trackBattles(payloadOf: () => Promise<Payload>, sieges: Si
           follows.delete(name)
         }
       }
+      // Often while a fight or a try at a banner may be on, or a fallen fighter is followed to their first teleport (the
+      // lock's measure, to the reading); a reading now and then otherwise. The map down: the last pace holds.
+      const fighting = [...latest.values()].filter((siege) => siege.battle)
+      pace = follows.size || watchClosely(fighting, reading.players, sideNow, heldBy) ? READ_EVERY_MS : READ_QUIET_EVERY_MS
+      if (pace === READ_QUIET_EVERY_MS) quiet++
     }
-    await pause(Math.max(250, READ_EVERY_MS - (Date.now() - askedAt)))
+    // Not past the stint's end, which leaves the time to save before maxDuration.
+    await pause(Math.max(250, Math.min(pace - (Date.now() - askedAt), until - Date.now())))
   }
   await spend(began, (Date.now() - began) / 1000)
   await keepFollows(follows)
+  const readingCpu = cpuSince(readingFrom)
+  const savingFrom = process.cpuUsage()
 
   const saved: string[] = []
   // Payload (and with it the database) only now, with something to save: a battle wakes the database anyway.
@@ -311,7 +362,7 @@ export async function trackBattles(payloadOf: () => Promise<Payload>, sieges: Si
       payload.logger.error({ err: error, msg: `Battle tracker: saving the respawns of ${key} failed` }),
     )
   }
-  return { status: 'tracked', battles: saved, readings }
+  return { status: 'tracked', battles: saved, readings, quiet, cpu: { reading: readingCpu, saving: cpuSince(savingFrom) } }
 }
 
 const withRespawns = (stored: unknown, more: Respawn[]): Respawn[] => {

@@ -37,6 +37,42 @@ export const FIGHT = {
   attendedSeconds: 60,
 } as const
 
+/**
+ * Whether a battle at any of these banners (sieges with a battle on) needs
+ * reading often: within KEEP_WITHIN of one, players of both sides, or one of
+ * neither side (an ally of either, or of no one) with anyone else, so a
+ * fight may be on; or by the banner, anyone but the side holding it, so a
+ * try at it may be. Deaths and respawns are told only from readings seconds
+ * apart (FIGHT.respawnWithinSeconds), and a try's start and end to the
+ * reading. With nobody there, or one side alone holding its banner, a
+ * reading now and then keeps the stays and the time in the zones as well
+ * (src/lib/battleTracker.ts → READ_QUIET_EVERY_MS). Nobody may teleport
+ * into a siege zone (src/maps/motion.ts), so a newcomer is read on their
+ * way in.
+ */
+export function watchClosely<S extends { at: readonly [number, number] }>(
+  sieges: Iterable<S>,
+  players: readonly { name: string; x: number; z: number }[],
+  sideOf: (name: string, siege: S) => FighterSide,
+  heldBy: (siege: S) => BattleSide | null,
+): boolean {
+  for (const siege of sieges) {
+    const [bx, bz] = siege.at
+    const holding = heldBy(siege)
+    let seen: FighterSide | null = null
+    for (const player of players) {
+      const d = Math.hypot(player.x - bx, player.z - bz)
+      if (d > KEEP_WITHIN) continue
+      const side = sideOf(player.name, siege)
+      // By the banner (its zone, and as far again: on the way in) and not of the side holding it: trying to take it.
+      if (d <= 2 * RULES.bannerRadius && side !== holding) return true
+      if (seen === null) seen = side
+      else if (side === 'other' || side !== seen) return true
+    }
+  }
+  return false
+}
+
 /** One player at one reading: seconds since the battle began, blocks from the banner (FAR beyond KEEP_WITHIN), health and armour. */
 export type Moment = { t: number; d: number; h: number | null; a: number | null }
 

@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 
 import { expectedAt, fighterScore, hourOfWeek, holdRate, recordsOf, turnout, usualHours, type SavedBattle } from '../src/maps/fighters'
-import { FAR, attended, coverageOf, fighterOf, mergeMoments, packMoments, packTimes, triesOf, unpackMoments, unpackTimes, type Mark, type Moment } from '../src/maps/fights'
+import { FAR, KEEP_WITHIN, attended, bannerAt, coverageOf, fighterOf, watchClosely, mergeMoments, packMoments, packTimes, triesOf, unpackMoments, unpackTimes, type Mark, type Moment } from '../src/maps/fights'
 import { packBits, withSlot } from '../src/lib/presence'
 
 let failed = false
@@ -117,6 +117,46 @@ const luix = inPata('Luixtiter')
 check(luix.side === 'attackers' && luix.ally === true && luix.by === 'banner', 'Luixtiter, of neither side: an attacker by the capture five minutes after stepping in, not by the defenders’ capture while there')
 check(triesOf(luix.stays).length === 1 && luix.stays[1]?.holder === true, 'took it once; the stay after began as one of its holders')
 
+// The tracker's pace on the three real battles: read every five seconds throughout, and as the tracker now reads (every
+// five while a fight or a try at the banner may be on, fifteen otherwise: watchClosely), from the logged readings. The
+// battles' stories come out the same: every fighter's side, tries held, deaths, and minutes in the zones to the reading.
+{
+  const paced = (battle: Fixture, closely: boolean) => {
+    const logged = unpackTimes(battle.readings)
+    const kept = new Map(Object.entries(battle.players).map(([name, player]) => [name, new Map(unpackMoments(player.moments).map((m) => [m.t, m]))]))
+    const near = (t: number) => [...kept].flatMap(([name, at]) => { const m = at.get(t); return m && m.d !== FAR ? [{ name, x: m.d, z: 0 }] : [] })
+    const times: number[] = []
+    let next = logged[0]
+    for (const t of logged) {
+      if (t < next) continue
+      times.push(t)
+      const often = !closely || watchClosely([{ at: [0, 0] as const }], near(t), (name) => battle.players[name].side, () => bannerAt(battle.marks, t))
+      next = t + (often ? 5 : 15)
+    }
+    const fighters = Object.keys(battle.players).map((name) => {
+      const moments: Moment[] = []
+      for (const t of times) {
+        const m = kept.get(name)!.get(t)
+        const last = moments[moments.length - 1]
+        if (m && m.d !== FAR) moments.push(m)
+        else if (last && last.d !== FAR) moments.push({ t, d: FAR, h: m?.h ?? last.h, a: m?.a ?? last.a })
+      }
+      return fighterOf(name, battle.players[name].side, times, moments, battle.marks)
+    })
+    return { times, fighters }
+  }
+  for (const [label, battle, fewer] of [['Cyprus', fixture, 0.5], ['South_America_Quarry', quarry, 0.2], ['Pataliputra', pata, 0.2]] as const) {
+    const [every, close] = [paced(battle, false), paced(battle, true)]
+    const same = every.fighters.every((a, i) => {
+      const b = close.fighters[i]
+      const held = (f: typeof a) => triesOf(f.stays).filter((stay) => stay.outcome === 'held').length
+      return a.side === b.side && held(a) === held(b) && a.deaths.length === b.deaths.length && Math.abs(a.zone - b.zone) <= 20 && Math.abs(a.banner - b.banner) <= 20
+    })
+    check(same && coverageOf(close.times) > 0.99, `${label}: the same story at the tracker's pace, the hour still covered`)
+    check(close.times.length <= every.times.length * (1 - fewer), `${label}: from ${every.times.length} readings to ${close.times.length}`)
+  }
+}
+
 // Records across battles.
 const saved: SavedBattle = {
   startedAt: fixture.start,
@@ -157,6 +197,26 @@ check(fighterScore({ held: 5, died: 0, left: 0, could: 10, fought: 2 }) < fighte
 const owlRecord = { could: 2, fought: 2, hours: owl }
 check(expectedAt(owlRecord, Date.parse('2026-11-07T23:10:00Z')) === 0.38 && expectedAt(owlRecord, Date.parse('2026-11-07T12:00:00Z')) === 0, 'expected at a Saturday 23:00: online half the Saturdays × fights three in four (smoothed); at noon, not at all')
 check(expectedAt({ could: 0, fought: 0, hours: null }, Date.now()) === null, 'no hours, no expectation')
+
+// The tracker's pace: often only while a fight or a try at a banner may be on (watchClosely).
+{
+  const banner: { at: readonly [number, number] } = { at: [1000, -2000] }
+  const sides: Record<string, 'attackers' | 'defenders' | 'other'> = { a1: 'attackers', a2: 'attackers', d1: 'defenders', o1: 'other', o2: 'other' }
+  const side = (name: string) => sides[name] ?? 'other'
+  const at = (name: string, blocks: number) => ({ name, x: 1000 + blocks, z: -2000 })
+  const closely = (players: ReturnType<typeof at>[], held: 'attackers' | 'defenders' | null = 'attackers', sieges = [banner]) => watchClosely(sieges, players, side, () => held)
+  check(!closely([]), 'nobody at the banner: the quiet pace')
+  check(!closely([at('a1', 5), at('a2', 40)]), 'one side alone holding its banner: quiet')
+  check(closely([at('a1', 5)], null) && closely([at('d1', 30)]), 'one trying for a banner nobody holds, or the other side’s: often')
+  check(!closely([at('a1', 90)], null), 'one side alone in the siege zone, away from the banner: quiet')
+  check(closely([at('a1', 5), at('d1', 120)]), 'a defender in the siege zone with the holders: a fight, often')
+  check(!closely([at('a1', 5), at('d1', KEEP_WITHIN + 30)]), 'a defender still beyond the kept ring: not yet')
+  check(closely([at('a1', 5), at('o1', 60)]), 'one of neither side with the holders: could be either side’s, often')
+  check(!closely([at('o1', 60)]), 'one of neither side alone, away from the banner: quiet')
+  check(closely([at('o1', 60), at('o2', 70)]), 'two of neither side: they may be enemies')
+  check(!closely([at('a1', 5), at('d1', 6)], 'attackers', []), 'no battle on: nothing to watch')
+  check(closely([at('a1', 5), at('d1', 9)], 'attackers', [{ at: [0, 0] as const }, banner]), 'a fight at any of the banners counts')
+}
 
 if (failed) {
   console.error('\nSome checks failed.')

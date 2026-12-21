@@ -11,8 +11,10 @@ import { sessionClock } from '@/maps/battle'
 
 /**
  * The watch on the Rulercraft map (src/lib/watch.ts): Azania's towns kept up
- * to date and the siege alerts told. Called every five minutes by a GitHub
- * schedule (.github/workflows/watch.yml); anyone may call it, since it runs
+ * to date and the siege alerts told. Called by two cron-job.org jobs, every
+ * five minutes in the battle sessions' hours and every quarter of an hour
+ * otherwise (README → The watch's schedule), and by a GitHub schedule as a
+ * fallback (.github/workflows/watch.yml); anyone may call it, since it runs
  * at most every few minutes however often it's asked and tells each thing
  * once. With CRON_SECRET set, a call bearing it always runs.
  *
@@ -67,7 +69,11 @@ export async function GET(request: Request) {
             return null
           })
           const stint = await stopStint()
-          if (tracked) console.info(`[battles] ${tracked.status}; ${tracked.readings} readings; ${tracked.battles.join(', ') || 'none saved'}; ${cpuWords('tracker', stint)}`)
+          if (tracked) {
+            const readings = tracked.quiet ? `${tracked.readings} readings (${tracked.quiet} quiet)` : `${tracked.readings} readings`
+            const parts = tracked.cpu ? `reading ${tracked.cpu.reading.toFixed(2)} s, saving ${tracked.cpu.saving.toFixed(2)} s; ` : ''
+            console.info(`[battles] ${tracked.status}; ${readings}; ${tracked.battles.join(', ') || 'none saved'}; ${parts}${cpuWords('tracker', stint)}`)
+          }
         })
       }
     }
