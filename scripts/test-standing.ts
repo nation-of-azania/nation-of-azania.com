@@ -98,9 +98,10 @@ try {
     payload.update({ collection: 'places', id, data: data as never, user, overrideAccess: false, depth: 0, trash })
   const raw = (id: number) => payload.findByID({ collection: 'places', id, depth: 0, trash: true })
 
-  const bakery = await add(baker, abroad.home!, { owner: 'Somebody', photos: [], addedBy: 'Somebody' })
+  const bakery = await add(baker, abroad.home!, { owner: 'Somebody', photos: [], addedBy: 'Somebody', createdAt: '2020-01-01T00:00:00.000Z' })
   const kept = await raw(bakery.id)
   check(kept.townKey === abroad.id && kept.town == null && kept.addedBy === java(abroad)[0] && kept.madeUnder === abroad.ruler, 'a resident adds in their town abroad: its town, its mayor and their name go with it')
+  check(kept.createdAt > '2026' && (await change(baker, bakery.id, { createdAt: '2020-01-01T00:00:00.000Z' })).createdAt === kept.createdAt, 'nor when it was made')
   check(!kept.owner, 'nobody makes themselves the owner by saying so')
   check(await refused(add(baker, other.home!), 403), 'not in someone else’s town')
   check(await refused(add(nobody, abroad.home!), 403), 'not without a player’s name')
@@ -146,6 +147,11 @@ try {
   check((await raw(bakery.id)).keepInTrash === false, 'whoever added it takes it away')
   await change(baker, bakery.id, { deletedAt: null }, true)
   check(await visible(null), 'and puts it back')
+
+  // ── A day's most ───────────────────────────────────────────────────────────
+  let added = 0
+  for (; added < 40; added++) if (await add(neighbour, abroad.home!).then(() => false, (error: { status?: number }) => error.status === 429)) break
+  check(added === 30, `someone without a rank adds thirty a day (${added})`)
 
   // ── Undoing someone's work ─────────────────────────────────────────────────
   await payload.db.updateOne({ collection: 'places', id: bakery.id, data: { madeUnder: abroad.ruler } })

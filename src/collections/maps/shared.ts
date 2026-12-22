@@ -256,6 +256,8 @@ export const placeOnMap =
     const before = (originalDoc ?? {}) as Doc
     const flagged = Boolean(req.context[JUNCTIONS])
     const user = flagged ? null : req.user
+    // Payload takes a date of making from whoever sends one, and a day's additions are counted by it.
+    if (user) data.createdAt = operation === 'create' ? new Date().toISOString() : before.createdAt
     const names = actingNames(user as Parameters<typeof actingNames>[0])
     const rights = user ? await mapRightsFor(req) : null
 
