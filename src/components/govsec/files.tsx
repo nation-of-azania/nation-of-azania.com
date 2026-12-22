@@ -3,18 +3,23 @@
 import type { ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { sureOf, type NationFile, type PlayerFile, type Report, type TownFile } from '@/govsec/report'
+import { sureOf, type Basis, type NationFile, type PlayerFile, type Report, type TownFile } from '@/govsec/report'
 import { spoken } from '@/maps/data'
 
 import { money } from '../maps/panels/shared'
 import { Findings } from './Finding'
-import { HourStrip, Named, Sessions, StanceTag, SureMark } from './marks'
-import { agoWords, count, dayWords, isAbout, peakOf, quietOf, same, sessionNow, spanWords, type Subject } from './words'
+import { BattleRecord, WeekByDay } from './Record'
+import { HourStrip, Named, OursTag, Sessions, StanceTag, SureMark } from './marks'
+import { agoWords, count, dayWords, homeOf, hourWords, isAbout, peakOf, playersOf, HOME, quietOf, same, serverHour, sessionNow, spanWords, YOUNG_DAYS, type Subject } from './words'
 
 /**
  * The files: a player's, a town's and a nation's, each what GovSec made of
  * the readings, on /govsec and in the map's panel (`brief`, a section of
  * the map's own page on the same thing, which has said the rest).
+ *
+ * When and where are two records, and each is said with its own evidence:
+ * the hours from who was online, weeks of it, and the places from the map,
+ * which is younger and has nobody who's hidden.
  */
 
 type Shown = { report: Report; now: number; brief?: boolean }
@@ -38,110 +43,159 @@ const About = ({ report, now, subject }: { report: Report; now: number; subject:
   )
 }
 
-const placeWords = ({ town, near }: { town: string | null; near: string | null }) => (town ? spoken(town) : near ? `open country near ${spoken(near)}` : 'open country')
+/** A town, or the open country near one. */
+export const placeWords = ({ town, near }: { town: string | null; near: string | null }) => (town ? spoken(town) : near ? `open country near ${spoken(near)}` : 'open country')
 
-/** Where and when a player is usually seen, in a sentence that is as sure as its readings. */
-export function usually(player: PlayerFile): string {
-  const [place] = player.places
-  const peak = peakOf(player.hours)
-  if (!place) return 'Not seen often enough to say where.'
+/** When a player is mostly online, as sure as its readings. */
+export function whenWords({ hours, online }: PlayerFile): string {
+  const peak = peakOf(hours)
+  if (online.sure === 'low' || !peak) return `Online in only ${count(online.readings, 'reading')} so far. It may mean nothing.`
+  const span = spanWords(peak)
+  return span === 'all day' ? 'Online at any time of day.' : `Mostly online from ${span} UTC.`
+}
+
+/** Where they're found on the map, by its own readings, or that it hasn't shown them. */
+export function whereWords({ places, sure }: PlayerFile): string {
+  const [place] = places
+  if (!place) return 'Not seen on the map yet: hidden from it, or missed.'
   const where = `${place.town ? 'at' : 'in'} ${placeWords(place)}`
-  if (player.sure === 'low') return `Seen ${where}, but only ${count(player.readings, 'time')}. It may mean nothing.`
-  return `Usually ${where}${peak ? `, mostly from ${spanWords(peak)} UTC` : ''}.`
+  if (sure === 'low') return `Seen ${where} ${place.readings === 1 ? 'once' : `${place.readings} times`} so far.`
+  return `${place.share >= 0.5 ? 'Usually' : 'Most often'} ${where}.`
+}
+
+/** Both, each over what it rests on: the head of a player's file, and all of their card on the map (`small`). */
+export function Verdict({ player, small }: { player: PlayerFile; small?: boolean }) {
+  const line = (words: string, { sure, readings, days }: Basis, was: 'online' | 'on the map') => (
+    <div>
+      <p className={cn('text-pretty leading-snug', small ? 'text-[14px]' : 'text-[17px]', readings && sure !== 'low' ? 'text-ink-900' : 'text-ink-500', readings > 0 && sure === 'low' && 'italic')}>{words}</p>
+      {readings ? <SureMark className="mt-0.5" days={days} readings={readings} sure={sure} was={was} /> : null}
+    </div>
+  )
+  return (
+    <div className={small ? 'space-y-1' : 'space-y-2.5'}>
+      {line(whenWords(player), player.online, 'online')}
+      {line(whereWords(player), player, 'on the map')}
+    </div>
+  )
+}
+
+/** Last online, and where the map last had them. */
+function Last({ player, now }: { player: PlayerFile; now: number }) {
+  const { seen, last } = player
+  return (
+    <p className="mt-2.5 text-[15px] text-ink-700">
+      Last online {agoWords(seen, now)}
+      {now - seen > 36 * 3_600_000 ? `, on ${dayWords(seen)}` : ''}.
+      {last ? (
+        <span className="text-ink-500 tabular-nums">
+          {' '}
+          {Math.abs(seen - last.ms) < 20 * 60_000 ? 'Then' : `Last on the map ${agoWords(last.ms, now)},`} at X {last.at[0]} Z {last.at[1]}.
+        </span>
+      ) : null}
+    </p>
+  )
 }
 
 export function PlayerView({ player, report, now, brief, onMap }: Shown & { player: PlayerFile; onMap?: ReactNode }) {
   const rest = 1 - player.places.reduce((sum, place) => sum + place.share, 0)
   return (
-    <div className="gs-file" data-sure={player.sure}>
+    <div className="gs-file">
       <div>
-        <p className="gs-verdict text-pretty text-[17px] leading-snug text-ink-900">{usually(player)}</p>
-        <SureMark className="mt-1.5" days={player.days} readings={player.readings} sure={player.sure} />
-        <p className="mt-1 text-[15px] text-ink-700">
-          Last seen on the map {agoWords(player.seen, now)}
-          {now - player.seen > 36 * 3_600_000 ? `, on ${dayWords(player.seen)}` : ''}
-          {player.at ? <span className="text-ink-500 tabular-nums">, at X {player.at[0]} Z {player.at[1]}</span> : null}.
-        </p>
-        {onMap ? <div className="mt-3">{onMap}</div> : null}
+        <Verdict player={player} />
+        <Last now={now} player={player} />
+        {onMap && player.places.length ? <div className="mt-3">{onMap}</div> : null}
       </div>
-      <Section title="Where">
-        <ul className="space-y-2.5">
-          {player.places.map((place) => (
-            <li key={place.at.join()}>
-              <span className="flex items-baseline justify-between gap-3 text-[15px]">
-                <span className="min-w-0 text-ink-900">
-                  {place.town ? <PlaceName name={place.town} report={report} /> : <span className="inline-block first-letter:uppercase">{placeWords(place)}</span>}
-                </span>
-                <span className="shrink-0 tabular-nums text-ink-700">{Math.round(place.share * 100)}%</span>
-              </span>
-              <span aria-hidden="true" className="gs-session" data-sure={player.sure}>
-                <i style={{ width: `${place.share * 100}%` }} />
-              </span>
-              <span className="mt-0.5 block text-[13px] tabular-nums text-ink-500">
-                {count(place.readings, 'reading')}, X {place.at[0]} Z {place.at[1]}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {rest >= 0.05 ? <p className="mt-2 text-[13px] text-ink-500">Elsewhere in the other {Math.round(rest * 100)}%.</p> : null}
-      </Section>
       <Section title="When">
-        <HourStrip hours={player.hours} now={now} sure={player.sure} unit="share">
-          UTC. How much of the time they were on the map, hour by hour.
+        <HourStrip hours={player.hours} now={now} sure={player.online.sure} unit="share">
+          UTC. How much of the time they were online, hour by hour.
         </HourStrip>
+        {brief ? null : <WeekByDay name={player.name} now={now} />}
       </Section>
-      <Section title="Seen with">
-        {player.with.length ? (
-          <ul className="space-y-1.5">
-            {player.with.map((other) => (
-              <li className="text-[15px]" key={other.name}>
-                <Named kind="player" name={other.name} />
-                <span className="text-[14px] text-ink-500">
-                  {' '}
-                  {other.nation ? `of ${spoken(other.nation)}, ` : ''}
-                  {count(other.readings, 'reading')} over {count(other.days, 'day')}
+      {player.places.length ? (
+        <Section title="Where">
+          <ul className="space-y-2.5">
+            {player.places.map((place) => (
+              <li key={place.at.join()}>
+                <span className="flex items-baseline justify-between gap-3 text-[15px]">
+                  <span className="min-w-0 text-ink-900">
+                    {place.town ? <Named kind="town" name={place.town} /> : <span className="inline-block first-letter:uppercase">{placeWords(place)}</span>}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-ink-700">{Math.round(place.share * 100)}%</span>
+                </span>
+                <span aria-hidden="true" className="gs-session" data-sure={player.sure}>
+                  <i style={{ width: `${place.share * 100}%` }} />
+                </span>
+                <span className="mt-0.5 block text-[13px] tabular-nums text-ink-500">
+                  {count(place.readings, 'reading')}, X {place.at[0]} Z {place.at[1]}
                 </span>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-[15px] text-ink-500">Nobody often enough to name.</p>
-        )}
-      </Section>
+          <p className="mt-2 text-[13px] text-ink-500">
+            Of the readings that had them on the map{rest >= 0.05 ? `; elsewhere in the other ${Math.round(rest * 100)}%` : ''}.
+          </p>
+        </Section>
+      ) : null}
+      {player.places.length ? (
+        <Section title="Seen with">
+          {player.with.length ? (
+            <ul className="space-y-1.5">
+              {player.with.map((other) => (
+                <li className="text-[15px]" key={other.name}>
+                  <Named kind="player" name={other.name} />
+                  <span className="text-[14px] text-ink-500">
+                    {' '}
+                    {other.ours ? <OursTag /> : other.nation ? `of ${spoken(other.nation)}` : 'of no nation'}, {count(other.readings, 'reading')} over {count(other.days, 'day')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[15px] text-ink-500">Nobody often enough to name.</p>
+          )}
+        </Section>
+      ) : null}
+      {brief ? null : (
+        <Section title="Battle record">
+          <BattleRecord name={player.name} now={now} />
+        </Section>
+      )}
       {brief ? null : <About now={now} report={report} subject={{ kind: 'player', name: player.name }} />}
     </div>
   )
 }
 
-/** A town where somebody was seen, linked if there's a file of it: Azania's own towns, and those outside the reader's clearance, have none. */
-const PlaceName = ({ name, report }: { name: string; report: Report }) =>
-  report.towns.some((town) => same(town.name, name)) ? <Named kind="town" name={name} /> : <>{spoken(name)}</>
+/** The day in words: when next to nobody is on, and when the most are; null when nobody was at any hour. */
+function dayOf(hours: (number | null)[]): string | null {
+  const [quiet, peak] = [quietOf(hours), peakOf(hours)]
+  if (!peak) return null
+  // One stretch of the day and nothing else: said once, not from both ends.
+  if (quiet && quiet[0] === (peak[1] + 1) % 24 && (quiet[1] + 1) % 24 === peak[0]) return `On from ${spanWords(peak)} UTC, and next to nobody otherwise`
+  return `${quiet ? `Next to nobody on from ${spanWords(quiet)} UTC` : 'Somebody on at most hours'}; the most from ${spanWords(peak)}${quiet ? '' : ' UTC'}`
+}
 
-/** When a town or a nation has the most and the fewest of its people on the map. */
+/** When a town or a nation has the most and the fewest of its people online. */
 function When({ hours, report, now, whose, small }: { hours: (number | null)[]; report: Report; now: number; whose: string; small?: boolean }) {
-  const sure = sureOf(report.readings, report.days)
-  const quiet = quietOf(hours)
-  const peak = peakOf(hours)
-  const top = Math.max(0, ...hours.map((value) => value ?? 0))
-  if (!top)
+  const { readings, days } = report.online
+  const sure = sureOf(readings, days)
+  const said = dayOf(hours)
+  if (!said)
     return (
       <>
         <p className="text-[15px] text-ink-900">
-          {report.readings ? `None of its residents has been seen on the map in ${count(report.days, 'day')}.` : 'Nobody has looked yet.'}
+          {readings ? `None of its residents has been online in ${count(days, 'day')} of the record.` : 'No reading yet.'}
         </p>
-        <SureMark className="mt-1" days={report.days} readings={report.readings} sure={sure} />
+        <SureMark className="mt-1" days={days} readings={readings} sure={sure} />
       </>
     )
   return (
     <>
-      <p className="gs-verdict text-pretty text-[17px] leading-snug text-ink-900">
-        {sure === 'low' ? 'So far, ' : ''}
-        {quiet ? `${sure === 'low' ? 'next' : 'Next'} to nobody from ${spanWords(quiet)} UTC` : `${sure === 'low' ? 'somebody' : 'Somebody'} seen at most hours`}
-        {peak ? `; the most from ${spanWords(peak)}` : ''}.
+      <p className="text-pretty text-[17px] leading-snug text-ink-900">
+        {sure === 'low' ? `So far: ${said}` : said}.
       </p>
-      <SureMark className="mb-3 mt-1.5" days={report.days} readings={report.readings} sure={sure} />
+      <SureMark className="mb-3 mt-1.5" days={days} readings={readings} sure={sure} />
       <HourStrip hours={hours} now={now} sure={sure} unit="people">
-        {small ? 'UTC.' : `UTC. How many of ${whose} residents were on the map, on average.`}
+        {small ? 'UTC.' : `UTC. How many of ${whose} residents were online, on average.`}
       </HourStrip>
     </>
   )
@@ -149,7 +203,7 @@ function When({ hours, report, now, whose, small }: { hours: (number | null)[]; 
 
 const residentsOf = (report: Report, town: string) => report.players.filter((player) => same(player.town, town))
 
-/** Players as rows: the name, where they're from if it isn't said already, and when last seen. */
+/** Players as rows: the name, where they're from if it isn't said already, and when last online. */
 export function PlayerRows({ players, now, from }: { players: PlayerFile[]; now: number; from?: 'town' }) {
   return (
     <ul className="divide-y divide-sand-300/60">
@@ -160,7 +214,7 @@ export function PlayerRows({ players, now, from }: { players: PlayerFile[]; now:
             {' '}
             {player.mayor ? <span className="ml-0.5 text-[14px] text-ink-500">mayor{from && player.town ? ` of ${spoken(player.town)}` : ''}</span> : from && player.town ? <span className="ml-0.5 text-[14px] text-ink-500">of {spoken(player.town)}</span> : null}
           </span>
-          <span className={cn('text-[14px] text-ink-500', player.sure === 'low' && 'italic')}>seen {agoWords(player.seen, now)}</span>
+          <span className="text-[14px] text-ink-500">online {agoWords(player.seen, now)}</span>
         </li>
       ))}
     </ul>
@@ -169,11 +223,10 @@ export function PlayerRows({ players, now, from }: { players: PlayerFile[]; now:
 
 function Mayor({ town, report, now }: { town: TownFile; report: Report; now: number }) {
   if (!town.ruler) return <p className="text-[15px] text-ink-700">It has no mayor on record.</p>
-  const known = report.players.some((player) => same(player.name, town.ruler))
   return (
     <p className="text-[15px] leading-snug text-ink-700">
-      Its mayor, {known ? <Named kind="player" name={town.ruler} /> : <span className="[overflow-wrap:anywhere]">{town.ruler}</span>},{' '}
-      {town.rulerSeen === null ? `hasn’t been seen on the map in ${count(report.days, 'day')} of readings.` : `was last seen on the map ${agoWords(town.rulerSeen, now)}.`}
+      Its mayor, <Named kind="player" name={town.ruler} />,{' '}
+      {town.rulerSeen === null ? `hasn’t been online in ${count(report.online.days, 'day')} of the record.` : `was last online ${agoWords(town.rulerSeen, now)}.`}
     </p>
   )
 }
@@ -200,7 +253,7 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
         </Section>
       ) : null}
       {residents.length ? (
-        <Section title="Its residents, as seen">
+        <Section title="Its residents, last online first">
           <PlayerRows now={now} players={residents} />
         </Section>
       ) : null}
@@ -212,13 +265,13 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
                 <Named kind="player" name={visitor.name} />
                 <span className="text-[14px] text-ink-500">
                   {' '}
-                  {visitor.nation ? `of ${spoken(visitor.nation)}` : 'of no nation'}, {count(visitor.readings, 'reading')} over {count(visitor.days, 'day')}, last {agoWords(visitor.last, now)}
+                  {visitor.ours ? <OursTag /> : visitor.nation ? `of ${spoken(visitor.nation)}` : 'of no nation'}, {count(visitor.readings, 'reading')} over {count(visitor.days, 'day')}, last {agoWords(visitor.last, now)}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-[15px] text-ink-500">Nobody from elsewhere seen in its claims.</p>
+          <p className="text-[15px] text-ink-500">Nobody from elsewhere seen in its claims{report.days < YOUNG_DAYS ? `, in ${count(report.days, 'day')} of the map` : ''}.</p>
         )}
       </Section>
       {brief ? null : <About now={now} report={report} subject={{ kind: 'town', name: town.name }} />}
@@ -227,19 +280,20 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
 }
 
 export function NationView({ nation, report, now, brief }: Shown & { nation: NationFile }) {
-  const players = report.players.filter((player) => same(player.nation, nation.name))
-  const towns = report.towns.filter((town) => same(town.nation, nation.name)).sort((a, b) => b.residents - a.residents)
+  const players = playersOf(report, nation.ours ? HOME : nation.name)
+  const towns = report.towns.filter((town) => (nation.ours ? town.ours : same(town.nation, nation.name))).sort((a, b) => b.residents - a.residents)
   return (
     <div className="gs-file">
       <Section className="gs-first" title="At the battle sessions">
         <Sessions next={sessionNow(now).hour} sessions={nation.sessions} />
       </Section>
+      {brief ? null : <Expected now={now} players={players} />}
       <Section title="Through the day">
         <When hours={nation.hours} now={now} report={report} small={brief} whose="its" />
       </Section>
       <About now={now} report={report} subject={{ kind: 'nation', name: nation.name }} />
       {players.length ? (
-        <Section title={`${count(players.length, 'player')} seen`}>
+        <Section title={`${count(players.length, 'player')}, last online first`}>
           <More of={players} show={brief ? 5 : 12}>
             {(some) => <PlayerRows from="town" now={now} players={some} />}
           </More>
@@ -254,7 +308,7 @@ export function NationView({ nation, report, now, brief }: Shown & { nation: Nat
                   <li className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-[15px]" key={town.id}>
                     <Named kind="town" name={town.name} />
                     <span className="text-[14px] text-ink-500">
-                      {count(town.residents, 'resident')}, mayor {town.rulerSeen === null ? 'not seen' : `seen ${agoWords(town.rulerSeen, now)}`}
+                      {count(town.residents, 'resident')}, mayor {town.rulerSeen === null ? 'not on record' : `online ${agoWords(town.rulerSeen, now)}`}
                     </span>
                   </li>
                 ))}
@@ -264,6 +318,30 @@ export function NationView({ nation, report, now, brief }: Shown & { nation: Nat
         </Section>
       )}
     </div>
+  )
+}
+
+/** Who's usually on as the next session starts: the names behind the count. */
+function Expected({ players, now }: { players: PlayerFile[]; now: number }) {
+  const { utc } = sessionNow(now)
+  const likely = players.flatMap((player) => (player.hours[utc] ? [{ player, share: player.hours[utc] }] : [])).sort((a, b) => b.share - a.share)
+  if (!likely.length) return null
+  return (
+    <Section title={`Who to expect at ${hourWords(serverHour(utc, now))}`}>
+      <More of={likely} show={8}>
+        {(some) => (
+          <ul className="space-y-1.5">
+            {some.map(({ player, share }) => (
+              <li className="flex items-baseline justify-between gap-3 text-[15px]" key={player.name}>
+                <Named kind="player" name={player.name} />
+                <span className={cn('shrink-0 tabular-nums', player.online.sure === 'low' ? 'italic text-ink-500' : 'text-ink-700')}>{share < 0.01 ? 'under 1' : Math.round(share * 100)}%</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </More>
+      <p className="mt-2 text-[13px] text-ink-500">Server time. How often each was online in the hour from then; in italics, on little to go on.</p>
+    </Section>
   )
 }
 
@@ -279,6 +357,14 @@ function More<T>({ of, show, children }: { of: T[]; show: number; children: (som
       </details>
     </>
   )
+}
+
+/** Azania's own part, for a director: a roll-call of players and towns, the same file as any nation's, set in its own colour. */
+export function HomeView({ report, now }: { report: Report; now: number }) {
+  const nation = homeOf(report)
+  const players = playersOf(report, HOME)
+  if (nation) return <NationView nation={nation} now={now} report={report} />
+  return players.length ? <PlayerRows from="town" now={now} players={players} /> : <p className="text-[16px] text-ink-700">None of Azania’s residents is on record yet.</p>
 }
 
 /** What a player, a town or a nation is, under its name: who they're of, and where Azania stands with it. */

@@ -2,7 +2,7 @@ import { getCache } from '@vercel/functions'
 import type { Payload } from 'payload'
 
 import { EMPTY_DAY, countsOf, isDayRecord, mergeRecords, withReading, type DaySightings } from '../govsec/record'
-import { dayTownsOf, reportOf, type DayTowns, type RecordedDay, type Report } from '../govsec/report'
+import { REPORT_VERSION, dayTownsOf, reportOf, type DayTowns, type RecordedDay, type Report } from '../govsec/report'
 import type { Relation } from '../maps/data'
 import type { LivePlayer } from '../maps/players'
 import { dayOf, slotOf } from '../maps/slots'
@@ -24,6 +24,8 @@ import { getWorld } from './world'
 
 const RAW_DAYS = 30
 const KEPT_DAYS = 180
+/** How far back Maps' record of who was online (src/lib/presence.ts) counts: long enough to be sure, short enough to be how they play now. */
+const ONLINE_DAYS = 42
 const REPORT_EVERY_MS = 3 * 60 * 60 * 1000 - 60_000
 const KEY = (day: string) => `govsec:sightings:${day}`
 const DAYS_KEY = 'govsec:sightings:days'
@@ -100,12 +102,15 @@ export async function workGovSec(payload: Payload, now = Date.now()): Promise<vo
   if (current[0]) await payload.update({ collection: 'govsec-days', id: current[0].id, data: { towns: dayTownsOf(world) }, depth: 0, select: { day: true } })
 
   const all = { pagination: false, depth: 0 } as const
-  const [{ docs: days }, { docs: census }, { docs: ours }, settings] = await Promise.all([
+  const [{ docs: days }, { docs: online }, { docs: census }, { docs: ours }, settings] = await Promise.all([
     payload.find({ collection: 'govsec-days', ...all, select: { day: true, read: true, sightings: true, counts: true } }),
+    payload.find({ collection: 'presence-days', where: { day: { greater_than_equal: dayOf(now - ONLINE_DAYS * DAY) } }, ...all, select: { day: true, slots: true } }),
     payload.find({ collection: 'govsec-days', where: { day: { in: [dayOf(now - DAY), dayOf(now - 7 * DAY)] } }, ...all, select: { day: true, towns: true } }),
     payload.find({ collection: 'towns', where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }] }, ...all, select: { name: true, townyId: true } }),
     payload.findGlobal({ slug: 'azania-maps', depth: 0 }),
   ])
+  // Without knowing which towns are Azania's, its residents would be taken for players abroad: no report is better.
+  if (!ours.length) return
   const report = reportOf({
     now,
     days: (days as unknown as Row[]).map((row): RecordedDay => ({
@@ -114,6 +119,7 @@ export async function workGovSec(payload: Payload, now = Date.now()): Promise<vo
       sightings: (row.sightings ?? null) as DaySightings | null,
       counts: (row.counts ?? null) as Record<string, number> | null,
     })),
+    online: online.map(({ day, slots }) => ({ day, slots: (slots ?? null) as Record<string, string> | null })),
     towns: (census as unknown as Row[]).filter((row) => row.towns).map((row) => ({ day: row.day, towns: row.towns as DayTowns })),
     world,
     ours,
@@ -125,5 +131,7 @@ export async function workGovSec(payload: Payload, now = Date.now()): Promise<vo
 /** The report as last worked out, whole: only for a caller that has checked the reader's clearance (src/lib/govsecReader.ts). */
 export async function savedReport(payload: Payload): Promise<Report | null> {
   const { report } = await payload.findGlobal({ slug: 'govsec', depth: 0, select: { report: true } })
-  return (report ?? null) as Report | null
+  const saved = (report ?? null) as Report | null
+  // One made before the report last changed shape is as good as none: the next run makes another.
+  return saved?.version === REPORT_VERSION ? saved : null
 }

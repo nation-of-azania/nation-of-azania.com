@@ -872,7 +872,7 @@ function PlayerCard({
           </p>
         ) : null}
       </div>
-      {town ? null : <GovSecSlot className="mx-3 mb-2.5" subject={{ kind: 'player', name }} />}
+      <GovSecSlot className="mx-3 mb-2.5" ours={Boolean(town)} subject={{ kind: 'player', name }} />
     </div>
   )
 }

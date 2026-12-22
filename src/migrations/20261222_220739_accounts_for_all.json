@@ -10899,7 +10899,8 @@
       "schema": "public",
       "values": [
         "none",
-        "analyst"
+        "analyst",
+        "director"
       ]
     },
     "public.enum_towns_kind": {
@@ -11184,6 +11185,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "aea0a2f9-8605-4593-832c-558eb948d6db",
+  "id": "8b5816b4-9783-47df-b950-74abde62f337",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

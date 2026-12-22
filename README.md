@@ -1872,20 +1872,21 @@ something was being fetched.
 ### Azeegle GovSec
 
 Azeegle Gov's intelligence service, for Azania's leaders: where players
-abroad usually are and when, who they're seen with, how many of a nation are
+usually are and when, who they're seen with, how many of a nation are
 on in each battle session, who visits a town, and what changed. All of it is
 counted from the Rulercraft map's public feed, and all of it is about
 in-game characters: never link a player to a person, a Discord account or a
 place outside the game, and infer nothing about whoever is playing.
 
 **The code is public; what it knows is not.** Reading it takes a clearance:
-admins have one, and an admin gives it to an editor or resident under Users →
-*Azeegle GovSec*, for every nation or only those named. Guests never have
-one. `clearanceOf` (`src/access/govsec.ts`) decides, on the server, from the
+an admin gives one to an editor or resident under Users → *Azeegle GovSec*,
+and nobody else can. An **analyst** reads about players, towns and nations
+abroad, all of them or only the nations named; a **director** about Azania's
+own residents and towns, too. Admins read everything; guests never anything. `clearanceOf` (`src/access/govsec.ts`) decides, on the server, from the
 account as the database has it at that request, so a clearance taken away is
 gone at once. Every page and route gets the report through `govsecFor`
-(`src/lib/govsecReader.ts`), which cuts it down to the nations the reader is
-cleared for; anyone else gets a 404, and without a session cookie before
+(`src/lib/govsecReader.ts`), which cuts it down to what the reader is cleared
+for (`reportFor`); anyone else gets a 404, and without a session cookie before
 Payload (and so the database) starts. Answers are `private, no-store`. The
 collections (`govsec-days`, and the global `govsec`) have no REST or GraphQL
 at all, for admins either.
@@ -1902,21 +1903,36 @@ is missed, and a player the map hides isn't seen at all.
 **The report** (`src/govsec/report.ts`) is worked out on such a run, at most
 every three hours, and saved whole, so a reader costs one query. Each finding
 says how many readings and days it rests on, and so how sure it is
-(`sureOf`). Azania's own residents are recorded with everyone else but have
-no file in it. `pnpm test:govsec` checks the record, the findings and the
+(`sureOf`). When players are on, how many of a nation turn up at a battle
+session and who has stopped coming are counted from the last 42 days of
+[who was online](src/lib/presence.ts), which Azeegle Maps keeps for the war
+view: it goes back further than the positions, and has those the map hides.
+Whatever is of Azania's own is marked `ours` in the saved report, and only a
+director gets to see it. A report of another shape than the code expects
+(`REPORT_VERSION`) counts as none until the next is made. `pnpm test:govsec` checks the record, the findings and the
 clearances.
 
 **Reading it** (`src/components/govsec/`). `/govsec` is the briefing, who
 usually turns up at each battle session, and a file for every player, town and
 nation. It's rendered at each request with the reader's whole report in it, so
 a file (`/govsec#player/…`, `#town/…`, `#nation/…`) opens without another
-request; to anyone not cleared it's an unknown address, status and title
-included. On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a
-cleared account gets a button, and only when they first press it do the rest
+request but one: the battle record in a player's file is the one Azeegle Maps
+shows everyone, from `/maps/fighters`, asked for when the first file opens and
+served by the CDN. When and where are always said apart, each with its own
+evidence, since someone hidden from the map has hours and no place. A director
+has Azania's own on a page beside the briefing (`#azania`) and as a choice of
+its own on the map, never in the lists of those abroad. To anyone not cleared
+`/govsec` is an unknown address, status and title included; an account that is
+gets a link to it before its name in the government's masthead
+(`src/components/site/AccountLink.tsx`), from the answer that brings the name.
+
+On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a cleared
+account gets a button, and only when they first press it do the rest
 (`map.tsx`) and `/govsec/report` come, once, kept in the page's memory and
 never polled. While the layer is open the address leaves out where the map
-stands. The report has no places by the hour, so an hour chosen on the layer
-lights the usual places of whoever is usually on then.
+stands. An hour chosen on the layer marks where the map had each player at that
+hour, weighed by how often they're online then; whoever it hasn't shown is
+counted and listed, without a mark.
 
 What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
 positions and at most 1 MB of towns by day in the database.

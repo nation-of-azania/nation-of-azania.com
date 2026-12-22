@@ -476,11 +476,11 @@ export interface User {
   invite?: (number | null) | Invite;
   walkedAt?: string | null;
   /**
-   * Whether they may read what GovSec knows of players, towns and nations abroad. Admins always may; guests never. Taken away, it’s gone at once.
+   * What they may read of what GovSec knows. An analyst reads about players, towns and nations abroad; a director about Azania’s own residents, too. Admins read all of it; guests never any. Taken away, it’s gone at once.
    */
-  clearance?: ('none' | 'analyst') | null;
+  clearance?: ('none' | 'analyst' | 'director') | null;
   /**
-   * The nations they may read about, by name. Left empty, all of them.
+   * The nations abroad they may read about, by name. Left empty, all of them. Azania takes a director’s clearance; naming it here doesn’t give it.
    */
   clearedNations?: string[] | null;
   updatedAt: string;
