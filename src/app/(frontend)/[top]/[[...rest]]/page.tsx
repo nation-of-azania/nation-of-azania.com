@@ -15,7 +15,7 @@ import {
   getPublishedSlugs,
   getViewer,
 } from '@/lib/queries'
-import { getSanctionLists } from '@/lib/sanctions'
+import { getLastChange, getSanctionLists } from '@/lib/sanctions'
 import {
   articleStyle,
   contextHref,
@@ -238,12 +238,14 @@ export default async function ContextRoute({ params }: Props) {
         getSanctionLists(ids),
       ])
       const sections = tree.childrenOf(route.top.id).filter((child) => child.listed !== false)
-      const sanctions = lists.map((list) => ({
-        name: list.name,
-        href: `/${route.top.slug}/sanctions/${encodeURIComponent(list.slug)}`,
-        players: list.players.length,
-        changedAt: list.rosterAt ?? list.updatedAt,
-      }))
+      const sanctions = await Promise.all(
+        lists.map(async (list) => ({
+          name: list.name,
+          href: `/${route.top.slug}/sanctions/${encodeURIComponent(list.slug)}`,
+          players: list.players.length,
+          changedAt: await getLastChange(list),
+        })),
+      )
       return (
         <views.Home top={route.top} sections={sections} pages={pages} pinned={pinned} latest={latest} sanctions={sanctions} />
       )

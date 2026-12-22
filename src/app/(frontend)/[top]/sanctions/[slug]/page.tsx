@@ -7,7 +7,7 @@ import { ClassLegend, ChangeLog, ListEntries, rollOf } from '@/blocks/components
 import { PlayerRoll } from '@/blocks/components/Sanctions/Roll'
 import { cardImageFor } from '@/components/og'
 import { formatDate } from '@/components/site/format'
-import { getListChanges, getSanctionList } from '@/lib/sanctions'
+import { getListChanges, getSanctionList, lastChangeOf } from '@/lib/sanctions'
 import { contextHref, getSiteTree } from '@/lib/site'
 
 /**
@@ -77,7 +77,7 @@ export default async function SanctionListPage({ params }: Props) {
   if (!loaded) notFound()
   const { list, top, context } = loaded
   const changes = await getListChanges(list.id, { limit: 60 })
-  const lastChange = changes[0]?.at ?? list.rosterAt ?? list.updatedAt
+  const lastChange = lastChangeOf(list, changes)
   const places = list.entries.filter((entry) => entry.kind !== 'player').length
   const named = list.entries.length - places
   const namesLine =
