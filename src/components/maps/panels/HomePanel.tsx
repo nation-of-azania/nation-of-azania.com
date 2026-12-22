@@ -4,6 +4,7 @@ import type { CensusPoint } from '@/lib/maps'
 import { worldSlug } from '@/maps/abroad'
 import { beliefsOf } from '@/maps/beliefs'
 import { spoken, type MapData } from '@/maps/data'
+import { isAzanias } from '@/maps/homes'
 import { STANCE_COLOURS } from '@/maps/palette'
 import { holdingsOf, incomeWords, settlements, siteFacts, siteTitle } from '@/maps/sites'
 import { nationHref, townHref } from '@/maps/url'
@@ -18,6 +19,7 @@ import { EventsList, LayerToggle } from './islands'
 import { HeaderPhotos } from './Photos'
 import { OtherSieges, OurSieges } from './sieges'
 import { EYEBROW, PanelSection } from './shared'
+import { YourTown } from './standing'
 import { DiplomatHint } from './Stance'
 import { StatementLink } from './Statement'
 import { YourViews } from './views'
@@ -69,6 +71,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
       </div>
       {/* A siege Azania is in leads the front, before anything else. */}
       <OurSieges />
+      <YourTown />
       <div className="mt-4 grid grid-cols-3 gap-2 px-4">
         <StatTile hint="Players’ towns, as Towny has them: a held site is no town." label="Towns" measure={null} points={census} value={towns.length} />
         <StatTile hint={`Everyone living in the towns, with the census’s trend. ${recorded}`} label="Residents" measure="residents" points={census} value={residents} />
@@ -177,7 +180,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
       {census === undefined ? null : <YourViews />}
 
       <PanelSection flush title="What’s on">
-        <EventsList emptyNote="Nothing announced yet." ids={data.events.map((event) => event.id)} />
+        <EventsList emptyNote="Nothing announced yet." ids={data.events.filter(isAzanias).map((event) => event.id)} />
       </PanelSection>
 
       <PanelSection flush title="Towns">
@@ -207,7 +210,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
 
       {/* The colophon: whose the pictures and the towns are, and the way to the papers. */}
       <p className="mt-6 px-4 text-[13px] leading-relaxed text-ink-400">
-        Pictures from the Rulercraft map, towns from Towny; the rest drawn by Azania’s mayors.{' '}
+        Pictures from the Rulercraft map, towns from Towny; the rest drawn by the people who live there.{' '}
         <Link
           className="text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900"
           href="/gov"

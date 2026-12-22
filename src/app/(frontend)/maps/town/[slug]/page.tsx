@@ -43,12 +43,12 @@ export default async function TownPage({ params }: Props) {
   if (site) {
     // No census for a site: its bot and fixed claims aren't growth.
     const [record, articles] = await Promise.all([getTownRecord(town.id), getArticlesAbout('towns', town.id)])
-    return <SitePanel articles={articles} data={data} facts={site} record={record} town={town} />
+    return <SitePanel articles={articles} facts={site} record={record} town={town} />
   }
   const [record, census, articles] = await Promise.all([
     getTownRecord(town.id),
     getTownCensus(town.id),
     getArticlesAbout('towns', town.id),
   ])
-  return <TownPanel articles={articles} census={census} data={data} record={record} town={town} />
+  return <TownPanel articles={articles} census={census} record={record} town={town} />
 }

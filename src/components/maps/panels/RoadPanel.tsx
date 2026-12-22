@@ -1,12 +1,19 @@
-import { roadLength, type MapData, type MapRoad } from '@/maps/data'
+'use client'
+
+import { useMemo } from 'react'
+
+import { roadLength, type MapRoad } from '@/maps/data'
+import { wayAbroad } from '@/maps/homes'
 import { junctionsOf } from '@/maps/junctions'
 import { describeChanges, describeLanes, laneEndsOf, laneEndWords, lanesWidth, partLabel, placedParts, profileOf, type RoadLanes } from '@/maps/lanes'
 import { ROAD_KINDS } from '@/maps/registry'
 
+import { useMaps } from '../context'
 import { LanesStrip } from '../ui/LanesStrip'
 import { stripScale, stripSpan } from '../ui/lanesScale'
 import { Look, RoadActions, Survey } from './islands'
-import { Facts, PanelHead, PanelSection, TownLink } from './shared'
+import { Facts, PanelHead, PanelSection } from './shared'
+import { AddedBy, TownOf } from './standing'
 
 const nameOf = (road: MapRoad) => road.name ?? `an unnamed ${ROAD_KINDS[road.kind].label.toLowerCase()}`
 
@@ -158,8 +165,12 @@ function RoadRibbon({ lanes, length }: { lanes: RoadLanes; length: number }) {
 }
 
 /** A road's page: its class, length, whose it is, and what it meets. */
-export function RoadPanel({ road, data }: { road: MapRoad; data: MapData }) {
-  const town = data.towns.find((candidate) => candidate.id === road.town) ?? null
+export function RoadPanel({ road: served }: { road: MapRoad }) {
+  const { data, world } = useMaps()
+  // The browser's own copy where it has one, newer than a page cached before the reader's last change.
+  const road = data.roads.find((candidate) => candidate.id === served.id) ?? served
+  const route = useMemo(() => wayAbroad(road, road.line[0], world), [road, world])
+  const national = road.town === null && road.townKey === null
   const length = Math.round(roadLength(road))
   const [start, end] = [road.line[0], road.line[road.line.length - 1]]
   const joined = meets(road, data.roads)
@@ -181,8 +192,8 @@ export function RoadPanel({ road, data }: { road: MapRoad; data: MapData }) {
             },
             {
               label: 'Belongs to',
-              value: town ? <TownLink town={town} /> : 'The nation',
-              hint: town ? undefined : 'A national road runs between towns, drawn by those who may draw anywhere.',
+              value: <TownOf entry={road} none="The nation" />,
+              hint: !national ? undefined : 'A national road runs between towns, drawn by those who may draw anywhere.',
             },
             {
               label: 'Runs',
@@ -249,8 +260,9 @@ export function RoadPanel({ road, data }: { road: MapRoad; data: MapData }) {
         </PanelSection>
       ) : null}
       <PanelSection title="Start">
-        <Survey point={start} />
+        <Survey point={start} route={route} />
       </PanelSection>
+      <AddedBy className="mt-6 px-4" entry={road} />
     </article>
   )
 }

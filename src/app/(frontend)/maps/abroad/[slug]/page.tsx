@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 
 import { AbroadOffline, AbroadTownPanel } from '@/components/maps/panels/AbroadPanel'
 import { getAbroadTown } from '@/lib/abroad'
-import { getAbroadPhotos, getMapData } from '@/lib/maps'
+import { getAbroadPhotos, getArticlesAboutTownAbroad, getMapData } from '@/lib/maps'
 import { isOldSpawnTown, OLD_SPAWN_TOWN_LANDING, relationWith, type AbroadFacts, type NationSummary } from '@/maps/abroad'
 import { spoken } from '@/maps/data'
 import { abroadPhotoRow } from '@/maps/photos'
@@ -72,12 +72,14 @@ export default async function AbroadPage({ params }: Props) {
   const relation = relationWith(page.nation?.name, data.relations)
   const { town } = page
   // The server's own places have no photos; a town the map gives no id, nothing to keep them by.
-  const photos =
-    town.id && !isServerKind(town.kind)
-      ? await getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-town', id: town.id, slug: town.slug }))
-      : []
+  const settled = !isServerKind(town.kind)
+  const [photos, articles] = await Promise.all([
+    town.id && settled ? getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-town', id: town.id, slug: town.slug })) : [],
+    settled ? getArticlesAboutTownAbroad(town.name) : [],
+  ])
   return (
     <AbroadTownPanel
+      articles={articles}
       capital={page.capital}
       nation={page.nation}
       photos={photos}

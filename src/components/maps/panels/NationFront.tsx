@@ -17,6 +17,7 @@ import { Look } from './islands'
 import { EYEBROW, PanelSection } from './shared'
 import { TheirSieges, WorldSieges } from './sieges'
 import { StanceNote } from './Stance'
+import { YourTown } from './standing'
 import { AzaniaCard, Colophon, LargestNations, LINK, OnlineNow, plural } from './world'
 import { WorldTeaser } from './WorldTeaser'
 
@@ -58,6 +59,7 @@ export function NationFront({ name, slug }: { name: string; slug: string }) {
       </header>
 
       <TheirSieges nation={name} />
+      <YourTown />
 
       {nation ? (
         <div className="mt-4 grid grid-cols-3 gap-2 px-4">

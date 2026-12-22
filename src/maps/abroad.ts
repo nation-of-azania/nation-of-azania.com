@@ -333,7 +333,7 @@ const capitalOf = (world: World, home: string | null): HomeCapital =>
   world.nations.find((nation) => sameNation(nation.name, home))?.capital ?? null
 
 /** Only the spawns anyone may use: a reader abroad isn't a resident. */
-const openSpawns = (towns: WorldTown[]): SpawnTown[] =>
+export const openSpawns = (towns: WorldTown[]): SpawnTown[] =>
   towns
     .filter((town) => town.kind === 'town' && town.home && town.publicSpawn !== false)
     .map((town) => ({ name: town.name, home: town.home, publicSpawn: town.publicSpawn, kind: town.kind }))

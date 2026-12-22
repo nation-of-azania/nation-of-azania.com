@@ -5,8 +5,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type Component
 import { homeNationOf, relationWith, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { siteFacts } from '@/maps/sites'
 import { heartland, spoken, type MapData, type MapRights, type MapTown, type MapViewData, type Relation } from '@/maps/data'
-import { roundPoint, type Bounds, type Point } from '@/maps/geo'
+import { roundPoint, type Bounds, type Outline, type Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
+import type { TownRef } from '@/maps/homes'
 import { siegesOnMap } from '@/maps/besieged'
 import { azaniaSide, type HomeSide } from '@/maps/sieges'
 import { DIPLOMACY_VEIL, GROUND, nationInk, NO_NATION, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
@@ -32,6 +33,7 @@ import { BattleZones } from './layers/BattleZones'
 import { DrawingsLayer } from './layers/DrawingsLayer'
 import { EdgeArrows } from './layers/EdgeArrows'
 import { EventsLayer } from './layers/EventsLayer'
+import { HomeGround } from './layers/HomeGround'
 import { AbroadHover, HoverReach } from './layers/hover'
 import { planLabels, type LabelPlan } from './layers/labels'
 import { PlacesLayer } from './layers/PlacesLayer'
@@ -115,6 +117,9 @@ type AnimatingMap = { _animatingZoom?: boolean; _animateToCenter?: L.LatLng; _an
 export type SceneProps = {
   data: MapData
   rights: MapRights
+  /** The towns the reader lives in, in any nation, and the ground they may draw on (src/maps/homes.ts). */
+  homes: readonly TownRef[]
+  grounds: Outline[][] | null
   layers: MapLayer[]
   /** The rest of the world, once it has arrived (/maps/world.json), whether it's drawn, and whether tinted by Azania's diplomacy. */
   world: Abroad | null
@@ -588,6 +593,8 @@ export function MapScene(props: SceneProps) {
 const Layers = memo(function Layers({
   data,
   rights,
+  homes,
+  grounds,
   layers,
   world: abroad,
   showWorld,
@@ -635,7 +642,14 @@ const Layers = memo(function Layers({
   const drawing = Boolean(
     editor && (editor.kind === 'place' || editor.kind === 'road' || editor.kind === 'event'),
   )
-  const emphasised = drawing && !rights.anywhere ? (rights.nation ? data.towns.map((town) => town.id) : rights.towns) : undefined
+  // Where they may draw, in gold: Azania's towns by their rank or by living there, and their towns abroad (HomeGround).
+  const emphasised =
+    drawing && !rights.anywhere
+      ? rights.nation
+        ? data.towns.map((town) => town.id)
+        : [...rights.towns, ...homes.flatMap((town) => town.id ?? [])]
+      : undefined
+  const homesAbroad = drawing && !rights.anywhere ? homes.filter((town) => town.id === null) : []
   const viewLayers = viewing?.layers
   const show = (layer: MapLayer) =>
     layers.includes(layer) && (!viewLayers || viewLayers.includes(layer))
@@ -785,6 +799,7 @@ const Layers = memo(function Layers({
           towns={data.towns}
         />
       ) : null}
+      {homesAbroad.length ? <HomeGround homes={homesAbroad} projection={at} /> : null}
       {show('roads') && !plain ? (
         <RoadsLayer
           onSelect={(road) => onSelect({ kind: 'road', id: road.id })}
@@ -903,11 +918,11 @@ const Layers = memo(function Layers({
           <Tools
             data={data}
             editor={editor}
+            grounds={grounds}
             onEdge={onEdge}
             onEditor={onEditor}
             onHold={onHold}
             projection={toolsCopy ? echoProjection(projection, toolsCopy) : projection}
-            rights={rights}
             world={world + toolsCopy}
           />
         ) : null}

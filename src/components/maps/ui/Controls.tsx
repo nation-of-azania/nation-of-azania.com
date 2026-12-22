@@ -665,11 +665,14 @@ export type DrawChoice = 'place' | 'road' | 'event' | 'view' | 'views'
 export function DrawMenu({
   canDraw,
   canViews,
+  home = null,
   onChoose,
   active,
 }: {
   canDraw: boolean
   canViews: boolean
+  /** The town they add to, for someone who draws only where they live. */
+  home?: string | null
   onChoose: (choice: DrawChoice) => void
   active: boolean
 }) {
@@ -717,30 +720,38 @@ export function DrawMenu({
     },
   ]
   return (
-    <Popover icon="pencil" label="Draw on the map" pressed={active} width="w-72">
+    <Popover icon="pencil" label={home ? `Add to ${home}` : 'Draw on the map'} pressed={active} width="w-72">
       {(close) => (
-        <ul role="menu">
-          {items
-            .filter((item) => item.show)
-            .map((item) => (
-              <li key={item.choice} role="none">
-                <Hint text={item.hint}>
-                  <button
-                    className="flex w-full items-center gap-3 px-2 py-2 text-left font-semibold text-ink-900 hover:bg-sand-100 focus-visible:outline-saffron-500"
-                    onClick={() => {
-                      close()
-                      onChoose(item.choice)
-                    }}
-                    role="menuitem"
-                    type="button"
-                  >
-                    <Icon className="h-4 w-4 shrink-0 text-sea-700" name={item.icon} />
-                    {item.label}
-                  </button>
-                </Hint>
-              </li>
-            ))}
-        </ul>
+        <>
+          {home ? (
+            <p className="border-b border-sand-300 px-2 pb-2 pt-1 text-[13px] leading-snug text-ink-500">
+              <span className="block font-display text-base text-sea-950">Add to {home}</span>
+              Anywhere inside its claims.
+            </p>
+          ) : null}
+          <ul role="menu">
+            {items
+              .filter((item) => item.show)
+              .map((item) => (
+                <li key={item.choice} role="none">
+                  <Hint text={item.hint}>
+                    <button
+                      className="flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left font-semibold text-ink-900 hover:bg-sand-100 focus-visible:outline-saffron-500 lg:min-h-10"
+                      onClick={() => {
+                        close()
+                        onChoose(item.choice)
+                      }}
+                      role="menuitem"
+                      type="button"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-sea-700" name={item.icon} />
+                      {item.label}
+                    </button>
+                  </Hint>
+                </li>
+              ))}
+          </ul>
+        </>
       )}
     </Popover>
   )

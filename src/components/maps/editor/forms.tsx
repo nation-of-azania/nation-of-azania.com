@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { mayEditIn, roadLength, roadPoints, spoken, type MapPlace } from '@/maps/data'
+import { roadLength, roadPoints, type MapPlace } from '@/maps/data'
 import { samplePath, type RoadShape } from '@/maps/geo'
+import { townOf, withinGrounds } from '@/maps/homes'
 import { PlaceIcon } from '@/maps/icons'
 import { distanceAlong, HAS_LANES, lanesInUse } from '@/maps/lanes'
 import { AREA_COLOURS, GROUP_COLOURS, type AreaColour } from '@/maps/palette'
@@ -22,15 +23,16 @@ import { fromLocalInput } from '@/maps/time'
 import { GROUND } from '@/maps/palette'
 
 import { api, saveMessageOf } from '../api'
+import { COLLECTIONS, type Feature, type FeatureKind } from '../changes'
 import { useMaps } from '../context'
 import type { Editor } from '../state'
 import { BUTTON, FIELD, Field, Notice, TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
+import { calledIt, RemoveButton } from '../ui/Removing'
 import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
 import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
-import { withinRights } from './rights'
 import { meetingsOf, otherRoads, townOfDraft, withKeptJunctions } from './road'
 
 /** The handle as the map draws it, for the how-to: a point, a "+" between two, a picked one. */
@@ -177,7 +179,7 @@ export function CategoryPicker({
                     aria-checked={value === key}
                     aria-label={category.label}
                     className={cn(
-                      'flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform focus-visible:outline-saffron-500',
+                      'flex h-11 w-11 items-center justify-center rounded-full border-2 lg:h-9 lg:w-9 transition-transform focus-visible:outline-saffron-500',
                       value === key
                         ? 'scale-110 border-saffron-500 shadow-[0_0_0_2px_#fbf8f1_inset]'
                         : 'border-transparent hover:scale-105',
@@ -202,39 +204,47 @@ export const Actions = ({
   busy,
   onSave,
   onClose,
-  onDelete,
+  removing,
   canSave,
   failed,
 }: {
   busy: boolean
   onSave: () => void
   onClose: () => void
-  onDelete?: () => void
+  /** For something already on the map: the way to take it off (ui/Removing.tsx). */
+  removing?: { name: string; remove: () => Promise<void> } | null
   canSave: boolean
   
 /** The last save failed: the draft is still here, and the button says so. */
   failed?: boolean
 }) => (
   <div className="mt-5 flex flex-wrap items-center gap-2">
-    <TextButton disabled={busy || !canSave} onClick={onSave} tone="primary">
+    <TextButton className="min-h-11 sm:min-h-10" disabled={busy || !canSave} onClick={onSave} tone="primary">
       {busy ? 'Saving…' : failed ? 'Try again' : 'Save'}
     </TextButton>
-    <TextButton onClick={onClose}>Cancel</TextButton>
-    {onDelete ? (
-      <TextButton className="ml-auto" disabled={busy} onClick={onDelete} tone="danger">
-        <Icon className="h-3.5 w-3.5" name="trash" /> Delete
-      </TextButton>
-    ) : null}
+    <TextButton className="min-h-11 sm:min-h-10" onClick={onClose}>Cancel</TextButton>
+    {removing && !busy ? <RemoveButton className="ml-auto" name={removing.name} onRemove={removing.remove} /> : null}
   </div>
 )
 
-const RightsNote = ({ ok }: { ok: boolean }) =>
-  ok ? null : (
+/** What's drawn reaches past where the drawer may draw: said as they draw it, ahead of the server's own check. */
+const RightsNote = ({ ok }: { ok: boolean }) => {
+  const { homes, rights } = useMaps()
+  if (ok) return null
+  const only = !rights.nation && !rights.towns.length && homes.length === 1 ? `${homes[0].name}’s claims` : 'your town’s claims'
+  return (
     <Notice className="mt-3" tone="warning">
-      That reaches outside your town’s claims. Mayors draw inside their own towns; move it within
-      the claims shown in gold.
+      That reaches outside {only}. Move it back inside the gold on the map to save it.
     </Notice>
   )
+}
+
+/** The way to take off the map what's being edited, for those who may. */
+function useRemoving(kind: FeatureKind, id: number | null) {
+  const { data, over, remove } = useMaps()
+  const item = (data[COLLECTIONS[kind]] as Feature[]).find((candidate) => candidate.id === id)
+  return item && over(item as MapPlace).remove ? { name: calledIt(kind, item), remove: () => remove(kind, item.id) } : null
+}
 
 /**
  * The colour a place's area is drawn in on the map: its category's, or one
@@ -302,13 +312,14 @@ export function PlaceForm({
   onClose,
   onSaved,
 }: EditorPanelProps & { editor: Extract<Editor, { kind: 'place' }> }) {
-  const { data, rights, remove } = useMaps()
+  const { rights, grounds } = useMaps()
+  const removing = useRemoving('place', editor.id)
   const { draft } = editor
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** A photo wasn't sent, so nothing was saved: its row says why, and the button offers another go. */
   const [photoFailed, setPhotoFailed] = useState(false)
-  const ok = withinRights([...(draft.point ? [draft.point] : []), ...draft.outline], data, rights)
+  const ok = withinGrounds([...(draft.point ? [draft.point] : []), ...draft.outline], grounds)
   const canSave = Boolean(
     draft.point &&
     draft.name.trim() &&
@@ -349,7 +360,9 @@ export function PlaceForm({
         point: { x: point[0], z: point[1], y: Number.isFinite(y) ? y : null },
         outline: now.outline.length >= 3 ? now.outline : null,
         areaColour: now.outline.length >= 3 ? now.areaColour : null,
-        photos,
+        hours: now.hours.trim() || null,
+        // Someone whose photos may not go on the map leaves them as they are.
+        ...(rights.photos ? { photos } : {}),
       })
       onSaved('place', place)
     } catch (caught) {
@@ -360,7 +373,12 @@ export function PlaceForm({
 
   const traced = !editor.tracing && !editor.placing && draft.outline.length >= 3
   const hint = editor.placing
-    ? 'Click the map where the pin should stand.'
+    ? (
+        <>
+          Press the map where the pin should stand.
+          <span className="mt-1 block text-[13px] text-ink-500 pointer-coarse:hidden">At the keyboard: focus the map, move it with the arrows, and press Space.</span>
+        </>
+      )
     : editor.tracing
       ? 'Click around the building to trace it. Click the first point again, or press Enter, to close the outline.'
       : draft.point
@@ -465,8 +483,17 @@ export function PlaceForm({
             onChange={(event) =>
               onChange({ ...editor, draft: { ...draft, description: event.target.value } })
             }
-            placeholder="A line or two: what it is, who runs it, when it’s open."
+            placeholder="A line or two: what it is, what to see."
             value={draft.description}
+          />
+        </Field>
+        <Field hint="Shown on the place’s page. In your own words, as short as you like." label="Open" note="optional">
+          <input
+            className={FIELD}
+            maxLength={120}
+            onChange={(event) => onChange({ ...editor, draft: { ...draft, hours: event.target.value } })}
+            placeholder="Most evenings"
+            value={draft.hours}
           />
         </Field>
         <Field hint="For a place underground or in the sky, as F3 shows it." label="Height (Y)" note="optional">
@@ -479,7 +506,14 @@ export function PlaceForm({
             value={draft.y}
           />
         </Field>
-        <PhotosField disabled={busy} onPhotos={setPhotos} photos={draft.photos} />
+        {rights.photos ? (
+          <PhotosField disabled={busy} onPhotos={setPhotos} photos={draft.photos} />
+        ) : (
+          <p className="flex items-start gap-2 text-[14px] leading-snug text-ink-500">
+            <Icon className="mt-0.5 h-4 w-4 shrink-0" name="photo" />
+            To add photos, ask an admin to allow it for your account.
+          </p>
+        )}
       </div>
       {error ? (
         <Notice className="mt-4" tone="warning">
@@ -491,15 +525,7 @@ export function PlaceForm({
         canSave={canSave}
         failed={error != null || photoFailed}
         onClose={onClose}
-        onDelete={
-          editor.id
-            ? () =>
-                window.confirm('Delete this place from the map?') &&
-                remove('place', editor.id!).catch((caught: unknown) =>
-                  setError(saveMessageOf(caught)),
-                )
-            : undefined
-        }
+        removing={removing}
         onSave={save}
       />
     </EditorFrame>
@@ -512,12 +538,13 @@ export function RoadForm({
   onClose,
   onSaved,
 }: EditorPanelProps & { editor: Extract<Editor, { kind: 'road' }> }) {
-  const { data, rights, remove } = useMaps()
+  const { data, grounds } = useMaps()
+  const removing = useRemoving('road', editor.id)
   const { draft } = editor
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Judged along the course, as the server does: a bend can't swing outside the claims.
-  const ok = withinRights(samplePath(roadPoints(draft)), data, rights)
+  const ok = withinGrounds(samplePath(roadPoints(draft)), grounds)
   const canSave = draft.line.length >= 2 && ok
   const length = Math.round(roadLength(draft))
   const curved = draft.shape === 'curved'
@@ -687,15 +714,7 @@ export function RoadForm({
         canSave={canSave}
         failed={error != null}
         onClose={onClose}
-        onDelete={
-          editor.id
-            ? () =>
-                window.confirm('Delete this road from the map?') &&
-                remove('road', editor.id!).catch((caught: unknown) =>
-                  setError(saveMessageOf(caught)),
-                )
-            : undefined
-        }
+        removing={removing}
         onSave={save}
       />
     </EditorFrame>
@@ -781,27 +800,25 @@ export function EventForm({
   onClose,
   onSaved,
 }: EditorPanelProps & { editor: Extract<Editor, { kind: 'event' }> }) {
-  const { data, rights, remove } = useMaps()
+  const { data, world, mayAdd, mayEdit, grounds } = useMaps()
+  const removing = useRemoving('event', editor.id)
   const { draft } = editor
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const place =
     draft.place != null ? data.places.find((candidate) => candidate.id === draft.place) : null
   const point = place?.point ?? draft.point
-  const ok = point ? withinRights([point], data, rights) : true
+  const ok = point ? withinGrounds([point], grounds) : true
   const startsAt = fromLocalInput(draft.startsAt)
   const endsAt = fromLocalInput(draft.endsAt)
   const endsBeforeStart = Boolean(startsAt && endsAt && endsAt < startsAt)
   const canSave = Boolean(draft.title.trim() && startsAt && point && ok && !endsBeforeStart)
 
   // The places the person may hold an event at.
-  const places = data.places.filter(
-    (candidate) => mayEditIn(rights, candidate.town),
-  )
-  const townName = (candidate: MapPlace) => {
-    const town = data.towns.find((t) => t.id === candidate.town)
-    return town ? spoken(town.name) : 'Between towns'
-  }
+  const places = data.places.flatMap((candidate) => {
+    const town = townOf(candidate, data, world)
+    return candidate.id === draft.place || mayEdit(candidate.town) || (town && mayAdd(town)) ? [{ ...candidate, where: town?.name ?? 'Between towns' }] : []
+  })
 
   const save = async () => {
     if (!startsAt || !point) return
@@ -831,7 +848,7 @@ export function EventForm({
       onClose={onClose}
       title={draft.title.trim() || 'A new event'}
     >
-      {editor.picking ? <Notice>Click the map where it’s held.</Notice> : null}
+      {editor.picking ? <Notice>Press the map where it’s held.</Notice> : null}
       <div className="space-y-4">
         <Field label="Title">
           <input
@@ -859,7 +876,7 @@ export function EventForm({
             <option value="">A point on the map</option>
             {places.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
-                {candidate.name} · {townName(candidate)}
+                {candidate.name} · {candidate.where}
               </option>
             ))}
           </select>
@@ -946,17 +963,67 @@ export function EventForm({
         canSave={canSave}
         failed={error != null}
         onClose={onClose}
-        onDelete={
-          editor.id
-            ? () =>
-                window.confirm('Delete this event?') &&
-                remove('event', editor.id!).catch((caught: unknown) =>
-                  setError(saveMessageOf(caught)),
-                )
-            : undefined
-        }
+        removing={removing}
         onSave={save}
       />
+    </EditorFrame>
+  )
+}
+
+/**
+ * A place's owner's few words about it: its name, what it is, when it's
+ * open. Where it stands, its kind and its photos are for whoever added it
+ * and the town's mayor, so this is a small form of its own and nothing is
+ * drawn.
+ */
+export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelProps & { editor: Extract<Editor, { kind: 'words' }> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      onSaved(
+        'place',
+        await api.savePlaceWords(editor.id, { name: editor.name.trim(), description: editor.description.trim(), hours: editor.hours.trim() || null }),
+      )
+    } catch (caught) {
+      setError(saveMessageOf(caught))
+      setBusy(false)
+    }
+  }
+  return (
+    <EditorFrame eyebrow="Your place" onClose={onClose} title={editor.name.trim() || 'No name yet'}>
+      <div className="space-y-4">
+        <Field label="Name">
+          <input className={FIELD} maxLength={80} onChange={(event) => onChange({ ...editor, name: event.target.value })} value={editor.name} />
+        </Field>
+        <Field label="Description" note="optional">
+          <textarea
+            className={cn(FIELD, 'min-h-24')}
+            maxLength={600}
+            onChange={(event) => onChange({ ...editor, description: event.target.value })}
+            placeholder="A line or two: what it is, what to see."
+            value={editor.description}
+          />
+        </Field>
+        <Field label="Open" note="optional">
+          <input
+            className={FIELD}
+            maxLength={120}
+            onChange={(event) => onChange({ ...editor, hours: event.target.value })}
+            placeholder="Most evenings"
+            value={editor.hours}
+          />
+        </Field>
+      </div>
+      <p className="mt-4 text-[13px] leading-snug text-ink-500">To move it, or change what kind of place it is, ask your mayor.</p>
+      {error ? (
+        <Notice className="mt-4" tone="warning">
+          {error}
+        </Notice>
+      ) : null}
+      <Actions busy={busy} canSave={Boolean(editor.name.trim())} failed={error != null} onClose={onClose} onSave={save} />
     </EditorFrame>
   )
 }

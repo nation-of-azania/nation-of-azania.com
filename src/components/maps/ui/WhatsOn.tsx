@@ -3,7 +3,8 @@
 import { useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { spoken, type MapData, type MapEvent } from '@/maps/data'
+import type { MapData, MapEvent } from '@/maps/data'
+import { isAzanias, townOf } from '@/maps/homes'
 import {
   calendarLeaf,
   eventPhase,
@@ -13,6 +14,7 @@ import {
   type EventPhase,
 } from '@/maps/time'
 
+import { useMapsIfAny } from '../context'
 import { EYEBROW } from './chrome'
 import { Icon } from './icons'
 
@@ -47,9 +49,9 @@ export function EventRow({
   const leaf = calendarLeaf(event.startsAt)
   const place =
     event.place != null ? data.places.find((candidate) => candidate.id === event.place) : null
-  const town =
-    event.town != null ? data.towns.find((candidate) => candidate.id === event.town) : null
-  const where = place?.name ?? (town ? spoken(town.name) : null)
+  // In any nation; nobody says "nowhere" while the world hasn't come.
+  const world = useMapsIfAny()?.world ?? null
+  const where = place?.name ?? townOf(event, data, world)?.name ?? null
   const relative = relativeDay(event.startsAt, now)
   return (
     <button
@@ -106,7 +108,7 @@ export function EventRow({
 }
 
 /**
- * What's on in Azania: a strip along the foot of the map on a wide screen,
+ * What's on: a strip along the foot of the map on a wide screen,
  * the coming events in order, the one happening now first. Folds to a line
  * when the reader wants the map.
  */
@@ -122,12 +124,12 @@ export function WhatsOnStrip({
   now: number
   onOpen: (event: MapEvent) => void
   selected: number | null
-  /** Whether it's on an Azanian's map: open from the first, and needing no word of whose events they are. */
+  /** Whether it's on an Azanian's map: open from the first, and of Azania's events alone. Anybody else's has every town's. */
   home?: boolean
   className?: string
 }) {
   const [open, setOpen] = useState(home)
-  const events = sortEvents(data.events, now).filter((event) => eventPhase(event, now) !== 'past')
+  const events = sortEvents(home ? data.events.filter(isAzanias) : data.events, now).filter((event) => eventPhase(event, now) !== 'past')
   if (events.length === 0) return null
   const live = events.filter((event) => eventPhase(event, now) === 'now').length
   return (
@@ -145,7 +147,7 @@ export function WhatsOnStrip({
         type="button"
       >
         <Icon className="h-4 w-4 text-coral-700" name="flag" />
-        <span className={EYEBROW}>What’s on{home ? '' : ' in Azania'}</span>
+        <span className={EYEBROW}>What’s on</span>
         <span className="text-[13px] text-ink-500">
           {live ? `${live} happening now · ` : ''}
           {events.length} coming
