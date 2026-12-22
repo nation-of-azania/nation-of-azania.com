@@ -37,7 +37,7 @@ const APPEARANCE_SCRIPT =
 
 export const metadata: Metadata = {
   title: { absolute: 'Azeegle Maps', template: '%s · Azeegle Maps' },
-  description: 'Towns, nations, places, roads and events on the Rulercraft map, by Azeegle.',
+  description: 'The whole Rulercraft world on one map: every nation and town, who’s online, the sieges and the way there. By Azeegle.',
   icons: AZEEGLE_ICONS,
   openGraph: {
     siteName: 'Azeegle Maps',

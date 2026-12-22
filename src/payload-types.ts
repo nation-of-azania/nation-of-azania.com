@@ -263,6 +263,15 @@ export interface Article {
           }
       )[]
     | null;
+  /**
+   * Nations this article is about. Their pages on Azeegle Maps list it. A nation renamed in game has to be picked again.
+   */
+  nations?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -629,6 +638,7 @@ export interface Place {
     | 'court'
     | 'post'
     | 'museum'
+    | 'casino'
     | 'library'
     | 'theatre'
     | 'worship'
@@ -640,12 +650,19 @@ export interface Place {
     | 'port'
     | 'airfield'
     | 'portal'
+    | 'stargate'
     | 'park'
     | 'viewpoint'
     | 'beach'
+    | 'nature'
+    | 'danger'
     | 'farm'
     | 'mine'
     | 'workshop'
+    | 'smithy'
+    | 'warehouse'
+    | 'forestry'
+    | 'district'
     | 'residence'
     | 'landmark'
     | 'other';
@@ -1377,6 +1394,12 @@ export interface ArticlesSelect<T extends boolean = true> {
   pinned?: T;
   featuredImage?: T;
   locations?: T;
+  nations?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1939,6 +1962,10 @@ export interface AzaniaMap {
          * A line for readers, e.g. "Treaty of Oasis, October 2026".
          */
         note?: string | null;
+        /**
+         * The Gazette article that declares or explains it. Readers find it beside the stance.
+         */
+        statement?: (number | null) | Article;
         id?: string | null;
       }[]
     | null;
@@ -2076,6 +2103,7 @@ export interface AzaniaMapsSelect<T extends boolean = true> {
         nation?: T;
         stance?: T;
         note?: T;
+        statement?: T;
         id?: T;
       };
   alliances?:

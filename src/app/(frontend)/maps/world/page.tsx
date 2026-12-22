@@ -15,7 +15,7 @@ import { mapsMetadata } from '../metadata'
 export const metadata: Metadata = mapsMetadata({
   title: 'The world in numbers',
   description:
-    'The whole Rulercraft server in numbers on Azeegle Maps: how many towns and people each continent holds, the nations ranked, the towns that stand out, and where Azania stands.',
+    'The whole Rulercraft server in numbers on Azeegle Maps: how many towns and people each continent holds, the nations ranked, and the towns that stand out.',
   path: WORLD_PATH,
   updatedAt: null,
 })

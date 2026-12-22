@@ -168,7 +168,7 @@ export function siteTerms(facts: SiteFacts, { pays: withPay = true }: { pays?: b
   switch (facts.kind) {
     case 'quarry': {
       const words = resourceWords(facts.resource)
-      lines.push(`A ${words ? `${words.noun.replace(/s$/, '')} ` : ''}quarry the server runs${paid ? `: ${paid}` : ''}.`)
+      lines.push(`${words && /^[aeiou]/i.test(words.noun) ? 'An' : 'A'} ${words ? `${words.noun.replace(/s$/, '')} ` : ''}quarry the server runs${paid ? `: ${paid}` : ''}.`)
       break
     }
     case 'wasteland':

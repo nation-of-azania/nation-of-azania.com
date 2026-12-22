@@ -71,7 +71,7 @@ const week = { ...old, 'id-Red': ['Red', 'Redland', 'RedKing', 9, 16, 90_000] as
 const yesterday = { ...old, 'id-Gone': ['Gone', 'Redland', null, 1, 1, null] as (typeof old)[string], 'id-Blue': ['Blue', 'Redland', 'BlueKing', 3, 16, 20_000] as (typeof old)[string] }
 const report = reportOf({
   now, days, towns: [{ day: dayAt(7), towns: week }, { day: dayAt(1), towns: yesterday }], world,
-  ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [{ nation: 'redland', stance: 'war', note: null }],
+  ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [{ nation: 'redland', stance: 'war', note: null, statement: null }],
 })
 const player = (name: string) => report.players.find((one) => one.name === name)
 const king = player('RedKing')!

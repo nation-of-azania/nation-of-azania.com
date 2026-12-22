@@ -106,6 +106,16 @@ export function Popover({
     if (!open || side !== 'left' || !ref.current) return
     setRoom(Math.max(160, ref.current.getBoundingClientRect().bottom - 12))
   }, [open, side])
+  // Opened below, it hangs from its button, moved along where that would run it off the page's edge (a phone's first buttons).
+  const panelRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!open || side === 'left' || !panel) return
+    panel.style.translate = ''
+    const { left, right } = panel.getBoundingClientRect()
+    const over = left < 12 ? 12 - left : Math.min(0, window.innerWidth - 12 - right)
+    if (over) panel.style.translate = `${over}px 0`
+  }, [open, side])
 
   useEffect(() => {
     if (!open) return
@@ -147,6 +157,7 @@ export function Popover({
               : cn('top-full mt-1.5', align === 'right' ? 'right-0' : 'left-0'),
           )}
           id={id}
+          ref={panelRef}
           style={side === 'left' && room ? { maxHeight: room } : undefined}
         >
           {typeof children === 'function' ? children(close) : children}

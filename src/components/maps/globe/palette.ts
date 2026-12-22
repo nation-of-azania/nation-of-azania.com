@@ -56,8 +56,10 @@ export function rgbOf(css: string): [number, number, number] {
 
 type Ink = { line: string; lineAlpha: number; wash: string; washAlpha: number }
 
-/** How Azania itself is drawn on the globe: a saffron edge round a light saffron wash. */
+/** How Azania itself is drawn on an Azanian's globe: a saffron edge round a light saffron wash. */
 const AZANIA: Ink = { line: GROUND.saffron, lineAlpha: 1, wash: GROUND.saffronLight, washAlpha: 0.35 }
+/** And on anybody else's, one nation among the rest, in the deep sea of its claims on the flat map. */
+const AZANIA_AMONG: Ink = { line: GROUND.sea700, lineAlpha: 0.9, wash: GROUND.sea700, washAlpha: 0.1 }
 
 /**
  * How a nation's name is set: the ink, its own colour's dark shade or its
@@ -74,6 +76,8 @@ export function paletteBytes({
   nations,
   showWorld,
   relations,
+  mine = null,
+  home = true,
 }: {
   /** The nations by their numbers, as the numbers drawn were painted (src/maps/raster.ts → Numbers). */
   nations: (AbroadNation | null)[]
@@ -81,6 +85,10 @@ export function paletteBytes({
   showWorld: boolean
   /** Azania's relations, when the diplomacy layer is on. */
   relations: Relation[] | null
+  /** The viewer's own nation, when it isn't Azania: washed a little deeper than the rest. */
+  mine?: string | null
+  /** Whether the globe is an Azanian's, on which Azania is set apart. */
+  home?: boolean
 }): Uint8Array {
   const bytes = new Uint8Array(PALETTE_BYTES)
   const put = (number: number, ink: Ink, shown: boolean) => {
@@ -93,14 +101,14 @@ export function paletteBytes({
   const nation = (name: string, colour: string | null): Ink => {
     if (!relations) {
       const line = nationInk(colour).line
-      return { line, lineAlpha: 0.9, wash: line, washAlpha: 0.1 }
+      return { line, lineAlpha: 0.9, wash: line, washAlpha: mine && name === mine ? 0.35 : 0.1 }
     }
     // The friends and foes washed deeply and edged firmly, the neutral left to a faint edge, so the stances read.
     const stance = relationWith(name, relations)?.stance ?? 'neutral'
     const ink = STANCE_COLOURS[stance]
     return { line: ink.line, lineAlpha: stance === 'neutral' ? 0.5 : 0.95, wash: ink.line, washAlpha: ink.fill * GLOBE_STANCE_FILL }
   }
-  put(NUMBER.azania, AZANIA, true)
+  put(NUMBER.azania, home ? AZANIA : AZANIA_AMONG, true)
   const stateless = relations ? STANCE_COLOURS.neutral.line : NO_NATION.line
   put(NUMBER.stateless, { line: stateless, lineAlpha: relations ? 0.4 : 0.7, wash: stateless, washAlpha: relations ? 0.03 : 0.06 }, showWorld)
   put(NUMBER.server, { line: SERVER_INKS.trading.edge, lineAlpha: 0.8, wash: SERVER_INKS.trading.edge, washAlpha: 0.12 }, showWorld)

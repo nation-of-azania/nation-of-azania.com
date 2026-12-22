@@ -30,6 +30,8 @@ export const dynamic = 'force-dynamic'
  * can do better.
  */
 const CACHE_LONG = 'public, max-age=3600, s-maxage=31536000, stale-while-revalidate=604800'
+/** A town or a nation abroad: its card's address never changes, so it is drawn anew once a week, if anyone asks. */
+const CACHE_WEEK = 'public, max-age=3600, s-maxage=604800, stale-while-revalidate=604800'
 const CACHE_SHORT = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=600'
 
 const decode = (segment: string): string => {
@@ -57,7 +59,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
     ...CARD,
     fonts: await loadCardFonts(),
     headers: {
-      'Cache-Control': fresh ? CACHE_LONG : CACHE_SHORT,
+      'Cache-Control': fresh ? (loaded.unversioned ? CACHE_WEEK : CACHE_LONG) : CACHE_SHORT,
       // Discord and friends render this; nothing about the platform shows.
       'X-Robots-Tag': 'noindex',
     },

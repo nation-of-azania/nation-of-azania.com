@@ -42,6 +42,28 @@ export interface HeadingNode {
   version: 1
 }
 
+export interface ListItemNode {
+  type: 'listitem'
+  value: number
+  children: TextNode[]
+  direction: 'ltr'
+  format: ''
+  indent: 0
+  version: 1
+}
+
+export interface ListNode {
+  type: 'list'
+  listType: 'bullet'
+  tag: 'ul'
+  start: 1
+  children: ListItemNode[]
+  direction: 'ltr'
+  format: ''
+  indent: 0
+  version: 1
+}
+
 export interface BlockNode {
   type: 'block'
   fields: { id: string; blockName: string; blockType: string } & Record<string, unknown>
@@ -49,7 +71,7 @@ export interface BlockNode {
   version: 2
 }
 
-export type ContentNode = ParagraphNode | HeadingNode | BlockNode
+export type ContentNode = ParagraphNode | HeadingNode | ListNode | BlockNode
 
 /** Text formatting bitmask (Lexical): 1 = bold, 2 = italic. */
 export const BOLD = 1
@@ -89,6 +111,27 @@ export const heading = (
   type: 'heading',
   tag,
   children: [text(content)],
+  direction: 'ltr',
+  format: '',
+  indent: 0,
+  version: 1,
+})
+
+/** A bulleted list, one array of text per item. */
+export const bullets = (...items: Array<Array<string | TextNode>>): ListNode => ({
+  type: 'list',
+  listType: 'bullet',
+  tag: 'ul',
+  start: 1,
+  children: items.map((children, index) => ({
+    type: 'listitem',
+    value: index + 1,
+    children: toTextNodes(children),
+    direction: 'ltr',
+    format: '',
+    indent: 0,
+    version: 1,
+  })),
   direction: 'ltr',
   format: '',
   indent: 0,

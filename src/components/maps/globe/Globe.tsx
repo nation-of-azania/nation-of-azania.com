@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
-import { abroadHomeBounds, homeNationOf, nationFit, sameNation, type Abroad, type AbroadTown } from '@/maps/abroad'
+import { abroadHomeBounds, homeNationOf, nationFit, sameNation, worldSlug, type Abroad, type AbroadTown } from '@/maps/abroad'
 import { partAt, partFocus } from '@/maps/claims'
 import { heartland, spoken, townFit, type MapTown } from '@/maps/data'
 import { inOutlines, type Point } from '@/maps/geo'
@@ -110,17 +110,19 @@ export function Globe(props: GlobeProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const { data, world, war, extras, selection } = maps
-  useEffect(() => stageRef.current?.setGround(data.towns, world), [data.towns, world])
+  const { data, world, war, extras, selection, mine, sides } = maps
+  // Before the ground: whose globe it is says what of it is set apart.
+  useEffect(() => stageRef.current?.setMine(mine), [mine])
+  useEffect(() => stageRef.current?.setGround(data.towns, world), [data.towns, world, mine])
   useEffect(
     () => stageRef.current?.setInks(world, extras.world || extras.diplomacy, extras.diplomacy ? data.relations : null),
     [world, extras.world, extras.diplomacy, data.relations],
   )
   useEffect(
-    () => stageRef.current?.setMarks(data.towns, world, siegesOnMap(war.sieges, data, world), selection, extras.world || extras.diplomacy),
-    [data, world, war.sieges, selection, extras.world, extras.diplomacy],
+    () => stageRef.current?.setMarks(data.towns, world, siegesOnMap(war.sieges, data, world, sides), selection, extras.world || extras.diplomacy),
+    [data, world, war.sieges, sides, selection, extras.world, extras.diplomacy],
   )
-  useEffect(() => stageRef.current?.setPlayers(extras.players), [extras.players])
+  useEffect(() => stageRef.current?.setPlayers(extras.players), [extras.players, mine, data.towns, world])
   useEffect(() => stageRef.current?.setReach(extras.diplomacy, war.radius), [extras.diplomacy, war.radius, war.capitals, data.towns, world])
   useEffect(() => stageRef.current?.setInsets(props.insets), [props.insets])
   useEffect(() => stageRef.current?.setHidden(props.hidden), [props.hidden])
@@ -153,7 +155,7 @@ export function Globe(props: GlobeProps) {
         <span className="block font-display text-[14px]" />
         <span className="mt-0.5 block font-label text-[12px] text-ink-700" hidden />
       </div>
-      {/* Azania, when it's round the back: a way to it on the limb. The Home key does the same, so it's not read out. */}
+      {/* The viewer's own nation, when it's round the back: a way to it on the limb. The Home key does the same, so it's not read out. */}
       <div
         aria-hidden="true"
         className="az-globe-compass absolute left-0 top-0 flex items-center gap-1 px-2 py-1.5 font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-saffron-300"
@@ -166,7 +168,7 @@ export function Globe(props: GlobeProps) {
         <span />
       </div>
       <p className="sr-only" id={hintId}>
-        Arrow keys turn it, plus and minus zoom, Enter opens the flat map at the middle, Home turns to Azania, Escape goes
+        Arrow keys turn it, plus and minus zoom, Enter opens the flat map at the middle, Home turns to {maps.mine ? spoken(maps.mine) : 'Azania'}, Escape goes
         back to the flat map.
       </p>
       <p aria-live="polite" className="sr-only" role="status">
@@ -182,6 +184,8 @@ type Stage = {
   alive: boolean
   api: Parameters<GlobeProps['onApi']>[0]
   open: (entry: GlobeEntry) => void
+  /** The viewer's own nation, Azania's included; null for a visitor. */
+  setMine: (mine: string | null) => void
   setGround: (towns: MapTown[], world: Abroad | null) => void
   setInks: (world: Abroad | null, showWorld: boolean, relations: MapsActions['data']['relations'] | null) => void
   setMarks: (
@@ -368,6 +372,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     alive: false,
     api: { enter: () => {}, leave: () => {}, face: () => {}, zoomBy: () => {} },
     open: () => {},
+    setMine: () => {},
     setGround: () => {},
     setInks: () => {},
     setMarks: () => {},
@@ -422,7 +427,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
   let pulseTimer = 0
 
   /**
-   * Azania's way home, when it's round the back: on the limb, the short
+   * The viewer's way home, when it's round the back: on the limb, the short
    * way round to it, an arrow pointing on and its name; a click turns
    * the globe to it. Only while the globe is open and Azania faces away,
    * or faces the reader but its name finds no room (crowded out, or cut
@@ -476,7 +481,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     if (phase !== 'open') return
     controls?.halt()
     handled = true
-    turnTo(faceable(azaniaFace()), view.zoom, settle, COMPASS_TURN_MS)
+    turnTo(faceable(homeFace()), view.zoom, settle, COMPASS_TURN_MS)
   }
   compass.addEventListener('pointerdown', onCompassDown)
   compass.addEventListener('click', onCompass)
@@ -789,6 +794,10 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
   let numbers: Numbers = { ids: new Uint8Array(gl.numbers.width * gl.numbers.height), width: gl.numbers.width, height: gl.numbers.height, nations: [] }
   let numbering = nationNumbering(null)
   let towns: MapTown[] = []
+  // The viewer's own nation, and whether that's Azania, whose globe this was first made as.
+  let mine: string | null = null
+  let mineChanged = false
+  const azanian = () => sameNation(mine, homeNationOf(towns))
   let world: Abroad | null = null
   let painting: (() => void) | null = null
   let builds = 0
@@ -803,13 +812,17 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
       null,
     )
   // Azania's glow comes from its own claims alone, painted the same whatever the world around them: worked out once for its towns.
+  // On an Azanian's globe alone: on anybody else's it's a nation in its colour like the rest.
   let masked: MapTown[] | null = null
+  let haloed = false
   const swapIn = (next: Numbers, ours: MapTown[]) => {
     numbers = next
     gl.setNumbers(next)
-    if (ours !== masked) {
+    const halo = azanian()
+    if (ours !== masked || halo !== haloed) {
       masked = ours
-      gl.setMask(azaniaMask(next, 1024, 512, azaniaBounds(ours)), 1024, 512)
+      haloed = halo
+      gl.setMask(halo ? azaniaMask(next, 1024, 512, azaniaBounds(ours)) : new Uint8Array(1024 * 512), 1024, 512)
     }
     builds++
     root.dataset.raster = String(builds)
@@ -863,7 +876,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
   }
   const applyInks = () => {
     // The palette follows the numbering that's drawn, which may be a reading behind while the next is painted.
-    gl.setPalette(paletteBytes({ nations: numbering.nations, showWorld: inks.showWorld, relations: inks.relations }))
+    gl.setPalette(paletteBytes({ nations: numbering.nations, showWorld: inks.showWorld, relations: inks.relations, mine: azanian() ? null : mine, home: azanian() }))
     const bySlug = new Map((inks.world?.nations ?? []).map((nation) => [nation.slug, nation]))
     names.colour((slug) => {
       const nation = bySlug.get(slug)
@@ -945,18 +958,27 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     const slug = selection.slug
     return numbering.nations.findIndex((nation) => nation?.slug === slug)
   }
+  /** The viewer's own nation's towns and who lives there. */
+  const ownTowns = () => {
+    if (!mine) return []
+    if (world) return world.reading.towns.filter((town) => sameNation(town.nation, mine))
+    return azanian() ? towns.map((town) => ({ name: town.name, nation: town.nation, people: town.names, home: town.home })) : []
+  }
   const showPlayers = () => {
     const live = props().liveStore.get()
-    gl.setMarks('players', players ? buildPlayers(live.players, towns) : NO_MARKS)
+    gl.setMarks('players', players ? buildPlayers(live.players, ownTowns()) : NO_MARKS)
     playersHere = players ? playerHits(live.players) : []
     invalidate()
   }
 
   // What's under a point: a nation's name, a mark, the ground and who holds it.
-  const azaniaFace = (): LonLat => {
-    const home = homeNationOf(towns)
+  /** Where home is: the viewer's own nation, by its capital; Azania's, whose map this is, for a visitor. */
+  const homeFace = (): LonLat => {
+    const home = mine ?? homeNationOf(towns)
     const capital = maps().war.capitals.find((each) => sameNation(each.nation, home))
     if (capital) return toLonLat(capital.home)
+    const own = mine ? world?.nationByName.get(mine)?.heart : null
+    if (own) return toLonLat(own)
     const heart = heartland(towns)
     return heart ? toLonLat(boundsCentre(heart)) : { lon: 0, lat: 0 }
   }
@@ -986,13 +1008,14 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     return null
   }
   const shownNumber = (number: number) => (number >= NUMBER.stateless && !showWorld ? NUMBER.none : number)
+  const azaniaPage = (): MapSelection => ({ kind: 'nation', slug: worldSlug(homeNationOf(towns) ?? 'Azania') })
   const heartTarget = (): LookTarget => {
     const heart = heartland(towns)
-    return heart ? { bounds: heart } : { centre: toBlock(azaniaFace()), zoom: -3 }
+    return heart ? { bounds: heart } : { centre: toBlock(homeFace()), zoom: -3 }
   }
   const pick = (x: number, y: number, touch: boolean): GlobePick | null => {
     const named = names.at(x, y)
-    if (named === 'home') return { selection: null, target: heartTarget() }
+    if (named === 'home') return { selection: azaniaPage(), target: heartTarget() }
     if (named) {
       const nation = world?.nationBySlug.get(named)
       const fit = nation ? nationFit(nation) : null
@@ -1017,7 +1040,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
       if (town) return { selection: { kind: 'town', slug }, target: bounds ? { bounds } : { centre: town.home ?? toBlock(mark.spot), zoom: 0 } }
     }
     if (!block) return null
-    if (number === NUMBER.azania) return { selection: null, target: heartTarget() }
+    if (number === NUMBER.azania) return { selection: azaniaPage(), target: heartTarget() }
     const nation = number >= NUMBER.first && number < NUMBER.past ? numbering.nations[number] : null
     const fit = nation ? nationFit(nation) : null
     if (nation && fit) return { selection: { kind: 'nation', slug: nation.slug }, target: { bounds: fit } }
@@ -1486,7 +1509,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
   const openingFace = (arrival: boolean): { face: LonLat; zoom: number; from: number | null } => {
     const initial: MapPosition | null = props().initial
     const flat = arrival ? null : props().flat.current?.view()
-    const spot = flat ? faceOfFlat(flat, twinAt()) : initial ? toLonLat(initial.centre) : azaniaFace()
+    const spot = flat ? faceOfFlat(flat, twinAt()) : initial ? toLonLat(initial.centre) : homeFace()
     const asked = arrival && initial ? Math.min(frame.zoomHand - 0.25, Math.max(frame.zoomMin, initial.zoom)) : null
     const zoom = asked === null || Math.abs(asked - frame.zoomRest) <= REST_SNAP ? frame.zoomRest : asked
     return { face: faceable(spot), zoom, from: flat ? flat.zoom : null }
@@ -1671,7 +1694,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
       if (action === 'home') {
         handled = true
         props().onGesture()
-        return turnTo(faceable(azaniaFace()), view.zoom, settle)
+        return turnTo(faceable(homeFace()), view.zoom, settle)
       }
       const picked = pick(view.cx, view.cy, false)
       if (picked) props().onPick(picked)
@@ -1750,17 +1773,26 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     alive: true,
     api,
     open,
+    setMine: (next) => {
+      if (next === mine) return
+      mine = next
+      mineChanged = true
+    },
     setGround: (nextTowns, nextWorld) => {
       const worldChanged = nextWorld?.at !== world?.at || (nextWorld === null) !== (world === null)
       const townsChanged = nextTowns !== towns
       towns = nextTowns
       world = nextWorld
-      if (!worldChanged && !townsChanged) return
+      if (!worldChanged && !townsChanged && !mineChanged) return
+      if (mineChanged) applyInks()
+      mineChanged = false
       const home = homeNationOf(towns)
       const heart = heartland(towns)
-      names.build(world, home && heart ? { name: home, heart: boundsCentre(heart), across: heart.maxX - heart.minX } : null)
-      homeHeart = heart ? toLonLat(boundsCentre(heart)) : null
-      compassName.textContent = spoken(home ?? 'Azania')
+      names.build(world, home && heart ? { name: home, heart: boundsCentre(heart), across: heart.maxX - heart.minX, chunks: towns.reduce((sum, town) => sum + town.chunks, 0), led: azanian() } : null)
+      // The compass points a player home; a visitor has nowhere to be pointed to.
+      const own = mine && !azanian() ? (world?.nationByName.get(mine)?.heart ?? null) : null
+      homeHeart = azanian() ? (heart ? toLonLat(boundsCentre(heart)) : null) : own ? toLonLat(own) : null
+      compassName.textContent = spoken(mine ?? '')
       applyInks()
       paint()
     },
@@ -1771,7 +1803,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     setMarks: (nextTowns, nextWorld, nextSieges, nextSelection, nextShow) => {
       sieges = nextSieges
       selection = nextSelection
-      const built = buildMarks({ towns: nextTowns, world: nextWorld, sieges: nextSieges, selection: nextSelection, showWorld: nextShow })
+      const built = buildMarks({ towns: nextTowns, world: nextWorld, sieges: nextSieges, selection: nextSelection, showWorld: nextShow, home: azanian() })
       hits = built.hits
       battles = built.battles
       gl.setMarks('base', built.base)

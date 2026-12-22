@@ -13,6 +13,7 @@ import { headSlotsWords, n, signed } from '@/maps/marks'
 import { forecastSiege, outlookOf, POINTS_PER_EXTRA_FIGHTER, sessionsAfter, type BattleOutlook, type Need, type SessionForecast, type SiegeForecast, type Target } from '@/maps/outlook'
 import type { Siege, WorldTown } from '@/maps/world'
 
+import { useMaps } from '../context'
 import { useAlliances } from '../alliances'
 import { resultOf, sessionsOf, splitSessions, useBattles, type TrackedBattle } from '../battles'
 import { useFighters } from '../fighters'
@@ -42,9 +43,9 @@ const colour = (side: BattleSide | null) => (side === 'attackers' ? 'text-(--az-
 
 type SideTown = Pick<WorldTown, 'name' | 'nation' | 'people' | 'home'>
 
-/** What a side is called: Azania when it's ours, else the nation. */
-const namer = (siege: Siege, ours: BattleSide | null) => (side: BattleSide) =>
-  ours === side ? 'Azania' : spoken(side === 'attackers' ? siege.attacker : siege.defender)
+/** What a side is called: the reader's own nation (`us`) when it's theirs, whichever of its towns fights, else the nation as SiegeWar has it. */
+const namer = (siege: Siege, ours: BattleSide | null, us: string | null) => (side: BattleSide) =>
+  ours === side && us ? spoken(us) : spoken(side === 'attackers' ? siege.attacker : siege.defender)
 
 const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'short' })
 
@@ -64,7 +65,7 @@ export type OutlookProps = {
   readings: BattleReading[]
   now: number
   phase: number | null
-  /** Which side is Azania's, for the words. */
+  /** Which side is the reader's own nation's, for the words. */
   ours: BattleSide | null
   /** How many of each side are online, from the live feed, residents and allies apart. */
   online: OnlineCount | null
@@ -83,14 +84,15 @@ function useOutlook({ siege, assessed, now, phase, online }: OutlookProps): Batt
  * or open, for whether the leader can leave the banner; and the cap when
  * it's reached. The balance itself is the bar above (the Scoreboard's
  * CapBalance), said once. One rule of colour, as the verdict had: lagoon
- * when Azania holds, coral when it must act. The whys are in the hints and
+ * when the reader's side holds, coral when it must act. The whys are in the hints and
  * the fold beneath.
  */
 export function OutlookSummary(props: OutlookProps) {
   const { siege, assessed, ours, online } = props
+  const { mine } = useMaps()
   const outlook = useOutlook(props)
   if (!outlook || !assessed?.projected) return null
-  const who = namer(siege, ours)
+  const who = namer(siege, ours, mine)
   const target: Target = outlook.final ? 'siege' : 'session'
   const ahead = (['attackers', 'defenders'] as const).find((side) => outlook.needs[target][side].already) ?? null
   const behind = ahead ? other(ahead) : null
@@ -183,11 +185,12 @@ export function OutlookSummary(props: OutlookProps) {
  */
 export function OutlookDetails(props: OutlookProps) {
   const { siege, assessed, readings, now, ours, towns } = props
+  const { mine } = useMaps()
   const outlook = useOutlook(props)
   const battles = useBattles(true)
   const fighters = useFighters(true)
   const { alliances } = useAlliances(true)
-  const who = namer(siege, ours)
+  const who = namer(siege, ours, mine)
   // The sessions the tracker saved: those fought before this one (the siege's story), and this one so far, which starts the
   // session's chart off from its first minute rather than from when the view was opened.
   const clock = sessionClock(now)

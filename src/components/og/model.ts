@@ -88,8 +88,8 @@ export type GenericCard = { kind: 'generic' }
 export type MapPicture = {
   /** The clipping as a data URI; null when the Rulercraft map isn't answering. */
   src: string | null
-  /** The towns' names to set over the picture, at the pixel their home block sits at; the card's own town picked out. A held site's name goes without the lozenge, since its mark is already in the picture. */
-  labels: { x: number; y: number; text: string; selected?: boolean; site?: boolean }[]
+  /** The towns' names to set over the picture, at the pixel their home block sits at; the card's own town picked out. A held site's name goes without the lozenge, since its mark is already in the picture; a nation's stands alone on its ground. */
+  labels: { x: number; y: number; text: string; selected?: boolean; site?: boolean; nation?: boolean }[]
 }
 
 export type MapFact = { label: string; value: string }
@@ -97,9 +97,24 @@ export type MapFact = { label: string; value: string }
 /** The particulars of what the card shows, laid out one way for every kind. */
 export type MapSubject =
   | {
+      /** The whole server's map, with every nation's ground on it. */
+      what: 'world'
+    }
+  | {
       what: 'nation'
-      /** "11 towns · 53 residents". */
-      figures: string
+      name: string
+      /** "Its towns, places, roads and events, on the Rulercraft map." */
+      line: string
+    }
+  | {
+      /** One of the places the server itself runs: a trading outpost, a landmark. */
+      what: 'server'
+      name: string
+      /** "Trading outpost". */
+      kind: string
+      about: string
+      spawn: { command: string; then: string | null } | null
+      mark: { d: string; fill: boolean; colour: string; ink: string }
     }
   | {
       what: 'town'

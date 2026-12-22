@@ -5,6 +5,7 @@ import { hasRole, isAdmin } from '../access'
 import { pictureNation } from '../access/maps'
 import { PHOTOS_MAX, photoIdsOf } from '../maps/data'
 import { beyondPhotos } from '../maps/photos'
+import { OFFICIAL } from '../maps/statements'
 import { options, STANCES } from '../maps/registry'
 
 /**
@@ -123,6 +124,15 @@ export const AzaniaMaps: GlobalConfig = {
               admin: { width: '35%', description: 'A line for readers, e.g. "Treaty of Oasis, October 2026".' },
             },
           ],
+        },
+        {
+          // The Government's own word on it, linked wherever the stance is shown (src/lib/maps.ts → statementsOf).
+          name: 'statement',
+          type: 'relationship',
+          relationTo: 'articles',
+          label: 'Official statement',
+          filterOptions: OFFICIAL,
+          admin: { description: 'The Gazette article that declares or explains it. Readers find it beside the stance.' },
         },
       ],
     },

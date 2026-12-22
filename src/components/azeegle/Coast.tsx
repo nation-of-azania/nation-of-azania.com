@@ -13,8 +13,8 @@ import { SymbolShapes } from './Wordmark'
  * 1440 by 470, the quay and the horizon at 400. Decorative.
  */
 
-const WIDTH = 1440
-const HEIGHT = 470
+export const WIDTH = 1440
+export const HEIGHT = 470
 const QUAY = 400
 
 type House = {
@@ -57,6 +57,19 @@ const FRONT: House[] = [
   { x: 760, w: 92, h: 108, wall: WHITE, roof: 'dome', floors: [2], from: 52 },
 ]
 
+/** Where a house's window stands: its floor from the top, and its place in the row. */
+const windowAt = ({ x, w, h, floors, from }: House, floor: number, index: number) => ({
+  x: x + w / 2 + (index - (floors[floor] - 1) / 2) * 36,
+  y: QUAY - h + from + 14 + floor * 42,
+})
+
+/**
+ * The house whose one window can be left to ./Nobody.tsx: alone on its
+ * wall, with room around it for a finger, and in the picture on a phone.
+ */
+const SPARE = BACK[3]
+export const SPARE_WINDOW = windowAt(SPARE, 0, 0)
+
 /** A window: the eye of the "e". Its lamp knows where in the scene it stands (azeegle.css). */
 function Window({ x, y }: { x: number; y: number }) {
   const place = { '--x': (x / WIDTH).toFixed(3), '--y': (y / HEIGHT).toFixed(3) } as CSSProperties
@@ -70,7 +83,8 @@ function Window({ x, y }: { x: number; y: number }) {
   )
 }
 
-function Building({ x, w, h, wall, roof, roofFill, floors, from, door }: House) {
+function Building({ house }: { house: House }) {
+  const { x, w, h, wall, roof, roofFill, floors, door } = house
   const top = QUAY - h
   const r = w / 2
   return (
@@ -89,11 +103,7 @@ function Building({ x, w, h, wall, roof, roofFill, floors, from, door }: House) 
       )}
       {floors.flatMap((count, floor) =>
         Array.from({ length: count }, (_, index) => (
-          <Window
-            key={`${floor}-${index}`}
-            x={x + r + (index - (count - 1) / 2) * 36}
-            y={top + from + 14 + floor * 42}
-          />
+          <Window key={`${floor}-${index}`} {...windowAt(house, floor, index)} />
         )),
       )}
       {door ? (
@@ -106,7 +116,8 @@ function Building({ x, w, h, wall, roof, roofFill, floors, from, door }: House) 
 /** A line of the crest's barry-wavy sea: `n` waves of 48 from x. */
 const waves = (x: number, y: number, n: number) => `M${x} ${y}q12 -9 24 0t24 0${'t24 0t24 0'.repeat(n - 1)}`
 
-export function Coast({ className }: { className?: string }) {
+/** `spare` leaves one window out, for whoever draws it instead. */
+export function Coast({ className, spare }: { className?: string; spare?: boolean }) {
   return (
     <svg
       aria-hidden="true"
@@ -140,10 +151,10 @@ export function Coast({ className }: { className?: string }) {
       <path className="fill-azeegle-lamp" d={`M876 ${QUAY}a76 76 0 0 1 152 0Z`} />
 
       {BACK.map((house) => (
-        <Building key={house.x} {...house} />
+        <Building house={spare && house === SPARE ? { ...house, floors: [] } : house} key={house.x} />
       ))}
       {FRONT.map((house) => (
-        <Building key={house.x} {...house} />
+        <Building house={house} key={house.x} />
       ))}
 
       {/* The sea, the quay's wall, and the point. */}

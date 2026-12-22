@@ -13,6 +13,7 @@ import {
   type MapRoad,
   type MapTown,
 } from '@/maps/data'
+import { abroadNationPage, abroadOf, abroadTownPage, homeNationOf, sameNation, worldSlug, type AbroadNation, type AbroadTown } from '@/maps/abroad'
 import { boundsOf, roadCourse, pathLength, type Bounds, type Outline, type Point } from '@/maps/geo'
 import { ICONS } from '@/maps/icons'
 import { AREA_COLOURS, GROUND, GROUP_COLOURS, ROAD_STYLES } from '@/maps/palette'
@@ -20,6 +21,7 @@ import { PLACE_CATEGORIES, ROAD_KINDS } from '@/maps/registry'
 import {
   holdingsOf,
   incomeWords,
+  isSiteKind,
   resourceWords,
   settlements,
   SITE_GLYPHS,
@@ -31,15 +33,18 @@ import {
 } from '@/maps/sites'
 import { compassFrom, spawnCommand, spawnRoute } from '@/maps/spawn'
 import { eventPhase } from '@/maps/time'
+import { isServerKind, SERVER_GLYPHS, SERVER_INKS, SERVER_WORDS, serverAbout } from '@/maps/trading'
 import { clampSpan } from '@/maps/view'
 
 import { renderClip, type ClipCourse, type ClipMark } from './dynmap'
 import { findEvent, findPlace, findRoad, findTown, getMapData } from './maps'
 import type { Loaded, Pictures } from './og'
+import { worldReading } from './snapshot'
 
 /**
  * The link-preview card of a page of Azania Maps (src/components/og/maps.tsx):
- * the nation's heartland for /maps, and for a town, a held site, a place, a
+ * the whole world for /maps, a nation's heartland for its page, and for a town
+ * (Azania's or abroad), a held site, a place, a
  * road or an event, a clipping of the map framed on it, drawn by renderClip
  * with the thing on it the way the map draws it — claims outlined (a site's
  * in gold), roads in their class's style, pins and site marks with their
@@ -61,7 +66,12 @@ const PENNANT = { d: 'M7 3v18M7 4h10l-3 4 3 4H7', fill: false }
 export async function loadMapCard(segments: string[], pictures: Pictures): Promise<Loaded | null> {
   const data = await getMapData()
   const [kind, raw] = segments
-  if (!kind) return nation(data, pictures)
+  if (!kind) return worldCard(data, pictures)
+  if (kind === 'nation' && raw) {
+    const home = homeNationOf(data.towns)
+    return home && worldSlug(home) === raw ? nation(data, pictures) : nationAbroadCard(data, raw, pictures)
+  }
+  if (kind === 'abroad' && raw) return townAbroadCard(data, raw, pictures)
   if (kind === 'town' && raw) {
     const town = findTown(data, raw)
     if (!town) return null
@@ -95,11 +105,24 @@ type Frame = {
   span: number
   outlines?: Outline[]
   colour?: string
+  /** Other nations' ground under it, each in its own colour. */
+  areas?: { outlines: Outline[]; colour: string }[]
+  /** The names to set, the first of them first; Azania's towns unless given. */
+  names?: Name[]
   courses?: ClipCourse[]
   marks?: ClipMark[]
   /** The thing the card is about: no town's name is set over it. */
   clear?: Point
 }
+
+/** A name to set over the picture at a block, where no earlier one stands. */
+type Name = { id: string | number; at: Point | null; text: string; site?: boolean; nation?: boolean }
+
+/** Azania's towns' names: the biggest of them first, the held sites after. */
+const ownNames = (data: MapData): Name[] =>
+  [...data.towns]
+    .sort((a, b) => Number(isSite(a)) - Number(isSite(b)) || b.residents - a.residents)
+    .map((town) => ({ id: town.id, at: town.home, text: town.name, site: isSite(town) }))
 
 /** The span that fits `bounds` in the picture with a margin around it, never narrower than `min`. */
 function fitSpan(bounds: Bounds, margin: number, min: number): number {
@@ -173,7 +196,7 @@ function sitesIn(data: MapData, bounds: Bounds, pick: MapTown | null): ClipMark[
  * without the lozenge, its mark being in the picture), and nothing when
  * the map isn't answering.
  */
-async function picture(data: MapData, frame: Frame, pictures: Pictures, selected: number | null = null): Promise<MapPicture> {
+async function picture(data: MapData, frame: Frame, pictures: Pictures, selected: string | number | null = null): Promise<MapPicture> {
   const [x, z] = frame.centre
   let labels: MapPicture['labels'] = []
   let src: string | null = null
@@ -187,6 +210,7 @@ async function picture(data: MapData, frame: Frame, pictures: Pictures, selected
       size: MAP_PICTURE,
       outlines: frame.outlines,
       colour: frame.colour,
+      areas: frame.areas,
       courses: frame.courses,
       marks: frame.marks,
     })
@@ -202,20 +226,17 @@ async function picture(data: MapData, frame: Frame, pictures: Pictures, selected
       taken.push({ x: px - 48, y: py - 48, w: 96, h: 96 })
     }
     const inset = 16
-    // Towns first, the biggest of them first; the held sites after.
-    const ordered = [...data.towns].sort((a, b) => Number(isSite(a)) - Number(isSite(b)) || b.residents - a.residents)
-    for (const town of ordered) {
-      if (!town.home) continue
-      const site = isSite(town)
-      const [px, py] = project(town.home)
-      const text = spoken(town.name).toUpperCase()
-      const w = text.length * 15 * 0.68 + 24
-      const h = 30
-      const box = { x: px - w / 2, y: py - (site ? 20 : 15) - h, w, h }
+    for (const { id, at, text: name, site, nation } of frame.names ?? ownNames(data)) {
+      if (!at) continue
+      const [px, py] = project(at)
+      const text = spoken(name).toUpperCase()
+      const w = nation ? text.length * 9.6 + 22 : text.length * 15 * 0.68 + 24
+      const h = nation ? 24 : 30
+      const box = { x: px - w / 2, y: nation ? py - h / 2 : py - (site ? 20 : 15) - h, w, h }
       if (box.x < inset || box.y < inset || box.x + w > MAP_PICTURE.width - inset) continue
       if (taken.some((o) => box.x < o.x + o.w && box.x + w > o.x && box.y < o.y + o.h && box.y + h > o.y)) continue
       taken.push(box)
-      labels.push({ x: px, y: py, text, selected: town.id === selected, site })
+      labels.push({ x: px, y: py, text, selected: id === selected, site, nation })
     }
   } catch {
     // The map could not be drawn: the card goes out without it, and briefly.
@@ -252,7 +273,7 @@ const card = (subject: MapSubject, picture: MapPicture, facts: MapFact[], survey
   survey,
 })
 
-/** /maps: the heartland of the nation's towns, every claim outlined and named, the held sites marked. */
+/** /maps/nation/azania: the heartland of the nation's towns, every claim outlined and named, the held sites marked. */
 async function nation(data: MapData, pictures: Pictures): Promise<Loaded> {
   const heart = heartland(data.towns) ?? { minX: 3000, maxX: 5600, minZ: 4400, maxZ: 7200 }
   const centre = centreOf(heart)
@@ -276,10 +297,9 @@ async function nation(data: MapData, pictures: Pictures): Promise<Loaded> {
   const chunks = towns.reduce((total, town) => total + town.chunks, 0)
   const coming = data.events.filter((event) => eventPhase(event) !== 'past').length
   const { sites, total } = holdingsOf(data.towns)
-  const figures = [count(towns.length, 'town'), count(residents, 'resident'), count(data.places.length, 'place')]
   return {
     card: card(
-      { what: 'nation', figures: figures.join(' · ') },
+      { what: 'nation', name: 'Azania', line: 'Its towns, places, roads and events, on the Rulercraft map.' },
       shown,
       [
         { label: 'Towns', value: String(towns.length) },
@@ -293,6 +313,201 @@ async function nation(data: MapData, pictures: Pictures): Promise<Loaded> {
       null,
     ),
     complete: pictures.complete,
+  }
+}
+
+/** The world as its cards use it, Azania's own towns told apart; null while nobody can say what it holds. */
+async function abroadNow(data: MapData) {
+  const world = (await worldReading())?.value
+  return world ? { abroad: abroadOf(world, data.towns), world, home: homeNationOf(data.towns) } : null
+}
+
+/** How much of the world the front's card shows: all of it from pole to pole, and as much of its width as that leaves. */
+const WORLD_SPAN = 50_000
+
+/** Every nation's ground in its own colour, as the Rulercraft map has it. */
+const groundOf = (towns: { nation: string | null; claims: Outline[]; colour: string | null }[]) => {
+  const areas = new Map<string, { outlines: Outline[]; colour: string }>()
+  for (const town of towns) {
+    if (!town.nation) continue
+    const area = areas.get(town.nation) ?? { outlines: [], colour: town.colour ?? GROUND.whitewash }
+    area.outlines.push(...town.claims)
+    areas.set(town.nation, area)
+  }
+  return [...areas.values()]
+}
+
+/** /maps: the whole world, every nation's ground in its colour and the great ones named. */
+async function worldCard(data: MapData, pictures: Pictures): Promise<Loaded> {
+  const now = await abroadNow(data)
+  if (!now) return { ...(await nation(data, pictures)), complete: false }
+  const { abroad, world, home } = now
+  const nations = [...world.nations].sort((a, b) => b.chunks - a.chunks)
+  const shown = await picture(
+    data,
+    {
+      centre: [3000, 0],
+      span: WORLD_SPAN,
+      areas: groundOf(world.towns),
+      names: nations.slice(0, 16).map((each) => ({
+        id: each.name,
+        at: abroad.nationByName.get(each.name)?.heart ?? each.capital?.home ?? null,
+        text: each.name,
+        nation: true,
+        site: false,
+      })),
+    },
+    pictures,
+    home,
+  )
+  const towns = world.towns.filter((town) => town.kind === 'town')
+  const residents = towns.reduce((total, town) => total + town.residents, 0)
+  return {
+    card: card(
+      { what: 'world' },
+      shown,
+      [
+        { label: 'Nations', value: new Set(towns.map((town) => town.nation?.trim()).filter(Boolean)).size.toLocaleString('en-GB') },
+        { label: 'Towns', value: towns.length.toLocaleString('en-GB') },
+        { label: 'Residents', value: residents.toLocaleString('en-GB') },
+        ...(nations[0] ? [{ label: 'Most ground', value: spoken(nations[0].name) }] : []),
+      ],
+      null,
+    ),
+    complete: pictures.complete,
+    unversioned: true,
+  }
+}
+
+const nameOf = (town: AbroadTown): Name => ({ id: town.slug, at: town.home, text: town.name, site: town.kind !== 'town' })
+
+/** Another nation: its heartland in its own colour, its towns named, and its figures. */
+async function nationAbroadCard(data: MapData, slug: string, pictures: Pictures): Promise<Loaded | null> {
+  const now = await abroadNow(data)
+  const page = now && abroadNationPage(now.abroad, slug, now.home)
+  const found: AbroadNation | undefined = now?.abroad.nationBySlug.get(slug)
+  if (!now || !page || !found) return null
+  const { nation: facts, fit } = page
+  const bounds = fit ?? extent(found.heart ?? [0, 0], MIN_SPAN.nation)
+  const shown = await picture(
+    data,
+    {
+      centre: centreOf(bounds),
+      span: fitSpan(bounds, MARGIN.nation, MIN_SPAN.town),
+      outlines: found.members.flatMap((town) => town.claims),
+      colour: found.colour ?? GROUND.sea700,
+      areas: groundOf(now.world.towns.filter((town) => !sameNation(town.nation, found.name))),
+      names: found.members.map(nameOf),
+    },
+    pictures,
+    facts.capital?.slug ?? null,
+  )
+  return {
+    card: card(
+      { what: 'nation', name: spoken(facts.name), line: `${count(facts.towns, 'town')} on the Rulercraft map.` },
+      shown,
+      [
+        ...(facts.capital ? [{ label: 'Capital', value: spoken(facts.capital.name) }] : []),
+        { label: 'Towns', value: facts.towns.toLocaleString('en-GB') },
+        { label: 'Residents', value: facts.residents.toLocaleString('en-GB') },
+        { label: 'Claimed chunks', value: facts.chunks.toLocaleString('en-GB') },
+      ],
+      facts.capital ? survey(facts.capital.home) : null,
+    ),
+    complete: pictures.complete,
+    unversioned: true,
+  }
+}
+
+/** Anywhere abroad: a players' town, a site another nation holds, or one of the server's own places. */
+async function townAbroadCard(data: MapData, slug: string, pictures: Pictures): Promise<Loaded | null> {
+  const now = await abroadNow(data)
+  const page = now && abroadTownPage(now.abroad, slug, now.home)
+  const found = now?.abroad.townBySlug.get(slug)
+  if (!now || page?.kind !== 'town' || !found) return null
+  const { town, nation: of, route } = page
+  const centre = town.home ?? (town.fit ? centreOf(town.fit) : ([0, 0] as Point))
+  const around = town.fit ?? extent(centre, MIN_SPAN.town)
+  const server = isServerKind(town.kind) ? town.kind : null
+  const site = isSiteKind(town.kind) ? town.kind : null
+  const glyph = server ? SERVER_GLYPHS[server] : site ? SITE_GLYPHS[site] : null
+  const facts: SiteFacts | null = site ? { kind: site, income: town.income, resource: town.resource, note: null } : null
+  const [shown, ruler] = await Promise.all([
+    picture(
+      data,
+      {
+        centre: centreOf(around),
+        span: fitSpan(around, MARGIN.town, MIN_SPAN.town),
+        outlines: found.claims,
+        colour: server ? SERVER_INKS[server].edge : site ? GROUND.saffronDeep : (found.colour ?? GROUND.sea700),
+        areas: groundOf(now.world.towns.filter((other) => other.name !== found.name)),
+        names: [found, ...now.abroad.towns.filter((other) => other.slug !== slug)].map(nameOf),
+        marks:
+          glyph && town.home
+            ? [
+                {
+                  x: town.home[0],
+                  z: town.home[1],
+                  colour: server ? SERVER_INKS[server].mark : GROUND.whitewash,
+                  ring: server ? SERVER_INKS[server].rim : GROUND.saffronDeep,
+                  ink: server ? SERVER_INKS[server].glyph : siteInk(facts!),
+                  radius: 16,
+                  glyph,
+                },
+              ]
+            : [],
+      },
+      pictures,
+      slug,
+    ),
+    town.ruler && !glyph
+      ? pictures.byline({ name: town.ruler, title: 'Ruler', avatar: playerAvatar(town.ruler) })
+      : Promise.resolve(null),
+  ])
+  const name = spoken(town.name)
+  const way = route ? { command: route.command, then: route.then } : null
+  const subject: MapSubject = server
+    ? {
+        what: 'server',
+        name,
+        kind: SERVER_WORDS[server].label,
+        about: serverAbout(server).join(' '),
+        spawn: way,
+        mark: { ...SERVER_GLYPHS[server], colour: SERVER_INKS[server].mark, ink: SERVER_INKS[server].glyph },
+      }
+    : facts
+      ? {
+          what: 'site',
+          name,
+          kind: siteTitle(facts),
+          holder: of ? spoken(of.name) : 'nobody',
+          pays: incomeWords(facts.income),
+          terms: siteTerms(facts).join(' '),
+          spawn: way,
+          mark: { ...SITE_GLYPHS[site!], ink: siteInk(facts) },
+        }
+      : {
+          what: 'town',
+          name,
+          nation: of ? spoken(of.name) : null,
+          ruler,
+          spawn: town.home ? { command: spawnCommand(town), open: town.publicSpawn } : null,
+        }
+  const chunks: MapFact = { label: 'Claimed chunks', value: town.chunks.toLocaleString('en-GB') }
+  const particulars: MapFact[] = server
+    ? []
+    : facts
+      ? [{ label: 'Held by', value: of ? spoken(of.name) : 'Nobody' }, chunks]
+      : [
+          { label: town.residents === 1 ? 'Resident' : 'Residents', value: town.residents.toLocaleString('en-GB') },
+          chunks,
+          { label: 'Founded', value: foundedOn(town.founded) ?? 'Not recorded' },
+          ...(town.capital && of ? [{ label: 'Capital of', value: spoken(of.name) }] : []),
+        ]
+  return {
+    card: card(subject, shown, particulars, town.home ? survey(town.home) : null),
+    complete: pictures.complete,
+    unversioned: true,
   }
 }
 

@@ -6,6 +6,7 @@ import {
   namedFrom,
   nationFontSize,
   sameNation,
+  worldSlug,
   type Abroad,
   type AbroadNation,
   type AbroadTown,
@@ -482,7 +483,14 @@ export type AbroadPlan = { towns: Map<string, AbroadName>; outposts: Map<string,
 export const EMPTY_ABROAD_PLAN: AbroadPlan = { towns: new Map(), outposts: new Map(), nations: new Map() }
 
 /** Azania itself among the nations far out: its name, and where to set it. */
-export type HomeNation = { name: string; heart: Point; extent: Bounds | null }
+export type HomeNation = {
+  name: string
+  heart: Point
+  extent: Bounds | null
+  chunks: number
+  /** Whether it's the viewer's home, and so set apart: larger, first of all the names, underscored. On anybody else's map it's a nation like the rest. */
+  led: boolean
+}
 
 /** The mark at a town's home: a dot, a capital's ringed; null when it isn't shown at this zoom. */
 const homeMark = (zoom: number, town: AbroadTown): { r: number; ring: number } | null => {
@@ -560,16 +568,18 @@ const nationTier = (chunks: number): number => (chunks >= 6000 ? -99 : chunks >=
  */
 export function placeHomeName(projection: Projection, home: HomeNation, placer: LabelPlacer, reserve = false): NationName | null {
   const { zoom } = projection
-  const placeable = zoom <= NATION_NAMES_UNTIL
-  const reservable = reserve && zoom <= NATION_RESERVES_UNTIL
+  // On a map that isn't an Azanian's, it's named from as near in as any nation of its size.
+  const from = home.led ? -99 : nationTier(home.chunks)
+  const placeable = zoom <= NATION_NAMES_UNTIL && (home.led || home.chunks >= namedFrom(zoom))
+  const reservable = reserve && zoom <= NATION_RESERVES_UNTIL && (home.led || home.chunks >= namedFrom(zoom + 1))
   if (!placeable && !reservable) return null
-  const candidates = nationName(projection, home.name, home.heart, home.extent, 0, true)
+  const candidates = nationName(projection, home.name, home.heart, home.extent, home.chunks, home.led)
   const rank = placer.rank()
   const spot = placeable ? placer.tryPlace(candidates) : null
   if (!livePlan(projection)) return spot
   // It leads every name of Azania's at the scale of the world (class 0 up to HOME_NAME_FIRST), and is kept on the page about its heart.
   const live = (at: number, held: boolean) =>
-    liveOf(candidates, at, rank, [-99, NATION_NAMES_UNTIL], 1, { lead: HOME_NAME_FIRST, clamp: projection.project(home.heart), reserve: held || undefined })
+    liveOf(candidates, at, rank, [from, NATION_NAMES_UNTIL], home.led ? 1 : 2, { lead: home.led ? HOME_NAME_FIRST : undefined, clamp: projection.project(home.heart), reserve: held || undefined })
   if (spot) return { ...spot, live: live(candidates.indexOf(spot), false) }
   return reservable ? { ...candidates[0], live: live(0, true) } : null
 }
@@ -734,6 +744,8 @@ export function AbroadMarks({
   abroad,
   styleOf,
   labels,
+  home = null,
+  mine = null,
   selected,
   onSelect,
 }: {
@@ -741,6 +753,10 @@ export function AbroadMarks({
   abroad: Abroad
   styleOf: (nation: string | null) => NationStyle
   labels: AbroadPlan
+  /** Azania as it's named among them. */
+  home?: HomeNation | null
+  /** The viewer's own nation's address, when it's one of these: its name underscored, as Azania's is on an Azanian's map. */
+  mine?: string | null
   selected: { town: string | null; nation: string | null }
   /** A town clicked; `focus`, an outpost's bounds when it was the outpost's mark or name, to look at instead of the town. */
   onSelect?: (selection: MapSelection, focus?: Bounds) => void
@@ -897,8 +913,13 @@ export function AbroadMarks({
         : null}
       {[...labels.nations].map(([slug, label]) => {
         const nation: AbroadNation | undefined = slug ? abroad.nationBySlug.get(slug) : undefined
-        const home = !slug
-        const style = home ? null : styleOf(nation?.name ?? null)
+        const azania = !slug
+        // Azania set apart, on an Azanian's map; on any other it's one of the nations, in the ink of its own claims.
+        const led = azania && Boolean(home?.led)
+        const style = azania ? null : styleOf(nation?.name ?? null)
+        const page = azania ? (home ? worldSlug(home.name) : null) : (nation?.slug ?? null)
+        const open = onSelect && page ? () => onSelect({ kind: 'nation', slug: page }) : undefined
+        const underscore = led ? GROUND.saffron : slug && slug === mine ? style?.line : null
         const ink = style?.text ?? GROUND.sea800
         const loud = style?.voice === 'loud'
         // With the diplomacy on, the neutral nations' names step well back, so the friends' and foes' stand out.
@@ -918,40 +939,38 @@ export function AbroadMarks({
                 className={hit}
                 d={pennantPath(label.x + 3, label.y + (label.height - pennant.height) / 2, pennant.width, pennant.height)}
                 fill={label.mark}
-                onClick={onSelect && nation ? () => onSelect({ kind: 'nation', slug: nation.slug }) : undefined}
+                onClick={open}
                 stroke={GROUND.whitewash}
                 strokeLinejoin="round"
                 strokeWidth={1.25}
-                style={nation ? cursor : undefined}
+                style={open ? cursor : undefined}
               />
             ) : null}
             <text
               className={cnHit(hit, 'font-display')}
               fill={ink}
               fontSize={label.fontSize}
-              fontWeight={home || selected.nation === slug || loud ? 700 : 500}
+              fontWeight={led || selected.nation === page || loud ? 700 : 500}
               letterSpacing={label.tracking}
-              onClick={onSelect && nation ? () => onSelect({ kind: 'nation', slug: nation.slug }) : undefined}
+              onClick={open}
               opacity={
-                home
+                led || loud
                   ? 1
-                  : loud
-                    ? 1
-                    : label.opacity * (selected.nation && selected.nation !== slug ? 0.7 : 1) * quiet
+                  : label.opacity * (selected.nation && selected.nation !== page ? 0.7 : 1) * quiet
               }
-              style={nation ? cursor : undefined}
+              style={open ? cursor : undefined}
               textAnchor="middle"
               x={label.x + flag + (label.width - flag) / 2 + label.tracking / 2}
               y={label.y + label.fontSize}
-              {...halo(GROUND.whitewash, home ? 3.5 : 2.5)}
+              {...halo(GROUND.whitewash, led ? 3.5 : 2.5)}
             >
               {label.text}
             </text>
-            {/* Azania's own, underscored in saffron, as the map's home. */}
-            {home ? (
+            {/* The viewer's own, underscored: Azania's in saffron, another's in its colour. */}
+            {underscore ? (
               <path
                 d={`M${(label.x + label.width * 0.3).toFixed(1)} ${(label.y + label.fontSize + 5).toFixed(1)}h${(label.width * 0.4).toFixed(1)}`}
-                stroke={GROUND.saffron}
+                stroke={underscore}
                 strokeLinecap="round"
                 strokeWidth={2.5}
               />
@@ -973,8 +992,10 @@ const cnHit = (...names: (string | undefined)[]) => names.filter(Boolean).join('
 const GLOW_DISCS_BELOW = -4
 
 /**
- * Under Azania's own towns, while the world is drawn around them: a glow of
- * saffron, so the nation reads at once among the others. Far out, where a
+ * Under the viewer's own nation's towns, while the world is drawn around
+ * them: a glow (Azania's saffron, another nation's own colour: `line`,
+ * `light`), so theirs reads at once among the others; under nobody's for a
+ * visitor. Far out, where a
  * town is a few pixels, a soft disc about each home, under its lozenge;
  * nearer, a casing about its claims. The live map draws the casing with
  * the ground and the discs over it, under the lozenges, where they keep
@@ -986,10 +1007,14 @@ export function HomeGlow({
   projection,
   towns,
   part,
+  line = GROUND.saffron,
+  light = GROUND.saffronLight,
 }: {
   projection: Projection
   towns: { home: Point | null; bounds: Bounds | null; claims: Outline[] }[]
   part?: 'casing' | 'discs'
+  line?: string
+  light?: string
 }) {
   const { zoom } = projection
   const discs = zoom < GLOW_DISCS_BELOW
@@ -1008,12 +1033,12 @@ export function HomeGlow({
       <g className="az-home-glow" pointerEvents="none">
         <g opacity={0.5}>
           {homes.map(([x, y], i) => (
-            <circle key={i} {...upright(x, y)} cx={x} cy={y} fill={GROUND.saffronLight} r={r} />
+            <circle key={i} {...upright(x, y)} cx={x} cy={y} fill={light} r={r} />
           ))}
         </g>
         <g opacity={0.6}>
           {homes.map(([x, y], i) => (
-            <circle key={i} {...upright(x, y)} cx={x} cy={y} fill="none" r={r} stroke={GROUND.saffron} strokeWidth={1} />
+            <circle key={i} {...upright(x, y)} cx={x} cy={y} fill="none" r={r} stroke={line} strokeWidth={1} />
           ))}
         </g>
       </g>
@@ -1028,7 +1053,7 @@ export function HomeGlow({
       d={d}
       fill="none"
       pointerEvents="none"
-      stroke={GROUND.saffronLight}
+      stroke={light}
       strokeLinejoin="round"
       strokeOpacity={0.5}
       strokeWidth={zoom <= -2 ? 4 : 5}

@@ -3,7 +3,8 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import type { Abroad } from '@/maps/abroad'
+import { homeNationOf, worldSlug, type Abroad } from '@/maps/abroad'
+import { townOfName } from '@/maps/battle'
 import type { ClaimPart } from '@/maps/claims'
 import { spoken, type MapData } from '@/maps/data'
 import type { Bounds } from '@/maps/geo'
@@ -12,6 +13,8 @@ import { nationInk, NO_NATION } from '@/maps/palette'
 import { PLACE_CATEGORIES, ROAD_KINDS } from '@/maps/registry'
 import { incomeWords, siteFacts, siteTitle } from '@/maps/sites'
 import { isServerKind, SERVER_SEARCH, serverLine } from '@/maps/trading'
+import type { LivePlayer } from '@/maps/players'
+import { settlements } from '@/maps/sites'
 import type { MapSelection } from '@/maps/url'
 import { formatWhen } from '@/maps/time'
 
@@ -19,17 +22,25 @@ import { abroadSite } from '../layers/AbroadLayer'
 import { placeColour } from '../layers/PlacesLayer'
 import { SiteBadge } from '../layers/SiteMark'
 import { TradingBadge } from '../layers/TradingMark'
+import { useStore, type Store } from '../hooks'
+import type { LiveState } from '../live'
+import { Head } from './Head'
 import { Icon } from './icons'
 import { Swatch } from './Swatch'
 
 type Result = {
-  selection: MapSelection
+  /** What it opens; null for a player, whom the map flies to instead. */
+  selection: MapSelection | null
+  player?: LivePlayer
   title: string
   subtitle: string
   icon: React.ReactNode
   /** For an outpost, found by the name its town gave it: where to look, rather than at the town. */
   focus?: Bounds
 }
+
+/** Nobody online, or nobody known to be: the one empty list, so nothing is searched afresh for it. */
+const NOBODY: LivePlayer[] = []
 
 /** A town's outposts that have names of their own ("Calais"), each with what to look at. */
 const namedOutposts = (parts: ClaimPart[]) =>
@@ -46,7 +57,8 @@ const normalise = (text: string) =>
  * events, and, once the world has arrived, the other nations and their
  * towns and sites, and the server's trading outposts and landmarks (by
  * name, or by kind: "trading" finds the outposts, and so does "spawn",
- * after the server's old spawn town), after Azania's own; and any town's
+ * after the server's old spawn town); whoever is online, whom the map flies
+ * to; and any town's
  * outposts by the names their towns gave them, which open the town and
  * look at the outpost; a dozen at a
  * time, soonest and nearest-sounding first. Arrow keys walk the list;
@@ -56,6 +68,9 @@ const normalise = (text: string) =>
 export function Search({
   data,
   world = null,
+  liveStore,
+  azanian = false,
+  onPlayer,
   onPick,
   className,
   autoFocus,
@@ -63,6 +78,11 @@ export function Search({
 }: {
   data: MapData
   world?: Abroad | null
+  /** The players online, as the map has them. */
+  liveStore: Store<LiveState>
+  /** Whether it's an Azanian's map, on which Azania's own come first; on any other, everybody's weigh alike. */
+  azanian?: boolean
+  onPlayer: (player: LivePlayer) => void
   /** Something found; `focus`, for an outpost found by its name, where to look rather than at its town. */
   onPick: (selection: MapSelection, focus?: Bounds) => void
   className?: string
@@ -83,6 +103,8 @@ export function Search({
     setActive(0)
   }
 
+  const live = useStore(liveStore)
+  const players = live.status === 'live' ? live.players : NOBODY
   const results = useMemo<Result[]>(() => {
     const townName = (id: number | null) => {
       const town = data.towns.find((candidate) => candidate.id === id)
@@ -94,11 +116,13 @@ export function Search({
       text ? normalise(text).includes(needle) : false
     const rank = (text: string) => (normalise(text).startsWith(needle) ? 0 : 1)
     const found: (Result & { rank: number })[] = []
+    // On an Azanian's map Azania's own come before the world's; on any other its towns weigh as anybody's towns do.
+    const own = azanian ? 0 : 3
     for (const town of data.towns) {
       const site = siteFacts(town)
       if (hit(town.name) || (site && hit(siteTitle(site)))) {
         found.push({
-          rank: rank(town.name),
+          rank: rank(town.name) + own,
           selection: { kind: 'town', slug: town.slug },
           title: spoken(town.name),
           subtitle: site
@@ -114,7 +138,7 @@ export function Search({
       for (const outpost of namedOutposts(town.parts)) {
         if (!hit(outpost.name)) continue
         found.push({
-          rank: rank(outpost.name) + 1,
+          rank: rank(outpost.name) + 1 + own,
           selection: { kind: 'town', slug: town.slug },
           title: outpost.name,
           subtitle: `Outpost of ${spoken(town.name)}`,
@@ -126,7 +150,7 @@ export function Search({
     for (const place of data.places) {
       if (hit(place.name) || hit(PLACE_CATEGORIES[place.category].label)) {
         found.push({
-          rank: rank(place.name) + 1,
+          rank: rank(place.name) + 1 + own,
           selection: { kind: 'place', id: place.id },
           title: place.name,
           subtitle: `${PLACE_CATEGORIES[place.category].label} · ${townName(place.town)}`,
@@ -144,7 +168,7 @@ export function Search({
     for (const road of data.roads) {
       if (hit(road.name)) {
         found.push({
-          rank: rank(road.name ?? '') + 2,
+          rank: rank(road.name ?? '') + 2 + own,
           selection: { kind: 'road', id: road.id },
           title: road.name ?? 'Unnamed road',
           subtitle: `${ROAD_KINDS[road.kind].label} · ${road.town ? townName(road.town) : 'National'}`,
@@ -155,7 +179,7 @@ export function Search({
     for (const event of data.events) {
       if (hit(event.title) || hit(event.host)) {
         found.push({
-          rank: rank(event.title) + 1,
+          rank: rank(event.title) + 1 + own,
           selection: { kind: 'event', id: event.id },
           title: event.title,
           subtitle: `Event · ${formatWhen(event.startsAt)}`,
@@ -163,7 +187,33 @@ export function Search({
         })
       }
     }
-    // The rest of the world comes after Azania's own, nations before their towns.
+    // Azania itself, which the world's own list leaves to its records.
+    const home = homeNationOf(data.towns)
+    if (home && hit(home)) {
+      const towns = settlements(data.towns)
+      const people = towns.reduce((sum, town) => sum + town.residents, 0)
+      found.push({
+        rank: rank(home) + (azanian ? -1 : 2),
+        selection: { kind: 'nation', slug: worldSlug(home) },
+        title: spoken(home),
+        subtitle: `Nation · ${towns.length} town${towns.length === 1 ? '' : 's'} · ${people} resident${people === 1 ? '' : 's'}`,
+        icon: <Swatch colour={world?.reading.nations.find((nation) => nation.name === home)?.colour ?? null} />,
+      })
+    }
+    // Whoever is online by that name, to fly to: ahead of the towns, for a name is what a player's looked up by.
+    for (const player of players) {
+      if (!hit(player.name)) continue
+      const town = townOfName(player.name, world?.reading.towns ?? [])
+      found.push({
+        rank: rank(player.name) + 2,
+        selection: null,
+        player,
+        title: player.name,
+        subtitle: ['Online now', town ? spoken(town.name) : null, town?.nation ? spoken(town.nation) : null].filter(Boolean).join(' · '),
+        icon: <Head name={player.name} px={20} />,
+      })
+    }
+    // The world's nations before their towns.
     for (const nation of world?.nations ?? []) {
       if (!hit(nation.name)) continue
       found.push({
@@ -216,10 +266,11 @@ export function Search({
       })
     }
     return found.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title)).slice(0, 12)
-  }, [query, data, world])
+  }, [query, data, world, players, azanian])
 
   const pick = (result: Result) => {
-    onPick(result.selection, result.focus)
+    if (result.player) onPlayer(result.player)
+    else if (result.selection) onPick(result.selection, result.focus)
     setQuery('')
     setOpen(false)
     inputRef.current?.blur()
@@ -269,7 +320,7 @@ export function Search({
               setOpen(false)
             }
           }}
-          placeholder="Search towns, nations, places, roads, events"
+          placeholder={floating ? 'Search towns, nations, players, places…' : 'Towns, nations, players'}
           ref={inputRef}
           role="combobox"
           type="search"
@@ -294,7 +345,7 @@ export function Search({
               index === active ? 'bg-sea-100/70' : 'hover:bg-sand-100',
             )}
             id={`${listId}-${index}`}
-            key={`${result.selection.kind}-${'id' in result.selection ? result.selection.id : 'slug' in result.selection ? result.selection.slug : ''}`}
+            key={result.selection ? `${result.selection.kind}-${'id' in result.selection ? result.selection.id : 'slug' in result.selection ? result.selection.slug : ''}-${result.title}` : `player-${result.title}`}
             onMouseDown={(event) => {
               event.preventDefault()
               pick(result)
