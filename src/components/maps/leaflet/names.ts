@@ -90,8 +90,6 @@ export const NAMES = {
   STILL: 0.75,
   /** A name shown fainter than this isn't there. */
   ABSENT: 0.02,
-  /** The echoes' opacity (maps.css → .az-world[data-echo]); a ghost of an echo's name starts this faint. */
-  ECHO: 0.55,
   /** A fade that sets off part-way is shortened in proportion, but never under this, in ms. */
   LEAST: 40,
   /** A frame this long after the last, in ms, was a stall of the page: the tweens are held back by it rather than leaping ahead. */
@@ -217,7 +215,7 @@ type Entry = {
   /** The anchor as written, and whether on the element itself rather than a group around it. */
   at: string | null
   own: boolean
-  /** Whether it stands in an echo of the world, which is washed. */
+  /** Whether it stands in an echo of the world, whose names are placed after the real world's (./placing.ts). */
   echo: boolean
   path: Path | null
 }
@@ -912,11 +910,10 @@ export function createNames({
       if (entry.at) wrap.setAttribute('data-az-at', entry.at)
     }
     wrap.appendChild(content)
-    const from = was.op * (entry.echo ? NAMES.ECHO : 1)
     const state = stateOf(wrap, entry.key)
     state.ghost = true
-    state.opacity = partFade(from, 0, now, NAMES.LEAVE)
-    writeOpacity(wrap, state, from)
+    state.opacity = partFade(was.op, 0, now, NAMES.LEAVE)
+    writeOpacity(wrap, state, was.op)
     active.add(wrap)
     return wrap
   }

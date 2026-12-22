@@ -777,15 +777,19 @@ its coarser tiles, and the tile cache and the world picture leave it out,
 so the map just ends there). The world doesn't wrap in
 the game — nobody walks west out of one edge into the other — and the map
 says so without a word, since that is a thing to see rather than read:
-each repeat is an **echo**, the sheet washed pale under it and the nation's
-layers drawn faded over it, and every edge is marked by a **seam**, a
-dashed hairline of half-black (`layers/WorldEdge.tsx`). An echo is
-inert: the pointer over it is over nothing (the readout goes quiet), a
-click on its ground lands nowhere, a tool's drag stops at the world's edge,
-and a frame drawn over it is saved over the real world; but a click on a
-town or a place in an echo opens the real one, and the map comes back to
-it. The address in the query always names the real spot. An article's
-embedded map stays bounded.
+every edge is marked by a **seam**, a dashed hairline of half-black
+(`layers/WorldEdge.tsx`). Past it lies an **echo**, the world repeated,
+and to a reader the two are one map: an echo is drawn the same, with the
+same towns, names, sieges and players' heads, and answers the same. The
+pointer lights up a nation there, a click opens the town, the place or the
+player clicked, a click on the ground closes what's open, a right click
+asks about the spot, always by its real coordinates; and what's opened is
+looked at, and its card stands, on the side it was clicked
+(`leaflet/copies.ts`), since anything the map goes to it goes to the short
+way, over a seam if that's nearer. Only the editing tools stop at the
+world's edge: nothing is drawn in an echo, and a frame drawn over one is
+saved over the real world. The address in the query always names the real
+spot. An article's embedded map stays bounded.
 
 The reader is always **home**, though: the moment the view's centre
 crosses a seam — when most of the page is on an echo — the copy under
@@ -796,11 +800,9 @@ panning back a world, the map's own pixel origin is shifted by exactly a
 world's width, so the same spot on the page now means the same spot a
 world over; every tile is re-keyed to the column it now stands for
 (`leaflet/tiles.ts`), the picture there being the same, so no tile is
-asked for, not even of the browser's cache; the heads, the sheets and the
-overlay are told to stand again where they are; and the overlay is drawn
-again with the real world in full colour under the reader and the wash
-gone over to the other side, the two crossing over in a moment (still, for
-readers who ask for less motion). The address names the same spot, the
+asked for, not even of the browser's cache; the heads, the cards, the
+sheets and the overlay are told to stand again where they are; and the
+overlay is drawn again, the same. The address names the same spot, the
 heads keep gliding, and a drag or a fling under way carries on, since it
 only moves the map's pane; the re-basing happens mid-pan, where the seam
 is crossed, and otherwise when the map settles after a zoom, a key or a
@@ -991,11 +993,15 @@ carries what's already drawn into place until the fresh render lands.
   on hover, on the chosen player, and close in. A click opens a small card beside the
   head: who they are and, if Azanian, of which town; their coordinates to
   copy; and the way there as a player has it, the nearest town's `/t spawn`
-  and the walk, since nobody has `/tp`. A head is never drawn in an echo of
-  the world. The layer is on by default (it is the point of a live map, and
-  costs one shared request every few seconds), switched in the layers menu,
-  and remembered in the address's `layers` like the others (`players`
-  among them); the players button's list says how many are on.
+  and the walk, since nobody has `/tp`. The heads stand in the echoes of the
+  world as the towns do, one for each time the player's spot is drawn,
+  gliding and fading together; the echoes' come and go as the map settles,
+  so a pan costs no more, and nothing more is asked of the feed. One who
+  crosses the world's edge has jumped, and dissolves on the one side as
+  they appear on the other. The layer is on by default (it is the point of a
+  live map, and costs one shared request every few seconds), switched in the
+  layers menu, and remembered in the address's `layers` like the others
+  (`players` among them); the players button's list says how many are on.
 - **The fighters' records.** What the battle tracker makes of every
   battle (`src/maps/fights.ts`, `src/maps/fighters.ts`; `GET /maps/fighters`,
   counted over the last 60 days and shared at the CDN a quarter of an
@@ -1068,7 +1074,7 @@ carries what's already drawn into place until the fresh render lands.
   the map's right edge as a folded tab, and fighters beyond the edge of
   the map are marked on its border with their head, a chevron in their
   side's colour and the blocks to them (`layers/EdgeArrows.tsx`), the
-  nearest few. A fighter's way back is a track two siege zones long, the
+  short way on the map, over a seam if that's nearer, the nearest few. A fighter's way back is a track two siege zones long, the
   zone hatched and the banner at its right end, their mark on it and one
   figure after it: the blocks in the zone, or the time back from outside
   (`src/maps/motion.ts`; `components/maps/motion.ts` keeps each player's
@@ -1156,8 +1162,8 @@ which the routes insist on, so every viewer shares one copy.
   placed after them; a click opens the town. A server site another nation
   holds wears the site's mark rimmed in its holder's colour, with what it
   pays, since it changes hands by siege. The pointer over a nation
-  strengthens its claims. The echoes carry the world like everything else,
-  washed.
+  strengthens its claims, in the echoes too, which carry the world like
+  everything else.
 - **Cultures and religions.** Each town's mayor chooses a culture
   (`/cultures`) and a religion (`/religion`) in game, and the Rulercraft
   map says them in the town's details ("Town Religion - Catholic",
@@ -1461,8 +1467,8 @@ which the routes insist on, so every viewer shares one copy.
   at every zoom, and only the arcs over the page are drawn. It ends where
   the world does — the game's world doesn't wrap, so no capital reaches
   across a seam — so each copy of the world draws its ring cut at its own
-  edges: a ring near the east edge stops at the seam, and is seen again,
-  washed, just west of the west seam, in the echo that is the east edge's
+  edges: a ring near the east edge stops at the seam, and is seen again
+  just west of the west seam, in the echo that is the east edge's
   copy. A town abroad's page draws its distance from Azania's capital as a
   bar against the reach, the wall where the reach ends (`ReachBar` in
   `ui/Marks.tsx`); a nation's the two capitals' distance the same way, then

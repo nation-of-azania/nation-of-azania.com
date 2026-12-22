@@ -292,7 +292,7 @@ const REST_SNAP = 0.125
 /** How far round the limb Azania's compass may slide, either way, in search of room beside the globe. */
 const COMPASS_SLIDE = { most: Math.PI / 2, step: Math.PI / 60 }
 
-const ZERO_LOOK: Look = { overlay: 1, glow: 1, marks: 1, sheet: 1, selected: -1, hover: -1, flatX: 0, pulse: 0 }
+const ZERO_LOOK: Look = { overlay: 1, glow: 1, marks: 1, sheet: 1, selected: -1, hover: -1, pulse: 0 }
 
 /** Where something to look at is: its middle. */
 const centreOf = (target: LookTarget): Point => ('bounds' in target ? boundsCentre(target.bounds) : target.centre)
@@ -485,19 +485,19 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
    * The flat map as it stands this moment, as the globe's view of it: the
    * spot under a point of the page (`at`; the middle, if null) faced, its
    * latitude held within `hold` and drawn where that latitude lies on the
-   * flat map, at the flat map's own zoom, and the spot's x as the flat map
-   * has it, past the world's edge in an echo. Drawn flat, this is the flat
-   * map to the pixel; curled, the same sheet rolled up.
+   * flat map, at the flat map's own zoom. Drawn flat, this is the flat map
+   * to the pixel, on whichever side of the world's edge; curled, the same
+   * sheet rolled up.
    */
-  const planeOf = (at: [number, number] | null, hold: number): (Omit<GlobeView, 't'> & { flatX: number }) | null => {
+  const planeOf = (at: [number, number] | null, hold: number): Omit<GlobeView, 't'> | null => {
     const flat = props().flat.current?.view()
     if (!flat) return null
     const point: [number, number] = at ?? [flat.width / 2, flat.height / 2]
-    const { face, rawX } = faceOfFlat(flat, point)
+    const face = faceOfFlat(flat, point)
     const ppb = pixelsPerBlock(flat.zoom)
     const z = flat.centre[1] + (point[1] - flat.height / 2) / ppb
     const lat = Math.max(-hold, Math.min(hold, face.lat))
-    return { lon: face.lon, lat, zoom: flat.zoom, cx: point[0], cy: point[1] + (-lat * BLOCKS_PER_RADIAN - z) * ppb, flatX: rawX }
+    return { lon: face.lon, lat, zoom: flat.zoom, cx: point[0], cy: point[1] + (-lat * BLOCKS_PER_RADIAN - z) * ppb }
   }
   /**
    * The point of the page the flat map curls up about, and the globe
@@ -513,20 +513,17 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
   let follow: { at: [number, number] | null; hold: number; from?: LonLat; turned?: number } | null = null
   const followFlat = (): boolean => {
     if (!follow) return false
-    const plane = planeOf(follow.at, follow.hold)
-    if (!plane) return false
-    const { flatX, ...where } = plane
+    const where = planeOf(follow.at, follow.hold)
+    if (!where) return false
     const turned = follow.turned ?? 1
     if (!follow.from || turned >= 1) {
       view = { ...view, ...where }
-      look.flatX = flatX
       return true
     }
     const face = slerp(follow.from, where, turned)
     const facing: GlobeView = { ...view, zoom: where.zoom, lon: face.lon, lat: face.lat, cx: 0, cy: 0 }
     const spot = curlPoint(where, facing)
     view = { ...facing, cx: where.cx - spot.x, cy: where.cy - spot.y }
-    look.flatX = flatX + wrapAngle(face.lon - where.lon) * BLOCKS_PER_RADIAN
     return true
   }
 
@@ -1281,13 +1278,12 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     window.clearTimeout(pullLost)
     follow = null
     const from = { ...view }
-    const fromX = look.flatX
     motion.run('curl', {
       ms: lessMotion() ? 0 : PULL.springMs,
       ease: ease.outCubic,
       step: (k) => {
         // Towards the flat map wherever it's going: a pinch past the floor springs back as the sheet does.
-        const to = planeOf(twinAt(), HOLD_FLAT) ?? { ...from, flatX: fromX }
+        const to = planeOf(twinAt(), HOLD_FLAT) ?? from
         view = {
           lon: wrapAngle(from.lon + wrapAngle(to.lon - from.lon) * k),
           lat: mix(from.lat, to.lat, k),
@@ -1296,7 +1292,6 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
           cy: mix(from.cy, to.cy, k),
           t: mix(from.t, 0, k),
         }
-        look.flatX = mix(fromX, to.flatX, k)
       },
       done: () => {
         follow = { at: twinAt(), hold: HOLD_FLAT }
@@ -1491,7 +1486,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
   const openingFace = (arrival: boolean): { face: LonLat; zoom: number; from: number | null } => {
     const initial: MapPosition | null = props().initial
     const flat = arrival ? null : props().flat.current?.view()
-    const spot = flat ? faceOfFlat(flat, twinAt()).face : initial ? toLonLat(initial.centre) : azaniaFace()
+    const spot = flat ? faceOfFlat(flat, twinAt()) : initial ? toLonLat(initial.centre) : azaniaFace()
     const asked = arrival && initial ? Math.min(frame.zoomHand - 0.25, Math.max(frame.zoomMin, initial.zoom)) : null
     const zoom = asked === null || Math.abs(asked - frame.zoomRest) <= REST_SNAP ? frame.zoomRest : asked
     return { face: faceable(spot), zoom, from: flat ? flat.zoom : null }

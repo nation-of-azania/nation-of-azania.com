@@ -21,11 +21,10 @@ export const AzaniaCRS: L.CRS = L.Util.extend({}, L.CRS.Simple, {
 /**
  * The same, with the world repeated east and west: Leaflet wraps the tiles'
  * columns at the world's edges (src/maps/source.ts), so a pan never runs
- * out of map. The world doesn't wrap in the game; the live map says so
- * without words, washing the echoes and tearing the sheet at every edge
- * (src/components/maps/layers/WorldEdge.tsx), and keeps the reader in the
- * real world by re-basing the map whenever the view's centre crosses a
- * seam (./home.ts).
+ * out of map. The world doesn't wrap in the game; the live map marks every
+ * edge with a line (src/components/maps/layers/WorldEdge.tsx), and keeps
+ * the reader in the real world by re-basing the map whenever the view's
+ * centre crosses a seam (./home.ts).
  */
 export const AzaniaWrappingCRS: L.CRS = L.Util.extend({}, AzaniaCRS, {
   wrapLng: [WORLD_WEST, WORLD_EAST],

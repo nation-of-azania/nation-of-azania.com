@@ -267,19 +267,18 @@ export function zoomAround(view: GlobeView, sx: number, sy: number, zoom: number
 }
 
 /**
- * The spot of the flat map under a point of its container (`at`), and its
- * x as Leaflet has it, unwrapped (in an echo, it lies past the world's
- * edge): what the globe faces when the flat map curls up into it.
- * `flat.centre` is the flat map's centre as Leaflet has it, unwrapped too.
+ * The spot of the flat map under a point of its container (`at`): what the
+ * globe faces when the flat map curls up into it. `flat.centre` is the flat
+ * map's centre as Leaflet has it, past the world's edge in an echo.
  */
 export function faceOfFlat(
   flat: { centre: Point; zoom: number; width: number; height: number },
   at: [number, number],
-): { face: LonLat; rawX: number } {
+): LonLat {
   const ppb = pixelsPerBlock(flat.zoom)
   const x = flat.centre[0] + (at[0] - flat.width / 2) / ppb
   const z = flat.centre[1] + (at[1] - flat.height / 2) / ppb
-  return { face: toLonLat([x, z]), rawX: x }
+  return toLonLat([x, z])
 }
 
 /** A press on the globe is a click when it moves less than this (more for a finger) and is let go sooner. */

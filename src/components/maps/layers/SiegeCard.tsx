@@ -7,20 +7,23 @@ import type { MapSelection } from '@/maps/url'
 import type { Siege } from '@/maps/world'
 
 import { useLatest } from '../hooks'
-import { L, toLatLng, useLeaflet } from '../leaflet/canvas'
+import { L, useLeaflet } from '../leaflet/canvas'
+import { latLngIn, worldBeside, worldNearest } from '../leaflet/copies'
 import { Icon } from '../ui/icons'
 import { SiegeBadge, SiegeFigures } from '../ui/Siege'
 
 /**
  * A siege's card, beside its banner on the map: the title, Azania's part in
  * it in a line, and its figures in plain words, with the way to the town
- * besieged. It follows the banner as the map moves (to the right, else the
+ * besieged. The world repeats east and west, and the card opens by the
+ * banner that was clicked (`near`), whichever side of a seam. It follows the banner as the map moves (to the right, else the
  * left, else below), and closes on Escape, a click on the map, or its ×.
  */
 export function SiegeCard({
   siege,
   side,
   town,
+  near,
   onClose,
   onOpen,
 }: {
@@ -28,20 +31,27 @@ export function SiegeCard({
   side: SiegeSide
   /** The besieged town's page, when it's on the map. */
   town: MapSelection | null
+  /** Where the reader is looking, as an x on the map (MapScene.tsx → eye). */
+  near: () => number
   onClose: () => void
   onOpen: (selection: MapSelection) => void
 }) {
   const { map } = useLeaflet()
   const ref = useRef<HTMLDivElement>(null)
   const onCloseRef = useLatest(onClose)
+  const nearRef = useLatest(near)
+  // Which copy of the world it stands in (leaflet/copies.ts), kept while the war's readings come and go.
+  const world = useRef<number | null>(null)
 
   useEffect(() => {
     const card = ref.current
     if (!card) return
     L.DomEvent.disableClickPropagation(card)
     L.DomEvent.disableScrollPropagation(card)
+    world.current ??= worldNearest(map, siege.at, nearRef.current())
     const place = () => {
-      const p = map.latLngToContainerPoint(toLatLng(siege.at))
+      world.current = worldBeside(map, siege.at, world.current)
+      const p = map.latLngToContainerPoint(latLngIn(map, siege.at, world.current))
       const size = map.getSize()
       const width = card.offsetWidth
       const height = card.offsetHeight
@@ -86,7 +96,7 @@ export function SiegeCard({
       map.off('click', close)
       window.removeEventListener('keydown', onKey)
     }
-  }, [map, siege, onCloseRef])
+  }, [map, siege, onCloseRef, nearRef])
 
   return (
     <div

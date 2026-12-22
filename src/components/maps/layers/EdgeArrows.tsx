@@ -7,7 +7,8 @@ import { spoken } from '@/maps/data'
 import type { LivePlayer } from '@/maps/players'
 
 import { useLatest, type Store } from '../hooks'
-import { L, toLatLng, useLeaflet } from '../leaflet/canvas'
+import { L, useLeaflet } from '../leaflet/canvas'
+import { latLngIn, worldNearest } from '../leaflet/copies'
 import type { LiveState } from '../live'
 import { Head } from '../ui/Head'
 import { Hint } from '../ui/Hint'
@@ -19,7 +20,9 @@ import type { Allegiance } from '../warView'
  * (and for the one being watched, whatever their side), a small marker
  * on the map's border pointing their way, with their head, a chevron in
  * their side's colour (an ally's head in a dashed ring of it, whose ally in
- * the tooltip) and how far they are from the middle of the view.
+ * the tooltip) and how far they are from the middle of the view: the short
+ * way on the map, which repeats east and west, so over a seam if that's
+ * nearer; and one whose head is on the page there isn't marked at all.
  * The nearest first, at most a few, so a panned-away map says where the
  * fight went without a crowd; placed again as the map moves, by one
  * handler on the map's own events, and never while nobody is off the edge.
@@ -67,7 +70,8 @@ export function EdgeArrows({
         const theirSide = part?.side ?? null
         const isWatched = watched !== null && player.name.toLowerCase() === watched.toLowerCase()
         if (!isWatched && theirSide !== 'attackers' && theirSide !== 'defenders') continue
-        const p = map.latLngToContainerPoint(toLatLng([player.x, player.z]))
+        const spot = latLngIn(map, [player.x, player.z], worldNearest(map, [player.x, player.z], middle.lng))
+        const p = map.latLngToContainerPoint(spot)
         if (p.x >= 0 && p.x <= size.x && p.y >= 0 && p.y <= size.y) continue
         // Where the line from the middle to the player crosses the inset box.
         const dx = p.x - centre.x
@@ -78,7 +82,7 @@ export function EdgeArrows({
         )
         const x = centre.x + dx * scale
         const y = centre.y + dy * scale
-        const blocks = Math.round(Math.hypot(player.x - middle.lng, player.z - middle.lat))
+        const blocks = Math.round(Math.hypot(spot.lng - middle.lng, spot.lat - middle.lat))
         found.push({ name: player.name, side: theirSide, allyOf: part?.allyOf ?? null, x, y, angle: (Math.atan2(dy, dx) * 180) / Math.PI, blocks, watched: isWatched, distance: Math.hypot(dx, dy) })
       }
       found.sort((a, b) => Number(b.watched) - Number(a.watched) || a.distance - b.distance)
