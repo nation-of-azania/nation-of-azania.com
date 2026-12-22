@@ -55,7 +55,8 @@ const COLUMN_PX = 720
  * How each paper mounts a map. The Gazette frames it like a print, with the
  * town's particulars on a plate under the picture; the Times prints it flat
  * on the newsprint, the plate in the paper's wash; the registry files it
- * behind a hairline with mono labels, as a registry card. Rules and labels
+ * behind a hairline with mono labels, as a registry card; an underground
+ * paper pastes it in and types beneath it. Rules and labels
  * read the style slots, so GirlieTown's maps come out in rose.
  */
 const VOICES: Record<
@@ -129,18 +130,36 @@ const VOICES: Record<
     value: 'text-sm text-graphite-900',
     well: 'bg-paper-200',
   },
+  underground: {
+    avatar: 'underground',
+    button: 'text-aniline-700 underline decoration-dotted underline-offset-2 hover:text-aniline-900',
+    caption: 'mt-2.5 font-typewriter text-sm leading-normal text-aniline-900',
+    captionPrefix: null,
+    frame: 'border-2 border-aniline-700 bg-stock-pulp',
+    label: 'font-typewriter text-xs font-bold text-(--accent-ink)',
+    link: 'text-aniline-700 underline decoration-(--accent) decoration-2 underline-offset-2 hover:text-aniline-900',
+    name: 'font-stencil text-2xl font-extrabold leading-tight text-aniline-700',
+    note: 'bg-stock-pulp font-typewriter text-aniline-900',
+    offline: 'border border-aniline-700 bg-stock-pulp/95 font-typewriter text-aniline-900',
+    plate: 'border-t-2 border-aniline-700 px-3 pt-3 pb-3 sm:px-4',
+    survey: 'mt-1.5 text-aniline-500',
+    value: 'font-typewriter text-sm text-aniline-900',
+    well: 'bg-stock-onionskin',
+  },
 }
 
 /**
  * The ink a paper draws claims in: it must hold against sea and savanna
  * alike, under a white halo, so each paper's "pressed-on" colour rather
  * than its ground — the Gazette's seal, the Times' cinnabar, the registry's
- * verdigris. A style draws in its own (GirlieTown's rose).
+ * verdigris, the underground's violet. A style draws in its own
+ * (GirlieTown's rose).
  */
 const CLAIM_INK: Record<Tone, string> = {
   gazette: COLOR.coral600,
   times: COLOR.cinnabar700,
   international: COLOR.verdigris600,
+  underground: COLOR.aniline700,
 }
 
 /** "Cape_Agulhas" as Towny spells it, "Cape Agulhas" as a reader says it. */
@@ -155,6 +174,7 @@ const OFFLINE: Record<Tone, string> = {
   gazette: 'The Rulercraft map is not answering just now. The ground will be drawn when it is; the nation’s own marks stand.',
   times: 'Map pictures unavailable: the Rulercraft map isn’t answering. Our marks stay put.',
   international: 'Base map unavailable — the Rulercraft map is not answering. Features as filed.',
+  underground: 'The map isn’t answering, so there’s no ground to show. Our marks were made by hand and are still here.',
 }
 const OFFLINE_BLOSSOM = 'The map’s having a little lie-down, so the ground’s gone plain for now. Our pins are still here.'
 

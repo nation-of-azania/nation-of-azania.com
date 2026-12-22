@@ -15,7 +15,7 @@ const ANIMATIONS: ReadonlySet<string> = new Set<SkinAnimation>(['idle', 'walk', 
  * the style's ink under a hairline in its accent. The Times prints it flat
  * in the paper's wash, the name in the headline grotesque. The registry
  * files it like a delegate's badge: a graphite hairline, mono labels, the
- * record serif.
+ * record serif. An underground paper pastes it up on a sheet of its own.
  */
 const VOICES: Record<
   Tone,
@@ -63,6 +63,17 @@ const VOICES: Record<
     plate: 'px-5 py-5 sm:px-7',
     rule: 'mt-3 h-px w-10 bg-(--accent)',
     stage: 'bg-paper-50',
+  },
+  underground: {
+    caption: 'mt-3 font-typewriter text-[15px] leading-normal text-aniline-900',
+    card: 'border-2 border-aniline-700 bg-stock-pulp',
+    eyebrow: 'font-typewriter text-[13px] font-bold text-(--accent-ink)',
+    hint: 'font-typewriter text-[0.6875rem] text-aniline-500',
+    link: 'font-typewriter font-bold text-aniline-700 underline decoration-(--accent) decoration-2 underline-offset-2 hover:text-aniline-900',
+    name: 'mt-1 font-stencil text-3xl font-extrabold leading-none text-aniline-700 sm:text-4xl',
+    plate: 'px-5 py-5 sm:px-7',
+    rule: 'mt-3 h-1.5 w-12 bg-(--accent)',
+    stage: 'border-b-2 border-aniline-700 sm:border-r-2 sm:border-b-0',
   },
 }
 

@@ -15,7 +15,7 @@ import type { Article } from '@/payload-types'
  * reader learns them once.
  */
 
-type Tone = 'gazette' | 'times' | 'international'
+type Tone = 'gazette' | 'times' | 'international' | 'underground'
 
 const VOICES: Record<Tone, { label: string; chip: string; row: string }> = {
   gazette: {
@@ -32,6 +32,11 @@ const VOICES: Record<Tone, { label: string; chip: string; row: string }> = {
     row: '',
     label: 'font-mono text-[11px] uppercase tracking-[0.14em] text-graphite-500',
     chip: 'border border-paper-300 bg-paper-100 text-graphite-700 hover:border-verdigris-600 hover:text-graphite-900',
+  },
+  underground: {
+    row: 'border-t-2 border-dashed border-aniline-500/60 pt-5',
+    label: 'font-typewriter text-[13px] font-bold text-aniline-700',
+    chip: 'border border-aniline-700 font-typewriter text-aniline-900 hover:bg-aniline-700 hover:text-stock-canary hover:[&_svg]:text-stock-canary [&_svg]:text-aniline-700',
   },
 }
 

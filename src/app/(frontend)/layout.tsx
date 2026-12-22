@@ -8,6 +8,7 @@ import {
   IBM_Plex_Serif,
   Marcellus,
   Source_Sans_3,
+  Stick_No_Bills,
 } from 'next/font/google'
 import type { ReactNode } from 'react'
 
@@ -78,14 +79,29 @@ const fredoka = Fredoka({
   preload: false,
 })
 
-// Airmail's voice (src/components/styles/airmail): a typewriter face for the
-// guest column's kickers and tag, Bold only, since the Times sets those
-// semibold and nothing else is typed in it. Not preloaded, like Fredoka.
+// A typewriter face: Airmail's voice (src/components/styles/airmail), whose
+// kickers and tag the Times sets in the Bold, and the underground press's
+// running text (src/components/underground), typed through in the Regular
+// and Italic. Courier Prime was drawn for reading whole screenplays, so it
+// holds up over a long article. Not preloaded, like Fredoka.
 const courierPrime = Courier_Prime({
   subsets: ['latin'],
   variable: '--font-courier-prime',
   display: 'swap',
-  weight: ['700'],
+  weight: ['400', '700'],
+  style: ['normal', 'italic'],
+  preload: false,
+})
+
+// The underground press's stencil (src/components/underground), for paper
+// names and headlines: the lettering of a wall that says "stick no bills",
+// which is what those papers do all night. One weight, and not preloaded:
+// no other design sets a glyph in it, so no other page downloads it.
+const stickNoBills = Stick_No_Bills({
+  subsets: ['latin'],
+  variable: '--font-stick-no-bills',
+  display: 'swap',
+  weight: '800',
   preload: false,
 })
 
@@ -121,7 +137,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       suppressHydrationWarning
       lang="en"
-      className={`${alegreya.variable} ${marcellus.variable} ${sourceSans.variable} ${archivo.variable} ${plexSerif.variable} ${plexMono.variable} ${fredoka.variable} ${courierPrime.variable}`}
+      className={`${alegreya.variable} ${marcellus.variable} ${sourceSans.variable} ${archivo.variable} ${plexSerif.variable} ${plexMono.variable} ${fredoka.variable} ${courierPrime.variable} ${stickNoBills.variable}`}
     >
       {/* The site's base dress is the Gazette's (sign-in, the account): its slots sit on the body, and each design's shell sets its own. */}
       <body className="font-body antialiased" style={slotVars('gazette')}>

@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 
-import { TYPE_LABELS, type Design } from '../contexts/designs'
+import { gistOf } from '../components/underground/words'
+import { isUnsignedDesign, TYPE_LABELS, type Design } from '../contexts/designs'
 import { styleOfArticle, type StyleId } from '../contexts/styles'
 import { buildTree } from '../contexts/tree'
 import type { Article, Context, Media, Profile, User } from '../payload-types'
@@ -25,6 +26,7 @@ const DESIGN_COLOURS: Record<Design, string> = {
   gazette: '#14334b', // sea-800
   times: '#772012', // cinnabar-800
   international: '#2b5f57', // verdigris-700
+  underground: '#4a2a8a', // aniline-700
 }
 const STYLE_COLOURS: Record<StyleId, string> = {
   blossom: '#9b2f5e', // blossom-700
@@ -118,9 +120,9 @@ export async function announceArticle(payload: Payload, article: Article): Promi
     const site = siteUrl()
     const path = `/${top.slug}/articles/${article.slug}`
 
-    // The byline as the site credits it: the profile, else the author's own name.
+    // The byline as the site credits it: the profile, else the author's own name (never the underground's).
     const profileId = idOf(article.byline)
-    const authorId = idOf(article.author)
+    const authorId = isUnsignedDesign(design) ? undefined : idOf(article.author)
     const profile = profileId
       ? ((await payload.findByID({ collection: 'profiles', id: profileId, depth: 1 }).catch(() => null)) as Profile | null)
       : null
@@ -139,6 +141,7 @@ export async function announceArticle(payload: Payload, article: Article): Promi
 
     const colour = (style ? STYLE_COLOURS[style] : null) ?? DESIGN_COLOURS[design]
     const typeName = TYPE_LABELS[article.type as keyof typeof TYPE_LABELS] ?? ''
+    const gist = gistOf(article)
     const body = {
       username: clip(top.name, 80),
       allowed_mentions: { parse: [] },
@@ -146,7 +149,7 @@ export async function announceArticle(payload: Payload, article: Article): Promi
         {
           title: clip(article.title, 256),
           url: `${site}${path}`,
-          ...(article.excerpt ? { description: clip(article.excerpt, 600) } : {}),
+          ...(gist ? { description: clip(gist, 600) } : {}),
           color: Number.parseInt(colour.slice(1), 16),
           ...(name ? { author: { name: clip(title ? `${name}, ${title}` : name, 256), ...(icon ? { icon_url: icon } : {}) } } : {}),
           image: { url: `${site}/og${path}?v=${encodeURIComponent(article.updatedAt)}` },

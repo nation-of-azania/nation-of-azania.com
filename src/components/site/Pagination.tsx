@@ -22,6 +22,12 @@ const TONES = {
     muted: 'text-paper-300',
     count: 'font-mono text-graphite-500',
   },
+  underground: {
+    rule: 'border-dashed border-aniline-700',
+    link: 'font-typewriter text-aniline-700 hover:text-aniline-900',
+    muted: 'font-typewriter text-aniline-900/60',
+    count: 'font-typewriter text-aniline-900',
+  },
 } as const
 
 type PaginationProps = {

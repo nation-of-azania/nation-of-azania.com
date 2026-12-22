@@ -1,4 +1,4 @@
-import { TYPE_LABELS } from '@/contexts/designs'
+import { isUnsignedDesign, TYPE_LABELS } from '@/contexts/designs'
 import { isBedrockName } from '@/maps/players'
 import type { Article, Context, Media } from '@/payload-types'
 
@@ -158,11 +158,16 @@ export type ResolvedByline = {
 /**
  * How an article is credited: its byline profile (name, role, avatar — an
  * upload, else the Minecraft head), falling back to the author's display name
- * and head for articles without one. Null when neither is populated.
+ * and head for articles without one. Null when neither is populated, and
+ * for an article of the underground press without a profile, whose writer is
+ * nobody's business (isUnsignedDesign).
  */
-export function resolveByline(article: Pick<Article, 'author' | 'byline'>): ResolvedByline | null {
+export function resolveByline(
+  article: Pick<Article, 'author' | 'byline'> & Partial<Pick<Article, 'design'>>,
+): ResolvedByline | null {
   const profile = article.byline && typeof article.byline === 'object' ? article.byline : null
-  const author = article.author && typeof article.author === 'object' ? article.author : null
+  const account = article.author && typeof article.author === 'object' ? article.author : null
+  const author = isUnsignedDesign(article.design) ? null : account
   const name = profile?.name ?? author?.name
   if (!name) return null
 

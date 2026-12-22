@@ -220,6 +220,7 @@ which article types exist there:
 | **Gazette**       | Government        | Dispatch, Decree, Statement, Explanation, Notice      |
 | **Times**         | The Azanian Times | News, Feature, Analysis, Opinion                      |
 | **International** | International     | Announcement, Standard, Resolution, Report, Case study |
+| **Underground**   | Illegal papers, any number | Leaflet, Leak, Manifesto, Story, Worry, Small ad |
 
 URLs follow the tree:
 
@@ -238,6 +239,32 @@ links (`/times/<slug>`) redirect to `/times/articles/<slug>`.
 
 A new design is code: add it to `src/contexts/designs.ts` and build its views
 in `src/components/designs/` (`types.ts` lists what a design renders).
+
+**Underground** is the rebel press (`src/components/underground`): papers
+printed at night on the back of Azeegle's forms. It carries any paper's
+name, emblem and tagline, and has none of its own.
+
+- **What a paper lists is a cork board, what is opened is a sheet.** Its
+  front, sections and back issues are the board. A leaflet, a leak or a
+  manifesto is taken down and read as a page on its own coloured paper; a
+  story, a worry or a small ad is read whole where it hangs, up to about 110
+  words, and has its own page and link all the same. When one of the first
+  three pieces is a long one it hangs large. How a piece hangs follows from
+  its id, so it never moves (`lay.ts`), and the order on the page is pinned
+  first, then newest.
+- **One ink, and one more.** Everything is printed in the same violet; the
+  second ink is one of four, chosen by the context's slug. To choose it by
+  hand, name the slug in `inks.ts` → `CHOSEN`. It never sets text.
+- **Writers are anonymous.** Without a byline profile an article is unsigned,
+  on its page, in the feed, on the card and in Discord; it never falls back
+  to the account's name, as the other papers do.
+- **Azeegle doesn't carry it.** It isn't on the front page's stand, and its
+  articles aren't in `/feed.xml`, which is the nation's; each paper has its
+  own feed. The other papers' menus do list it unless *Show in navigation*
+  is off.
+- **It mocks the company, never a person.** No players, no accusations, and
+  nothing that passes for a real warning, form or sign-in. The footer says
+  that it is fiction; keep that line.
 
 ### Styles
 
@@ -299,7 +326,8 @@ A link pasted into Discord unfurls as a clipping of its paper: the page's
 Open Graph tags name the publication (`og:site_name`), the title and
 summary, and a 1200×630 card drawn at **`/og/<path>`** in the design's own
 voice (`src/components/og`): the Gazette's masthead and double rule, the
-Times' nameplate and black headline, the registry's Plex and verdigris;
+Times' nameplate and black headline, the registry's Plex and verdigris, an
+underground sheet on its own paper with a photograph in one ink;
 Cherry Blossom's rose, Fredoka and pink box where a context wears it. The
 embed's side bar (`theme-color`) is the design's colour, or the style's.
 Every public path has a card (`/og/times` is the front page's), an unknown
@@ -335,7 +363,7 @@ Every context has an RSS feed of its published articles and those of
 everything below it, newest first, thirty at a time: `/gov/feed.xml` is
 the whole Gazette, `/gov/girlietown/feed.xml` the town's record in it,
 `/times/girlietea/feed.xml` the column, and `/feed.xml` everything the
-nation publishes. Each item carries the article's title and permalink,
+nation publishes (so no underground paper). Each item carries the article's title and permalink,
 its first publication date, the byline's name (never an address; accounts
 have none), its type and context as categories, the excerpt, the full
 text as HTML (pictures and galleries as themselves, a panel as a bordered
@@ -2102,11 +2130,12 @@ src/
 ├─ components/
 │  ├─ RichText.tsx      # Lexical → React converter map (register new blocks here)
 │  ├─ azeegle/          # the front page and the brand: the name, its alphabet, the symbol, the coast
-│  ├─ designs/          # each design's views: gazette/, times/, international/
+│  ├─ designs/          # each design's views: gazette/, times/, international/, underground/
 │  ├─ maps/             # Azeegle Maps: the shell and scene, layers/ (plain SVG), leaflet/, globe/ (three.js, loaded when opened), panels/, editor/, still/ and embed/ (for the Map block)
 │  ├─ og/               # link-preview cards, one per design, drawn with Satori
 │  ├─ site/             # Gazette chrome (header, footer, crest, cards, …)
 │  ├─ times/            # Times chrome (masthead, footer, story cards)
+│  ├─ underground/      # the rebel press: its board, its papers and inks
 │  └─ members/          # resident area (login form, header)
 ├─ contexts/            # designs and article types, the context tree
 ├─ fields/              # shared fields: auto-generated slug, Java and Bedrock names

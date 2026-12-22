@@ -5,13 +5,15 @@ import type { Article } from '@/payload-types'
 /**
  * What a link-preview card is drawn from: everything already resolved and
  * every picture already fetched into a data URI, so the card components
- * (./gazette.tsx, ./times.tsx, ./international.tsx) only lay things out.
+ * (./gazette.tsx, ./times.tsx, ./international.tsx, ./underground.tsx) only
+ * lay things out.
  * Built by loadCard in src/lib/og.ts.
  */
 
 /** A context, reduced to what a card says about it. */
 export type CardContext = {
   name: string
+  slug: string
   tagline: string | null
 }
 

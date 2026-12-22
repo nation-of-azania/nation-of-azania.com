@@ -7,6 +7,7 @@ import { MapsCard } from './maps'
 import type { Card } from './model'
 import { TimesCard } from './times'
 import { CARD } from './tokens'
+import { UndergroundCard } from './underground'
 
 /**
  * Link-preview cards: the 1200×630 picture a chat client unfurls beside a
@@ -24,6 +25,8 @@ export function renderCard(card: Card): ReactElement {
       return <TimesCard card={card} />
     case 'international':
       return <InternationalCard card={card} />
+    case 'underground':
+      return <UndergroundCard card={card} />
     default:
       return <GazetteCard card={card} />
   }

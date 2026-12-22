@@ -5,7 +5,8 @@ import { cache } from 'react'
 import { DESIGN_VIEWS } from '@/components/designs'
 import { cardImageFor, themeColorOf } from '@/components/og'
 import { articleHref, kickerOf, resolveByline, typeLabel } from '@/components/site/format'
-import { isDesign, typesOf, type ArticleType } from '@/contexts/designs'
+import { gistOf } from '@/components/underground/words'
+import { frontLength, isDesign, typesOf, type ArticleType } from '@/contexts/designs'
 import {
   getArticleBySlug,
   getArticlesPage,
@@ -114,7 +115,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if ('article' in loaded && loaded.article && route.kind === 'article') {
     const article = loaded.article
     const path = `/${route.top.slug}/articles/${route.slug}`
-    const description = article.excerpt ?? undefined
+    const description = gistOf(article) ?? undefined
     const byline = resolveByline(article)
     const { section } = kickerOf(article)
     const image = { ...cardImageFor(path, article.updatedAt), alt: `${article.title} · ${siteName}` }
@@ -291,7 +292,7 @@ export default async function ContextRoute({ params, searchParams }: Props) {
       const ids = idsBelow(tree, route.top)
       const [pinned, latest, pages, lists] = await Promise.all([
         getPinnedArticles(ids, 4),
-        getLatestArticles(ids, 9),
+        getLatestArticles(ids, isDesign(design) ? frontLength(design) : 9),
         getPageLinks(route.top),
         getSanctionLists(ids),
       ])

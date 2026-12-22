@@ -48,6 +48,16 @@ export const DESIGN_SLOTS = {
     /** The emblem frame. */
     'accent-wash': '#edeef0',
   },
+  // The underground press: no style has a variant yet, but every paper prints
+  // its `accent` in a second ink of its own (src/components/underground/inks.ts).
+  underground: {
+    /** Labels, links, rules, headlines: the duplicator's violet. */
+    'accent-ink': 'var(--color-aniline-700)',
+    /** The second ink, for fills, shadows and halftones; too light to set text in. */
+    accent: 'var(--color-drum-blaze)',
+    /** The emblem frame. */
+    'accent-wash': 'var(--color-stock-canary)',
+  },
 } as const satisfies Record<Design, Record<string, string>>
 
 export type Slots<D extends Design> = Record<keyof (typeof DESIGN_SLOTS)[D], string>
@@ -66,6 +76,7 @@ export const DESIGN_FACES = {
   gazette: { display: '--font-display', label: '--font-label', body: '--font-body' },
   times: { display: '--font-news', label: '--font-label', body: '--font-body' },
   international: { display: '--font-record', label: '--font-mono', body: '--font-body' },
+  underground: { display: '--font-stencil', label: '--font-typewriter', body: '--font-typewriter' },
 } as const satisfies Record<Design, Record<Face, `--font-${string}`>>
 
 /** A font-family value for each face a variant swaps, such as `var(--font-bubbly)`. */

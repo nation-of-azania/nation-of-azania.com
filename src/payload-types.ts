@@ -213,12 +213,18 @@ export interface Article {
     | 'standard'
     | 'resolution'
     | 'report'
-    | 'case-study';
+    | 'case-study'
+    | 'leaflet'
+    | 'leak'
+    | 'manifesto'
+    | 'story'
+    | 'worry'
+    | 'small-ad';
   /**
    * Empty: the style of its context, e.g. GirlieTown’s Cherry Blossom, on its page and wherever it is listed.
    */
   style?: ('plain' | 'blossom' | 'airmail') | null;
-  design?: ('gazette' | 'times' | 'international') | null;
+  design?: ('gazette' | 'times' | 'international' | 'underground') | null;
   /**
    * Set automatically on first publish; can be backdated.
    */
@@ -277,7 +283,7 @@ export interface Context {
   /**
    * The look of this context and everything inside it. Top-level contexts only.
    */
-  design?: ('gazette' | 'times' | 'international') | null;
+  design?: ('gazette' | 'times' | 'international' | 'underground') | null;
   /**
    * One line under the name, e.g. "Standards for building roads across member nations".
    */
