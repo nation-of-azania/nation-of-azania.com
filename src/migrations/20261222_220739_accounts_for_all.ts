@@ -175,25 +175,25 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "_articles_v_version_towns_abroad" CASCADE;
   DROP TABLE "invites" CASCADE;
   DROP TABLE "walks" CASCADE;
-  ALTER TABLE "media" DROP CONSTRAINT "media_uploaded_by_id_users_id_fk";
+  ALTER TABLE "media" DROP CONSTRAINT IF EXISTS "media_uploaded_by_id_users_id_fk";
   
-  ALTER TABLE "users" DROP CONSTRAINT "users_invite_id_invites_id_fk";
+  ALTER TABLE "users" DROP CONSTRAINT IF EXISTS "users_invite_id_invites_id_fk";
   
-  ALTER TABLE "places" DROP CONSTRAINT "places_deleted_by_id_users_id_fk";
+  ALTER TABLE "places" DROP CONSTRAINT IF EXISTS "places_deleted_by_id_users_id_fk";
   
-  ALTER TABLE "_places_v" DROP CONSTRAINT "_places_v_version_deleted_by_id_users_id_fk";
+  ALTER TABLE "_places_v" DROP CONSTRAINT IF EXISTS "_places_v_version_deleted_by_id_users_id_fk";
   
-  ALTER TABLE "roads" DROP CONSTRAINT "roads_deleted_by_id_users_id_fk";
+  ALTER TABLE "roads" DROP CONSTRAINT IF EXISTS "roads_deleted_by_id_users_id_fk";
   
-  ALTER TABLE "_roads_v" DROP CONSTRAINT "_roads_v_version_deleted_by_id_users_id_fk";
+  ALTER TABLE "_roads_v" DROP CONSTRAINT IF EXISTS "_roads_v_version_deleted_by_id_users_id_fk";
   
-  ALTER TABLE "events" DROP CONSTRAINT "events_deleted_by_id_users_id_fk";
+  ALTER TABLE "events" DROP CONSTRAINT IF EXISTS "events_deleted_by_id_users_id_fk";
   
-  ALTER TABLE "_events_v" DROP CONSTRAINT "_events_v_version_deleted_by_id_users_id_fk";
+  ALTER TABLE "_events_v" DROP CONSTRAINT IF EXISTS "_events_v_version_deleted_by_id_users_id_fk";
   
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_invites_fk";
+  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_invites_fk";
   
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_walks_fk";
+  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_walks_fk";
   
   ALTER TABLE "users" ALTER COLUMN "role" SET DATA TYPE text;
   ALTER TABLE "users" ALTER COLUMN "role" SET DEFAULT 'resident'::text;

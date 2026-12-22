@@ -246,7 +246,7 @@ which is why the pages warn of it. It needs the player in the main world and
 visible on the Rulercraft map.
 
 **Limits**: 7 minutes for the walk, then 20 to fill in the form; for each
-player, 8 walks a day to join, 8 to add a name and 4 for a password; 400 a
+player, 8 walks a day to join, 8 to add a name and 6 for a password; 400 a
 day for everyone together. One account a player. Someone who signed
 themselves up needs an admin's word before adding photos (Users → *May add
 photos*).
