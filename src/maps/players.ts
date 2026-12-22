@@ -6,9 +6,9 @@ import type { Siege } from './world'
  * (Dynmap's `up/world/<world>/<timestamp>`, which the Rulercraft map itself
  * polls every few seconds, and which the server rewrites about every one
  * and a half). The browser reads it through the site's /maps/feed rewrite
- * (src/maps/feed.ts) and nothing keeps it: the positions live only in the
- * browser that asked. Players
- * the server hides (vanished, invisible, in another world) aren't in the
+ * (src/maps/feed.ts) and keeps it nowhere but in the tab. The watch keeps,
+ * from its own readings, the chunk each player was in, for Azeegle GovSec
+ * and those cleared for it (src/lib/govsec.ts). Players the server hides (vanished, invisible, in another world) aren't in the
  * feed, so they aren't here either.
  */
 

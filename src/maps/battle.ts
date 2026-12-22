@@ -618,7 +618,7 @@ export function returnEstimate(
 let serverFormat: Intl.DateTimeFormat | null = null
 
 /** The server's hour and minute at `at`, in its time zone. */
-function serverClock(at: number): { hour: number; minute: number } {
+export function serverClock(at: number): { hour: number; minute: number } {
   serverFormat ??= new Intl.DateTimeFormat('en-GB', {
     timeZone: RULES.serverTimeZone,
     hour: '2-digit',

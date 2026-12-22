@@ -82,6 +82,7 @@ export interface Config {
     'town-census': TownCensus;
     battles: Battle;
     'presence-days': PresenceDay;
+    'govsec-days': GovsecDay;
     'draft-links': DraftLink;
     lists: List;
     'list-changes': ListChange;
@@ -112,6 +113,7 @@ export interface Config {
     'town-census': TownCensusSelect<false> | TownCensusSelect<true>;
     battles: BattlesSelect<false> | BattlesSelect<true>;
     'presence-days': PresenceDaysSelect<false> | PresenceDaysSelect<true>;
+    'govsec-days': GovsecDaysSelect<false> | GovsecDaysSelect<true>;
     'draft-links': DraftLinksSelect<false> | DraftLinksSelect<true>;
     lists: ListsSelect<false> | ListsSelect<true>;
     'list-changes': ListChangesSelect<false> | ListChangesSelect<true>;
@@ -128,11 +130,13 @@ export interface Config {
     discord: Discord;
     'azania-maps': AzaniaMap;
     'map-snapshot': MapSnapshot;
+    govsec: Govsec;
   };
   globalsSelect: {
     discord: DiscordSelect<false> | DiscordSelect<true>;
     'azania-maps': AzaniaMapsSelect<false> | AzaniaMapsSelect<true>;
     'map-snapshot': MapSnapshotSelect<false> | MapSnapshotSelect<true>;
+    govsec: GovsecSelect<false> | GovsecSelect<true>;
   };
   locale: null;
   widgets: {
@@ -431,6 +435,14 @@ export interface User {
    * Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.
    */
   diplomat?: boolean | null;
+  /**
+   * Whether they may read what GovSec knows of players, towns and nations abroad. Admins always may; guests never. Taken away, it’s gone at once.
+   */
+  clearance?: ('none' | 'analyst') | null;
+  /**
+   * The nations they may read about, by name. Left empty, all of them.
+   */
+  clearedNations?: string[] | null;
   updatedAt: string;
   createdAt: string;
   email?: string | null;
@@ -1025,6 +1037,42 @@ export interface PresenceDay {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "govsec-days".
+ */
+export interface GovsecDay {
+  id: number;
+  day: string;
+  read?: string | null;
+  sightings?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  counts?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  towns?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
  * Links that show an article’s latest draft to anyone who has them. Made from the article’s editor; delete one to revoke it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1252,6 +1300,10 @@ export interface PayloadLockedDocument {
         value: number | PresenceDay;
       } | null)
     | ({
+        relationTo: 'govsec-days';
+        value: number | GovsecDay;
+      } | null)
+    | ({
         relationTo: 'draft-links';
         value: number | DraftLink;
       } | null)
@@ -1451,6 +1503,8 @@ export interface UsersSelect<T extends boolean = true> {
   mayorOf?: T;
   cartography?: T;
   diplomat?: T;
+  clearance?: T;
+  clearedNations?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -1654,6 +1708,17 @@ export interface PresenceDaysSelect<T extends boolean = true> {
   slots?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "govsec-days_select".
+ */
+export interface GovsecDaysSelect<T extends boolean = true> {
+  day?: T;
+  read?: T;
+  sightings?: T;
+  counts?: T;
+  towns?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1939,6 +2004,25 @@ export interface MapSnapshot {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "govsec".
+ */
+export interface Govsec {
+  id: number;
+  report?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  madeAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "discord_select".
  */
 export interface DiscordSelect<T extends boolean = true> {
@@ -2018,6 +2102,17 @@ export interface MapSnapshotSelect<T extends boolean = true> {
   world?: T;
   war?: T;
   takenAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "govsec_select".
+ */
+export interface GovsecSelect<T extends boolean = true> {
+  report?: T;
+  madeAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

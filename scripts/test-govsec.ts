@@ -1,0 +1,109 @@
+/**
+ * Azeegle GovSec's record, report and clearances (src/govsec, src/access/govsec.ts):
+ * that a day packs and merges without losing a sighting, that each finding is
+ * made when it should be and not otherwise, and that nobody is shown a nation
+ * they aren't cleared for.
+ *
+ *   pnpm test:govsec
+ */
+import { clearanceOf } from '../src/access/govsec'
+import { chunkOf, countsOf, EMPTY_DAY, mergeRecords, slotsRead, unpackSightings, withReading, type DayRecord } from '../src/govsec/record'
+import { dayTownsOf, reportFor, reportOf, sureOf, type Finding, type RecordedDay } from '../src/govsec/report'
+import type { World, WorldTown } from '../src/maps/world'
+
+let failed = false
+function check(ok: boolean, what: string): void {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} — ${what}`)
+  if (!ok) failed = true
+}
+
+// The record.
+const at = (name: string, x: number, z: number) => ({ name, x, z })
+let day: DayRecord = withReading(EMPTY_DAY, [at('Ann', -1, 100_000), at('.Bo', 40, -40)], 0)
+day = withReading(day, [at('Ann', 17, 17)], 287)
+check(JSON.stringify(unpackSightings(day.sightings.Ann)) === JSON.stringify([{ slot: 0, cx: -1, cz: 6250 }, { slot: 287, cx: 1, cz: 1 }]), 'sightings pack and unpack, to the edges of the world and the day')
+check(slotsRead(day.read).join() === '0,287', 'the slots read are known')
+check(slotsRead(withReading(EMPTY_DAY, [], 5).read).join() === '5', 'a reading with nobody on still counts as read')
+const merged = mergeRecords(withReading(EMPTY_DAY, [at('Ann', 0, 0)], 3), day)
+check(unpackSightings(merged.sightings.Ann).length === 3 && slotsRead(merged.read).length === 3, 'two halves of a day join')
+check(unpackSightings(mergeRecords(day, day).sightings.Ann).length === 2, 'the same half twice counts once')
+check(countsOf(day.sightings).Ann === 2, 'a day let go keeps how often each was seen')
+check(unpackSightings('%%%').length === 0, 'an unreadable entry is empty')
+check(chunkOf(-1) === -1 && chunkOf(15) === 0, 'chunks round down')
+
+// A small world.
+const square = (x: number, z: number, size = 64) => ({ x: [x, x + size, x + size, x], z: [z, z, z + size, z + size] })
+const town = (name: string, nation: string | null, x: number, people: string[], extra: Partial<WorldTown> = {}): WorldTown => ({
+  id: `id-${name}`, name, nation, kind: 'town', capital: false, ruler: people[0] ?? null, residents: people.length, people, chunks: 16, founded: null,
+  publicSpawn: null, bank: 20_000, rulerBalance: null, culture: null, religion: null, income: null, resource: null, home: [x + 32, 32], claims: [square(x, 0)], outposts: [], colour: null, ...extra,
+})
+const towns = [
+  town('Cape', 'Azania', 0, ['Citizen']),
+  town('Red', 'Redland', 10_000, ['RedKing', 'Red2', 'Red3', 'Red4']),
+  town('Blue', 'Blueland', 20_000, ['BlueKing', 'Blue2', 'Blue3']),
+  town('Spawn', null, 30_000, [], { kind: 'trading' }),
+]
+const nation = (name: string, residents: number) => ({ name, colour: null, capital: null, towns: 1, residents, chunks: 16 })
+const world: World = { at: 0, nations: [nation('Azania', 1), nation('Redland', 4), nation('Blueland', 3)], towns }
+const now = Date.parse('2026-12-21T20:00:00Z')
+const dayAt = (ago: number) => new Date(now - ago * 86_400_000).toISOString().slice(0, 10)
+/** A day read every hour, `who` saying where each is at an hour. */
+const dayOf = (ago: number, who: (hour: number) => ReturnType<typeof at>[]): RecordedDay => {
+  let record = EMPTY_DAY
+  for (let hour = 0; hour < 24; hour++) if (ago > 0 || hour < 20) record = withReading(record, who(hour), hour * 12)
+  return { day: dayAt(ago), read: record.read, sightings: record.sightings, counts: null }
+}
+const days = Array.from({ length: 20 }, (_, i) =>
+  dayOf(19 - i, (hour) => [
+    at('Citizen', 32, 32),
+    // Home in the evening, and abroad with Red3 at noon.
+    ...(hour >= 18 ? [at('RedKing', 10_032, 32)] : hour === 12 ? [at('RedKing', 20_032, 32), at('Red3', 20_040, 32)] : []),
+    // Gone these ten days.
+    ...(19 - i >= 10 && hour === 5 ? [at('Blue2', 20_032, 32)] : []),
+    // Three by Cape today.
+    ...(i === 19 && hour === 19 ? [at('Red2', 200, 32), at('Red3', 210, 32), at('Red4', 220, 32)] : []),
+    // Everyone passes through spawn.
+    ...(hour === 3 ? [at('Red4', 30_032, 32), at('Blue3', 30_032, 32)] : []),
+  ]),
+)
+const old = dayTownsOf(world)
+const week = { ...old, 'id-Red': ['Red', 'Redland', 'RedKing', 9, 16, 90_000] as (typeof old)[string] }
+const yesterday = { ...old, 'id-Gone': ['Gone', 'Redland', null, 1, 1, null] as (typeof old)[string], 'id-Blue': ['Blue', 'Redland', 'BlueKing', 3, 16, 20_000] as (typeof old)[string] }
+const report = reportOf({
+  now, days, towns: [{ day: dayAt(7), towns: week }, { day: dayAt(1), towns: yesterday }], world,
+  ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [{ nation: 'redland', stance: 'war', note: null }],
+})
+const player = (name: string) => report.players.find((one) => one.name === name)
+const king = player('RedKing')!
+check(!player('Citizen'), 'Azania’s own residents have no file')
+check(king.nation === 'Redland' && king.mayor && king.places[0].town === 'Red' && king.places[1].town === 'Blue', 'a player’s town, office and usual places')
+check(king.hours[18] === 1 && king.hours[4] === 0 && king.hours[12] === 1, 'their hours, of the readings made')
+check(king.with[0]?.name === 'Red3' && king.with[0].readings === 20 && king.with.length === 1, 'whom they go about with')
+check(player('Red4')!.with.every((other) => other.name !== 'Blue3'), 'passing through spawn together is no company')
+const red = report.nations.find((one) => one.name === 'Redland')!
+check(red.stance === 'war' && red.sessions.length === 3 && red.sessions.find((one) => one.hour === 19)!.average === 1, 'how many of a nation are on in each session, by the server’s clock')
+check(!report.nations.some((one) => one.name === 'Azania') && !report.towns.some((one) => one.name === 'Cape'), 'Azania isn’t among those abroad')
+const blue = report.towns.find((one) => one.name === 'Blue')!
+check(blue.visitors.map((one) => one.name).join() === 'RedKing,Red3' && blue.rulerSeen === null, 'a town’s visitors, and a mayor never seen')
+const of = (kind: Finding['kind']) => report.findings.filter((one) => one.kind === kind)
+const gathering = of('gathering')[0]
+check(of('gathering').length === 1 && gathering.kind === 'gathering' && gathering.players.length === 3 && gathering.near === 'Cape' && report.findings[0] === gathering, 'a gathering by an Azanian town comes first')
+check(of('fallen').length === 1 && of('moved').length === 1 && of('founded').length === 0, 'a town fallen, and one gone over')
+check(of('residents').length === 1 && of('bank').length === 1 && of('chunks').length === 0, 'a town losing residents and money')
+check(of('mayor').map((one) => one.kind === 'mayor' && one.player).join() === 'BlueKing', 'a mayor not seen')
+check(of('quiet').map((one) => one.kind === 'quiet' && one.player).join() === 'Blue2', 'a player gone quiet')
+const short = reportOf({ now, days: days.slice(-3), towns: [], world, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] })
+check(!short.findings.some((one) => one.kind === 'mayor' || one.kind === 'quiet'), 'a short record says nobody is missing')
+const let_go = reportOf({ now, days: [{ day: dayAt(19), read: '', sightings: null, counts: { BlueKing: 4 } }, ...days.slice(1)], towns: [], world, ours: [], relations: [] })
+check(let_go.towns.find((one) => one.name === 'Blue')!.rulerSeen === Date.parse(`${dayAt(19)}T00:00:00Z`), 'a day whose positions are gone still says who was seen')
+check(sureOf(5, 1) === 'low' && sureOf(500, 2) === 'low' && sureOf(20, 5) === 'fair' && sureOf(60, 10) === 'good', 'many readings on few days are still little to go on')
+
+// Who may read it.
+check(clearanceOf(null) === null && clearanceOf({ role: 'resident' }) === null && clearanceOf({ role: 'editor', clearance: 'none' }) === null, 'nobody is cleared by default, editors included')
+check(clearanceOf({ role: 'guest', clearance: 'analyst' }) === null, 'a guest never is')
+check(clearanceOf({ role: 'admin' })?.nations === null && clearanceOf({ role: 'resident', clearance: 'analyst', clearedNations: [' '] })?.nations === null, 'admins and analysts read all of it')
+const scoped = reportFor(report, clearanceOf({ role: 'resident', clearance: 'analyst', clearedNations: ['blueland'] })!.nations)
+check(scoped.players.length > 0 && !/Red/.test(JSON.stringify(scoped)), 'cleared for one nation, nothing of another’s is in the report')
+check(reportFor(report, ['Nowhere']).players.length === 0, 'cleared for a nation that isn’t there, nothing is')
+
+process.exit(failed ? 1 : 0)

@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
 
 import { hasRole, isAdmin, isAdminField } from '../access'
+import { CLEARANCES, isOwnClearance } from '../access/govsec'
 import { canUseAdmin, LEVEL_LABELS, LEVELS } from '../access/scope'
 import { bedrockNameField, minecraftNameField } from '../fields/minecraftName'
 import { CARTOGRAPHY, CARTOGRAPHY_LABELS } from '../maps/cartography'
@@ -226,6 +227,40 @@ export const Users: CollectionConfig = {
           admin: {
             description:
               'Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.',
+          },
+        },
+      ],
+    },
+    {
+      // Azeegle GovSec, the intelligence service (src/access/govsec.ts). Nobody has it by default but admins.
+      type: 'collapsible',
+      label: 'Azeegle GovSec',
+      admin: {
+        initCollapsed: true,
+        condition: (data) => data?.role !== 'admin' && data?.role !== 'guest',
+      },
+      fields: [
+        {
+          name: 'clearance',
+          type: 'select',
+          label: 'Clearance',
+          defaultValue: 'none',
+          options: Object.entries(CLEARANCES).map(([value, label]) => ({ label, value })),
+          access: { create: isAdminField, read: isOwnClearance, update: isAdminField },
+          admin: {
+            description:
+              'Whether they may read what GovSec knows of players, towns and nations abroad. Admins always may; guests never. Taken away, it’s gone at once.',
+          },
+        },
+        {
+          name: 'clearedNations',
+          type: 'text',
+          hasMany: true,
+          label: 'Only these nations',
+          access: { create: isAdminField, read: isOwnClearance, update: isAdminField },
+          admin: {
+            description: 'The nations they may read about, by name. Left empty, all of them.',
+            condition: (data) => data?.clearance === 'analyst',
           },
         },
       ],

@@ -22,11 +22,13 @@ import { Places } from './collections/maps/Places'
 import { Roads } from './collections/maps/Roads'
 import { TownCensus } from './collections/maps/TownCensus'
 import { Battles } from './collections/maps/Battles'
+import { GovSecDays } from './collections/GovSecDays'
 import { PresenceDays } from './collections/maps/PresenceDays'
 import { Towns } from './collections/maps/Towns'
 import { AbroadPhotos } from './collections/maps/AbroadPhotos'
 import { AzaniaMaps } from './globals/AzaniaMaps'
 import { Discord } from './globals/Discord'
+import { GovSec } from './globals/GovSec'
 import { MapSnapshot } from './globals/MapSnapshot'
 
 const filename = fileURLToPath(import.meta.url)
@@ -117,11 +119,12 @@ export default buildConfig({
     TownCensus,
     Battles,
     PresenceDays,
+    GovSecDays,
     DraftLinks,
     Lists,
     ListChanges,
   ],
-  globals: [Discord, AzaniaMaps, MapSnapshot],
+  globals: [Discord, AzaniaMaps, MapSnapshot, GovSec],
   editor: lexicalEditor(),
   // A visitor asking for something they may not see (an admin-only setting,
   // a draft) is routine, not a server error worth a stack trace.
