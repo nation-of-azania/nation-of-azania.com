@@ -3,6 +3,7 @@ import { APIError, type PayloadRequest } from 'payload'
 import { mapRightsFor, mayDrawInTown } from '../access/maps'
 import { worldTowns } from '../access/standing'
 import { SERVERS_OWN } from '../collections/maps/shared'
+import type { Place } from '../payload-types'
 import { actingNames, CLAIMS_WAITING, isOneOf, livesIn, rulesIn } from '../maps/standing'
 
 /**
@@ -20,9 +21,11 @@ import { actingNames, CLAIMS_WAITING, isOneOf, livesIn, rulesIn } from '../maps/
  */
 export type OwnershipAct = { act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear'; player?: string }
 
+export type Ownership = { owner: string | null; ownerAsked: string | null; place: Place }
+
 const refuse = (message: string, status = 403) => new APIError(message, status, null, true)
 
-export async function changeOwnership(req: PayloadRequest, id: number, asked: OwnershipAct): Promise<{ owner: string | null; ownerAsked: string | null }> {
+export async function changeOwnership(req: PayloadRequest, id: number, asked: OwnershipAct): Promise<Ownership> {
   if (!req.user) throw refuse('Sign in first.', 401)
   const place = await req.payload.findByID({ collection: 'places', id, depth: 0, disableErrors: true, req })
   if (!place) throw refuse('That place is no longer on the map.', 404)
@@ -31,7 +34,7 @@ export async function changeOwnership(req: PayloadRequest, id: number, asked: Ow
   const town = towns?.find(({ key }) => key === place.townKey) ?? null
   const save = async (data: { owner?: string | null; ownerAsked?: string | null }) => {
     const saved = await req.payload.update({ collection: 'places', id, data, depth: 0, overrideAccess: true, req, context: { [SERVERS_OWN]: true } })
-    return { owner: saved.owner ?? null, ownerAsked: saved.ownerAsked ?? null }
+    return { owner: saved.owner ?? null, ownerAsked: saved.ownerAsked ?? null, place: saved }
   }
 
   if (asked.act === 'withdraw') {

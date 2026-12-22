@@ -1,9 +1,8 @@
 import config from '@payload-config'
-import { revalidatePath } from 'next/cache'
 import { APIError, createLocalReq, getPayload } from 'payload'
 
 import { changeOwnership, type OwnershipAct } from '@/lib/ownership'
-import { placeHref } from '@/maps/url'
+import { remakeFeature } from '@/lib/remake'
 
 /**
  * POST { place, act, player? }: whose place it is (src/lib/ownership.ts).
@@ -23,11 +22,11 @@ export async function POST(request: Request) {
   const { user } = await payload.auth({ headers: request.headers })
   const req = await createLocalReq({ user: user ?? undefined }, payload)
   try {
-    const answer = await changeOwnership(req, id, {
+    const { place, ...answer } = await changeOwnership(req, id, {
       act: body!.act,
       player: typeof body!.player === 'string' ? body!.player.slice(0, 20) : undefined,
     } as OwnershipAct)
-    revalidatePath(placeHref(id))
+    await remakeFeature(req, 'places', place)
     return Response.json(answer, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof APIError) return Response.json({ message: error.message }, { status: error.status })

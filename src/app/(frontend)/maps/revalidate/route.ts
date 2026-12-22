@@ -4,9 +4,7 @@ import { createLocalReq, getPayload } from 'payload'
 
 import { mayPictureAbroadFor } from '@/access/abroad'
 import { canDrawOnMap, canDrawViews, canSetDiplomacy, mapRightsFor } from '@/access/maps'
-import { worldTowns } from '@/access/standing'
-import { worldSlug } from '@/maps/abroad'
-import { abroadHref, eventHref, MAPS_PATH, nationHref, placeHref, roadHref, townHref } from '@/maps/url'
+import { remakeFeature } from '@/lib/remake'
 import { abroadPageOf, abroadPhotoRow } from '@/maps/photos'
 
 /**
@@ -61,14 +59,7 @@ export async function POST(request: Request) {
       : null
     // Whoever saved it last, which is who has just asked.
     if (!collection || !doc || doc.updatedBy !== user!.id) return Response.json({ revalidated: false }, { status: 403 })
-    revalidatePath(MAPS_PATH)
-    revalidatePath({ places: placeHref, roads: roadHref, events: eventHref }[collection](id))
-    const own = typeof doc.town === 'number' ? await payload.findByID({ collection: 'towns', id: doc.town, depth: 0, disableErrors: true, select: { slug: true, nation: true } }) : null
-    const abroadTown = own ? null : (await worldTowns(req))?.find(({ key }) => key === doc.townKey)
-    if (own) revalidatePath(townHref(own.slug))
-    if (abroadTown) revalidatePath(abroadHref(worldSlug(abroadTown.name)))
-    const nation = own?.nation ?? abroadTown?.nation
-    if (nation) revalidatePath(nationHref(worldSlug(nation)))
+    await remakeFeature(req, collection, { ...doc, id })
     return Response.json({ revalidated: true }, { headers: NO_STORE })
   }
 
