@@ -2,9 +2,10 @@ import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
 import { Icon } from '@/components/maps/ui/icons'
+import { worldSlug } from '@/maps/abroad'
 import { spoken } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
-import { eventHref, placeHref, townHref } from '@/maps/url'
+import { abroadHref, eventHref, placeHref, townHref } from '@/maps/url'
 import type { Article } from '@/payload-types'
 
 /**
@@ -45,9 +46,12 @@ export function locationChips(article: Pick<Article, 'locations'>): Chip[] {
   for (const location of article.locations ?? []) {
     if (location.relationTo === 'towns' && typeof location.value === 'object') {
       const town = location.value
+      // A town that has fallen has no page to lead to.
+      if (!town.present) continue
       chips.push({
         key: `town-${town.id}`,
-        href: townHref(town.slug),
+        // One that has since left Azania has its page abroad, under the world's name for it.
+        href: town.azanian ? townHref(town.slug) : abroadHref(worldSlug(town.name)),
         label: spoken(town.name),
         icon: <Icon className="h-3.5 w-3.5 text-sea-700" name="town" />,
       })
