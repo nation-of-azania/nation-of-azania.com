@@ -1,4 +1,4 @@
-import type { Access, FieldAccess, PayloadRequest } from 'payload'
+import type { Access, FieldAccess, PayloadRequest, Where } from 'payload'
 
 import {
   cartographyOf,
@@ -15,7 +15,9 @@ import {
   type ResidentTown,
 } from '../maps/cartography'
 
-import { hasRole, type Role } from './index'
+import { actingNames, mayAddPhotos } from '../maps/standing'
+
+import { hasRole, isEditorOrAdmin, type Role } from './index'
 import { getScope, NOTHING } from './scope'
 
 /**
@@ -30,6 +32,8 @@ import { getScope, NOTHING } from './scope'
  *  - world: anywhere, between towns, abroad and outside every town;
  *  - a mayor always draws in their own towns, and staff (editors, admins)
  *    anywhere.
+ * And without any rank, any player adds in the town they live in, wherever
+ * in the world it is, by the rules in src/maps/standing.ts.
  * Map views, the highlights drawn for articles, belong to whoever drew them
  * and are for people who write articles.
  */
@@ -101,17 +105,43 @@ export const canDrawOnMap = (rights: MapRights): boolean => mayDraw(rights.rank,
 export const canSetDiplomacy = (user: unknown): boolean =>
   hasRole(user as { role?: Role | null } | null, 'admin') || Boolean((user as { diplomat?: boolean | null } | null)?.diplomat)
 
-/** Places, roads, events: create if you may draw anywhere at all (the town is checked on save). */
-export const createMapFeature: Access = async ({ req }) => canDrawOnMap(await mapRightsFor(req))
+/** Whether someone may draw by where they live, as far as can be told without reading the world: they've a player's name, and aren't kept from the map. */
+export const mayStand = (user: unknown): boolean => actingNames(user as MapUser).length > 0
 
-/** Places, roads, events: change what lies where you may draw. */
+/** Places, roads, events: create if you may draw anywhere at all, or have a name to live somewhere by (the town is checked on save). */
+export const createMapFeature: Access = async ({ req }) => mayStand(req.user) || canDrawOnMap(await mapRightsFor(req))
+
+/**
+ * Places, roads, events: change what lies where you may draw. What someone
+ * may change by where they live depends on the entry and on the world, so
+ * for them this is a first word only and the save says the rest
+ * (src/collections/maps/shared.ts → placeOnMap).
+ */
 export const editMapFeature: Access = async ({ req }) => {
   const rights = await mapRightsFor(req)
-  if (rights.anywhere) return true
+  if (rights.anywhere || mayStand(req.user)) return true
   if (rights.nation) return { town: { exists: true } }
   if (rights.towns.length) return { town: { in: rights.towns } }
   return false
 }
+
+/**
+ * Taking one away puts it in the trash, by the same rules as a change (a
+ * save that sets `deletedAt`, which is all Payload passes data for); only
+ * staff delete for good.
+ */
+export const removeMapFeature: Access = (args) =>
+  (args.data as { deletedAt?: unknown } | undefined)?.deletedAt ? editMapFeature(args) : isEditorOrAdmin(args)
+
+/** What's in the trash is seen by staff, by whoever added it and by whoever took it away; the rest of the map by everyone. */
+export const readMapFeature: Access = ({ req }) => {
+  if (hasRole(req.user, 'editor', 'admin')) return true
+  const shown: Where = { deletedAt: { exists: false } }
+  return req.user ? { or: [shown, { createdBy: { equals: req.user.id } }, { deletedBy: { equals: req.user.id } }] as Where[] } : shown
+}
+
+/** Photos of a place: those whose photos may go on the map (src/maps/standing.ts → mayAddPhotos). */
+export const photographPlace: FieldAccess = ({ req }) => mayAddPhotos(req.user as MapUser)
 
 /**
  * Towns: change one you may draw in (staff and the nation rank any, the

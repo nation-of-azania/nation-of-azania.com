@@ -108,6 +108,7 @@ check(same(moved(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']), 'the lead moved one l
     height: 1080,
     thumb: `/media/${id}-480.jpg`,
     card: `/media/${id}-960.jpg`,
+    addedBy: null,
   })
   const found = new Map([3, 1, 2].map((id) => [id, shown(id)]))
 

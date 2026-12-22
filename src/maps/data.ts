@@ -1,5 +1,6 @@
 import type { Statement } from './statements'
 import type { Event, MapView, Media, Place, Road, Town } from '@/payload-types'
+import { actingNames, changeLevel, livesIn, mayAddPhotos, mayTakeAway, type TownPeople } from './standing'
 import { cartographyOf, isStaff, mayDrawIn, mayorTowns, ownTowns, playerNames, type Cartography, type CartographyAccount } from './cartography'
 
 import {
@@ -84,9 +85,17 @@ export const PHOTOS_MAX = 6
  * uses as they are, without Next's image optimisation (its monthly quota is
  * small on the free plan). `thumb` and `card` fall back to the original.
  */
-export type MapPhoto = { id: number; alt: string; url: string; width: number | null; height: number | null; thumb: string; card: string }
+export type MapPhoto = { id: number; alt: string; url: string; width: number | null; height: number | null; thumb: string; card: string; /** The player who added it, by their name in the game. */ addedBy: string | null }
 
-export type MapPlace = {
+/** Who added something, and the town holding it by Towny's id, in any nation (src/maps/standing.ts). */
+export type Added = { addedBy: string | null; townKey: string | null }
+
+export type MapPlace = Added & {
+  /** When it's open, in its owner's words. */
+  hours: string | null
+  /** The player whose place it is, and one who says it's theirs and waits for the mayor. */
+  owner: string | null
+  ownerAsked: string | null
   id: number
   name: string
   category: PlaceCategory
@@ -102,7 +111,7 @@ export type MapPlace = {
   updatedAt?: string
 }
 
-export type MapRoad = {
+export type MapRoad = Added & {
   id: number
   name: string | null
   kind: RoadKind
@@ -117,7 +126,7 @@ export type MapRoad = {
   updatedAt?: string
 }
 
-export type MapEvent = {
+export type MapEvent = Added & {
   id: number
   title: string
   description: string | null
@@ -179,6 +188,10 @@ export type MapRights = {
   mayorOf: number[]
   /** The names they play under, Java and Bedrock, as their account has them: whose residents they are, abroad (src/maps/photos.ts → standingAbroad). */
   playsAs: string[]
+  /** The names they may add under by where they live; none when an admin keeps them from the map (src/maps/standing.ts). */
+  actsAs: string[]
+  /** Whether their photos may go on the map. */
+  photos: boolean
   /** May draw map views for articles. */
   views: boolean
   /** May set Azania's stance toward other nations: admins and diplomats. */
@@ -194,6 +207,8 @@ export const NO_RIGHTS: MapRights = {
   towns: [],
   mayorOf: [],
   playsAs: [],
+  actsAs: [],
+  photos: false,
   views: false,
   diplomacy: false,
 }
@@ -203,6 +218,27 @@ const idOf = (value: number | { id: number } | null | undefined): number | null 
 
 /** Whether these rights may draw or change what lies in `town` (null: in none of Azania's towns), by the server's rule. */
 export const mayEditIn = (rights: MapRights, town: number | null): boolean => mayDrawIn(rights.rank, rights.towns, town)
+
+/** Whether they may add something in this town: by rank (`town`, Azania's id for it), or because they live there. */
+export const mayAddHere = (rights: MapRights, town: number | null, people: TownPeople | null): boolean =>
+  mayEditIn(rights, town) || livesIn(rights.actsAs, people)
+
+/**
+ * What they may do with something on the map, by the server's rules
+ * (src/collections/maps/shared.ts): change all of it, or its words alone, or
+ * nothing; and take it away. `people` is its town as the world has it (by
+ * `townKey`), null for none. The mayor it was added under isn't public, so a
+ * mayor is offered the change and the server has the last word.
+ */
+export function rightsOver(
+  rights: MapRights,
+  entry: Added & { town: number | null; owner?: string | null },
+  people: TownPeople | null,
+): { change: 'all' | 'words' | null; remove: boolean } {
+  if (mayEditIn(rights, entry.town)) return { change: 'all', remove: true }
+  const seen = { mine: rights.actsAs.some((name) => name === entry.addedBy), madeUnder: people?.ruler ?? null, owner: entry.owner ?? null }
+  return { change: changeLevel(rights.actsAs, people, seen), remove: mayTakeAway(rights.actsAs, people, seen) }
+}
 
 /**
  * The visitor's rights on the map, worked out in the browser from their
@@ -239,6 +275,8 @@ export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[
     towns: own,
     mayorOf: mayorTowns(account),
     playsAs: playerNames(account),
+    actsAs: actingNames(account),
+    photos: mayAddPhotos(account),
     views,
     diplomacy,
   }
@@ -312,7 +350,7 @@ export function mapTown(town: Town, photos?: Map<number, MapPhoto>): MapTown {
 }
 
 /** A media document as a photo; null for one that isn't an image or has no file. */
-export function mapPhoto(media: Pick<Media, 'id' | 'alt' | 'url' | 'width' | 'height' | 'mimeType' | 'sizes'>): MapPhoto | null {
+export function mapPhoto(media: Pick<Media, 'id' | 'alt' | 'url' | 'width' | 'height' | 'mimeType' | 'sizes' | 'addedBy'>): MapPhoto | null {
   if (!media.url || !media.mimeType?.startsWith('image/')) return null
   return {
     id: media.id,
@@ -322,6 +360,7 @@ export function mapPhoto(media: Pick<Media, 'id' | 'alt' | 'url' | 'width' | 'he
     height: media.height ?? null,
     thumb: media.sizes?.thumbnail?.url || media.url,
     card: media.sizes?.card?.url || media.url,
+    addedBy: media.addedBy ?? null,
   }
 }
 
@@ -343,6 +382,8 @@ export function photosOf(doc: WithPhotos | null | undefined, found?: Map<number,
   return (carried.length ? carried : photoIdsOf(doc).map((id) => found?.get(id) ?? null)).filter((photo): photo is MapPhoto => photo !== null)
 }
 
+const addedOf = (doc: { addedBy?: string | null; townKey?: string | null }): Added => ({ addedBy: doc.addedBy ?? null, townKey: doc.townKey ?? null })
+
 /**
  * A place as the map shows it. Its photos come from the media documents it
  * carries (depth 1 and up), or from `photos`, the media looked up by id, for
@@ -355,6 +396,10 @@ export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace
     name: place.name,
     category: isPlaceCategory(place.category) ? place.category : 'other',
     description: place.description ?? null,
+    hours: place.hours ?? null,
+    owner: place.owner ?? null,
+    ownerAsked: place.ownerAsked ?? null,
+    ...addedOf(place),
     photos: photosOf(place, photos),
     point: [place.point.x, place.point.z],
     y: typeof place.point.y === 'number' ? place.point.y : null,
@@ -378,6 +423,7 @@ export function mapRoad(road: Road): MapRoad | null {
       ? road.corners.filter((index): index is number => Number.isInteger(index))
       : [],
     lanes: parseLanes(road.lanes),
+    ...addedOf(road),
     town: idOf(road.town),
     updatedAt: road.updatedAt,
   }
@@ -407,6 +453,7 @@ export function mapEvent(event: Event): MapEvent | null {
     place: idOf(event.place),
     host: event.host ?? null,
     article: idOf(event.article),
+    ...addedOf(event),
     town: idOf(event.town),
     updatedAt: event.updatedAt,
   }

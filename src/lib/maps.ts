@@ -107,7 +107,7 @@ export const getMapData = cache(async (): Promise<MapData> => {
           where: { id: { in: photoIds } },
           ...ALL,
           // The file's name too: a media document's address is worked out from it as it's read, and comes back empty without.
-          select: { alt: true, url: true, filename: true, width: true, height: true, mimeType: true, sizes: true },
+          select: { alt: true, url: true, filename: true, width: true, height: true, mimeType: true, sizes: true, addedBy: true },
         })
       : null
     const photos = new Map((media?.docs ?? []).flatMap((doc) => {
@@ -171,6 +171,23 @@ export async function getArticlesAbout(
     const { docs } = await payload.find({
       collection: 'articles',
       where,
+      sort: '-publishedAt',
+      limit,
+      depth: 1,
+    })
+    return docs
+  } catch {
+    return []
+  }
+}
+
+/** The articles that name a town abroad (Articles → townsAbroad), however its name is spaced there. */
+export async function getArticlesAboutTownAbroad(name: string, limit = 8): Promise<Article[]> {
+  try {
+    const payload = await getClient()
+    const { docs } = await payload.find({
+      collection: 'articles',
+      where: { and: [{ _status: { equals: 'published' } }, { 'townsAbroad.name': { in: [...new Set([name, spoken(name)])] } }] },
       sort: '-publishedAt',
       limit,
       depth: 1,

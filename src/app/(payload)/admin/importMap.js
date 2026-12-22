@@ -26,8 +26,10 @@ import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93
 import { WorldNameField as WorldNameField_747d92a97b3c32f2b2a990c40f573343 } from '../../../components/admin/WorldNameField'
 import { DraftShare as DraftShare_c0681b23c62efed79153b3703e7d8eed } from '../../../components/admin/DraftShare'
 import { PlayersCell as PlayersCell_86fd5d3f8bd84379b0716df97683557b } from '../../../components/admin/PlayersCell'
+import { UndoMapWork as UndoMapWork_b8a0d6e85ab599125f8fc3655e095c5e } from '../../../components/admin/UndoMapWork'
 import { EntryNameField as EntryNameField_a9ecec755b61c2ec3f25bbb7dedbe594 } from '../../../components/admin/ListEntryFields'
 import { EntryClassesField as EntryClassesField_a9ecec755b61c2ec3f25bbb7dedbe594 } from '../../../components/admin/ListEntryFields'
+import { InviteLink as InviteLink_973e26fc2115b1ef89929cbb95e95fec } from '../../../components/admin/InviteLink'
 import { RegistryIcon as RegistryIcon_d6e5a03ac347c0f3fe350c498c861719 } from '../../../components/admin/RegistryGraphics'
 import { RegistryLogo as RegistryLogo_d6e5a03ac347c0f3fe350c498c861719 } from '../../../components/admin/RegistryGraphics'
 import { LoginHelp as LoginHelp_d6e5a03ac347c0f3fe350c498c861719 } from '../../../components/admin/RegistryGraphics'
@@ -65,8 +67,10 @@ export const importMap = {
   "/components/admin/WorldNameField#WorldNameField": WorldNameField_747d92a97b3c32f2b2a990c40f573343,
   "/components/admin/DraftShare#DraftShare": DraftShare_c0681b23c62efed79153b3703e7d8eed,
   "/components/admin/PlayersCell#PlayersCell": PlayersCell_86fd5d3f8bd84379b0716df97683557b,
+  "/components/admin/UndoMapWork#UndoMapWork": UndoMapWork_b8a0d6e85ab599125f8fc3655e095c5e,
   "/components/admin/ListEntryFields#EntryNameField": EntryNameField_a9ecec755b61c2ec3f25bbb7dedbe594,
   "/components/admin/ListEntryFields#EntryClassesField": EntryClassesField_a9ecec755b61c2ec3f25bbb7dedbe594,
+  "/components/admin/InviteLink#InviteLink": InviteLink_973e26fc2115b1ef89929cbb95e95fec,
   "/components/admin/RegistryGraphics#RegistryIcon": RegistryIcon_d6e5a03ac347c0f3fe350c498c861719,
   "/components/admin/RegistryGraphics#RegistryLogo": RegistryLogo_d6e5a03ac347c0f3fe350c498c861719,
   "/components/admin/RegistryGraphics#LoginHelp": LoginHelp_d6e5a03ac347c0f3fe350c498c861719,

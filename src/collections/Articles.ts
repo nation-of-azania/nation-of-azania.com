@@ -528,6 +528,28 @@ export const Articles: CollectionConfig = {
       ],
     },
     {
+      // A town abroad has no record here either: by its name, as the Rulercraft map spells it. Azania's own are under On Azeegle Maps.
+      name: 'townsAbroad',
+      type: 'array',
+      label: 'Towns abroad',
+      labels: { singular: 'Town abroad', plural: 'Towns abroad' },
+      maxRows: 12,
+      admin: {
+        position: 'sidebar',
+        initCollapsed: false,
+        description: 'Other nations’ towns this article is about. Their pages on Azeegle Maps list it. A town renamed in game has to be picked again.',
+      },
+      fields: [
+        {
+          name: 'name',
+          type: 'text',
+          required: true,
+          index: true,
+          admin: { components: { Field: { path: '/components/admin/WorldNameField#WorldNameField', clientProps: { of: 'towns' } } } },
+        },
+      ],
+    },
+    {
       // "Share the draft": links that show the latest draft to anyone who has
       // one, made and revoked from the sidebar (src/collections/DraftLinks.ts).
       name: 'draftShare',

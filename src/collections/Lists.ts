@@ -35,7 +35,7 @@ export const LIST_VISIBILITY = {
 
 const staffOnly = ({ req }: { req: { user?: unknown } }) => hasRole(req.user as { role?: Role | null }, 'admin', 'editor')
 
-const readLists: Access = ({ req }) => listVisibility(req.user)
+const readLists: Access = ({ req }) => listVisibility(req)
 
 const options = (registry: Record<string, string>) =>
   Object.entries(registry).map(([value, label]) => ({ value, label }))

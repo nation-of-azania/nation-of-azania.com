@@ -135,6 +135,10 @@ export const Users: CollectionConfig = {
           label: 'Guest: a writer from outside Azania; only the contexts granted below, and nothing for members',
           value: 'guest',
         },
+        {
+          label: 'Player: signed themselves up; a member while they live in one of Azania’s towns',
+          value: 'player',
+        },
         { label: 'Editor: publish in every context', value: 'editor' },
         { label: 'Admin: everything, including accounts and contexts', value: 'admin' },
       ],
@@ -219,6 +223,35 @@ export const Users: CollectionConfig = {
           },
         },
         {
+          // Anyone adds in the town they live in (src/maps/standing.ts); this stops it.
+          name: 'mapBarred',
+          type: 'checkbox',
+          label: 'Kept from the map',
+          defaultValue: false,
+          access: { create: isAdminField, update: isAdminField },
+          admin: {
+            description:
+              'Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it.',
+            condition: (data) => data?.role !== 'editor',
+          },
+        },
+        {
+          name: 'photographer',
+          type: 'checkbox',
+          label: 'May add photos',
+          defaultValue: false,
+          access: { create: isAdminField, update: isAdminField },
+          admin: {
+            description: 'Someone who signed themselves up adds no photos until this is ticked.',
+            condition: (data) => data?.role === 'player',
+          },
+        },
+        {
+          name: 'undoMapWork',
+          type: 'ui',
+          admin: { components: { Field: '/components/admin/UndoMapWork#UndoMapWork' } },
+        },
+        {
           // Azania's stance toward other nations, set from a nation's panel on
           // Azania Maps (src/app/(frontend)/maps/diplomacy/route.ts).
           name: 'diplomat',
@@ -230,6 +263,26 @@ export const Users: CollectionConfig = {
             description:
               'Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.',
           },
+        },
+      ],
+    },
+    {
+      // Set by the sign-up and the walk in the game (src/lib/walk.ts), never by hand.
+      type: 'row',
+      fields: [
+        {
+          name: 'invite',
+          type: 'relationship',
+          relationTo: 'invites',
+          access: { create: () => false, read: isAdminField, update: () => false },
+          admin: { readOnly: true, width: '50%', description: 'The invitation they signed up with.', condition: (data) => data?.role === 'player' },
+        },
+        {
+          name: 'walkedAt',
+          type: 'date',
+          label: 'Last proved in the game',
+          access: { create: () => false, update: () => false },
+          admin: { readOnly: true, width: '50%', date: { pickerAppearance: 'dayAndTime' }, condition: (data) => Boolean(data?.walkedAt) },
         },
       ],
     },

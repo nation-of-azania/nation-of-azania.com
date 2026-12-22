@@ -10,6 +10,8 @@
  *
  *   pnpm test:lists
  */
+import type { PayloadRequest } from 'payload'
+
 import {
   changeSummary,
   diffEntries,
@@ -130,12 +132,18 @@ const avalonia: ListEntry = {
 }
 
 // Who reads which lists (src/access/lists.ts).
-const readable = (user: unknown) => JSON.stringify(listVisibility(user))
-check(readable({ role: 'admin' }) === 'true' && readable({ role: 'editor' }) === 'true', 'staff read every list')
-check(readable({ role: 'resident' }) === JSON.stringify({ visibility: { in: ['public', 'members'] } }), 'a resident reads the public lists and the members\u2019')
-check(readable({ role: 'guest' }) === JSON.stringify({ visibility: { in: ['public'] } }), 'a guest reads only the public lists')
-check(readable(null) === JSON.stringify({ visibility: { in: ['public'] } }), 'a visitor reads only the public lists')
-check(JSON.stringify(listVisibility({ role: 'guest' }, 'list.visibility')) === JSON.stringify({ 'list.visibility': { in: ['public'] } }), 'the changelog follows its list')
+const asking = (user: unknown, residents: string[] = []) =>
+  ({ user, context: {}, payload: { find: async () => ({ docs: [{ residents }] }) } }) as unknown as PayloadRequest
+const readable = async (user: unknown, residents?: string[]) => JSON.stringify(await listVisibility(asking(user, residents)))
+const PUBLIC = JSON.stringify({ visibility: { in: ['public'] } })
+const MEMBERS = JSON.stringify({ visibility: { in: ['public', 'members'] } })
+check((await readable({ role: 'admin' })) === 'true' && (await readable({ role: 'editor' })) === 'true', 'staff read every list')
+check((await readable({ role: 'resident' })) === MEMBERS, 'a resident reads the public lists and the members\u2019')
+check((await readable({ role: 'guest', minecraftName: 'Pesimkos' }, ['Pesimkos'])) === PUBLIC, 'a guest reads only the public lists')
+check((await readable({ role: 'player', minecraftName: 'pesimkos' }, ['Pesimkos'])) === MEMBERS, 'a player who lives in one of Azania\u2019s towns reads the members\u2019 too')
+check((await readable({ role: 'player', minecraftName: 'Pesimkos' }, ['Ferdinatorine'])) === PUBLIC && (await readable({ role: 'player' }, ['Pesimkos'])) === PUBLIC, 'a player from elsewhere, or without a name, only the public lists')
+check((await readable(null)) === PUBLIC, 'a visitor reads only the public lists')
+check(JSON.stringify(await listVisibility(asking({ role: 'guest' }), 'list.visibility')) === JSON.stringify({ 'list.visibility': { in: ['public'] } }), 'the changelog follows its list')
 
 if (failed) {
   console.error('\nSome checks failed.')

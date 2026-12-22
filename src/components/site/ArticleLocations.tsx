@@ -40,7 +40,7 @@ const VOICES: Record<Tone, { label: string; chip: string; row: string }> = {
 type Chip = { key: string; href: string; label: string; icon: React.ReactNode }
 
 /** The chips an article's locations make, in order; empty when none are populated. */
-export function locationChips(article: Pick<Article, 'locations' | 'nations'>): Chip[] {
+export function locationChips(article: Pick<Article, 'locations' | 'nations' | 'townsAbroad'>): Chip[] {
   const chips: Chip[] = []
   // Only populated relations (depth ≥ 1) can be named; a bare id is skipped.
   for (const location of article.locations ?? []) {
@@ -57,6 +57,7 @@ export function locationChips(article: Pick<Article, 'locations' | 'nations'>): 
       })
     } else if (location.relationTo === 'places' && typeof location.value === 'object') {
       const place = location.value
+      if (place.deletedAt) continue
       chips.push({
         key: `place-${place.id}`,
         href: placeHref(place.id),
@@ -65,6 +66,7 @@ export function locationChips(article: Pick<Article, 'locations' | 'nations'>): 
       })
     } else if (location.relationTo === 'events' && typeof location.value === 'object') {
       const event = location.value
+      if (event.deletedAt) continue
       chips.push({
         key: `event-${event.id}`,
         href: eventHref(event.id),
@@ -72,6 +74,14 @@ export function locationChips(article: Pick<Article, 'locations' | 'nations'>): 
         icon: <Icon className="h-3.5 w-3.5 text-coral-700" name="flag" />,
       })
     }
+  }
+  for (const { name } of article.townsAbroad ?? []) {
+    chips.push({
+      key: `abroad-${name}`,
+      href: abroadHref(worldSlug(name)),
+      label: spoken(name),
+      icon: <Icon className="h-3.5 w-3.5 text-sea-700" name="town" />,
+    })
   }
   for (const { name } of article.nations ?? []) {
     chips.push({
@@ -90,7 +100,7 @@ export function ArticleLocations({
   className,
   bare = false,
 }: {
-  article: Pick<Article, 'locations' | 'nations'>
+  article: Pick<Article, 'locations' | 'nations' | 'townsAbroad'>
   tone: Tone
   className?: string
   /** Only the chips, for a registry card that sets its own label. */
