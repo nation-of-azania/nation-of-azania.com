@@ -1,3 +1,4 @@
+import { GovSecSlot } from '@/components/govsec/gate'
 import { formatDate } from '@/components/site/format'
 import type { CensusPoint } from '@/lib/maps'
 import { awayOf } from '@/maps/abroad'
@@ -123,6 +124,8 @@ export function TownPanel({
           ]}
         />
       </div>
+
+      <GovSecSlot className="mx-4 mt-5" subject={{ kind: 'town', name: town.name }} />
 
       <AwayParts away={away} from={town.home} town={town.name} />
 

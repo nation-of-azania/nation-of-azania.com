@@ -63,6 +63,7 @@ import {
   type MapSelection,
 } from '@/maps/url'
 
+import { GovSecButton, GovSecKey, useGovSec } from '../govsec/gate'
 import { alliancesKnown } from './alliances'
 import { api, ApiError, messageOf } from './api'
 import { MapsContext, type EditorUpdate, type MapsActions, type RightsStatus } from './context'
@@ -805,6 +806,22 @@ export function MapsShell({ data: served, children }: ShellProps) {
     }
   }, [])
 
+  // Azeegle GovSec (../govsec/gate.tsx), for an account cleared to read it: null, and nothing of it, for anyone else.
+  const govsec = useGovSec({
+    session,
+    page: selectionHref(selection),
+    away: warOn || Boolean(editor),
+    onOpen: () => {
+      if (warOn) leaveWar()
+      if (globeFlag.current) leaveGlobe()
+    },
+    onPick: () => setSheet('half'),
+  })
+  const govsecPick = govsec?.pick ?? null
+  const dropGovsecPick = govsec?.setPick
+  // While it's open the address doesn't say where the map stands: that would be where someone was seen.
+  const discreet = Boolean(govsec?.on || govsecPick)
+
   // The map's spot in the address, so it can be shared, written quietly after each move: the globe's while it covers the map.
   // Written again after each page opened too (`pathname`): the router may put back the address the map was first
   // opened at, which by then says where the map no longer is, and that the globe was asked for when it no longer is.
@@ -815,7 +832,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       if (!position) return
       window.clearTimeout(handle)
       handle = window.setTimeout(() => {
-        const next = `${window.location.pathname}${mapsQuery({ at: realPosition(position), layers, extras, view: viewing?.id ?? null, globe })}`
+        const next = `${window.location.pathname}${mapsQuery({ at: discreet ? null : realPosition(position), layers, extras, view: viewing?.id ?? null, globe })}`
         if (next !== `${window.location.pathname}${window.location.search}`)
           window.history.replaceState(window.history.state, '', next)
       }, 300)
@@ -826,7 +843,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       unsubscribe()
       window.clearTimeout(handle)
     }
-  }, [shownStore, layers, extras, viewing, globe, pathname])
+  }, [shownStore, layers, extras, viewing, globe, pathname, discreet])
 
   // Opening something draws the sheet up on a phone, and starts the panel at its top, at once.
   const [sheetFor, setSheetFor] = useState(selection)
@@ -838,7 +855,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
   // And so does the war sidebar for whatever it's turned to.
   useEffect(() => {
     panelRef.current?.scrollTo({ top: 0 })
-  }, [page, warFocus])
+  }, [page, warFocus, govsecPick])
   // The map looks at it once its page has arrived, as it always has. Flown
   // the moment it's opened, the map's new tiles would share a slow
   // connection with the page and the code it needs, and keep the panel's
@@ -916,7 +933,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       const waiting = askedRef.current
       if (waiting && sameSelection(waiting.selection, next)) return
       // While the globe covers the map, the spot is the globe's; once it hands back, the flat map already stands where it lands.
-      const at = realPosition(shownStore.get() ?? centreStore.get())
+      const at = discreet ? null : realPosition(shownStore.get() ?? centreStore.get())
       const href = `${selectionHref(next)}${mapsQuery({ at, layers, extras, view: viewing?.id ?? null, globe: globeFlag.current })}`
       const push = () => startTransition(() => router.push(href, { scroll: false }))
       const here = next ? sameSelection(next, selectionOf(pathRef.current)) : pathRef.current === MAPS_PATH
@@ -931,7 +948,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       movesAsked.current = movesNow()
       if (sent) push()
     },
-    [router, centreStore, shownStore, layers, extras, viewing, askedRef, pathRef, data, world],
+    [router, centreStore, shownStore, layers, extras, viewing, askedRef, pathRef, data, world, discreet],
   )
 
   // A click on part of a town: where to look once its page lands (focusFor), or, for the town already open, at once.
@@ -956,13 +973,14 @@ export function MapsShell({ data: served, children }: ShellProps) {
       }
       setEditor(null)
       setFrontOpen(false)
+      dropGovsecPick?.(null)
       const settled = settle(next, data, world)
       const open = Boolean(settled && sameSelection(settled, selectionOf(pathRef.current)) && !askedRef.current)
       focusFor.current = settled && focus && !open ? { selection: settled, target: { bounds: focus } } : null
       if (focus && open) look({ bounds: focus })
       go(next)
     },
-    [go, setEditor, data, world, pathRef, askedRef, look, warRef, focusWar],
+    [go, setEditor, data, world, pathRef, askedRef, look, warRef, focusWar, dropGovsecPick],
   )
 
   // Back and forward: the page the browser goes to is drawn at once too,
@@ -1328,6 +1346,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       openSiege,
       setRelations,
       liveStore,
+      govsec,
     }),
     [
       world,
@@ -1339,6 +1358,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       openSiege,
       setRelations,
       liveStore,
+      govsec,
       data,
       rights,
       rightsStatus,
@@ -1413,13 +1433,14 @@ export function MapsShell({ data: served, children }: ShellProps) {
         if (warFocus) focusWar(null)
         return
       }
-      if (viewing) setViewing(null)
+      if (govsecPick) dropGovsecPick?.(null)
+      else if (viewing) setViewing(null)
       else if (selection) select(null)
       else if (frontOpen) setFrontOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [editor, selection, viewing, select, undo, redo, leaveGlobe, warOn, warFocus, focusWar, frontOpen])
+  }, [editor, selection, viewing, select, undo, redo, leaveGlobe, warOn, warFocus, focusWar, frontOpen, govsecPick, dropGovsecPick])
 
   const described = describe(data, world, selection)
   const canDraw = rights.nation || rights.towns.length > 0
@@ -1448,6 +1469,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
       onViewSaved={setViewing}
       sceneApi={sceneApi}
     />
+  ) : govsecPick && govsec?.report && govsec.chunk ? (
+    <govsec.chunk.Panel />
   ) : (
     <>
       {viewing ? (
@@ -1525,6 +1548,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       {/* On a wide war view the list is docked at the map's edge instead (below). */}
       {warOn && wide ? null : <PlayersButton home={homeNation} onPick={pickOnline} store={liveStore} towns={sideTowns} war={warOn ? { allegiance: allegianceOfName, siege: markSiege } : null} />}
       <DiplomacyButton on={extras.diplomacy} onToggle={() => setExtra('diplomacy', !extras.diplomacy)} />
+      <GovSecButton govsec={govsec} />
       <WarButton on={warOn} onToggle={() => (warOn ? leaveWar() : enterWar())} />
       <Legend globe={globeSupport} />
       {/* Nothing is drawn in the war view: the sidebar is the war's. */}
@@ -1580,6 +1604,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
    * its code comes and it opens, a tap is still the flat map's, and the line says the globe is on its way.
    */
   const peek =
+    (govsecPick ? { kind: 'GovSec', title: govsecPick.kind === 'player' ? govsecPick.name : 'Usually on the map' } : null) ??
     described ??
     (globe
       ? {
@@ -1639,7 +1664,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
   // room; a press on the strip unfolds Azania's front. The war view, the diplomacy layer, drawing and an article's
   // highlights keep it open: there the panel is what they're about.
   const folded =
-    wide && !warOn && !editor && !selection && !asked && !viewing && !viewProblem && !extras.diplomacy && !frontOpen
+    wide && !warOn && !editor && !selection && !asked && !viewing && !viewProblem && !extras.diplomacy && !frontOpen && !govsecPick
 
   return (
     <MapsContext.Provider value={actions}>
@@ -1721,7 +1746,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 onSelect={select}
                 // A click on the map itself closes the page open beside it, or folds the front unfolded by hand.
                 onClear={
-                  editor || warOn ? undefined : selection ? () => select(null) : frontOpen ? () => setFrontOpen(false) : undefined
+                  editor || warOn ? undefined : govsecPick ? () => dropGovsecPick?.(null) : selection ? () => select(null) : frontOpen ? () => setFrontOpen(false) : undefined
                 }
                 rights={rights}
                 selection={selection}
@@ -1731,6 +1756,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 sieges={war.sieges}
                 onSiege={onSiegeMark}
                 pickStore={pickStore}
+                govsec={govsec?.on && govsec.status === 'ready' ? (govsec.chunk?.Layer ?? null) : null}
                 onPull={globeSupport && !editor ? onPull : undefined}
                 capitals={war.capitals}
                 radius={war.radius}
@@ -1775,7 +1801,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
             nobody should miss (the war sidebar says it instead while the view is on), and the
             diplomacy layer's key.
           */}
-          {(ourSieges.length && !warOn) || extras.diplomacy ? (
+          {(ourSieges.length && !warOn) || extras.diplomacy || govsec?.on ? (
             <div
               className={cn(
                 'pointer-events-none absolute z-10 flex flex-col items-start gap-2',
@@ -1813,6 +1839,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                   and {ourSieges.length - (wide ? 2 : 1)} more of Azania’s sieges: see the front
                 </p>
               ) : null}
+              <GovSecKey compact={!wide} />
               {extras.diplomacy ? (
                 <DiplomacyKey
                   className="pointer-events-auto"
@@ -1939,7 +1966,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
             className={warOn ? 'az-war' : undefined}
             handle={handle}
             onState={setSheet}
-            page={warOn ? `war:${warFocus ? `${warFocus.kind}:${'townId' in warFocus ? warFocus.townId : warFocus.name}` : ''}` : page}
+            page={warOn ? `war:${warFocus ? `${warFocus.kind}:${'townId' in warFocus ? warFocus.townId : warFocus.name}` : ''}` : govsecPick ? `govsec:${JSON.stringify(govsecPick)}` : page}
             state={sheet}
           >
             {/* One line over the page: the account (a tap on the map closes what's open). The war sidebar has its own head. */}

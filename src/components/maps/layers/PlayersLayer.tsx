@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { BEDROCK_SVG } from '@/components/site/BedrockMark'
+import { GovSecSlot } from '@/components/govsec/gate'
 import { minecraftHeadUrl } from '@/components/site/format'
 import { captureEndsAt, type Captures } from '@/maps/battle'
 import { spoken, type MapData, type MapTown } from '@/maps/data'
@@ -846,6 +847,7 @@ function PlayerCard({
           </p>
         ) : null}
       </div>
+      {town ? null : <GovSecSlot className="mx-3 mb-2.5" subject={{ kind: 'player', name }} />}
     </div>
   )
 }

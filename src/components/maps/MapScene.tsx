@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 
 import { homeNationOf, relationWith, sameNation, type Abroad } from '@/maps/abroad'
 import { heartland, type MapData, type MapRights, type MapTown, type MapViewData, type Relation } from '@/maps/data'
@@ -134,6 +134,8 @@ export type SceneProps = {
   named: boolean
   /** A player picked from the list: their card opens beside their head. */
   pickStore: Store<{ name: string } | null>
+  /** GovSec's layer of where players are usually seen, for a cleared reader who has it open (../govsec/map.tsx); null for everyone else. */
+  govsec?: ComponentType | null
   /**
    * The war view (panels/WarPanel.tsx), while it's on: the siege it's on,
    * whose zones are drawn stronger; the nations whose reach is named; and
@@ -196,7 +198,7 @@ function nearby(target: LookTarget, near: number): LookTarget {
  */
 export function MapScene(props: SceneProps) {
   const { initial, editor, onApi, onMove, onPointer, onEditor, live, liveStore, named, war, pickStore, data } = props
-  const { world, sieges, siegeOpen, onSiege } = props
+  const { world, sieges, siegeOpen, onSiege, govsec: GovSecLayer } = props
   const mapRef = useRef<L.Map | null>(null)
   const editorRef = useLatest(editor)
   const dataRef = useLatest(data)
@@ -542,6 +544,7 @@ export function MapScene(props: SceneProps) {
           {war ? <EdgeArrows allegiance={war.heads.allegiance} onPick={war.heads.onPick} store={liveStore} watch={war.heads.watch} /> : null}
           {/* The players online: Leaflet markers of their own, moved per frame, outside the overlay and its renders. */}
           <PlayersLayer data={data} enabled={live} named={named} pick={pickStore} store={liveStore} war={war?.heads ?? null} />
+          {GovSecLayer ? <GovSecLayer /> : null}
         </>
       }
       className="absolute inset-0 z-0"

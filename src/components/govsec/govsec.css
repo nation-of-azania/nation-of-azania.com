@@ -1,0 +1,447 @@
+/*
+ * Azeegle GovSec, on its page and on the map. The components are written in
+ * the map's tokens: on the map its own appearance dresses them
+ * (maps/maps.css), and on /govsec (.gs-page) the same tokens are Azeegle's
+ * colours, light or dark as the reader's device is.
+ *
+ * --gs-bar is what's counted; --gs-lamp marks one hour: now, or the one
+ * chosen.
+ */
+.gs-page,
+.gs {
+  --gs-bar: #2c6b93;
+  --gs-lamp: #d98a0b;
+  --gs-pane: rgba(20, 70, 105, 0.09);
+  --gs-hatch: rgba(20, 50, 75, 0.42);
+}
+
+.gs-page {
+  color-scheme: light;
+  --font-display: var(--font-azeegle);
+  --color-sand-50: #ffffff;
+  --color-sand-100: #eef6fa;
+  --color-sand-200: #dcebf4;
+  --color-sand-300: #bcd6e5;
+  --color-ink-900: #0b2a40;
+  --color-ink-700: #2b495e;
+  --color-ink-500: #4b6577;
+  --color-ink-400: #5a7385;
+  --color-sea-950: #0b2a40;
+  --color-sea-900: #0b3a5b;
+  --color-sea-800: #0f5f93;
+  --color-sea-700: #0f5f93;
+  --color-sea-600: #0b3a5b;
+  --color-sea-100: #dcecf6;
+  --color-saffron-500: #b2761a;
+}
+.gs-head {
+  background: #cfe6f3;
+}
+@media (prefers-color-scheme: dark) {
+  .gs-page {
+    color-scheme: dark;
+    --gs-bar: #6fb1e2;
+    --gs-lamp: #f6a81f;
+    --gs-pane: rgba(180, 215, 240, 0.1);
+    --gs-hatch: rgba(200, 225, 245, 0.42);
+    --color-sand-50: #0a2030;
+    --color-sand-100: #0f2b40;
+    --color-sand-200: #163a55;
+    --color-sand-300: #2c5470;
+    --color-ink-900: #f1f8fc;
+    --color-ink-700: #cddfea;
+    --color-ink-500: #a3bccb;
+    --color-ink-400: #90abbb;
+    --color-sea-950: #ffffff;
+    --color-sea-900: #e2f1fa;
+    --color-sea-800: #9dd0f0;
+    --color-sea-700: #9dd0f0;
+    --color-sea-600: #c6e4f6;
+    --color-sea-100: #17405d;
+    --color-saffron-500: #f6a81f;
+    --color-azeegle-sea: #ffffff;
+    --color-coral-700: #f08b74;
+  }
+  .gs-head {
+    background: #123a56;
+  }
+}
+.az-maps[data-theme='dark'] .gs {
+  --gs-bar: #6fb1e2;
+  --gs-lamp: #f0a52a;
+  --gs-pane: rgba(200, 225, 245, 0.1);
+  --gs-hatch: rgba(220, 235, 245, 0.42);
+}
+/*
+ * In the war sidebar the map's tokens are turned round (maps.css → .az-war),
+ * so a section of GovSec's there is given the ordinary ones again: a
+ * lighter card in the light appearance, a darker one in the dark.
+ */
+.az-maps[data-theme] .az-war .gs-card {
+  --color-sand-50: #fbf8f1;
+  --color-sand-100: #f5efe2;
+  --color-sand-300: #d6c9ab;
+  --color-ink-900: #16191f;
+  --color-ink-700: #353a44;
+  --color-ink-500: #555c6a;
+  --color-sea-900: #0f2638;
+  --color-sea-700: #1a4461;
+}
+.az-maps[data-theme='dark'] .az-war .gs-card {
+  --color-sand-50: #0f2638;
+  --color-sand-100: #16324a;
+  --color-sand-300: #2f516e;
+  --color-ink-900: #fbf8f1;
+  --color-ink-700: #e4ddcf;
+  --color-ink-500: #b9b2a3;
+  --color-sea-900: #f2ece0;
+  --color-sea-700: #8cc0e8;
+}
+
+/* A file: its verdict first, then its sections; two columns where there's room. */
+.gs-file {
+  display: grid;
+  gap: 1.75rem 3.5rem;
+}
+@media (min-width: 60rem) {
+  .gs-page .gs-file {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* On the map, the sections of the panel's own page set the spacing. */
+.gs .gs-file {
+  gap: 1.1rem;
+}
+/* With little behind it, a verdict is set as the guess it is. */
+.gs-file[data-sure='low'] .gs-verdict {
+  color: var(--color-ink-500);
+  font-style: italic;
+}
+
+.gs-alarm {
+  color: var(--color-coral-700);
+}
+.gs-young {
+  border: 1.5px dashed var(--gs-lamp);
+  border-radius: 0.75rem;
+}
+
+.gs-face {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+}
+.gs-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  opacity: 0;
+}
+.gs-face img[data-loaded] {
+  opacity: 1;
+}
+
+/* The day, hour by hour: a pane for each, filled as far as its figure. */
+.gs-strip {
+  max-width: 30rem;
+}
+.gs-strip-hours,
+.gs-strip-axis {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+}
+.gs-strip-hours {
+  position: relative;
+  height: 4.5rem;
+  padding-top: 1rem;
+  touch-action: pan-y;
+}
+.gs-strip-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--color-ink-500);
+}
+.gs-hour {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  background: var(--gs-pane);
+}
+.gs-hour[data-over] {
+  outline: 1.5px solid var(--color-ink-900);
+}
+.gs-hour i {
+  display: block;
+  width: 100%;
+  background: var(--gs-bar);
+}
+.gs-hour[data-now]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -4px;
+  height: 3px;
+  background: var(--gs-lamp);
+}
+/* Nobody looked: hatched, so it can't be taken for an hour with nobody there. */
+.gs-hour[data-unread],
+.gs-hatch {
+  background: repeating-linear-gradient(135deg, var(--gs-hatch) 0 1px, transparent 1px 4px);
+}
+.gs-strip-axis {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--color-ink-500);
+  font-variant-numeric: tabular-nums;
+}
+.gs-strip-axis span {
+  white-space: nowrap;
+  width: 0;
+}
+
+/* From none to the most (hollow), and to the usual (solid). */
+.gs-session {
+  position: relative;
+  display: block;
+  height: 8px;
+  margin-top: 4px;
+  background: var(--gs-pane);
+}
+.gs-session > * {
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+}
+.gs-session > span {
+  border: 1.5px solid var(--gs-bar);
+  border-left: 0;
+}
+.gs-session > i {
+  background: var(--gs-bar);
+}
+
+/* Little to go on: nothing solid. */
+.gs-strip[data-sure='low'] i,
+.gs-session[data-sure='low'] > i {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px dashed var(--gs-bar);
+}
+.gs-session[data-sure='low'] > span {
+  border-style: dotted;
+}
+
+.gs-more > summary {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-sea-700);
+}
+.gs-more > summary:hover {
+  text-decoration: underline;
+}
+
+.gs-tabs {
+  display: flex;
+  overflow: hidden;
+  border: 1.5px solid var(--color-sea-700);
+  border-radius: 999px;
+}
+.gs-tabs button {
+  flex: 1;
+  min-height: 2.75rem;
+  font-weight: 600;
+  color: var(--color-sea-700);
+  font-variant-numeric: tabular-nums;
+}
+.gs-tabs button:focus-visible {
+  outline-offset: -4px;
+}
+.gs-tabs button[aria-pressed='true'] {
+  background: var(--color-sea-700);
+  color: var(--color-sand-50);
+}
+
+/* On the map: a place players are usually seen at, and how many. */
+.gs-mark-at {
+  background: none;
+  border: 0;
+}
+.gs-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  min-width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 3px solid var(--gs-ink);
+  border-radius: 999px;
+  background: #fbf8f1;
+  color: #16191f;
+  font: 700 13px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  /* The glow: as wide as they're likely to be there. */
+  box-shadow:
+    0 0 0 1px rgba(251, 248, 241, 0.85),
+    0 0 0 var(--gs-glow) color-mix(in srgb, var(--gs-ink) 34%, transparent);
+  transition: box-shadow 200ms ease-out;
+  cursor: pointer;
+}
+.gs-mark[data-low] {
+  border-style: dashed;
+  border-width: 2px;
+  background: rgba(251, 248, 241, 0.72);
+  font-weight: 500;
+  font-style: italic;
+  box-shadow: none;
+}
+.gs-mark[data-own] {
+  outline: 2px solid #f6a81f;
+  outline-offset: 2px;
+}
+.gs-mark-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  display: none;
+  width: max-content;
+  max-width: 15rem;
+  transform: translateX(-50%);
+  padding: 6px 9px;
+  background: #fbf8f1;
+  color: #353a44;
+  font: 400 13px/1.35 var(--font-body);
+  box-shadow: 0 2px 8px rgba(22, 25, 31, 0.3);
+  pointer-events: none;
+}
+.gs-mark-tip strong {
+  display: block;
+  color: #16191f;
+}
+@media (hover: hover) {
+  .gs-mark:hover .gs-mark-tip {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-mark {
+    transition: none;
+  }
+}
+
+/* The key: the hours as bars, and the slider that chooses one under them. */
+.gs-tool {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-500);
+}
+.gs-tool:hover {
+  color: var(--color-ink-900);
+}
+.gs-chip {
+  min-height: 2.25rem;
+  flex: 1;
+  border: 1px solid var(--color-sand-300);
+  padding: 0 0.4rem;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-sea-900);
+}
+.gs-chip:hover {
+  background: var(--color-sand-100);
+}
+.gs-chip[aria-pressed='true'] {
+  border-color: var(--color-sea-800);
+  background: var(--color-sea-800);
+  color: var(--color-sand-50);
+}
+.gs-day {
+  position: relative;
+  margin-top: 0.5rem;
+  height: 4rem;
+}
+.gs-day-bars {
+  display: grid;
+  height: 2.5rem;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+}
+.gs-day-bars span {
+  display: flex;
+  align-items: flex-end;
+  background: var(--gs-pane);
+}
+.gs-day-bars i {
+  width: 100%;
+  background: var(--gs-bar);
+}
+.gs-day-bars [data-chosen] i {
+  background: var(--gs-lamp);
+}
+.gs-day-bars [data-chosen] {
+  outline: 1.5px solid var(--gs-lamp);
+}
+.gs-day-bars [data-unread] {
+  background: repeating-linear-gradient(135deg, var(--gs-hatch) 0 1px, transparent 1px 4px);
+}
+/* Over the bars too, so an hour is chosen by pressing it. */
+.gs-day input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.gs-day input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: linear-gradient(var(--color-sand-300), var(--color-sand-300)) 0 calc(100% - 10px) / 100% 2px no-repeat;
+}
+.gs-day input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: calc(4rem - 20px);
+  border: 2px solid var(--color-sand-50);
+  border-radius: 50%;
+  background: var(--color-sea-800);
+}
+.gs-day input::-moz-range-track {
+  height: 2px;
+  background: var(--color-sand-300);
+}
+.gs-day input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-sand-50);
+  border-radius: 50%;
+  background: var(--color-sea-800);
+}
+.gs-day[data-any] input::-webkit-slider-thumb {
+  background: var(--color-ink-400);
+}

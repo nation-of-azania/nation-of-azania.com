@@ -7,7 +7,7 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import sharp from 'sharp'
 
-import { guardClearance } from './access/govsec'
+import { guardClearance } from './access/govsecSort'
 import { Articles } from './collections/Articles'
 import { Contexts } from './collections/Contexts'
 import { DraftLinks } from './collections/DraftLinks'

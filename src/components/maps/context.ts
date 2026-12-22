@@ -9,6 +9,7 @@ import type { AbroadOwner } from '@/maps/photos'
 import type { MapLayer } from '@/maps/registry'
 import type { ExtraLayer, Extras, MapSelection } from '@/maps/url'
 
+import type { GovSec } from '../govsec/gate'
 import type { Store } from './hooks'
 import type { LiveState } from './live'
 import type { LookTarget } from './MapScene'
@@ -85,6 +86,8 @@ export type MapsActions = {
   setRelations: (relations: Relation[]) => void
   /** The players online, as the live layer polls them (./live.ts): read with useStore; 'off' while the layer is off. */
   liveStore: Store<LiveState>
+  /** Azeegle GovSec, for a reader cleared for it; null for everyone else. */
+  govsec: GovSec | null
 }
 
 export const MapsContext = createContext<MapsActions | null>(null)

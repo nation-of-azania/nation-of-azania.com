@@ -1,4 +1,4 @@
-import { Forbidden, type CollectionBeforeOperationHook, type Config, type FieldAccess } from 'payload'
+import type { FieldAccess } from 'payload'
 
 import { hasRole, type Role } from './index'
 
@@ -9,7 +9,9 @@ import { hasRole, type Role } from './index'
  * fact that GovSec exists; what it knows is not, so every page and route of
  * its goes by `clearanceOf`, on the server, from the account as the
  * database has it now. Its collections answer nobody over Payload's API
- * (src/collections/GovSecDays.ts, src/globals/GovSec.ts).
+ * (src/collections/GovSecDays.ts, src/globals/GovSec.ts). The map in the
+ * browser asks here whether to offer it, so nothing of the server's may be
+ * imported.
  */
 export const CLEARANCES = {
   none: 'None',
@@ -32,26 +34,3 @@ export function clearanceOf(user: unknown): Clearance | null {
 /** Field-level: who is cleared is for admins, and the account itself, to know. */
 export const isOwnClearance: FieldAccess = ({ req, id }) =>
   hasRole(req.user, 'admin') || Boolean(req.user && id != null && String(req.user.id) === String(id))
-
-/** Any path with one of the clearance fields in it: on Users, or through a relationship to them (`owner.clearance`). */
-const CLEARANCE_PATH = /(?:^|\.)-?(?:clearance|clearedNations)(?:\.|$)/
-
-const noSortByClearance: CollectionBeforeOperationHook = ({ args, overrideAccess, req }) => {
-  if (overrideAccess || hasRole(req.user, 'admin')) return args
-  const sort = [(args as { sort?: string | string[] }).sort ?? []].flat().flatMap((path) => path.split(','))
-  if (sort.some((path) => CLEARANCE_PATH.test(path.trim().replaceAll('__', '.')))) throw new Forbidden(req.t)
-  return args
-}
-
-/**
- * Payload refuses a query that filters by a field its asker may not read,
- * but sorts by one: accounts in the order of their clearance say who has
- * it. So nobody but an admin sorts by it, in any collection.
- */
-export const guardClearance = (config: Config): Config => ({
-  ...config,
-  collections: config.collections?.map((collection) => ({
-    ...collection,
-    hooks: { ...collection.hooks, beforeOperation: [...(collection.hooks?.beforeOperation ?? []), noSortByClearance] },
-  })),
-})

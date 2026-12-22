@@ -28,6 +28,8 @@ const GATHERING = { players: 3, blocks: 400 }
 /** Quiet: seen on this many days of the record, and not in the last `days`. */
 const QUIET = { seenDays: 4, days: 7 }
 const MAYOR_QUIET_DAYS = 14
+/** Mayors unseen are many, and old news by the next day: only the weightiest are told, after what changed; every town's file says it of its own. */
+const MAYORS_TOLD = 8
 /** Places in open country are told apart by squares this wide. */
 const WILDS = 256
 const DAY = 86_400_000
@@ -48,8 +50,8 @@ export type RecordedDay = {
   counts: Record<string, number> | null
 }
 
-/** A place someone is often seen: a town's claims, or open country near one. `at` is the middle of the chunk they're most in there. */
-export type Place = { town: string | null; near: string | null; at: Point; readings: number; share: number }
+/** A place someone is often seen: a town's claims, or open country near one. `at` is the middle of the chunk they're most in there; `hours`, how many of its readings fell in each hour of the day (UTC). */
+export type Place = { town: string | null; near: string | null; at: Point; readings: number; share: number; hours: number[] }
 
 export type PlayerFile = {
   name: string
@@ -253,16 +255,17 @@ export function reportOf({
   for (const [id, list] of seen) {
     if (!list.length || isAzanian(id)) continue
     const home = homes.get(id)
-    const places = new Map<string, { town: WorldTown | null; chunks: Map<string, { at: Point; readings: number }>; readings: number }>()
+    const places = new Map<string, { town: WorldTown | null; chunks: Map<string, { at: Point; readings: number }>; readings: number; hours: number[] }>()
     const onAt = new Array<number>(24).fill(0)
     for (const one of list) {
       onAt[hourOf(one.ms)]++
       const where = one.town ? `town:${one.town.id ?? one.town.name}` : `wilds:${Math.floor(one.at[0] / WILDS)},${Math.floor(one.at[1] / WILDS)}`
-      const place = places.get(where) ?? { town: one.town, chunks: new Map<string, { at: Point; readings: number }>(), readings: 0 }
+      const place = places.get(where) ?? { town: one.town, chunks: new Map<string, { at: Point; readings: number }>(), readings: 0, hours: new Array<number>(24).fill(0) }
       const chunk = place.chunks.get(one.at.join()) ?? { at: one.at, readings: 0 }
       chunk.readings++
       place.chunks.set(one.at.join(), chunk)
       place.readings++
+      place.hours[hourOf(one.ms)]++
       places.set(where, place)
     }
     const last = list[list.length - 1]
@@ -282,7 +285,7 @@ export function reportOf({
         .slice(0, 4)
         .map((place) => {
           const at = [...place.chunks.values()].sort((a, b) => b.readings - a.readings)[0].at
-          return { town: place.town?.name ?? null, near: place.town ? null : nearest(at), at, readings: place.readings, share: round(place.readings / list.length) }
+          return { town: place.town?.name ?? null, near: place.town ? null : nearest(at), at, readings: place.readings, share: round(place.readings / list.length), hours: place.hours }
         }),
       hours: onAt.map((on, hour) => (readAt[hour] ? round(on / readAt[hour]) : null)),
       with: [...(company.get(id) ?? [])]
@@ -473,7 +476,7 @@ export function reportOf({
     for (const town of theirs) {
       if (!town.ruler || town.residents < 3) continue
       const last = lastSeen(town.ruler)
-      if (last === null || now - last >= MAYOR_QUIET_DAYS * DAY) find(town.nation, 1 + Math.min(2, town.residents / 10), { kind: 'mayor', town: town.name, player: town.ruler, seen: last, days: Math.floor(last === null ? span : (now - last) / DAY) })
+      if (last === null || now - last >= MAYOR_QUIET_DAYS * DAY) find(town.nation, 0.5 + Math.min(0.4, town.residents / 50), { kind: 'mayor', town: town.name, player: town.ruler, seen: last, days: Math.floor(last === null ? span : (now - last) / DAY) })
     }
   }
   for (const player of players) {
@@ -482,8 +485,10 @@ export function reportOf({
     if (player.days >= QUIET.seenDays && ago >= QUIET.days * DAY && ago < 2 * QUIET.days * DAY) find(player.nation, player.mayor ? 2 : 1, { kind: 'quiet', player: player.name, town: player.town, seen: player.seen, readings: player.readings })
   }
   findings.sort((a, b) => b.weight - a.weight)
+  let mayors = 0
+  const told = findings.filter((finding) => finding.kind !== 'mayor' || ++mayors <= MAYORS_TOLD).slice(0, 60)
 
-  return { at: now, since, days: new Set(readings.map((reading) => reading.day)).size, readings: readings.length, findings: findings.slice(0, 60), players, towns, nations }
+  return { at: now, since, days: new Set(readings.map((reading) => reading.day)).size, readings: readings.length, findings: told, players, towns, nations }
 }
 
 /** The report as someone cleared for these nations alone may read it (null: for all): nobody and nowhere else named in it. */

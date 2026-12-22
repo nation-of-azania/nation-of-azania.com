@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
+import { GovSecSlot } from '@/components/govsec/gate'
 import { formatDate } from '@/components/site/format'
 import {
   blocksBetween,
@@ -259,6 +260,8 @@ export function AbroadTownPanel({
 
       {nation ? <StanceNote className="mx-4 mt-4" nation={nation.name} quietWhenNeutral relation={relation} /> : null}
 
+      {site ? null : <GovSecSlot className="mx-4 mt-5" subject={{ kind: 'town', name: town.name }} />}
+
       <Residents town={town} />
 
       {site ? (
@@ -414,6 +417,8 @@ export function NationPanel({
           ]}
         />
       </div>
+
+      <GovSecSlot className="mx-4 mt-5" subject={{ kind: 'nation', name: nation.name }} />
 
       <NationSieges nation={nation.name} />
 

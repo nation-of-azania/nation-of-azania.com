@@ -1772,6 +1772,18 @@ says how many readings and days it rests on, and so how sure it is
 no file in it. `pnpm test:govsec` checks the record, the findings and the
 clearances.
 
+**Reading it** (`src/components/govsec/`). `/govsec` is the briefing, who
+usually turns up at each battle session, and a file for every player, town and
+nation. It's rendered at each request with the reader's whole report in it, so
+a file (`/govsec#player/…`, `#town/…`, `#nation/…`) opens without another
+request; to anyone not cleared it's an unknown address, status and title
+included. On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a
+cleared account gets a button, and only when they first press it do the rest
+(`map.tsx`) and `/govsec/report` come, once, kept in the page's memory and
+never polled. While the layer is open the address leaves out where the map
+stands. The report has no places by the hour, so an hour chosen on the layer
+lights the usual places of whoever is usually on then.
+
 What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
 positions and at most 1 MB of towns by day in the database.
 

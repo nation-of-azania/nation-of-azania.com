@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 
+import { GovSecSlot } from '@/components/govsec/gate'
 import { cn } from '@/blocks/components/shared'
 import { homeNationOf, sameNation } from '@/maps/abroad'
 import { alliesOf, allySide, nationOfSide, sharedSieges, type Allied } from '@/maps/alliances'
@@ -1577,6 +1578,7 @@ function PlayerView({
         </p>
       )}
       <PlayerRecord name={name} />
+      <GovSecSlot className="mx-4 mt-4" subject={{ kind: 'player', name }} />
     </>
   )
 }

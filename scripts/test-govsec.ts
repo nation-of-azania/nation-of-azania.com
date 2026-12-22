@@ -78,6 +78,7 @@ const king = player('RedKing')!
 check(!player('Citizen'), 'Azania’s own residents have no file')
 check(king.nation === 'Redland' && king.mayor && king.places[0].town === 'Red' && king.places[1].town === 'Blue', 'a player’s town, office and usual places')
 check(king.hours[18] === 1 && king.hours[4] === 0 && king.hours[12] === 1, 'their hours, of the readings made')
+check(king.places[0].hours[18] === 20 && king.places[0].hours[12] === 0 && king.places[1].hours[12] === 20, 'and at which hours they’re at each')
 check(king.with[0]?.name === 'Red3' && king.with[0].readings === 20 && king.with.length === 1, 'whom they go about with')
 check(player('Red4')!.with.every((other) => other.name !== 'Blue3'), 'passing through spawn together is no company')
 const red = report.nations.find((one) => one.name === 'Redland')!
