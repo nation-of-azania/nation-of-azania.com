@@ -14,8 +14,8 @@ nested as deep as needed, and each top-level context has its own look:
   owned by Azeegle
 - **International** (`/intl`): initiatives among nations, hosted by Azania,
   where delegates from other nations publish too
-- **The resident area** (`/login`, `/account`): everyone's own account,
-  access and articles
+- **Your account** (`/login`, `/account`): the page of whoever is signed in:
+  who they are on Rulercraft, what they drew on the map, and their settings
 
 Built with **Payload CMS 3** inside **Next.js 16** (App Router), React 19 and
 Tailwind CSS v4. Local development runs on SQLite. Production runs on Postgres
@@ -161,9 +161,31 @@ Residents without grants are kept out of `/admin` and sent to `/account`.
 
 ### Your account
 
-Everyone manages their own account on `/account`, not in the admin panel:
-display name and password. The names they play under are shown there but
-set by admins alone (Users → *Java name* and *Bedrock name*), since on
+`/account` is the page of whoever is signed in, and only they see it. It's
+about the player, from Azania or any other nation, since most people with an
+account never write a word. In order:
+
+1. **You in the game**: a card for each name they play under, with its head,
+   the town it lives in (or rules) and its nation, linked to their pages on
+   Azeegle Maps, under a picture of the town's own ground; and what they may
+   do on the map, in plain words.
+2. **What you've drawn**: their places, roads and events, newest first.
+3. **Your writing**: only for those who may write, or once did: articles,
+   grants, bylines and the way to the Publishing Desk.
+4. **Settings**: display name and password.
+
+Everything about the player is read in `src/lib/playerPage.ts`, for their own
+id and names alone. Azania's towns come from the database. Only a name that
+isn't in one of them is looked for in the world, in the one parse of the
+marker file the server shares (`getWorld`), or as last saved while the
+Rulercraft map is down, and that part is streamed in after the page; the page
+says so when a town can't be known. The pictures' tiles go from the Rulercraft
+map straight to the browser. The page is made on each visit, so it's kept to
+a few small queries, and an account without a player name never reads the
+world.
+
+Everyone manages their own account there, not in the admin panel. The names
+they play under are shown but set by admins alone (Users → *Java name* and *Bedrock name*), since on
 Azeegle Maps they decide which towns someone lives in, and so may draw in or
 picture: nobody may claim another player's name. The Java name (`minecraftName` in the
 code) is also their head on bylines (byline profiles follow a change). The

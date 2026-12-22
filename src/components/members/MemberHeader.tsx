@@ -8,15 +8,16 @@ import { SignOutButton } from './SignOutButton'
 
 type Props = {
   name: string
-  /** The signed-in resident as a byline, for their head beside the name. */
+  /** Their head, beside the name. */
   byline?: Pick<ResolvedByline, 'name' | 'avatar'>
 }
 
 /**
- * Chrome for the resident area — the national sea-and-ribbon header (matching
- * the Gazette's Nav), with the signed-in resident's name and a sign-out control.
- * Deliberately lighter than the Gazette Nav: this is a private desk, not a
- * publication, so it carries no section links.
+ * Chrome for the account page — the national sea-and-ribbon header (matching
+ * the Gazette's Nav), with the signed-in person's name and a sign-out control.
+ * Deliberately lighter than the Gazette Nav: this is a private page, not a
+ * publication, so it carries no section links, and it says whose page it is
+ * rather than whose nation, since the person may be from any.
  */
 export function MemberHeader({ name, byline }: Props) {
   return (
@@ -28,7 +29,7 @@ export function MemberHeader({ name, byline }: Props) {
           <Crest className="h-9 w-auto text-saffron-300" />
           <span className="flex flex-col leading-tight">
             <span className="font-mark text-lg uppercase tracking-[0.32em]">Azania</span>
-            <span className="text-[10px] uppercase tracking-[0.22em] text-sand-200">Residents’ Register</span>
+            <span className="text-[10px] uppercase tracking-[0.22em] text-sand-200">Your account</span>
           </span>
         </Link>
         <div className="flex items-center gap-4">
@@ -41,7 +42,7 @@ export function MemberHeader({ name, byline }: Props) {
                 className="border-sea-700 bg-sea-800"
               />
             ) : null}
-            {name}
+            <span className="max-w-60 truncate">{name}</span>
           </span>
           <SignOutButton />
         </div>
