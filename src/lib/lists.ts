@@ -55,7 +55,7 @@ export const rosterOf = (value: unknown): Roster =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Roster) : {}
 
 /** Every page under a context, sanction lists and the articles that show them included, is rebuilt on its next visit. */
-function refreshPages(): void {
+export function refreshPages(): void {
   try {
     revalidatePath('/(frontend)/[top]', 'layout')
   } catch {

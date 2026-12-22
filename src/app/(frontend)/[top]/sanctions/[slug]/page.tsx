@@ -17,10 +17,14 @@ import { contextHref, getSiteTree } from '@/lib/site'
  * page's purpose: a mayor enforcing it copies the outlaw commands here), what
  * it names, what its classes mean, and its changelog. Only a list whose
  * context lies under this top-level context is found here; any other is a
- * 404. The chrome is the context's design's, from [top]/layout.tsx.
+ * 404. The chrome is the context's design's, from [top]/layout.tsx. None is
+ * built ahead: each is rendered when first asked for and kept, until the
+ * list changes (src/lib/lists.ts) or half an hour is up.
  */
 
 export const revalidate = 1800
+export const dynamicParams = true
+export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ top: string; slug: string }> }
 
