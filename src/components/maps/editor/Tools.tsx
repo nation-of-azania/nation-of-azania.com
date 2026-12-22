@@ -380,8 +380,8 @@ function LineHandles({
   canRemove: boolean
   editable: boolean
   locate?: (at: Point) => { point: Point; index: number } | null
-  /** Where the "+" marks sit; halfway along each pair unless told otherwise. */
-  between?: Point[]
+  /** Where the "+" marks sit, a pair at a time, null where a pair has none; halfway along each pair unless told otherwise. */
+  between?: (Point | null)[]
   ops: LineOps
   pointTitle?: string
 }) {
@@ -411,18 +411,20 @@ function LineHandles({
         />
       ) : null}
       {editable && !many
-        ? (between ?? midpoints(points, closed)).map((point, i) => (
-            <Handle
-              colour={colour}
-              key={`plus-${i}`}
-              onDown={(press) => ops.insert(i + 1, roundPoint(point), press)}
-              onDrag={(next, press) => ops.move(i + 1, next, press)}
-              plus
-              point={point}
-              projection={projection}
-              title="Add a point here: click, or drag it into place"
-            />
-          ))
+        ? (between ?? midpoints(points, closed)).map((point, i) =>
+            point ? (
+              <Handle
+                colour={colour}
+                key={`plus-${i}`}
+                onDown={(press) => ops.insert(i + 1, roundPoint(point), press)}
+                onDrag={(next, press) => ops.move(i + 1, next, press)}
+                plus
+                point={point}
+                projection={projection}
+                title="Add a point here: click, or drag it into place"
+              />
+            ) : null,
+          )
         : null}
       {points.map((point, index) =>
         index % step === 0 || index === points.length - 1 ? (
@@ -1149,10 +1151,12 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
         onEditor((current) =>
           current?.kind === 'road' ? { ...current, junctions: withChoice(current.junctions, meeting, meetings, joined) } : current,
         )
-      // A "+" under a crossing's mark would be unreachable: it's left out there.
+      // A "+" under a crossing's mark would be unreachable: it's left out there, its pair keeping its place in the count.
       const open = meetings.filter((meeting) => !meeting.fixed)
-      const between = betweenPoints(draft).filter((point) =>
-        open.every((meeting) => Math.hypot(point[0] - meeting.crossing.at[0], point[1] - meeting.crossing.at[1]) * projection.ppb > 2 * MARK.disc),
+      const between = betweenPoints(draft).map((point) =>
+        open.every((meeting) => Math.hypot(point[0] - meeting.crossing.at[0], point[1] - meeting.crossing.at[1]) * projection.ppb > 2 * MARK.disc)
+          ? point
+          : null,
       )
       return (
         <g className="az-tools">
