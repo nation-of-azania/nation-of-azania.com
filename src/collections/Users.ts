@@ -6,8 +6,8 @@ import { bedrockNameField, minecraftNameField } from '../fields/minecraftName'
 import { CARTOGRAPHY, CARTOGRAPHY_LABELS } from '../maps/cartography'
 
 /**
- * Byline profiles take their name and Minecraft name from the owner when
- * created. When the owner's Minecraft name changes, is cleared, or is given
+ * Byline profiles take their name and Java name from the owner when
+ * created. When the owner's Java name changes, is cleared, or is given
  * after there was none, profiles still showing the old one (as name or head)
  * follow it; anything set differently by hand stays.
  */
@@ -38,7 +38,7 @@ export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'username', 'minecraftName', 'role'],
+    defaultColumns: ['name', 'username', 'players', 'role'],
     group: 'Administration',
   },
   // Pure username/password auth. The nation owns no mail domain and no email
@@ -95,7 +95,8 @@ export const Users: CollectionConfig = {
       fields: [
         {
           ...minecraftNameField(
-            'Their Java name. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.',
+            'The name they play under on a computer. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.',
+            'A name with a dot in front is a Bedrock one: enter it under Bedrock name.',
             '50%',
           ),
           access: { update: isAdminField },
@@ -108,6 +109,13 @@ export const Users: CollectionConfig = {
           access: { update: isAdminField },
         },
       ],
+    },
+    {
+      // Both names in one column of the list of users, the Bedrock one marked with a phone; nothing in the form.
+      name: 'players',
+      type: 'ui',
+      label: 'Minecraft name',
+      admin: { components: { Cell: '/components/admin/PlayersCell#PlayersCell' } },
     },
     {
       // Permissions only. In-world roles ("Co-Leader", "Editor-in-Chief") live
@@ -203,7 +211,7 @@ export const Users: CollectionConfig = {
           access: { create: isAdminField, update: isAdminField },
           admin: {
             description:
-              'Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
+              'Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Java or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
             condition: (data) => data?.role !== 'editor',
           },
         },

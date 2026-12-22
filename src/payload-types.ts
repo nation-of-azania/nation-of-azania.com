@@ -392,7 +392,7 @@ export interface User {
    */
   name: string;
   /**
-   * Their Java name. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.
+   * The name they play under on a computer. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.
    */
   minecraftName?: string | null;
   /**
@@ -418,7 +418,7 @@ export interface User {
    */
   mayorOf?: (number | Town)[] | null;
   /**
-   * Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
+   * Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Java or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
    */
   cartography?: ('none' | 'town' | 'nation' | 'world') | null;
   /**
@@ -556,7 +556,7 @@ export interface Town {
 export interface Profile {
   id: number;
   /**
-   * Shown in the byline. Defaults to the owner’s Minecraft name.
+   * Shown in the byline. Defaults to the owner’s Java name, or their display name.
    */
   name: string;
   /**

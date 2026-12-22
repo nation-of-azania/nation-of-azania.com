@@ -15,7 +15,7 @@ import { getWorld } from '../lib/world'
 /**
  * Who may set the photos of towns and nations abroad (src/maps/photos.ts →
  * mayPictureAbroad): staff and the world rank any; anyone else, whatever
- * their rank, those of the town abroad they live in, under their Minecraft
+ * their rank, those of the town abroad they live in, under their Java
  * name or their Bedrock one, and of its nation, as the Rulercraft map lists
  * the residents.
  *

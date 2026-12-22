@@ -2,14 +2,17 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { articleHref, formatDate, kickerOf } from '@/components/site/format'
+import { BylineAvatar } from '@/components/site/BylineAvatar'
+import { articleHref, formatDate, kickerOf, minecraftHeadUrl } from '@/components/site/format'
 import { spoken, type MapPlace, type MapTown } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
+import { isBedrockName } from '@/maps/players'
 import { PLACE_CATEGORIES } from '@/maps/registry'
 import { placeHref, townHref } from '@/maps/url'
 import type { Article } from '@/payload-types'
 
 import { placeColour } from '../layers/PlacesLayer'
+import { Head } from '../ui/Head'
 import { HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 
@@ -92,6 +95,28 @@ export function Facts({ items }: { items: { label: string; value: ReactNode; hin
         </div>
       ))}
     </dl>
+  )
+}
+
+/**
+ * A town's ruler, pictured at the head of its page: their head in the
+ * Gazette's frame, or the town's own monogram for one with no ruler. The
+ * skin service has only a stock head for a Bedrock player, so theirs is the
+ * monogram the rest of the map gives them (ui/Head.tsx), in the same frame.
+ */
+export function RulerHead({ ruler, town }: { ruler: string | null; town: string }) {
+  if (ruler && isBedrockName(ruler))
+    return (
+      <span className="shrink-0 border border-sand-300 bg-sand-100 p-0.5">
+        <Head className="rounded-none! shadow-none!" name={ruler} px={40} />
+      </span>
+    )
+  return (
+    <BylineAvatar
+      byline={{ name: ruler ?? town, avatar: ruler ? { url: minecraftHeadUrl(ruler), alt: '', pixelated: true } : undefined }}
+      size={40}
+      tone="gazette"
+    />
   )
 }
 

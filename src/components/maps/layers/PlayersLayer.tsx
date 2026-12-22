@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
+import { BEDROCK_SVG } from '@/components/site/BedrockMark'
 import { minecraftHeadUrl } from '@/components/site/format'
 import { captureEndsAt, type Captures } from '@/maps/battle'
 import { spoken, type MapData, type MapTown } from '@/maps/data'
@@ -19,6 +20,7 @@ import { RecordMarks, recordWords, ScoreBadge } from '../ui/Fighter'
 import { L, toLatLng, useLeaflet } from '../leaflet/canvas'
 import { monogramOf } from '../ui/Head'
 import { Icon } from '../ui/icons'
+import { PlayerName } from '../ui/PlayerName'
 import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { LOW_HEALTH } from '../ui/Vitals'
 import type { Allegiance } from '../warView'
@@ -195,7 +197,7 @@ function iconFor(player: LivePlayer, town: MapTown | null): { icon: L.DivIcon; e
   const element = document.createElement('div')
   element.className = `az-player az-player-new${town ? ' az-player-azanian' : ''}`
   element.setAttribute('role', 'button')
-  element.setAttribute('aria-label', `${player.name}, online${town ? `, of ${spoken(town.name)}` : ''}`)
+  element.setAttribute('aria-label', `${player.name}, online${isBedrockName(player.name) ? ' on Bedrock' : ''}${town ? `, of ${spoken(town.name)}` : ''}`)
   element.appendChild(headOf(player.name))
   // The tag hung from the head: the name, and under it in the war view the health and armour as the game's HUD
   // draws them, a row of ten hearts and a row of ten chestplates (maps.css → .az-player-row, the sidebar's own
@@ -205,6 +207,8 @@ function iconFor(player: LivePlayer, town: MapTown | null): { icon: L.DivIcon; e
   const name = document.createElement('span')
   name.className = 'az-player-name'
   name.textContent = player.name
+  // The phone after a Bedrock player's name (ui/PlayerName.tsx elsewhere); the marker's label says it.
+  if (isBedrockName(player.name)) name.insertAdjacentHTML('beforeend', BEDROCK_SVG)
   tag.appendChild(name)
   // Whose ally they are, in the war view, when they fight for a side as one (setPart); empty, and so unseen, otherwise.
   const ally = document.createElement('span')
@@ -666,7 +670,9 @@ function PlayerCard({
           <PlayerHead key={name} name={name} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold leading-tight text-sea-950">{name}</p>
+          <p className="text-[15px] font-semibold leading-tight text-sea-950">
+            <PlayerName name={name} />
+          </p>
           <p className="mt-0.5 text-[12px] leading-snug text-ink-500">
             {town ? (
               <>

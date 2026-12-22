@@ -48,6 +48,7 @@ import { Head } from '../ui/Head'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 import { CapBalance, Meter, Tally, TrackToBanner } from '../ui/Marks'
+import { PlayerName } from '../ui/PlayerName'
 import { useCopy } from '../ui/Readouts'
 import { SessionPips, SiegeBadge, SiegeLine } from '../ui/Siege'
 import { LOW_HEALTH, Vitals } from '../ui/Vitals'
@@ -447,7 +448,7 @@ function TopFighters({ onFocus }: { onFocus: (focus: WarFocus) => void }) {
                 <span className={cn(FIGURE, 'w-4 shrink-0 text-[13px] text-sand-200/70')}>{index + 1}</span>
                 <Head name={record.name} px={24} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-mono text-[14px] font-semibold tracking-[0.02em] text-sand-50">{record.name}</span>
+                  <PlayerName className="font-mono text-[14px] font-semibold tracking-[0.02em] text-sand-50" name={record.name} />
                   <RecordMarks className="mt-0.5" record={record} tone="war" />
                 </span>
                 <span className={cn(FIGURE, 'text-[20px] font-semibold text-sand-50')}>{score}</span>
@@ -696,13 +697,13 @@ function Scoreboard({
           {holderNames ? (
             <ul className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5">
               {holderNames.map((name) => (
-                <li key={name}>
+                <li className="min-w-0" key={name}>
                   <button
-                    className={cn('font-mono text-[14px] font-semibold tracking-[0.02em] hover:underline focus-visible:outline-saffron-400', sideColour(holder))}
+                    className={cn('max-w-full font-mono text-[14px] font-semibold tracking-[0.02em] hover:underline focus-visible:outline-saffron-400', sideColour(holder))}
                     onClick={() => onFocus({ kind: 'player', name })}
                     type="button"
                   >
-                    {name}
+                    <PlayerName name={name} />
                   </button>
                 </li>
               ))}
@@ -813,7 +814,7 @@ function CapturesNow({
                     <Head name={name} px={26} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={cn('block truncate font-mono text-[15px] font-semibold tracking-[0.02em]', sideColour(capture.side))}>{name}</span>
+                    <PlayerName className={cn('font-mono text-[15px] font-semibold tracking-[0.02em]', sideColour(capture.side))} name={name} />
                     <span className={cn(SECOND, 'block')}>{meaning(capture.side)}</span>
                   </span>
                   <span className={cn(FIGURE, 'shrink-0 text-[22px] font-semibold leading-none', left <= 30 ? 'text-coral-300' : 'text-sand-50')}>
@@ -1167,9 +1168,9 @@ function FighterRow({
           <Head name={player.name} px={30} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className={cn('truncate font-mono text-[15px] font-semibold tracking-[0.02em]', low ? 'text-coral-300' : 'text-sand-50')}>{player.name}</span>
-            {record?.fought ? <ScoreBadge className="origin-left shrink-0 scale-90" hint={false} record={record} tone="war" /> : null}
+          <span className="flex items-center gap-1.5">
+            <PlayerName className={cn('min-w-0 font-mono text-[15px] font-semibold tracking-[0.02em]', low ? 'text-coral-300' : 'text-sand-50')} name={player.name} />
+            {record?.fought ? <ScoreBadge className="-mr-1.5 origin-left shrink-0 scale-90" hint={false} record={record} tone="war" /> : null}
           </span>
           {where || ally ? (
             /* Whose ally, then the track: a gap between them, not a separator, so nothing dangles when the track drops to the next line on a phone. */
@@ -1467,7 +1468,9 @@ function PlayerView({
           <Head name={name} px={44} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-mono text-[20px] font-semibold leading-tight tracking-[0.02em] text-sand-50">{name}</h2>
+          <h2 className="font-mono text-[20px] font-semibold leading-tight tracking-[0.02em] text-sand-50">
+            <PlayerName name={name} />
+          </h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[14px] text-sand-200/85">
             <span className={cn('font-semibold', sideColour(side))}>
               {side ? sideWord(side) : 'Player'}
@@ -1714,7 +1717,7 @@ function ExpectedGroup({
                     <Head name={entry.name} px={22} />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                    <span className={cn('min-w-[7rem] max-w-full truncate font-mono text-[14px] font-semibold tracking-[0.02em]', entry.online ? 'text-sand-50' : 'text-sand-200/80')}>{entry.name}</span>
+                    <PlayerName className={cn('min-w-[7rem] max-w-full font-mono text-[14px] font-semibold tracking-[0.02em]', entry.online ? 'text-sand-50' : 'text-sand-200/80')} name={entry.name} />
                     <span className="inline-flex items-center gap-x-2 text-[12px] text-sand-200/70">
                       {entry.online ? (
                         <OnlineDot />

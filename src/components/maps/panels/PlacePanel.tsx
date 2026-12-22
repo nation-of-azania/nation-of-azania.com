@@ -1,4 +1,4 @@
-import { spoken, type MapData, type MapPlace } from '@/maps/data'
+import type { MapData, MapPlace } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
 import { ringArea } from '@/maps/geo'
 import { PLACE_CATEGORIES, PLACE_GROUPS } from '@/maps/registry'
@@ -6,6 +6,7 @@ import { siteFacts, siteTitle } from '@/maps/sites'
 import type { Article } from '@/payload-types'
 
 import { placeColour } from '../layers/PlacesLayer'
+import { PlayerName } from '../ui/PlayerName'
 import { ComingClippings, type Coming } from './coming'
 import { HeaderPhotos } from './Photos'
 import { EventsList, PlaceActions, Survey } from './islands'
@@ -88,7 +89,7 @@ export function PlacePanel({
             ...(footprint
               ? [{ label: 'Footprint', value: `${footprint.toLocaleString('en-GB')} blocks²` }]
               : []),
-            ...(town?.ruler && !site ? [{ label: 'Mayor', value: spoken(town.ruler) }] : []),
+            ...(town?.ruler && !site ? [{ label: 'Mayor', value: <PlayerName name={town.ruler} /> }] : []),
           ]}
         />
       </div>

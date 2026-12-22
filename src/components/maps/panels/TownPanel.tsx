@@ -1,16 +1,16 @@
-import { BylineAvatar } from '@/components/site/BylineAvatar'
-import { formatDate, minecraftHeadUrl } from '@/components/site/format'
+import { formatDate } from '@/components/site/format'
 import type { CensusPoint } from '@/lib/maps'
 import { awayOf } from '@/maps/abroad'
 import { spoken, townFit, type MapData, type MapTown } from '@/maps/data'
 import type { Article } from '@/payload-types'
 
+import { PlayerName } from '../ui/PlayerName'
 import { ComingClippings, ComingText, type Coming } from './coming'
 import { GrowthChart, GrowthChartComing, Spark } from './GrowthChart'
 import { AboutActions, AddHere, EmptyNote, EventsList, RulerPurse, Survey, TownBank } from './islands'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
-import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow } from './shared'
+import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow, RulerHead } from './shared'
 import { TownSiege } from './sieges'
 
 /** "Oct 10 2026", as Towny writes it, in the site's own date form; the raw text if it won't parse. */
@@ -73,20 +73,11 @@ export function TownPanel({
           title={spoken(town.name)}
         >
           <div className="mt-3 flex items-center gap-3">
-            <BylineAvatar
-              byline={{
-                name: town.ruler ?? town.name,
-                avatar: town.ruler
-                  ? { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true }
-                  : undefined,
-              }}
-              size={40}
-              tone="gazette"
-            />
+            <RulerHead ruler={town.ruler} town={town.name} />
             <div className="min-w-0">
               <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Ruler</p>
-              <p className="truncate text-[15px] font-semibold text-ink-900">
-                {town.ruler ?? 'None recorded'}
+              <p className="text-[15px] font-semibold text-ink-900">
+                <PlayerName name={town.ruler ?? 'None recorded'} />
               </p>
               <RulerPurse townyId={town.townyId} />
             </div>

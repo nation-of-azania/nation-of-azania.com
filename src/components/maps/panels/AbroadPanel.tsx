@@ -1,8 +1,7 @@
 import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
-import { BylineAvatar } from '@/components/site/BylineAvatar'
-import { formatDate, minecraftHeadUrl } from '@/components/site/format'
+import { formatDate } from '@/components/site/format'
 import {
   blocksBetween,
   farWords,
@@ -22,13 +21,14 @@ import { CAPITAL_WAR_RADIUS } from '@/maps/world'
 
 import { SiteBadge } from '../layers/SiteMark'
 import { Pips, ReachBar } from '../ui/Marks'
+import { PlayerName } from '../ui/PlayerName'
 import { Swatch } from '../ui/Swatch'
 import { NationAllies } from './Allies'
 import { BeliefsSection } from './BeliefsChart'
 import type { Coming } from './coming'
 import { Arrival, Look, Survey } from './islands'
 import { NationPeople, Residents } from './people'
-import { EYEBROW, Facts, money, PanelHead, PanelSection } from './shared'
+import { EYEBROW, Facts, money, PanelHead, PanelSection, RulerHead } from './shared'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
 import { NationSieges, TownSiege } from './sieges'
@@ -185,17 +185,12 @@ export function AbroadTownPanel({
             </p>
           ) : (
             <div className="mt-3 flex items-center gap-3">
-              <BylineAvatar
-                byline={{
-                  name: town.ruler ?? town.name,
-                  avatar: town.ruler ? { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true } : undefined,
-                }}
-                size={40}
-                tone="gazette"
-              />
+              <RulerHead ruler={town.ruler} town={town.name} />
               <div className="min-w-0">
                 <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Ruler</p>
-                <p className="truncate text-[15px] font-semibold text-ink-900">{town.ruler ?? 'None recorded'}</p>
+                <p className="text-[15px] font-semibold text-ink-900">
+                  <PlayerName name={town.ruler ?? 'None recorded'} />
+                </p>
                 {town.rulerBalance !== null ? (
                   <p className="text-[13px] text-ink-500">
                     Purse <span className="font-semibold tabular-nums text-ink-700">{money(town.rulerBalance)}</span>

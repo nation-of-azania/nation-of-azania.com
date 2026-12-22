@@ -23,7 +23,7 @@ const canManage: Access = ({ req }) => {
 
 /**
  * Members always own the profiles they create, and make them only for contexts
- * they can write in. Name and Minecraft name default to the owner's, so a
+ * they can write in. Name and Java name default to the owner's, so a
  * profile usually needs only a role and a context.
  */
 const fillDefaults: CollectionBeforeValidateHook = async ({
@@ -104,7 +104,7 @@ export const Profiles: CollectionConfig = {
       name: 'name',
       type: 'text',
       required: true,
-      admin: { description: 'Shown in the byline. Defaults to the owner’s Minecraft name.' },
+      admin: { description: 'Shown in the byline. Defaults to the owner’s Java name, or their display name.' },
     },
     {
       name: 'title',
@@ -133,6 +133,7 @@ export const Profiles: CollectionConfig = {
     },
     minecraftNameField(
       'Their head is the avatar unless one is uploaded below. Defaults to the owner’s.',
+      'A Bedrock name has no head to show. Leave this empty, or upload an avatar below.',
     ),
     {
       name: 'avatar',

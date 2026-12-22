@@ -11,12 +11,14 @@ import { cn } from '@/blocks/components/shared'
 import { DetailsForm } from '@/components/members/DetailsForm'
 import { MemberHeader } from '@/components/members/MemberHeader'
 import { PasswordForm } from '@/components/members/PasswordForm'
+import { BedrockMark } from '@/components/site/BedrockMark'
 import { BylineAvatar } from '@/components/site/BylineAvatar'
 import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
 import { articleHref, contextOf, formatDate, resolveByline } from '@/components/site/format'
 import { getSiteTree } from '@/lib/site'
 import { playerNames } from '@/maps/cartography'
+import { isBedrockName } from '@/maps/players'
 import type { Article, Profile } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Your Register' }
@@ -55,9 +57,8 @@ const idOf = (value: number | { id: number } | null | undefined) =>
 /**
  * Who they are on Rulercraft. Someone who plays under both a Java and a
  * Bedrock name is two players there, so each has its line and says which it
- * is (by its dot, since an older account may keep a Bedrock name as its
- * Minecraft one). Only an admin can add a name, so only an admin is sent to
- * the field.
+ * is; a Bedrock name has the phone it wears on the map and in the desk. Only
+ * an admin can add a name, so only an admin is sent to the field.
  */
 function OnRulercraft({ names, mayAdd }: { names: string[]; mayAdd: boolean }) {
   const line = 'text-xs leading-snug text-ink-400 [overflow-wrap:anywhere]'
@@ -81,9 +82,12 @@ function OnRulercraft({ names, mayAdd }: { names: string[]; mayAdd: boolean }) {
     <div className="mt-1 flex flex-col gap-0.5">
       {names.map((name) => (
         <p key={name} className={line}>
-          <span className="text-ink-500">{name}</span>{' '}
+          <span className="text-ink-500">
+            {name}
+            {isBedrockName(name) ? <BedrockMark said={names.length > 1} style={{ marginInlineEnd: '0.25em' }} /> : null}
+          </span>{' '}
           <span className="whitespace-nowrap">
-            on {names.length === 1 ? 'Rulercraft' : name.startsWith('.') ? 'Bedrock' : 'Java'}
+            on {names.length === 1 ? 'Rulercraft' : isBedrockName(name) ? 'Bedrock' : 'Java'}
           </span>
         </p>
       ))}
@@ -133,7 +137,7 @@ export default async function AccountPage() {
       })
   const displayName = user.name ?? user.username ?? 'Resident'
   // The resident as the site would credit them without a profile: display
-  // name, and their head if the account has a Minecraft name.
+  // name, and their head if the account has a Java name.
   const self = resolveByline({ author: user, byline: null }) ?? { name: displayName }
 
   // The resident's own articles. overrideAccess:false + user means Payload's

@@ -25,7 +25,7 @@ import { getScope, NOTHING } from './scope'
  * Users → Azania Maps:
  *  - none: looks only;
  *  - town: inside their own towns: those they are mayor of, and those they
- *    live in under their Minecraft name or their Bedrock one;
+ *    live in under their Java name or their Bedrock one;
  *  - nation: inside any of Azania's towns;
  *  - world: anywhere, between towns, abroad and outside every town;
  *  - a mayor always draws in their own towns, and staff (editors, admins)

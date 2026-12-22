@@ -3,6 +3,9 @@ import type { TextField } from 'payload'
 /** Java Edition usernames: 3–16 letters, digits or underscores. A leading "." marks a Bedrock player. */
 export const MINECRAFT_NAME = /^\.?\w{3,16}$/
 
+/** A Java player's name: the same, without the dot. */
+export const JAVA_NAME = /^\w{3,16}$/
+
 /** A Bedrock player's name as Rulercraft writes it, in game, on the map and in Towny: always with the dot. */
 export const BEDROCK_NAME = /^\.\w{3,16}$/
 
@@ -18,18 +21,20 @@ export function bedrockNameOf(value: string): string | null {
 }
 
 /**
- * A Minecraft username. Optional; when set, the player's head is used as the
- * avatar on bylines (see `minecraftHeadUrl` in src/components/site/format.ts).
+ * The name someone plays under on Java Edition, kept as `minecraftName`.
+ * Optional; when set, the player's head is used as the avatar on bylines
+ * (see `minecraftHeadUrl` in src/components/site/format.ts). A Bedrock name
+ * isn't one: `dotted` says where it belongs instead.
  */
-export const minecraftNameField = (description: string, width?: string): TextField => ({
+export const minecraftNameField = (description: string, dotted: string, width?: string): TextField => ({
   name: 'minecraftName',
   type: 'text',
-  label: 'Minecraft name',
+  label: 'Java name',
   admin: { description, width },
   validate: (value: null | string | undefined) =>
     !value ||
-    MINECRAFT_NAME.test(value.trim()) ||
-    'Enter a Minecraft username: 3–16 letters, digits or underscores.',
+    JAVA_NAME.test(value.trim()) ||
+    (value.trim().startsWith('.') ? dotted : 'Enter the Java name: 3–16 letters, digits or underscores.'),
   hooks: {
     beforeValidate: [
       ({ value }) => (typeof value === 'string' ? value.trim() || undefined : value),

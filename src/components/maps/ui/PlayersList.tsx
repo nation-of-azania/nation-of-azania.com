@@ -16,6 +16,7 @@ import type { LiveState } from '../live'
 import { EYEBROW, FIELD, Popover } from './chrome'
 import { Head } from './Head'
 import { Icon } from './icons'
+import { PlayerName } from './PlayerName'
 import { Vitals } from './Vitals'
 
 /**
@@ -229,7 +230,7 @@ export function PlayersList({
                         <Head name={player.name} px={26} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-mono text-[14px] font-semibold tracking-[0.02em] text-ink-900">{player.name}</span>
+                        <PlayerName className="font-mono text-[14px] font-semibold tracking-[0.02em] text-ink-900" name={player.name} />
                         {part?.allyOf ? (
                           <span className={cn('block truncate text-[12px] font-semibold', part.side === 'attackers' ? 'text-(--az-atk)' : 'text-(--az-def)')}>
                             ally of {spoken(part.allyOf)}

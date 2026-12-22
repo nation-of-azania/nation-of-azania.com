@@ -3,17 +3,19 @@
 import { useActionState, useEffect, useRef, useState } from 'react'
 
 import { type AccountFormState, updateAccount } from '@/app/(frontend)/account/actions'
+import { BedrockMark } from '@/components/site/BedrockMark'
 import { BylineAvatar } from '@/components/site/BylineAvatar'
-import { isMinecraftName, minecraftHeadUrl, type ResolvedByline } from '@/components/site/format'
-import { BEDROCK_NAME, bedrockNameOf } from '@/fields/minecraftName'
+import { minecraftHeadUrl, type ResolvedByline } from '@/components/site/format'
+import { BEDROCK_NAME, bedrockNameOf, JAVA_NAME } from '@/fields/minecraftName'
 import { playerNames } from '@/maps/cartography'
+import { isBedrockName } from '@/maps/players'
 
 import { Field, FormStatus, labelClass, SubmitButton } from './FormControls'
 
 type Props = {
   /** The display name on record. */
   name: string
-  /** The Minecraft (Java) name on record, or "" for none. */
+  /** The Java name on record, or "" for none. */
   minecraftName: string
   /** The Bedrock name on record, with its dot, or "" for none. */
   bedrockName: string
@@ -34,28 +36,19 @@ function useSettled<T>(value: T, delayMs: number): T {
   return settled
 }
 
-/**
- * What the byline preview says of its head. Only a Java name brings one from
- * a skin: for a name with a Bedrock dot (older accounts may keep one as their
- * Minecraft name) the skin service answers with a stock head, and a Bedrock
- * name of its own brings none.
- */
-function headNoteFor(minecraftName: string, hasBedrockName: boolean): string {
-  if (BEDROCK_NAME.test(minecraftName))
-    return 'A stock head: skins are only known for Java names.'
-  if (isMinecraftName(minecraftName))
-    return `${minecraftName}’s head, from their skin on Rulercraft.`
-  if (minecraftName) return 'Not a Minecraft name yet, so your initials stand in.'
-  return hasBedrockName
-    ? 'Only a Java name brings a head, so your initials stand in.'
-    : 'Without a Minecraft name, your initials stand in for a head.'
+/** What the byline preview says of its head: only a Java name brings one, from its skin. */
+function headNoteFor(javaName: string): string {
+  if (JAVA_NAME.test(javaName)) return `${javaName}’s head, from their skin on Rulercraft.`
+  return javaName
+    ? 'Not a Java name yet, so your initials stand in.'
+    : 'Only a Java name brings a head, so your initials stand in.'
 }
 
 /**
  * The resident's display name and the names they play under (Java, Bedrock or
  * both), with the credit any of the publications would print for them drawn
- * live above the fields: the name as typed, and the head for the Minecraft
- * name once it is one. The page is re-rendered by the action on success, so
+ * live above the fields: the name as typed, and the head for the Java name
+ * once it is one. The page is re-rendered by the action on success, so
  * the header and standing follow the saved details.
  */
 export function DetailsForm({
@@ -105,12 +98,12 @@ export function DetailsForm({
   // The credit as a byline would set it. The head waits for the typing to
   // settle; the name does not, since it costs nothing to redraw.
   const settledMinecraftName = useSettled(minecraftName.trim(), 400)
-  const headName = isMinecraftName(settledMinecraftName) ? settledMinecraftName : null
+  const headName = JAVA_NAME.test(settledMinecraftName) ? settledMinecraftName : null
   const preview: ResolvedByline = {
     name: name.trim() || savedName,
     avatar: headName ? { url: minecraftHeadUrl(headName), alt: '', pixelated: true } : undefined,
   }
-  const headNote = headNoteFor(settledMinecraftName, BEDROCK_NAME.test(keptBedrockName))
+  const headNote = headNoteFor(settledMinecraftName)
 
   return (
     <section
@@ -123,7 +116,7 @@ export function DetailsForm({
       </h3>
       <p className="mt-2 text-xs leading-relaxed text-ink-500">
         How the Register and every publication name you. Byline profiles that carry your
-        Minecraft name follow it when it changes.
+        Java name follow it when it changes.
       </p>
 
       {/* The specimen: the byline, as it would be set on an article — in the Register's own dress, whichever publication prints it. */}
@@ -171,9 +164,9 @@ export function DetailsForm({
         ) : (
           <>
             <Field
-              label="Minecraft name"
+              label="Java name"
               labelNote="optional"
-              hint="Your Java name, and your head on bylines. 3–16 letters, digits or underscores."
+              hint="If you play on a computer; your head on bylines comes with it. 3–16 letters, digits or underscores."
               name="minecraftName"
               type="text"
               autoComplete="off"
@@ -241,14 +234,12 @@ export function DetailsForm({
  * The names someone plays under, for anyone who may not change them: admins
  * alone do, as they decide the towns someone may draw in on Azania Maps. Both
  * have their place even when empty, so a reader learns there's one to ask
- * for. A name goes by its dot, not by the field it's kept in, since an older
- * account's Bedrock name may be its Minecraft name.
+ * for.
  */
 function LockedPlayerNames({ names }: { names: string[] }) {
-  const isBedrock = (name: string) => name.startsWith('.')
   const editions = [
-    { label: 'Minecraft name', note: 'Java', names: names.filter((name) => !isBedrock(name)) },
-    { label: 'Bedrock name', names: names.filter(isBedrock) },
+    { label: 'Java name', names: names.filter((name) => !isBedrockName(name)) },
+    { label: 'Bedrock name', names: names.filter(isBedrockName) },
   ]
   return (
     <div className="flex flex-col gap-2.5">
@@ -256,16 +247,12 @@ function LockedPlayerNames({ names }: { names: string[] }) {
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-x-5 gap-y-4">
         {editions.map((edition) => (
           <div key={edition.label} className="flex flex-col gap-1.5">
-            <dt className={labelClass}>
-              {edition.label}
-              {edition.note ? (
-                <span className="ms-1.5 font-normal normal-case tracking-normal text-ink-400">{edition.note}</span>
-              ) : null}
-            </dt>
+            <dt className={labelClass}>{edition.label}</dt>
             {edition.names.length > 0 ? (
               edition.names.map((name) => (
                 <dd key={name} className="font-mono text-[15px] text-ink-700">
                   {name}
+                  {isBedrockName(name) ? <BedrockMark said /> : null}
                 </dd>
               ))
             ) : (

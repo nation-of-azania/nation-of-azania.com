@@ -15,7 +15,7 @@ import {
   ownTowns,
   playerNames,
 } from '../src/maps/cartography'
-import { BEDROCK_NAME, bedrockNameOf } from '../src/fields/minecraftName'
+import { BEDROCK_NAME, bedrockNameOf, JAVA_NAME } from '../src/fields/minecraftName'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -83,6 +83,7 @@ check(livesAmong('.Steve', ['.steve']) && !livesAmong('Steve', ['.steve']), 'a B
 check(bedrockNameOf(' Luix_Mobile ') === '.Luix_Mobile' && bedrockNameOf('.Luix_Mobile') === '.Luix_Mobile', 'the dot is added when it was left out')
 check(bedrockNameOf('') === null && bedrockNameOf('   ') === null, 'nothing typed: no name')
 check(BEDROCK_NAME.test('.Luix_Mobile') && !BEDROCK_NAME.test('.') && !BEDROCK_NAME.test('..Luix') && !BEDROCK_NAME.test('.Luix Mobile'), 'and what it may be')
+check(JAVA_NAME.test('Luixtiter') && !JAVA_NAME.test('.Luix_Mobile') && !JAVA_NAME.test('Lu'), 'a Java name has no dot: a dotted one belongs under Bedrock name')
 
 if (failed) {
   console.error('\nSome checks failed.')

@@ -42,7 +42,7 @@ const fieldErrors = (error: unknown): Record<string, string> | undefined =>
     ? Object.fromEntries(error.data.errors.map((entry) => [entry.path, entry.message]))
     : undefined
 
-/** Display name, and an admin's Minecraft and Bedrock names. */
+/** Display name, and an admin's Java and Bedrock names. */
 export async function updateAccount(
   _: AccountFormState,
   formData: FormData,

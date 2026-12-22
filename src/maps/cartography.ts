@@ -5,7 +5,7 @@
  *
  * - `none`: no drawing; looking only.
  * - `town`: inside their own towns' claims: the towns they are mayor of, and
- *   the towns they live in, under their Minecraft name or their Bedrock one
+ *   the towns they live in, under their Java name or their Bedrock one
  *   (as the Rulercraft map lists the residents).
  * - `nation`: inside any of Azania's towns' claims.
  * - `world`: anywhere: between Azania's towns (national roads), abroad, and

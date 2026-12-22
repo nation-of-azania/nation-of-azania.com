@@ -14,6 +14,7 @@ import { FIELD, TextButton } from '../ui/chrome'
 import { Head } from '../ui/Head'
 import { Hint } from '../ui/Hint'
 import { Icon } from '../ui/icons'
+import { PlayerName } from '../ui/PlayerName'
 import { useCopy } from '../ui/Readouts'
 import { Swatch } from '../ui/Swatch'
 import { EYEBROW, PanelSection } from './shared'
@@ -90,7 +91,7 @@ function PersonRow({ name, ruler, online }: { name: string; ruler: boolean; onli
     <li className="flex items-center gap-2.5 py-1">
       <Head name={name} px={24} />
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="truncate font-mono text-[14px] tracking-[0.02em] text-ink-900">{name}</span>
+        <PlayerName className="min-w-0 font-mono text-[14px] tracking-[0.02em] text-ink-900" name={name} />
         {ruler ? <span className={cn(EYEBROW, 'shrink-0')}>Ruler</span> : null}
         {online ? (
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-lagoon-600">

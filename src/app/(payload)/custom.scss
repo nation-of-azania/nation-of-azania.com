@@ -92,6 +92,16 @@ a[href$='/forgot'] {
   color: var(--theme-elevation-500);
 }
 
+/* The list of users' "Minecraft name" (src/components/admin/PlayersCell.tsx): a name is never broken, and nobody's is quiet. */
+.players-cell__name {
+  white-space: nowrap;
+}
+
+.players-cell__and,
+.players-cell__none {
+  color: var(--theme-elevation-500);
+}
+
 /*
  * "Share the draft", in the article editor's sidebar
  * (src/components/admin/DraftShare.tsx): a card in the sidebar's own column,

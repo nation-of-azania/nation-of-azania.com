@@ -490,6 +490,23 @@
   letter-spacing: 0.01em;
   color: #ffffff;
 }
+/* The phone after a Bedrock player's name (src/components/site/BedrockMark.tsx), at that mark's size and place on the line. */
+.az-player-name svg {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.86em;
+  margin-left: 0.4em;
+  position: relative;
+  top: 0.09em;
+  overflow: visible;
+  vertical-align: baseline;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
 .az-player-azanian .az-player-tag {
   --az-tag-edge: #d8962c;
 }
