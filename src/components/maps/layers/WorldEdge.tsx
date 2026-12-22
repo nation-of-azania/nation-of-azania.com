@@ -1,18 +1,16 @@
 import type { Bounds } from '@/maps/geo'
-import { GROUND } from '@/maps/palette'
 import { WORLD_EAST, WORLD_NORTH, WORLD_SOUTH, WORLD_WEST, WORLD_WIDTH } from '@/maps/source'
 
 import type { Projection } from './projection'
 
 /**
  * The world's edges on the live map, which repeats the world east and west
- * so it can be scrolled without end. The repeats aren't real — the game's
- * world ends at its edges, and nobody walks west out of one into the other
- * — and the map says so without a word: each echo is washed pale, like a
- * sheet seen through tracing paper, and a dashed hairline marks every edge
- * between the real world and its copy. Plain SVG over the overlay's
- * projection, drawn afresh when the view settles like every layer;
- * nothing here answers the pointer.
+ * so it can be scrolled without end. Every copy is drawn the same and
+ * answers the same, an echo as the real world does, since to a reader they
+ * are one world; but the game's world ends at its edges, and nobody walks
+ * west out of one into the other, so a dashed hairline marks each of them.
+ * Plain SVG over the overlay's projection, drawn afresh when the view
+ * settles like every layer; nothing here answers the pointer.
  */
 
 /** The echoes a view shows: 1 is the copy east of the real world, −1 the one west; none while the view is all real. */
@@ -53,41 +51,6 @@ function sheetSpan(projection: Projection): { top: number; bottom: number } | nu
 }
 
 /**
- * The wash over each echo on the page, drawn under the layers: the copy's
- * sheet, faded. The real world gets a wash too, fully clear, keyed like
- * the echoes' by which copy it is to the reader (`world`, from
- * leaflet/home.ts): when the map re-bases a world over, the wash under the
- * reader fades away and the one over the copy they came from fades in,
- * which reads as one hand-over rather than a cut (the transition is in
- * maps.css, and off for readers who ask for less motion).
- */
-export function EchoWash({ projection, world = 0 }: { projection: Projection; world?: number }) {
-  const echoes = echoesIn(projection)
-  const span = sheetSpan(projection)
-  if (echoes.length === 0 || !span) return null
-  return (
-    <g className="az-echoes" pointerEvents="none">
-      {[0, ...echoes].map((copy) => {
-        const [left] = projection.project([copy * WORLD_WIDTH + WORLD_WEST, 0])
-        const [right] = projection.project([copy * WORLD_WIDTH + WORLD_EAST, 0])
-        return (
-          <rect
-            className="az-wash"
-            fill={GROUND.whitewash}
-            height={span.bottom - span.top}
-            key={world + copy}
-            style={{ fillOpacity: copy ? 0.5 : 0 }}
-            width={right - left}
-            x={left}
-            y={span.top}
-          />
-        )
-      })}
-    </g>
-  )
-}
-
-/**
  * The sheet veiled, under the layers, while the diplomacy is drawn: the
  * world's picture washed in whitewash (src/maps/palette.ts →
  * DIPLOMACY_VEIL), as an atlas prints a political map on paper rather
@@ -119,7 +82,7 @@ export function SheetVeil({ projection, colour, opacity }: { projection: Project
 /**
  * The seams, drawn over everything: at every edge of the world on the
  * page, a hairline the height of the world, half black and dashed, where
- * the real world meets its echo. The wash over the echo says the rest.
+ * the real world meets its echo: the one thing that tells them apart.
  * Fixed in pixels, so it reads the same at every zoom, and kept to the
  * device's pixels, so it stays a hairline.
  */

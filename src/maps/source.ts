@@ -16,10 +16,11 @@ import { TILE_SIZE, type Point } from './geo'
  * it (voidRows), so the map simply ends there. The world doesn't wrap in
  * the game — nobody walks west out of one edge into the other — but the
  * live map repeats it to either side so it can be scrolled without end
- * (src/components/maps/leaflet/canvas.tsx), says the repeats aren't real
- * without a word (src/components/maps/layers/WorldEdge.tsx), and keeps the
- * reader in the real copy, re-basing itself a world over whenever the
- * view's centre crosses an edge (src/components/maps/leaflet/home.ts).
+ * (src/components/maps/leaflet/canvas.tsx), draws a line at each edge
+ * (src/components/maps/layers/WorldEdge.tsx), and keeps the reader in the
+ * real copy, re-basing itself a world over whenever the view's centre
+ * crosses an edge (src/components/maps/leaflet/home.ts). The copies look
+ * and answer alike (src/components/maps/leaflet/copies.ts).
  * WORLD_LIMIT (src/maps/geo.ts) stays the generous bound the server checks
  * coordinates against; this is the picture's own extent.
  */
@@ -31,6 +32,9 @@ export const WORLD_SOUTH = 18_432
 
 /** Which copy of the world an x lies in: 0 the real one, 1 the echo east of it, −1 the one west. */
 export const worldCopyOf = (x: number): number => Math.floor((x - WORLD_WEST) / WORLD_WIDTH)
+
+/** Which copy of the world has the real `x` nearest to `near`, an x on the repeating map: what's looked at is gone to the short way round. */
+export const copyNearest = (x: number, near: number): number => Math.round((near - x) / WORLD_WIDTH)
 
 /** Whether a point lies in the real world, not in an echo of it. */
 export const inWorld = ([x]: Point): boolean => x >= WORLD_WEST && x < WORLD_EAST

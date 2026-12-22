@@ -10,7 +10,7 @@ import { siegesOnMap } from '@/maps/besieged'
 import { azaniaSide } from '@/maps/sieges'
 import { DIPLOMACY_VEIL, GROUND, nationInk, NO_NATION, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
 import type { MapLayer, Stance, ViewAspect } from '@/maps/registry'
-import { wrapPoint } from '@/maps/source'
+import { copyNearest, inWorld, WORLD_WIDTH, wrapPoint } from '@/maps/source'
 import type { EventPhase } from '@/maps/time'
 import type { MapPosition, MapSelection } from '@/maps/url'
 import { frameInViewport, zoomForSpan } from '@/maps/view'
@@ -40,7 +40,7 @@ import { SiegeCard } from './layers/SiegeCard'
 import { SpotMenu } from './layers/SpotMenu'
 import { SiegesLayer, type SiegeToDraw } from './layers/SiegesLayer'
 import { TownLabels, TownsLayer } from './layers/TownsLayer'
-import { EchoWash, echoesIn, echoProjection, Seams, SheetVeil } from './layers/WorldEdge'
+import { echoesIn, echoProjection, Seams, SheetVeil } from './layers/WorldEdge'
 import {
   fitBounds,
   flyTo,
@@ -55,6 +55,7 @@ import {
   useLeaflet,
   useProjection,
 } from './leaflet/canvas'
+import { worldOf } from './leaflet/copies'
 import { editorWantsClicks, type Editor } from './state'
 
 export type LookTarget =
@@ -172,6 +173,18 @@ function lookAt(map: L.Map, target: LookTarget, inset?: number | Insets): void {
   flyTo(map, target.centre, zoom, cover)
 }
 
+/** The target in the copy of the world where it lies nearest to `near`, an x on the map: the map goes there the short way, over an edge if need be. */
+function nearby(target: LookTarget, near: number): LookTarget {
+  const x = 'bounds' in target ? (target.bounds.minX + target.bounds.maxX) / 2 : target.centre[0]
+  const shift = copyNearest(x, near) * WORLD_WIDTH
+  if (!shift) return target
+  if ('bounds' in target) {
+    const { minX, maxX, minZ, maxZ } = target.bounds
+    return { bounds: { minX: minX + shift, maxX: maxX + shift, minZ, maxZ } }
+  }
+  return { ...target, centre: [target.centre[0] + shift, target.centre[1]] }
+}
+
 /**
  * The map on /maps: the canvas, the nation's layers drawn on it, an
  * article's highlights when one is being shown, and the editor's own
@@ -201,13 +214,30 @@ export function MapScene(props: SceneProps) {
     }
   }
 
+  // Where the reader last pressed the map, as an x counted from the world it opened in (leaflet/copies.ts), and how many
+  // moves of theirs there had been.
+  const pressed = useRef<{ x: number; moves: number } | null>(null)
+  /**
+   * Where the reader is looking, as an x on the map: the spot they last pressed, as long as they haven't moved the map
+   * since, else the middle of the page. The world may be on the page more than once, and what they pressed there is
+   * opened, and looked at, in the copy they pressed it in.
+   */
+  const eye = useCallback((): number => {
+    const map = mapRef.current
+    if (!map) return 0
+    const at = pressed.current
+    return at && at.moves === moves.current ? at.x - worldOf(map) * WORLD_WIDTH : map.getCenter().lng
+  }, [])
+
   const api = useMemo<SceneApi>(
     () => ({
       look: (target, inset) => {
         const map = mapRef.current
         if (!map) return
+        const near = nearby(target, eye())
+        pressed.current = null
         // A flight starts at once, so the move it begins with is known for the map's own.
-        own(() => lookAt(map, target, inset))
+        own(() => lookAt(map, near, inset))
       },
       zoomBy: (delta) => {
         const map = mapRef.current
@@ -247,6 +277,7 @@ export function MapScene(props: SceneProps) {
         const anchor = at ? L.point(at[0], at[1]) : half
         // The spot's pixel at that zoom, less its offset from the middle: the centre that puts it at `at`.
         const centre = map.project(toLatLng(position.centre), zoom).subtract(anchor).add(half)
+        pressed.current = null
         own(() => map.setView(map.unproject(centre, zoom), zoom, { animate: false }))
       },
       picture: () => {
@@ -259,7 +290,7 @@ export function MapScene(props: SceneProps) {
       focus: () => mapRef.current?.getContainer().focus({ preventScroll: true }),
       veil: (on) => mapRef.current?.getContainer().classList.toggle('az-veiled', on),
     }),
-    [],
+    [eye],
   )
 
   const onReady = useCallback(
@@ -268,6 +299,13 @@ export function MapScene(props: SceneProps) {
       map.on('movestart', () => {
         if (!owning.current && !(map as L.Map & { [OWN_MOVE]?: boolean })[OWN_MOVE]) moves.current++
       })
+      // Every press on the map, on whatever stands there, before the mark pressed has it and may open something.
+      const container = map.getContainer()
+      const press = (event: PointerEvent) => {
+        pressed.current = { x: map.mouseEventToLatLng(event).lng + worldOf(map) * WORLD_WIDTH, moves: moves.current }
+      }
+      container.addEventListener('pointerdown', press, true)
+      map.on('unload', () => container.removeEventListener('pointerdown', press, true))
       const size = map.getSize()
       setViewport({ width: size.x, height: size.y })
       map.on('resize', () => {
@@ -311,7 +349,7 @@ export function MapScene(props: SceneProps) {
 
   // A click on the map, while a tool wants one; else, perhaps, to close what's open.
   const onClick = useCallback(
-    (point: Point) => {
+    (point: Point, event: L.LeafletMouseEvent) => {
       const current = editorRef.current
       if (!current) {
         if (!onClearRef.current || performance.now() - opened.current < CLEAR_AFTER_MS) return
@@ -322,7 +360,8 @@ export function MapScene(props: SceneProps) {
         }, CLEAR_AFTER_MS)
         return
       }
-      if (!editorWantsClicks(current)) return
+      // The tools draw in the real world alone, and stop at its edge.
+      if (!editorWantsClicks(current) || !inWorld(toPoint(event.latlng))) return
       const at = roundPoint(point)
       const map = mapRef.current
       const nearFirst = (points: Point[]) => {
@@ -407,10 +446,10 @@ export function MapScene(props: SceneProps) {
   )
 
   // A double click finishes a line; the two clicks it carries are undone. Or it zooms, and closes nothing.
-  const onDoubleClick = useCallback(() => {
+  const onDoubleClick = useCallback((_: Point, event: L.LeafletMouseEvent) => {
     keepOpen()
     const current = editorRef.current
-    if (!current) return
+    if (!current || !inWorld(toPoint(event.latlng))) return
     const dedupe = (points: Point[]) => {
       const out = [...points]
       while (
@@ -500,6 +539,7 @@ export function MapScene(props: SceneProps) {
           {open ? (
             <SiegeCard
               key={open.siege.townId}
+              near={eye}
               onClose={() => onSiege(null)}
               onOpen={select}
               side={open.side}
@@ -537,10 +577,11 @@ export function MapScene(props: SceneProps) {
 /**
  * The nation, in order: claims under roads under places under events under
  * highlights under the editor. The world repeats east and west, so the
- * same layers are drawn again, washed, for each echo on the page, and the
- * seams go over everything. Memoised, so the shell's own re-renders (a
- * sheet dragged, the clock's tick) don't redraw the overlay; it redraws
- * when the view settles (useProjection) or when what it shows changes.
+ * same layers are drawn again for each echo on the page, the same as the
+ * real world's, and the seams go over everything. Memoised, so the shell's
+ * own re-renders (a sheet dragged, the clock's tick) don't redraw the
+ * overlay; it redraws when the view settles (useProjection) or when what
+ * it shows changes.
  */
 const Layers = memo(function Layers({
   data,
@@ -643,6 +684,8 @@ const Layers = memo(function Layers({
     .filter((reach): reach is Reach => reach !== null)
   const hoverReach = (nation: string) =>
     nation === homeName || nation === openNation || warReaches.some((reach) => reach.nation === nation) ? null : reachOf(nation)
+  // An article's highlights are drawn in every copy; the ones being drawn are the tools', in the real world alone.
+  const highlights = editor?.kind === 'view' ? [] : drawings
   // One placer for the real world and its echoes, so no name lands on another across a seam; and what lost is
   // kept in reserve, for the names to be placed again as the map moves (leaflet/placing.ts).
   const placer = new LabelPlacer()
@@ -660,7 +703,7 @@ const Layers = memo(function Layers({
         at,
         labels: planLabels(
           at,
-          { ...shown, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
+          { drawings: highlights, ...shown, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
           placer,
         ),
       }
@@ -785,18 +828,19 @@ const Layers = memo(function Layers({
 
   return (
     <>
-      <EchoWash projection={projection} world={world} />
       {/*
-        The real world and its echoes on the page: the same nation, faded in an
-        echo; a click on anything in one opens the real thing, and the map
-        comes back to it. Each copy is keyed by which copy of the world it is
-        to the reader, not to the map, so when the map re-bases a world over
-        (leaflet/home.ts) the copy under the reader keeps its group and fades
-        up to full colour, and the one they came from fades down. Its ground
-        and its marks are drawn apart, in a group of each kind.
+        The real world and its echoes on the page: the same nation, drawn the
+        same in each, and a click on anything opens it, looked at where it was
+        clicked. Each copy is keyed by which copy of the world it is to the
+        reader, not to the map, so when the map re-bases a world over
+        (leaflet/home.ts) the copy under the reader keeps its group, and so
+        does the one they came from, and nothing is seen to change. Its ground
+        and its marks are drawn apart, in a group of each kind; the marks'
+        says whether it's an echo's, whose names give way to the real world's
+        (leaflet/placing.ts).
       */}
       {copies.map(({ copy, at }) => (
-        <g className="az-world" data-echo={copy ? '' : undefined} key={world + copy}>
+        <g className="az-world" key={world + copy}>
           {ground(at)}
         </g>
       ))}
@@ -806,9 +850,9 @@ const Layers = memo(function Layers({
             {marks(at, plan)}
           </g>
         ))}
-        {viewing && editor?.kind !== 'view' ? (
-          <DrawingsLayer drawings={viewing.drawings} projection={projection} />
-        ) : null}
+        {highlights.length
+          ? copies.map(({ copy, at }) => <DrawingsLayer drawings={highlights} key={`highlights-${world + copy}`} projection={at} />)
+          : null}
         {editor ? (
           <Tools
             data={data}

@@ -72,11 +72,8 @@ export type Tier = 'full' | 'lite'
 /**
  * What fades with the globe, and what's picked out on it: borders and
  * fills, the glow, the marks, the world's picture as it comes, the open
- * nation and the one under the pointer (−1 for none), the battles' swell;
- * and, while the flat
- * map curls up or unrolls, the x of the facing spot as the flat map has it
- * (unwrapped: in an echo, past the world's edge), which says where its
- * echoes lie on the sheet.
+ * nation and the one under the pointer (−1 for none), and the battles'
+ * swell.
  */
 export type Look = {
   overlay: number
@@ -85,7 +82,6 @@ export type Look = {
   sheet: number
   selected: number
   hover: number
-  flatX: number
   /** Where the battles' rings are in their swell, 0 to 1; 0 when none swells. */
   pulse: number
 }
@@ -350,7 +346,6 @@ export function createEngine(canvas: HTMLCanvasElement, events: Events): Engine 
     uOverlay: { value: 1 },
     uSelected: { value: -1 },
     uHover: { value: -1 },
-    uFlatX0: { value: 0 },
     uSkirt: { value: 1 },
     uPole: {
       value: new Vector4(Math.cos(POLE.read.from), Math.cos(POLE.read.to), Math.cos(POLE.fade.from), Math.cos(POLE.fade.to)),
@@ -473,7 +468,6 @@ export function createEngine(canvas: HTMLCanvasElement, events: Events): Engine 
       groundUniforms.uSelected.value = look.selected
       groundUniforms.uHover.value = look.hover
       groundUniforms.uHasSheet.value = hasSheet ? look.sheet : 0
-      groundUniforms.uFlatX0.value = look.flatX
       glowUniforms.uGlow.value = look.glow
       pointUniforms.uMarks.value = look.marks * coming
       pointUniforms.uPulse.value = look.pulse

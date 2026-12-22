@@ -134,7 +134,7 @@ const apply = (p: Placement, x: number, y: number) => ({ x: p.k * x + p.x, y: p.
 
 // The hand-over's numbers, as the brief has them.
 check(NAMES.GLIDE.duration === 260 && NAMES.LEAVE.duration === 160 && NAMES.ARRIVE.duration === 220 && NAMES.ARRIVE.delay === 70, 'glide 260, leave 160, arrive 220 after 70')
-check(NAMES.FARTHEST === 140 && NAMES.STILL === 0.75 && NAMES.ABSENT === 0.02 && NAMES.ECHO === 0.55, 'farthest 140 px, still 0.75 px, absent 0.02, echo 0.55')
+check(NAMES.FARTHEST === 140 && NAMES.STILL === 0.75 && NAMES.ABSENT === 0.02, 'farthest 140 px, still 0.75 px, absent 0.02')
 check(
   NAMES.LIVE.glide.duration === 200 && NAMES.LIVE.leave.duration === 160 && NAMES.LIVE.arrive.duration === 220 && NAMES.LIVE.evictDelay === 70,
   'mid-gesture: glide 200, leave 160, arrive 220, an evictor after 70',

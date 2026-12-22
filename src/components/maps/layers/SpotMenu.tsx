@@ -6,12 +6,13 @@ import { SPRINT_BLOCKS_PER_S } from '@/maps/battle'
 import { spoken, type MapData } from '@/maps/data'
 import type { Point } from '@/maps/geo'
 import { spawnRoute } from '@/maps/spawn'
-import { inWorld } from '@/maps/source'
+import { worldCopyOf, wrapPoint } from '@/maps/source'
 import type { Siege } from '@/maps/world'
 
 import { useMaps } from '../context'
 import { paceFor, useMotion } from '../motion'
 import { L, toPoint, useLeaflet } from '../leaflet/canvas'
+import { latLngIn, worldOf } from '../leaflet/copies'
 import { Icon } from '../ui/icons'
 import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { clockOf } from '../warView'
@@ -23,9 +24,10 @@ import { clockOf } from '../warView'
  * `/t spawn` and the walk from it (src/maps/spawn.ts), to copy; in the war
  * view, how far the spot is from the banner of the siege the view is on,
  * and the sprint; and a way to centre the map there. It closes on a click
- * on the map, a move, Escape or its ×. Nothing in an echo of the world,
- * which is nowhere a player can stand. The map's foot used to read the
- * block under the pointer out all the time; it's asked for now.
+ * on the map, a move, Escape or its ×. Over the world's edge, in an echo,
+ * it's the same block of the real world, and the card opens where it was
+ * asked for. The map's foot used to read the block under the pointer out
+ * all the time; it's asked for now.
  */
 export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: Siege | null; watch?: string | null }) {
   const { map } = useLeaflet()
@@ -33,7 +35,8 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
   const motion = useMotion()
   // The watched player's own pace, when they've been seen moving: the spot's time at it, beside the sprint's.
   const pace = watch ? paceFor(motion, watch, motion.at) : null
-  const [spot, setSpot] = useState<Point | null>(null)
+  // The spot, and the copy of the world it was asked about in (leaflet/copies.ts).
+  const [asked, setAsked] = useState<{ spot: Point; world: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const [copied, copy] = useCopy()
   const [copiedWay, copyWay] = useCopy()
@@ -41,9 +44,9 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
   useEffect(() => {
     const open = (event: L.LeafletMouseEvent) => {
       const point = toPoint(event.latlng)
-      if (!inWorld(point)) return
+      const [x, z] = wrapPoint(point)
       L.DomEvent.preventDefault(event.originalEvent)
-      setSpot([Math.round(point[0]), Math.round(point[1])])
+      setAsked({ spot: [Math.round(x), Math.round(z)], world: worldOf(map) + worldCopyOf(point[0]) })
     }
     map.on('contextmenu', open)
     return () => {
@@ -54,11 +57,11 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
   // Placed beside the spot, to the right, else the left, else below, and kept there as the map moves; gone when it does much.
   useEffect(() => {
     const card = ref.current
-    if (!spot || !card) return
+    if (!asked || !card) return
     L.DomEvent.disableClickPropagation(card)
     L.DomEvent.disableScrollPropagation(card)
     const place = () => {
-      const p = map.latLngToContainerPoint(L.latLng(spot[1], spot[0]))
+      const p = map.latLngToContainerPoint(latLngIn(map, asked.spot, asked.world))
       const size = map.getSize()
       const width = card.offsetWidth
       const height = card.offsetHeight
@@ -79,7 +82,7 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
         card.style.transform = `translate(${x}px, ${p.y + gap}px)`
       }
     }
-    const close = () => setSpot(null)
+    const close = () => setAsked(null)
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close()
     }
@@ -92,9 +95,10 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
       map.off('click zoomstart dragstart', close)
       window.removeEventListener('keydown', onKey)
     }
-  }, [spot, map])
+  }, [asked, map])
 
-  if (!spot) return null
+  if (!asked) return null
+  const { spot } = asked
   const [x, z] = spot
   const place = `${x} ${z}`
   const route = spawnRoute(spot, data.towns)
@@ -128,7 +132,7 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
         <button
           aria-label="Close"
           className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center text-ink-500 hover:text-sea-900 focus-visible:outline-saffron-500"
-          onClick={() => setSpot(null)}
+          onClick={() => setAsked(null)}
           type="button"
         >
           <Icon className="h-3.5 w-3.5" name="close" />
@@ -167,7 +171,7 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
             className="text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900 focus-visible:outline-saffron-500"
             onClick={() => {
               look({ centre: spot })
-              setSpot(null)
+              setAsked(null)
             }}
             type="button"
           >

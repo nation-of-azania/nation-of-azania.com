@@ -19,7 +19,7 @@ import { pixelsPerBlock } from '@/maps/palette'
 import { WORLD_LIMIT, type Bounds, type Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
 import { GLOBE } from '@/maps/globe-switches'
-import { inWorld } from '@/maps/source'
+import { wrapPoint } from '@/maps/source'
 import { FLAT_MIN_ZOOM, PULL, WHEEL } from '@/maps/view'
 
 import type { GlobePull } from '../globe/types'
@@ -62,7 +62,7 @@ export type MapPosition = { centre: Point; zoom: number }
  * draw whatever lies within it, so a pan of up to this much of the page
  * shows the claims and names there before the map settles, not after.
  */
-const OVERLAY_PADDING = 0.6
+export const OVERLAY_PADDING = 0.6
 
 /**
  * The view the overlay is drawn for: taken the moment the map settles, so
@@ -543,8 +543,8 @@ type CanvasProps = {
   wheel?: boolean
   /**
    * Whether the world repeats east and west (the live map); an article's
-   * embed stays bounded. Fixed when the map is made. In an echo the pointer
-   * is over nothing and a click lands nowhere, so neither is passed on.
+   * embed stays bounded. Fixed when the map is made. The points passed on
+   * below are always of the real world: over an echo, the same spot in it.
    */
   wrap?: boolean
   onReady?: (map: L.Map) => void
@@ -770,9 +770,9 @@ export function MapCanvas({
     const settle = (rebase = home?.check(), held = false) => {
       if (rebase && drawn.current) {
         // The map's origin moved a world's width, and nothing on the page
-        // did: what's drawn stands where it should, in the old colours,
-        // until the fresh render lands; told it was drawn for the new
-        // origin, it stays put. (In the drawn view's own pixels.)
+        // did: what's drawn stands where it should until the fresh render
+        // lands; told it was drawn for the new origin, it stays put. (In
+        // the drawn view's own pixels.)
         const scale = 2 ** (map.getZoom() - drawn.current.zoom)
         drawn.current = { ...drawn.current, origin: drawn.current.origin.add(rebase.shift.divideBy(scale)) }
         names?.rebase(rebase.shift, map.getZoom())
@@ -800,8 +800,8 @@ export function MapCanvas({
       // The names are noted as they stand and handed over once the new drawing is in, at OnTop's boundary.
       setContext({ map, version: ++version, view, world: home?.world() ?? 0, marks: top.group, names, mode })
     }
-    // In an echo the pointer is over nothing real, and a click lands nowhere.
-    const real = (point: Point) => !wrap || inWorld(point)
+    // Every copy of the world answers as the real one does: over an echo, the pointer is at the same spot in the real world.
+    const spotAt = (latlng: L.LatLng): Point => (wrap ? wrapPoint(toPoint(latlng)) : toPoint(latlng))
     map.on('moveend', () => settle())
 
     // A gesture held still — a pinch whose fingers rest, a drag held — is
@@ -843,19 +843,10 @@ export function MapCanvas({
     map.on('moveend', () =>
       handlers.current.onMove?.({ centre: toPoint(map.getCenter()), zoom: map.getZoom() }),
     )
-    map.on('mousemove', (event: L.LeafletMouseEvent) => {
-      const point = toPoint(event.latlng)
-      handlers.current.onPointer?.(real(point) ? point : null)
-    })
+    map.on('mousemove', (event: L.LeafletMouseEvent) => handlers.current.onPointer?.(spotAt(event.latlng)))
     map.on('mouseout', () => handlers.current.onPointer?.(null))
-    map.on('click', (event: L.LeafletMouseEvent) => {
-      const point = toPoint(event.latlng)
-      if (real(point)) handlers.current.onClick?.(point, event)
-    })
-    map.on('dblclick', (event: L.LeafletMouseEvent) => {
-      const point = toPoint(event.latlng)
-      if (real(point)) handlers.current.onDoubleClick?.(point, event)
-    })
+    map.on('click', (event: L.LeafletMouseEvent) => handlers.current.onClick?.(spotAt(event.latlng), event))
+    map.on('dblclick', (event: L.LeafletMouseEvent) => handlers.current.onDoubleClick?.(spotAt(event.latlng), event))
 
     // The map's box changes when a panel opens beside it, or folds to a strip. The world stays where it was on the
     // screen, the box's edge moving over it, rather than riding along with the box's left edge: when the left edge

@@ -69,7 +69,6 @@ uniform float uShift;     // a whole turn either way for the sheet's echoes; 0 f
 out vec2 vUv;
 out float vFacing;
 out float vLat;
-out float vA;             // the longitude from the facing spot, unwrapped: where on the flat map's run of echoes
 out vec2 vNormal;         // which way the ground faces across and up the page, as the ball it's rolled round has it
 
 void main() {
@@ -78,7 +77,6 @@ void main() {
   vec3 s = curl(a, phi);
   vFacing = s.z;
   vLat = phi;
-  vA = a;
   vNormal = vec2(s.x - uCentre.x, uCentre.y - s.y) * uCurl / uRadius;
   // Unwrapped across: the texture repeats, so the sheet's echoes are the sheet.
   vUv = vec2((uFaceLon + a) / TAU + 0.5, 0.5 - phi / PI);
@@ -98,7 +96,6 @@ uniform sampler2D uPalette;   // per number: row 0 its edge and its wash's stren
 uniform float uOverlay;       // the borders and fills, faded in and out with the globe
 uniform float uSelected;      // the open nation's number, else −1
 uniform float uHover;         // the nation under the pointer's, else −1
-uniform float uFlatX0;        // the facing spot's x as the flat map has it, unwrapped
 uniform float uSkirt;         // an echo's fade as the sheet curls; 1 for the sheet itself
 uniform vec4 uPole;           // the cosines of the latitudes the North Pole's reading along its circles begins at and is whole by, then its fade's
 uniform float uPoleGrain;     // the ground, in radians, the picture is read across along its circle where the fade is whole
@@ -106,16 +103,12 @@ uniform float uPoleLevel;     // the picture's mipmap whose rows are two and a h
 in vec2 vUv;
 in float vFacing;
 in float vLat;
-in float vA;
 in vec2 vNormal;
 
 const vec3 SEA = vec3(15.0, 38.0, 56.0) / 255.0;            // GROUND.sea, #0f2638
 const vec3 WHITEWASH = vec3(251.0, 248.0, 241.0) / 255.0;   // GROUND.whitewash, #fbf8f1
 const vec3 SAFFRON_LIGHT = vec3(232.0, 182.0, 92.0) / 255.0; // GROUND.saffronLight, #e8b65c
 const vec3 HAZE = vec3(195.0, 211.0, 223.0) / 255.0;        // sea-200, #c3d3df
-const float BLOCKS_PER_RADIAN = 11734.2;                    // src/maps/globe.ts
-const float WORLD_WEST = -36864.0;                          // src/maps/source.ts
-const float WORLD_EAST = 36864.0;
 
 int numberAt(vec2 uv) {
   return int(texture(uNumbers, uv).r * 255.0 + 0.5);
@@ -212,15 +205,6 @@ void main() {
   }
   vec3 colour = mix(SEA, sheet.rgb, sheet.a * uHasSheet);
 
-  // Flat, the sheet is the flat map's twin, echoes and all: past the real world's edges, as the flat
-  // map lays them (layers/WorldEdge.tsx), each echo washed pale, like a sheet seen through tracing
-  // paper; the wash lifts as the sheet curls, since a globe has no echoes.
-  float lying = 1.0 - smoothstep(0.0, 0.3, uCurl);
-  if (lying > 0.0) {
-    float rawX = uFlatX0 + vA * BLOCKS_PER_RADIAN;
-    if (rawX < WORLD_WEST || rawX >= WORLD_EAST) colour = mix(colour, WHITEWASH, 0.5 * lying);
-  }
-
   int id = numberAt(uv);
   vec4 own = texelFetch(uPalette, ivec2(id, 0), 0);
   vec4 more = texelFetch(uPalette, ivec2(id, 1), 0);
@@ -268,6 +252,7 @@ void main() {
   float apart = turns / max(length(vec2(gx.x, gy.x)), 1e-6) / uPixelRatio;
   float dash = step(mod(uRadius * (0.5 * PI - lat), 10.0), 6.0);
   float seam = clamp(1.0 - apart, 0.0, 1.0) * step(turns, 0.01) * smoothstep(0.05, 0.15, facing);
+  float lying = 1.0 - smoothstep(0.0, 0.3, uCurl);
   colour = mix(colour, vec3(0.0), mix(0.45, 0.5, lying) * dash * seam);
 
   // The graticule, every 30°, a whisper of whitewash that comes in as the sheet closes into the globe:
@@ -306,7 +291,6 @@ ${OUT}
 in vec2 vUv;
 in float vFacing;
 in float vLat;
-in float vA;
 in vec2 vNormal;
 const vec3 DEEP = vec3(20.0, 51.0, 75.0) / 255.0; // sea-800, #14334b
 void main() {
