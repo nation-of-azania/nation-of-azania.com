@@ -37,7 +37,7 @@ export type AbroadNationPage = NationPage | { kind: 'offline' }
 
 const readTown = unstable_cache(
   async (slug: string, own: string[], home: string | null): Promise<AbroadTownPage> => {
-    const world = (await worldReading())?.value
+    const world = (await worldReading({ strict: true }))?.value
     if (!world) return { kind: 'offline' }
     return abroadTownPage(abroadOf(world, own.map((townyId) => ({ townyId }))), slug, home)
   },
@@ -47,7 +47,7 @@ const readTown = unstable_cache(
 
 const readNation = unstable_cache(
   async (slug: string, own: string[], home: string | null): Promise<AbroadNationPage> => {
-    const world = (await worldReading())?.value
+    const world = (await worldReading({ strict: true }))?.value
     if (!world) return { kind: 'offline' }
     return abroadNationPage(abroadOf(world, own.map((townyId) => ({ townyId }))), slug, home)
   },

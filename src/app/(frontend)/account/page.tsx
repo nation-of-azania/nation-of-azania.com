@@ -17,9 +17,10 @@ import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
 import { articleHref, contextOf, formatDate, resolveByline } from '@/components/site/format'
 import { getSiteTree } from '@/lib/site'
+import { signedIn } from '@/lib/signedIn'
 import { playerNames } from '@/maps/cartography'
 import { isBedrockName } from '@/maps/players'
-import type { Article, Profile } from '@/payload-types'
+import type { Article } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Your Register' }
 // Reads the session cookie, so it must never be statically cached.
@@ -111,9 +112,7 @@ function StatusBadge({ status }: { status?: Article['_status'] }) {
 
 export default async function AccountPage() {
   const payload = await getPayload({ config })
-  const { user } = await payload
-    .auth({ headers: await nextHeaders() })
-    .catch(() => ({ user: null }))
+  const user = await signedIn(payload, await nextHeaders())
   if (!user) redirect('/login?next=/account')
 
   const access = ACCESS[(user.role ?? 'resident') as keyof typeof ACCESS]
@@ -142,39 +141,27 @@ export default async function AccountPage() {
 
   // The resident's own articles. overrideAccess:false + user means Payload's
   // access control applies — a resident sees only their own (drafts included).
-  let myArticles: Article[] = []
-  try {
-    const res = await payload.find({
-      collection: 'articles',
-      where: { author: { equals: user.id } },
-      sort: '-updatedAt',
-      depth: 1,
-      limit: 24,
-      overrideAccess: false,
-      user,
-    })
-    myArticles = res.docs
-  } catch {
-    myArticles = []
-  }
+  const { docs: myArticles } = await payload.find({
+    collection: 'articles',
+    where: { author: { equals: user.id } },
+    sort: '-updatedAt',
+    depth: 1,
+    limit: 24,
+    overrideAccess: false,
+    user,
+  })
 
   // Their byline profiles — the hats they write under. depth 1 populates an
   // uploaded avatar so the credit renders exactly as it does on an article.
-  let myProfiles: Profile[] = []
-  try {
-    const res = await payload.find({
-      collection: 'profiles',
-      where: { owner: { equals: user.id } },
-      sort: 'createdAt',
-      depth: 1,
-      limit: 12,
-      overrideAccess: false,
-      user,
-    })
-    myProfiles = res.docs
-  } catch {
-    myProfiles = []
-  }
+  const { docs: myProfiles } = await payload.find({
+    collection: 'profiles',
+    where: { owner: { equals: user.id } },
+    sort: 'createdAt',
+    depth: 1,
+    limit: 12,
+    overrideAccess: false,
+    user,
+  })
 
   return (
     <div className="flex min-h-screen flex-col bg-sand-50 text-ink-900">

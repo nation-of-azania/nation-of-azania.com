@@ -1,21 +1,17 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
-
 import type { Design } from '@/contexts/designs'
 import { spoken } from '@/maps/data'
 import type { Article, Context } from '@/payload-types'
 
+import { fromDatabase } from './database'
 import { contextHref, designOf, getSiteTree, idsBelow } from './site'
 
 /**
  * What Azeegle's front page shows of the nation (src/components/azeegle):
  * the latest of every paper, and the towns. Read as the page is made, at
  * most every half hour, and only the fields it prints: no article's text,
- * no town's claims. Database errors give empty shelves, so `next build`
- * succeeds before the database exists.
+ * no town's claims. When they can't be read, the page fails rather than show
+ * empty shelves (./database.ts).
  */
-
-const getClient = () => getPayload({ config })
 
 /** Everything a headline on the stand needs, and nothing it doesn't. */
 export type Headline = Pick<
@@ -47,8 +43,7 @@ export async function getPapers(each = 3): Promise<Paper[]> {
 }
 
 async function latestIn(contextIds: number[], limit: number): Promise<Headline[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'articles',
       where: { and: [{ _status: { equals: 'published' } }, { context: { in: contextIds } }] },
@@ -68,9 +63,7 @@ async function latestIn(contextIds: number[], limit: number): Promise<Headline[]
       depth: 1,
     })
     return docs
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 export type FrontTown = {
@@ -83,8 +76,7 @@ export type FrontTown = {
 
 /** Azania's towns where players live (not the quarries and other sites it holds), by name. */
 export async function getFrontTowns(): Promise<FrontTown[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'towns',
       where: {
@@ -101,7 +93,5 @@ export async function getFrontTowns(): Promise<FrontTown[]> {
       residents: town.residentCount ?? 0,
       home: town.home?.x != null && town.home.z != null ? { x: town.home.x, z: town.home.z } : null,
     }))
-  } catch {
-    return []
-  }
+  }, [])
 }

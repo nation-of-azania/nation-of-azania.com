@@ -64,6 +64,9 @@ const db =
         client: {
           url: process.env.DATABASE_URL || 'file:./azania.db',
         },
+        // Wait for a lock instead of failing at once: `next build` reads in several processes while the map's
+        // layout writes its towns, and a read refused then was prerendered as a missing page.
+        busyTimeout: 5000,
       })
 
 export default buildConfig({

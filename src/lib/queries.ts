@@ -1,15 +1,18 @@
-import config from '@payload-config'
 import { draftMode, headers } from 'next/headers'
-import { getPayload, type PaginatedDocs, type Where } from 'payload'
+import type { PaginatedDocs, Where } from 'payload'
 
 import { canUseAdmin } from '@/access/scope'
 import type { ArticleType } from '@/contexts/designs'
 import type { Article, Page, User } from '@/payload-types'
 
+import { fromDatabase } from './database'
+import { signedIn } from './signedIn'
+
 /**
  * Read-side data access for the public frontend. Every listing returns only
- * PUBLISHED content and swallows database errors (returning empty results)
- * so that `next build` succeeds before the database has been initialized.
+ * PUBLISHED content. An empty result means there is nothing: a read that
+ * fails throws, so that no page is cached without its articles
+ * (./database.ts).
  *
  * Articles are scoped by context: callers pass the ids of a context and
  * everything below it (see idsBelow in ./site.ts), so one context's listing
@@ -20,8 +23,6 @@ import type { Article, Page, User } from '@/payload-types'
  * as that person with access control applied, so a preview shows exactly the
  * drafts its viewer may see in the admin.
  */
-
-const getClient = () => getPayload({ config })
 
 const PUBLISHED: Where = { _status: { equals: 'published' } }
 
@@ -35,13 +36,10 @@ export type Viewer = User | null
 /** The signed-in person previewing drafts, while draft mode is on. */
 export async function getViewer(): Promise<Viewer> {
   if (!(await draftMode()).isEnabled) return null
-  try {
-    const payload = await getClient()
-    const { user } = await payload.auth({ headers: await headers() })
-    return user && canUseAdmin(user) ? (user as User) : null
-  } catch {
-    return null
-  }
+  return fromDatabase(async (payload) => {
+    const user = await signedIn(payload, await headers())
+    return user && canUseAdmin(user) ? user : null
+  }, null)
 }
 
 /** Options for reading as the viewer: drafts, with their access applied. */
@@ -49,8 +47,7 @@ const asViewer = (viewer: Viewer) =>
   viewer ? { draft: true, overrideAccess: false, user: viewer } : { draft: false }
 
 export async function getPinnedArticles(contextIds: number[], limit = 6): Promise<Article[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const result = await payload.find({
       collection: 'articles',
       where: { and: [PUBLISHED, inContexts(contextIds), { pinned: { equals: true } }] },
@@ -59,9 +56,7 @@ export async function getPinnedArticles(contextIds: number[], limit = 6): Promis
       depth: 2,
     })
     return result.docs
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 export async function getLatestArticles(
@@ -69,8 +64,7 @@ export async function getLatestArticles(
   limit = 6,
   { includePinned = false }: { includePinned?: boolean } = {},
 ): Promise<Article[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const result = await payload.find({
       collection: 'articles',
       where: {
@@ -85,9 +79,7 @@ export async function getLatestArticles(
       depth: 2,
     })
     return result.docs
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 export async function getArticlesPage(
@@ -95,8 +87,7 @@ export async function getArticlesPage(
   page = 1,
   { type }: { type?: ArticleType | null } = {},
 ): Promise<PaginatedDocs<Article> | null> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     return await payload.find({
       collection: 'articles',
       where: {
@@ -107,29 +98,23 @@ export async function getArticlesPage(
       limit: ARTICLES_PER_PAGE,
       depth: 2,
     })
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 /** How many articles a context and everything below it have published. */
 export async function countArticles(contextIds: number[]): Promise<number> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { totalDocs } = await payload.count({
       collection: 'articles',
       where: { and: [PUBLISHED, inContexts(contextIds)] },
     })
     return totalDocs
-  } catch {
-    return 0
-  }
+  }, 0)
 }
 
 /** The article types in use among a context's published articles. */
 export async function getTypesInUse(contextIds: number[]): Promise<Set<string>> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'articles',
       where: { and: [PUBLISHED, inContexts(contextIds)] },
@@ -138,9 +123,7 @@ export async function getTypesInUse(contextIds: number[]): Promise<Set<string>> 
       depth: 0,
     })
     return new Set(docs.map((doc) => doc.type))
-  } catch {
-    return new Set()
-  }
+  }, new Set())
 }
 
 export async function getArticleBySlug(
@@ -148,8 +131,7 @@ export async function getArticleBySlug(
   slug: string,
   viewer: Viewer = null,
 ): Promise<Article | null> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const result = await payload.find({
       collection: 'articles',
       where: {
@@ -160,9 +142,7 @@ export async function getArticleBySlug(
       ...asViewer(viewer),
     })
     return result.docs[0] ?? null
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 export async function getPageBySlug(
@@ -170,8 +150,7 @@ export async function getPageBySlug(
   slug: string,
   viewer: Viewer = null,
 ): Promise<Page | null> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const result = await payload.find({
       collection: 'pages',
       where: {
@@ -186,9 +165,7 @@ export async function getPageBySlug(
       ...asViewer(viewer),
     })
     return result.docs[0] ?? null
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 /** Every published article and page, as [context id, slug], for static generation. */
@@ -197,8 +174,7 @@ export async function getPublishedSlugs(): Promise<{
   pages: { context: number; slug: string }[]
 }> {
   const idOf = (value: number | { id: number }) => (typeof value === 'number' ? value : value.id)
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const [articles, pages] = await Promise.all(
       (['articles', 'pages'] as const).map((collection) =>
         payload.find({
@@ -213,7 +189,5 @@ export async function getPublishedSlugs(): Promise<{
     const pairs = (docs: { slug?: string | null; context: number | { id: number } }[]) =>
       docs.flatMap((doc) => (doc.slug ? [{ context: idOf(doc.context), slug: doc.slug }] : []))
     return { articles: pairs(articles.docs), pages: pairs(pages.docs) }
-  } catch {
-    return { articles: [], pages: [] }
-  }
+  }, { articles: [], pages: [] })
 }

@@ -1,10 +1,9 @@
-import config from '@payload-config'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getPayload } from 'payload'
 
 import { EventPanel } from '@/components/maps/panels/EventPanel'
 import { eventHref } from '@/maps/url'
+import { fromDatabase } from '@/lib/database'
 import { findEvent, getArticlesAbout, getMapData } from '@/lib/maps'
 import type { Article } from '@/payload-types'
 
@@ -25,8 +24,7 @@ const idOf = (raw: string) => (/^\d{1,9}$/.test(raw) ? Number(raw) : null)
 /** The article an event names as its announcement, if it's published. */
 async function announcement(id: number | null): Promise<Article | null> {
   if (id == null) return null
-  try {
-    const payload = await getPayload({ config })
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'articles',
       where: { and: [{ id: { equals: id } }, { _status: { equals: 'published' } }] },
@@ -34,9 +32,7 @@ async function announcement(id: number | null): Promise<Article | null> {
       depth: 1,
     })
     return docs[0] ?? null
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

@@ -19,9 +19,11 @@ export const dynamic = 'force-dynamic'
  * A feed turns over with the pages (cached half an hour): kept as long at the
  * CDN, served stale for a day while a fresh one is built. Feed readers ask
  * every few minutes, and each answer the CDN doesn't have is a Payload read,
- * which Vercel's free plan meters (CLAUDE.md).
+ * which Vercel's free plan meters (CLAUDE.md). While the database fails there
+ * is no feed to give, and the answer is an error, never an empty feed: the CDN
+ * goes on with the copy it has, and a reader without one asks again later.
  */
-const CACHE = 'public, max-age=900, s-maxage=1800, stale-while-revalidate=86400'
+const CACHE = 'public, max-age=900, s-maxage=1800, stale-while-revalidate=86400, stale-if-error=86400'
 
 const decode = (segment: string): string => {
   try {

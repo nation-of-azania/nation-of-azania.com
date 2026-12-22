@@ -1890,6 +1890,15 @@ published, changed while published or taken down, or a context changes
 (`src/hooks/refreshSite.ts`), and at the latest every half hour otherwise,
 so content edits in the admin panel need no deploy. Each rebuild is server
 compute, which Vercel's free plan meters (CLAUDE.md), hence not more often.
+**A failing database never empties a page:** what a page reads goes through
+`fromDatabase` (`src/lib/database.ts`), which throws when a read fails, and
+Next keeps serving the page it has and tries again on a visit half a minute
+later. Don't catch a read and carry on with nothing: that is taken for the
+truth, and cached as a 404. Only a page with no copy to fall back on (not
+opened since the deploy or the last change, or never cached, as the account
+is) shows the error page. `pnpm build` still works without a database, with
+empty pages; the production build sets `BUILD_NEEDS_DATABASE`, so there a
+failed read fails the build and the last deployment stays up.
 The site's navs ask `/session` who is signed in, which answers a visitor
 without Payload's session cookie at once, without starting Payload (which
 would wake the database).

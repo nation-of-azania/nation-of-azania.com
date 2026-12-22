@@ -1,6 +1,5 @@
-import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
-import { getPayload, type Where } from 'payload'
+import type { Where } from 'payload'
 import { cache } from 'react'
 
 import { getTowns, type Town } from '@/lib/dynmap'
@@ -30,17 +29,17 @@ import type { Outline } from '@/maps/geo'
 import { isStance, isTownKind, type Stance } from '@/maps/registry'
 import type { Article, Town as TownDoc } from '@/payload-types'
 
+import { fromDatabase } from './database'
+
 /**
  * Read-side data for Azania Maps' pages (src/app/(frontend)/maps): the
  * nation as the map draws it and the particulars of whatever's opened.
  * Nothing here looks at who's asking — the pages are cached for everyone
  * alike, and the browser asks /session for the visitor's own rights
  * (src/maps/data.ts → mapRightsOf). Everything the site stores is read
- * here; the pictures come from the tile cache. Database errors give empty
- * results, so `next build` succeeds before the database exists.
+ * here; the pictures come from the tile cache. A read that fails throws, so
+ * that no page is cached without its towns (./database.ts).
  */
-
-const getClient = () => getPayload({ config })
 
 const ALL = { limit: 0, pagination: false as const, depth: 0 }
 
@@ -56,8 +55,7 @@ export const relationsOf = (relations: { nation?: string | null; stance?: string
 
 /** The whole nation, once per render. */
 export const getMapData = cache(async (): Promise<MapData> => {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const [towns, places, roads, events, settings] = await Promise.all([
       payload.find({
         collection: 'towns',
@@ -68,8 +66,7 @@ export const getMapData = cache(async (): Promise<MapData> => {
       payload.find({ collection: 'places', sort: 'name', ...ALL }),
       payload.find({ collection: 'roads', sort: 'name', ...ALL }),
       payload.find({ collection: 'events', sort: 'startsAt', ...ALL }),
-      // The diplomacy alone: if the settings can't be read, the map goes on without it.
-      payload.findGlobal({ slug: 'azania-maps', depth: 0 }).catch(() => null),
+      payload.findGlobal({ slug: 'azania-maps', depth: 0 }),
     ])
     const present = <T>(value: T | null): value is T => value !== null
     // The photos of the places, the towns and the nation itself, in one more read, only when there are any.
@@ -93,12 +90,10 @@ export const getMapData = cache(async (): Promise<MapData> => {
       roads: roads.docs.map(mapRoad).filter(present),
       events: events.docs.map(mapEvent).filter(present),
       // Only the diplomacy and the nation's photos: the rest of the settings stay with the admins.
-      relations: relationsOf(settings?.relations),
+      relations: relationsOf(settings.relations),
       nation: { photos: photosOf(settings, photos) },
     }
-  } catch {
-    return { towns: [], places: [], roads: [], events: [], relations: [], nation: NO_NATION }
-  }
+  }, { towns: [], places: [], roads: [], events: [], relations: [], nation: NO_NATION })
 })
 
 /**
@@ -109,8 +104,7 @@ export const getMapData = cache(async (): Promise<MapData> => {
  */
 export async function getAbroadPhotos(row: AbroadPhotoRow | null): Promise<MapPhoto[]> {
   if (!row?.key) return []
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'abroad-photos',
       where: { and: [{ kind: { equals: row.kind } }, { key: { equals: row.key } }] },
@@ -121,9 +115,7 @@ export async function getAbroadPhotos(row: AbroadPhotoRow | null): Promise<MapPh
       select: { photos: true },
     })
     return photosOf(docs[0])
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 /** The articles that name a town, place or event among their locations. */
@@ -132,8 +124,7 @@ export async function getArticlesAbout(
   id: number,
   limit = 8,
 ): Promise<Article[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const where: Where = {
       and: [
         { _status: { equals: 'published' } },
@@ -149,17 +140,14 @@ export async function getArticlesAbout(
       depth: 1,
     })
     return docs
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 export type CensusPoint = { date: string; residents: number; chunks: number }
 
 /** A town's daily census, oldest first, the last `days` days. */
 export async function getTownCensus(townId: number, days = 365): Promise<CensusPoint[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'town-census',
       where: {
@@ -170,15 +158,12 @@ export async function getTownCensus(townId: number, days = 365): Promise<CensusP
       ...ALL,
     })
     return docs.map((row) => ({ date: row.date, residents: row.residents, chunks: row.chunks }))
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 /** The nation's totals per day: every Azanian town's residents and chunks, summed. */
 export async function getNationCensus(days = 365): Promise<CensusPoint[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'town-census',
       // Players' towns only: a held quarry's bot and fixed claims aren't growth.
@@ -195,9 +180,7 @@ export async function getNationCensus(days = 365): Promise<CensusPoint[]> {
       byDay.set(row.date, day)
     }
     return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 const sinceDate = (days: number) =>
@@ -214,16 +197,14 @@ export const findEvent = (data: MapData, id: number): MapEvent | null =>
 
 /** A town's full record, for its page: the about text and the residents' names. */
 export async function getTownRecord(id: number): Promise<{ about: string | null; residents: string[] } | null> {
-  try {
-    const payload = await getClient()
-    const town = await payload.findByID({ collection: 'towns', id, depth: 0 })
+  return fromDatabase(async (payload) => {
+    const town = await payload.findByID({ collection: 'towns', id, depth: 0, disableErrors: true })
+    if (!town) return null
     const residents = Array.isArray(town.residents)
       ? town.residents.filter((name): name is string => typeof name === 'string')
       : []
     return { about: town.about ?? null, residents }
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 /** A stored town in the shape the Rulercraft map gives it (src/lib/dynmap.ts → Town). */
@@ -269,41 +250,40 @@ const liveTown = unstable_cache(
  * cached; any other town comes from the live map, its answer kept an hour
  * (the read inside unstable_cache doesn't make the page dynamic). Null when
  * there's no such town; 'offline' when only the live map could say, and it
- * isn't answering.
+ * isn't answering. While the database fails, the live map answers for
+ * Azania's towns too; when it can't either, this throws, rather than have a
+ * page kept that says a town isn't there.
  */
 export async function getTownByName(name: string | null | undefined): Promise<Town | null | 'offline'> {
   const wanted = name?.trim()
   if (!wanted) return null
   const key = wanted.toLowerCase()
+  let failure: { error: unknown } | null = null
   try {
-    const payload = await getClient()
-    const { docs } = await payload.find({
-      collection: 'towns',
-      where: {
-        and: [{ name: { like: wanted } }, { azanian: { equals: true } }, { present: { equals: true } }],
-      },
-      limit: 10,
-      depth: 0,
-    })
-    const stored = docs.find((doc) => doc.name.toLowerCase() === key)
+    const stored = await fromDatabase(async (payload) => {
+      const { docs } = await payload.find({
+        collection: 'towns',
+        where: {
+          and: [{ name: { like: wanted } }, { azanian: { equals: true } }, { present: { equals: true } }],
+        },
+        limit: 10,
+        depth: 0,
+      })
+      return docs.find((doc) => doc.name.toLowerCase() === key) ?? null
+    }, null)
     if (stored) return townOf(stored)
-  } catch {
-    // No database (a build before it exists): ask the live map.
+  } catch (error) {
+    failure = { error }
   }
-  try {
-    return await liveTown(key)
-  } catch {
-    return 'offline'
-  }
+  const live = await liveTown(key).catch(() => 'offline' as const)
+  if (failure && (live === null || live === 'offline')) throw failure.error
+  return live
 }
 
 /** A map view by id, for the Map block and for ?view=. */
 export async function getMapView(id: number): Promise<MapViewData | null> {
-  try {
-    const payload = await getClient()
-    const doc = await payload.findByID({ collection: 'map-views', id, depth: 0 })
-    return mapView(doc)
-  } catch {
-    return null
-  }
+  return fromDatabase(async (payload) => {
+    const doc = await payload.findByID({ collection: 'map-views', id, depth: 0, disableErrors: true })
+    return doc && mapView(doc)
+  }, null)
 }
