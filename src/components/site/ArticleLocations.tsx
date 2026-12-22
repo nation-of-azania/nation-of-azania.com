@@ -10,23 +10,19 @@ import type { Article } from '@/payload-types'
 /**
  * Where an article happened, as chips that open Azania Maps: the towns,
  * places and events named in its `locations`. Each paper sets the line in
- * its own hand — the Gazette's saffron eyebrow and sand chips, the Times'
- * cinnabar label, the registry's mono — but the chips are the same, so a
- * reader learns them once.
+ * its own hand — the Gazette's saffron eyebrow and sand chips, the
+ * registry's mono — but the chips are the same, so a reader learns them
+ * once. The Times names them in the margin of the story instead, as links
+ * (src/components/designs/times/Article.tsx).
  */
 
-type Tone = 'gazette' | 'times' | 'international' | 'underground'
+type Tone = 'gazette' | 'international' | 'underground'
 
 const VOICES: Record<Tone, { label: string; chip: string; row: string }> = {
   gazette: {
     row: 'border-t border-sand-300 pt-5',
     label: 'font-label text-[11px] uppercase tracking-[0.2em] text-(--accent-ink)',
     chip: 'border border-sand-300 bg-sand-100/70 text-ink-700 hover:border-(--accent) hover:text-sea-900',
-  },
-  times: {
-    row: 'border-t border-news-200 pt-5',
-    label: 'font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-(--accent-ink)',
-    chip: 'border border-news-200 bg-news-100 text-news-700 hover:border-(--accent) hover:text-news-900',
   },
   international: {
     row: '',

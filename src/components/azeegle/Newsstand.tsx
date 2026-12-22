@@ -66,25 +66,25 @@ const DRESS: Partial<Record<Design, Dress>> = {
   times: {
     short: 'Times',
     relation: 'An Azeegle company.',
+    // 93px tall like the others: the name, and the red band with what it says of itself.
     nameplate: (paper) => (
       <span className="block">
-        <span aria-hidden="true" className="block h-[5px] bg-cinnabar-800" />
-        <span className="flex h-[5.5rem] flex-col items-center justify-center border-b-2 border-cinnabar-800 px-4 text-center">
-          <span className="font-news text-2xl font-black uppercase leading-none tracking-tight text-cinnabar-800">
+        <span className="flex h-[65px] items-center justify-center px-4">
+          <span className="whitespace-nowrap font-nameplate text-[2.4rem] font-bold leading-none tracking-[-0.01em] text-news-900">
             {paper.top.name}
           </span>
-          <span className="mt-2 text-[10px] uppercase leading-none tracking-[0.18em] text-news-500">
-            {paper.top.tagline || 'Independent of the Chancellery'}
-          </span>
+        </span>
+        <span className="flex h-7 items-center justify-center bg-cinnabar px-4 text-center font-desk text-[13px] font-semibold leading-none text-white">
+          {paper.top.tagline || 'Independent of the Chancellery'}
         </span>
       </span>
     ),
-    sheet: 'bg-news-50 text-news-900',
-    rule: 'border-news-200',
-    kicker: 'font-semibold uppercase tracking-[0.14em] text-cinnabar-700',
-    lead: 'font-news text-[1.6rem] font-black leading-[1.08] text-news-900 hover:text-cinnabar-700',
-    headline: 'font-news text-[1.0625rem] font-bold leading-snug text-news-900 hover:text-cinnabar-700',
-    excerpt: 'text-news-700',
+    sheet: 'bg-news-50 text-news-900 font-desk',
+    rule: 'border-news-900',
+    kicker: 'text-[13px]! font-bold text-cinnabar',
+    lead: 'font-news text-[1.9rem] font-bold leading-[1.04] tracking-[-0.018em] text-news-900 hover:text-cinnabar',
+    headline: 'font-news text-xl font-bold leading-[1.12] tracking-[-0.01em] text-news-900 hover:text-cinnabar',
+    excerpt: 'font-story text-[17px]! leading-[1.42]! text-news-900',
     foot: 'text-news-500',
   },
   international: {

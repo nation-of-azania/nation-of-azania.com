@@ -24,7 +24,7 @@ import type { Article, Context, Media, Profile, User } from '../payload-types'
 /** The embed's side colour: the design's own, or the style's. */
 const DESIGN_COLOURS: Record<Design, string> = {
   gazette: '#14334b', // sea-800
-  times: '#772012', // cinnabar-800
+  times: '#a3271a', // cinnabar
   international: '#2b5f57', // verdigris-700
   underground: '#4a2a8a', // aniline-700
 }

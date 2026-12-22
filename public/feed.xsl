@@ -28,7 +28,7 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Alegreya:ital@0;1&amp;family=Archivo:wght@700;900&amp;family=Courier+Prime:wght@400;700&amp;family=Fredoka:wght@500;600&amp;family=IBM+Plex+Mono&amp;family=IBM+Plex+Serif:wght@500&amp;family=Source+Sans+3:wght@400;600&amp;family=Stick+No+Bills:wght@800&amp;display=swap"
+          href="https://fonts.googleapis.com/css2?family=Alegreya:ital@0;1&amp;family=Archivo:wght@400;700&amp;family=Courier+Prime:wght@400;700&amp;family=Fredoka:wght@500;600&amp;family=Grenze+Gotisch:wght@700&amp;family=IBM+Plex+Mono&amp;family=IBM+Plex+Serif:wght@500&amp;family=Newsreader:wght@400;700&amp;family=Source+Sans+3:wght@400;600&amp;family=Stick+No+Bills:wght@800&amp;display=swap"
         />
         <style>
           :root {
@@ -37,12 +37,19 @@
             --head: #0a1b2a; --accent: #96600f; --rule: #d8962c; --link: #1a4461; --bar: #14334b; --bar-text: #f5efe2;
             --display: 'Alegreya', Georgia, 'Times New Roman', serif; --display-weight: 400;
             --label: 'Source Sans 3', system-ui, sans-serif; --body: 'Source Sans 3', system-ui, sans-serif;
-            --transform: none;
           }
+          /* The Times: black ink and one red on newsprint, its name in blackletter, its labels as they are written. */
           .design-times {
-            --ground: #faf9f6; --panel: #f2f0eb; --line: #e3dfd6; --ink: #141311; --muted: #6b6862;
-            --head: #141311; --accent: #962c17; --rule: #198a98; --link: #962c17; --bar: #772012; --bar-text: #faf9f6;
-            --display: 'Archivo', 'Helvetica Neue', Arial, sans-serif; --display-weight: 900; --transform: uppercase;
+            --ground: #f3f4f2; --panel: #e8eae7; --line: #b9bdbb; --ink: #16181a; --muted: #4a4e52;
+            --head: #16181a; --accent: #a3271a; --rule: #a3271a; --link: #a3271a; --bar: #a3271a; --bar-text: #ffffff;
+            --display: 'Newsreader', Georgia, 'Times New Roman', serif; --display-weight: 700;
+            --body: 'Newsreader', Georgia, 'Times New Roman', serif;
+            --label: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+            --label-size: 14px; --label-weight: 700; --label-spacing: 0; --label-case: none;
+            --small: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+            --name: 'Grenze Gotisch', 'Newsreader', Georgia, serif;
+            /* On the body itself: the page behind it keeps the base's ground and ink. */
+            min-height: 100vh; background: var(--ground); color: var(--ink);
           }
           .design-international {
             --ground: #f8f8f5; --panel: #f1f1ed; --line: #e4e4de; --ink: #1b1e22; --muted: #5c636d;
@@ -60,26 +67,38 @@
           .style-blossom {
             --panel: #fbe7ee; --line: #f2b4cb; --accent: #9b2f5e; --rule: #e58fb3; --link: #9b2f5e;
             --display: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; --display-weight: 600;
-            --label: 'Fredoka', system-ui, sans-serif; --transform: none;
+            --label: 'Fredoka', system-ui, sans-serif;
           }
-          .style-blossom.design-times { --head: #5a1a3a; --bar: #7d2353; --bar-text: #fbe7ee; }
+          /* On the Times's desks, a sheet of its own: GirlieTea's pink, the guest column's envelope. */
+          .style-blossom.design-times {
+            --ground: #fbe3ec; --panel: #f8d3e0; --ink: #3d0b24; --muted: #6e2a4b;
+            --head: #3d0b24; --accent: #8a1c52; --rule: #8a1c52; --link: #8a1c52; --label-weight: 600; --name: var(--display);
+          }
+          .style-airmail.design-times {
+            --ground: #fcf5e4; --panel: #e3ecfa; --line: #a9c3ef; --ink: #122a5e; --muted: #46567e;
+            --head: #122a5e; --accent: #2552b4; --rule: #2552b4; --link: #2552b4;
+            --label: 'Courier Prime', 'Courier New', monospace;
+          }
 
           * { box-sizing: border-box; }
           html { background: var(--ground); color: var(--ink); }
           body { margin: 0; font: 17px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
           a { color: var(--link); }
           .wrap { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
-          .label { font-family: var(--label); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+          .label {
+            font-family: var(--label); font-size: var(--label-size, 11px); font-weight: var(--label-weight, 400);
+            letter-spacing: var(--label-spacing, 0.18em); text-transform: var(--label-case, uppercase);
+          }
 
           .strip { background: var(--bar); color: var(--bar-text); border-bottom: 3px solid var(--rule); }
-          .strip .wrap { padding-top: 0.9rem; padding-bottom: 0.9rem; font-size: 14px; }
+          .strip .wrap { padding-top: 0.9rem; padding-bottom: 0.9rem; font-family: var(--small, inherit); font-size: 14px; }
           .strip strong { font-weight: 600; }
           .strip a { color: inherit; }
 
           .masthead { padding: 3rem 0 2rem; border-bottom: 3px solid var(--head); }
           .masthead .label { color: var(--accent); margin: 0; }
           .masthead h1 {
-            font-family: var(--display); font-weight: var(--display-weight); text-transform: var(--transform);
+            font-family: var(--name, var(--display)); font-weight: var(--display-weight);
             color: var(--head); font-size: clamp(2rem, 6vw, 3rem); line-height: 1.05; margin: 0.6rem 0 0; letter-spacing: -0.01em;
           }
           .masthead h1 a { color: inherit; text-decoration: none; }
@@ -88,12 +107,12 @@
             background: var(--panel); border: 1px solid var(--line); object-fit: contain; }
 
           .subscribe { margin: 1.75rem 0 0; padding: 1rem 1.25rem; background: var(--panel); border: 1px solid var(--line); }
-          .subscribe .label { color: var(--accent); margin: 0 0 0.4rem; }
+          .subscribe .label { font-family: var(--label); color: var(--accent); margin: 0 0 0.4rem; }
           .subscribe code {
             display: block; font: 15px/1.5 'IBM Plex Mono', ui-monospace, Menlo, monospace; word-break: break-all;
             user-select: all; color: var(--ink);
           }
-          .subscribe p { margin: 0.6rem 0 0; font-size: 14px; color: var(--muted); }
+          .subscribe p { margin: 0.6rem 0 0; font-family: var(--small, inherit); font-size: 14px; color: var(--muted); }
 
           .items { list-style: none; margin: 0; padding: 0; }
           .items li { padding: 1.5rem 0; border-bottom: 1px solid var(--line); }
@@ -106,9 +125,9 @@
           .items h2 a { color: inherit; text-decoration: none; }
           .items h2 a:hover { color: var(--accent); }
           .items p { margin: 0.5rem 0 0; color: var(--ink); }
-          .items .by { font-size: 14px; color: var(--muted); }
+          .items .by { font-family: var(--small, inherit); font-size: 14px; color: var(--muted); }
 
-          .colophon { padding: 2rem 0 3rem; font-size: 13px; color: var(--muted); }
+          .colophon { padding: 2rem 0 3rem; font-family: var(--small, inherit); font-size: 13px; color: var(--muted); }
           .colophon .rule { height: 3px; background: var(--head); margin-bottom: 2px; }
           .colophon .hair { height: 1px; background: var(--rule); margin-bottom: 1.25rem; }
         </style>

@@ -42,6 +42,7 @@ import { QuoteBlock } from '@/blocks/components/Quote'
 import { SanctionsBlock } from '@/blocks/components/Sanctions'
 import { cn, type Tone, type Voice } from '@/blocks/components/shared'
 import { SkinBlock } from '@/blocks/components/Skin'
+import { TIMES_BLOCKS, TIMES_NODES } from '@/components/times/blocks'
 import { UNDERGROUND_BLOCKS } from '@/components/underground/blocks'
 
 type ContentBlocks =
@@ -78,13 +79,15 @@ function internalDocToHref({ linkNode }: { linkNode: SerializedLinkNode }): stri
  * The converter map, built for the paper the text is set in: most blocks
  * look the same everywhere, but a figure that follows its paper's voice (the
  * map, the skin) is told which paper, and which style the record wears. The
- * underground press prints most of them its own way, in its one ink.
+ * underground press prints most of them its own way, in its one ink, and the
+ * Times sets them in its own type, with a heading and a quotation to match.
  */
 const convertersFor =
   (voice: Voice): JSXConvertersFunction<NodeTypes> =>
   ({ defaultConverters }) => ({
     ...defaultConverters,
     ...LinkJSXConverter({ internalDocToHref }),
+    ...(voice.tone === 'times' ? TIMES_NODES : {}),
     blocks: {
       callout: ({ node }) => <CalloutBlock {...node.fields} />,
       discord: ({ node }) => <DiscordBlock {...node.fields} />,
@@ -109,6 +112,7 @@ const convertersFor =
       sanctions: ({ node }) => <SanctionsBlock {...node.fields} />,
       skin: ({ node }) => <SkinBlock {...node.fields} {...voice} />,
       ...(voice.tone === 'underground' ? UNDERGROUND_BLOCKS : {}),
+      ...(voice.tone === 'times' ? TIMES_BLOCKS : {}),
     },
     // Nodes/blocks without a converter render nothing instead of crashing or
     // emitting the library's "unknown node" chip.
@@ -189,20 +193,100 @@ const GAZETTE_TONE = cn(
   '[&_img:not([class])]:border-sand-300',
 )
 
+// The Times sets its text by itself, not over STRUCTURE: Newsreader at a
+// newspaper's reading size, headings in its headline face (sized by the
+// style, src/components/styles/slots.ts), a quotation from the text large
+// between a black rule and a thin one, and a longer one a size down.
 const TIMES_TONE = cn(
-  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:font-display',
-  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:text-(--accent)',
+  'font-story text-[19px] leading-[1.52] md:text-[21px] md:leading-[1.56]',
+  '[&_p:not([class])]:mb-[22px]',
+  '[&_p:not([class])]:text-pretty',
+  '[&_:is(h2,h3,h4,h5,h6):not([class])]:font-news',
+  '[&_:is(h2,h3,h4,h5,h6):not([class])]:font-(--headline-weight)',
+  '[&_:is(h2,h3,h4,h5,h6):not([class])]:tracking-[calc(var(--headline-tight)*-0.014em)]',
+  '[&_:is(h2,h3,h4,h5,h6):not([class])]:text-balance',
+  '[&_h2:not([class])]:text-[length:calc(var(--headline-size)*31px)]',
+  'md:[&_h2:not([class])]:text-[length:calc(var(--headline-size)*36px)]',
+  '[&_h3:not([class])]:text-[length:calc(var(--headline-size)*26px)]',
+  'md:[&_h3:not([class])]:text-[length:calc(var(--headline-size)*28px)]',
+  '[&_:is(h4,h5,h6):not([class])]:text-[length:calc(var(--headline-size)*22px)]',
+  '[&_:is(h2,h3,h4,h5,h6):not([class])]:leading-[1.1]',
+  '[&_h2:not([class])]:mt-[52px]',
+  '[&_:is(h3,h4,h5,h6):not([class])]:mt-9',
+  '[&_h2:not([class])]:mb-4',
+  '[&_:is(h3,h4,h5,h6):not([class])]:mb-2.5',
+  // A heading right under another belongs to it.
+  '[&_h2:not([class])+h3]:-mt-2',
   '[&_a:not([class])]:text-(--accent-ink)',
-  '[&_a:not([class])]:decoration-lagoon-500',
-  '[&_a:not([class]):hover]:text-(--accent)',
-  '[&_a:not([class]):hover]:decoration-lagoon-600',
-  '[&_blockquote:not([class])]:border-lagoon-500',
-  '[&_blockquote:not([class])]:text-news-700',
-  '[&_li::marker]:text-lagoon-600',
-  '[&_hr:not([class])]:border-lagoon-500',
-  '[&_code:not([class])]:bg-news-100',
-  '[&_img:not([class])]:border-news-200',
+  '[&_a:not([class])]:underline',
+  '[&_a:not([class])]:decoration-1',
+  '[&_a:not([class])]:underline-offset-[3px]',
+  '[&_a:not([class]):hover]:text-(--story-ink)',
+  '[&_ul.list-bullet]:mb-[22px]',
+  '[&_ul.list-bullet]:list-[square]',
+  '[&_ul.list-bullet]:pl-6',
+  '[&_ol.list-number]:mb-[22px]',
+  '[&_ol.list-number]:list-decimal',
+  '[&_ol.list-number]:pl-8',
+  '[&_li_:is(ul,ol)]:mb-0',
+  '[&_li]:mb-1.5',
+  '[&_li::marker]:text-(--accent-ink)',
+  '[&_ol.list-number>li::marker]:font-bold',
+  '[&_hr:not([class])]:my-10',
+  '[&_hr:not([class])]:w-[72px]',
+  '[&_hr:not([class])]:border-t-4',
+  '[&_hr:not([class])]:border-(--accent)',
+  '[&_code:not([class])]:bg-(--accent-wash)',
+  '[&_code:not([class])]:px-1',
+  '[&_code:not([class])]:py-0.5',
+  '[&_code:not([class])]:text-[0.85em]',
+  '[&_:is(img,picture):not([class])]:my-8',
+  '[&_img:not([class])]:h-auto',
+  '[&_img:not([class])]:max-w-full',
+  '[&_picture_img:not([class])]:my-0',
+  '[&>*:first-child]:mt-0!',
+  '[&>*:last-child]:mb-0!',
 )
+
+/** The first letter of a Times story: three lines deep, in the nameplate's blackletter. */
+const INITIAL = cn(
+  '[&>p:first-child]:first-letter:float-left',
+  '[&>p:first-child]:first-letter:font-nameplate',
+  '[&>p:first-child]:first-letter:font-bold',
+  '[&>p:first-child]:first-letter:text-[92px]',
+  'md:[&>p:first-child]:first-letter:text-[104px]',
+  '[&>p:first-child]:first-letter:leading-[0.72]',
+  '[&>p:first-child]:first-letter:pt-2',
+  'md:[&>p:first-child]:first-letter:pt-[9px]',
+  '[&>p:first-child]:first-letter:pr-3',
+  '[&>p:first-child]:first-letter:text-(--accent-ink)',
+)
+
+/** The square that ends it, on the last line. */
+const FULL_STOP = cn(
+  "[&>p:last-child]:after:content-['']",
+  '[&>p:last-child]:after:ml-1.5',
+  '[&>p:last-child]:after:inline-block',
+  '[&>p:last-child]:after:h-[11px]',
+  '[&>p:last-child]:after:w-[11px]',
+  '[&>p:last-child]:after:bg-(--accent-ink)',
+)
+
+/**
+ * Whether a story opens on a paragraph an initial can stand in, one that
+ * starts with a letter and runs past the three lines beside it, and ends on
+ * a paragraph for the square to close.
+ */
+function storyEnds(data: SerializedEditorState): string {
+  const nodes = data.root.children as { type: string; children?: { text?: string }[] }[]
+  const words = (node?: { type: string; children?: { text?: string }[] }) =>
+    node?.type === 'paragraph' ? (node.children ?? []).map((child) => child.text ?? '').join('') : ''
+  const first = words(nodes[0])
+  return cn(
+    first.length >= 200 && /^\p{L}/u.test(first) && INITIAL,
+    words(nodes[nodes.length - 1]).trim() !== '' && FULL_STOP,
+  )
+}
 
 // The International registry: record-serif headings in graphite, verdigris
 // links and rules, and numbered-clause headings kept a touch quieter.
@@ -255,7 +339,7 @@ const UNDERGROUND_TONE = cn(
 
 const TONES: Record<Tone, string> = {
   gazette: cn(STRUCTURE, GAZETTE_TONE),
-  times: cn(STRUCTURE, TIMES_TONE),
+  times: TIMES_TONE,
   international: cn(STRUCTURE, INTERNATIONAL_TONE),
   underground: cn(STRUCTURE, UNDERGROUND_TONE),
 }
@@ -267,6 +351,8 @@ type RichTextProps = {
   tone?: Tone
   /** The style the record wears, for the blocks that draw in its colour (the map's claims); null or absent for the design's own. */
   style?: StyleId | null
+  /** The text of a story, in the Times: open on a blackletter initial and close on the red square. */
+  story?: boolean
 }
 
 /**
@@ -277,11 +363,11 @@ type RichTextProps = {
  * island, the map's image and copy button, and the Skin/Model3D/Litematic
  * dynamic imports.
  */
-export function RichText({ data, className, tone = 'gazette', style = null }: RichTextProps) {
+export function RichText({ data, className, tone = 'gazette', style = null, story = false }: RichTextProps) {
   if (!data?.root?.children?.length) return null
 
   return (
-    <div className={cn(TONES[tone], className)}>
+    <div className={cn(TONES[tone], story && storyEnds(data as SerializedEditorState), className)}>
       <PayloadRichText
         converters={convertersFor({ tone, style })}
         data={data as SerializedEditorState}

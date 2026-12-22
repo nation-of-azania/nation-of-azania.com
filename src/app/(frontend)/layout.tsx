@@ -4,9 +4,11 @@ import {
   Archivo,
   Courier_Prime,
   Fredoka,
+  Grenze_Gotisch,
   IBM_Plex_Mono,
   IBM_Plex_Serif,
   Marcellus,
+  Newsreader,
   Source_Sans_3,
   Stick_No_Bills,
 } from 'next/font/google'
@@ -40,11 +42,37 @@ const sourceSans = Source_Sans_3({
   display: 'swap',
 })
 
-// The Azanian Times' voice: a strong grotesque for mastheads and headlines.
+// The Azanian Times: Newsreader for headlines and stories, with its optical
+// sizes, which cut a headline fine and tight and running text open and
+// sturdy from the one file. The italic is a file of its own, downloaded
+// only where a writer leans on a word.
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  variable: '--font-newsreader',
+  display: 'swap',
+  style: ['normal', 'italic'],
+  axes: ['opsz'],
+  preload: false,
+})
+
+// Its small print: desks, dates, names and buttons.
 const archivo = Archivo({
   subsets: ['latin'],
   variable: '--font-archivo',
   display: 'swap',
+  preload: false,
+})
+
+// Its nameplate: the blackletter of a paper that would like to be old. The
+// Bold alone, for the paper's name, its desks and the first letter of a
+// story. None of the three is preloaded: a preload here would run on every
+// page of the site, and no other paper sets a glyph in them.
+const grenzeGotisch = Grenze_Gotisch({
+  subsets: ['latin'],
+  variable: '--font-grenze-gotisch',
+  display: 'swap',
+  weight: '700',
+  preload: false,
 })
 
 // International's voice: a rational serif for record titles and its mono
@@ -137,7 +165,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       suppressHydrationWarning
       lang="en"
-      className={`${alegreya.variable} ${marcellus.variable} ${sourceSans.variable} ${archivo.variable} ${plexSerif.variable} ${plexMono.variable} ${fredoka.variable} ${courierPrime.variable} ${stickNoBills.variable}`}
+      className={`${alegreya.variable} ${marcellus.variable} ${sourceSans.variable} ${newsreader.variable} ${archivo.variable} ${grenzeGotisch.variable} ${plexSerif.variable} ${plexMono.variable} ${fredoka.variable} ${courierPrime.variable} ${stickNoBills.variable}`}
     >
       {/* The site's base dress is the Gazette's (sign-in, the account): its slots sit on the body, and each design's shell sets its own. */}
       <body className="font-body antialiased" style={slotVars('gazette')}>

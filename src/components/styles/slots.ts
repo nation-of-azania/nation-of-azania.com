@@ -6,9 +6,10 @@ import type { Design } from '@/contexts/designs'
  * The slots a style can fill: for each design, the few places it already
  * sets an accent, as CSS custom properties its components read
  * (`text-(--accent-ink)`, `bg-(--accent)`, …). The values here are the
- * design's own colours, applied at its shell's root, so an unstyled page
- * looks exactly as the design drew it. A style variant (src/components/styles)
- * gives every slot of a design a colour of its own, and the styled element
+ * design's own, applied at its shell's root, so an unstyled page looks
+ * exactly as the design drew it. They are colours, but for the few that say
+ * how the Times sets a headline. A style variant (src/components/styles)
+ * gives every slot of a design a value of its own, and the styled element
  * carries them inline (see `dress`). Beyond colours, a variant may swap the
  * design's faces (DESIGN_FACES) and switch on its box (DESIGN_BOXES).
  */
@@ -26,18 +27,26 @@ export const DESIGN_SLOTS = {
     seal: 'var(--color-coral-600)',
   },
   times: {
-    /** Kickers, links, a desk's name. */
-    'accent-ink': 'var(--color-cinnabar-700)',
-    /** Rules, the Opinion tag, hover text. */
-    accent: 'var(--color-cinnabar-800)',
-    /** An opinion's headline on a card. */
-    'accent-deep': 'var(--color-cinnabar-900)',
-    /** The great quotation mark on an opinion card. */
-    'accent-tint': 'var(--color-cinnabar-300)',
-    /** The quotation mark behind an opinion's headline. */
-    'accent-faint': 'var(--color-cinnabar-200)',
-    /** An opinion card's ground, the emblem frame. */
-    'accent-wash': 'var(--color-cinnabar-100)',
+    /** Kickers, links, the first letter of a story and the square that ends it. */
+    'accent-ink': 'var(--color-cinnabar)',
+    /** The heavy rules: over a byline, over a quotation. */
+    accent: 'var(--color-news-900)',
+    /** The ground of a well: a panel, a monogram, a player's portrait. */
+    'accent-wash': 'var(--color-news-100)',
+    /** Headlines and running text. */
+    'story-ink': 'var(--color-news-900)',
+    /** Names, dates, captions. */
+    'story-quiet': 'var(--color-news-500)',
+    /** Hairlines. */
+    hairline: 'var(--color-news-300)',
+    /**
+     * How the headline face is set, for a style that swaps it: its size
+     * beside Newsreader's, its weight, and how much of the tight setting
+     * Newsreader takes it is given (1 all of it, 0 none).
+     */
+    'headline-size': '1',
+    'headline-weight': '700',
+    'headline-tight': '1',
   },
   // The registry's slate: no style has an International variant yet.
   international: {
@@ -62,46 +71,47 @@ export const DESIGN_SLOTS = {
 
 export type Slots<D extends Design> = Record<keyof (typeof DESIGN_SLOTS)[D], string>
 
-export type Face = 'display' | 'label' | 'body'
+export type Face = 'display' | 'label' | 'body' | 'plate'
 
 /**
  * The faces a style can swap: for each design, the font tokens (globals.css)
  * its components set type in. `display` is behind headlines and names,
  * `label` behind kickers, tags and eyebrows (`font-label`: the body face,
- * until a style says otherwise) and `body` behind running text. A variant
- * that sets a face overrides the token on the styled element, so every
- * component beneath changes face without knowing.
+ * until a style says otherwise), `body` behind running text and `plate`, in
+ * the one design that has a face for it, behind the name of a desk and the
+ * first letter of a story. A variant that sets a face overrides the token on
+ * the styled element, so every component beneath changes face without
+ * knowing.
  */
 export const DESIGN_FACES = {
   gazette: { display: '--font-display', label: '--font-label', body: '--font-body' },
-  times: { display: '--font-news', label: '--font-label', body: '--font-body' },
+  times: { display: '--font-news', label: '--font-label', body: '--font-story', plate: '--font-nameplate' },
   international: { display: '--font-record', label: '--font-mono', body: '--font-body' },
   underground: { display: '--font-stencil', label: '--font-typewriter', body: '--font-typewriter' },
-} as const satisfies Record<Design, Record<Face, `--font-${string}`>>
+} as const satisfies Record<Design, Record<Exclude<Face, 'plate'>, `--font-${string}`> & { plate?: `--font-${string}` }>
 
 /** A font-family value for each face a variant swaps, such as `var(--font-bubbly)`. */
 export type Faces = Partial<Record<Face, string>>
 
 /**
- * The box a design offers: a post set in a tinted, bordered panel — on its
- * own page around its header and body, in a listing the whole card. Listed
- * per design are the slots it paints the box with; a variant switches the
- * box on by giving each a colour (`box` in ./types.ts). A design without an
- * entry has no box to switch on.
+ * The box a design offers: a post set on a sheet of its own — on its page
+ * from the masthead to the footer, in a listing the whole card. Listed per
+ * design are the slots it paints the box with; a variant switches the box on
+ * by giving each a value (`box` in ./types.ts). A design without an entry
+ * has no box to switch on.
  */
 export const DESIGN_BOXES = {
   /**
-   * The panel's ground (a colour), and its edge: a colour, or an image such
-   * as a gradient — the Times paints the edge as a background layer under a
-   * transparent border (src/components/times/TimesBox.ts), so Airmail's
-   * chevrons run round the corners as a plain colour would.
+   * The sheet's ground (a colour), its edge (a colour, or an image such as
+   * Airmail's chevrons) and how wide the edge runs (a length; `0px` for a
+   * sheet without one). See src/components/times/sheet.tsx.
    */
-  times: ['box-ground', 'box-edge'],
+  times: ['box-ground', 'box-edge', 'box-rim'],
 } as const satisfies Partial<Record<Design, readonly string[]>>
 
 export type BoxedDesign = keyof typeof DESIGN_BOXES
 
-/** A colour for every slot of a design's box; `never` where the design has none. */
+/** A value for every slot of a design's box; `never` where the design has none. */
 export type BoxSlots<D extends Design> = D extends BoxedDesign
   ? Record<(typeof DESIGN_BOXES)[D][number], string>
   : never
@@ -123,17 +133,18 @@ export const boxVars = <D extends Design>(box?: BoxSlots<D>): CSSProperties =>
 
 /**
  * A variant's faces as inline overrides of the design's font tokens.
- * Headlines and labels read their token through `font-news`, `font-label`
+ * Headlines and labels read their token through `font-display`, `font-label`
  * and the like, but running text inherits the body's face, so a body swap
  * also restates it on the element.
  */
 export function faceVars<D extends Design>(design: D, faces?: Faces): CSSProperties {
   if (!faces) return {}
-  const tokens = DESIGN_FACES[design]
+  const tokens: Partial<Record<Face, string>> = DESIGN_FACES[design]
   const vars: Record<string, string> = {}
   for (const face of Object.keys(tokens) as Face[]) {
     const value = faces[face]
-    if (value) vars[tokens[face]] = value
+    const token = tokens[face]
+    if (token && value) vars[token] = value
   }
   if (faces.body) vars.fontFamily = `var(${tokens.body})`
   return vars as CSSProperties

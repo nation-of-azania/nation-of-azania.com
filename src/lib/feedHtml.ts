@@ -87,7 +87,7 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
 /** The ink a paper outlines a town's claims in, as the Map block draws them (src/blocks/components/Map). */
 const CLAIM_INK: Record<Design, string> = {
   gazette: COLOR.coral600,
-  times: COLOR.cinnabar700,
+  times: COLOR.cinnabar,
   international: COLOR.verdigris600,
   underground: COLOR.aniline700,
 }
