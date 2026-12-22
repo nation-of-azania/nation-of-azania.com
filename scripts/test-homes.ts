@@ -8,6 +8,7 @@ import type { Abroad, AbroadTown } from '../src/maps/abroad'
 import type { MapRights, MapTown } from '../src/maps/data'
 import type { Outline } from '../src/maps/geo'
 import { groundsOf, homesOf, isAzanias, isMayorOf, startIn, townOf, wayAbroad, withinGrounds } from '../src/maps/homes'
+import { findOwners, knownPlayers, playerNamed } from '../src/maps/owners'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -52,6 +53,25 @@ check(small !== null && 'centre' in small && small.zoom === 1, 'a town of a chun
 const whole = startIn(townOf({ town: 7, townKey: null }, data, null)!)
 check(whole !== null && 'bounds' in whole, 'a larger one is framed whole')
 check(wayAbroad({ town: null, townKey: 'bb' }, [5020, 20], world)?.town.name === 'Far_Town' && wayAbroad({ town: 7, townKey: 'aa' }, [80, 80], world) === undefined, 'the way to a spot abroad is from the town’s own spawn')
+
+// ── Whom a mayor may name ────────────────────────────────────────────────────
+const settle = (name: string, nation: string | null, ruler: string, people: string[], capital = false) => ({ ...far, id: name, slug: name.toLowerCase(), name, nation, ruler, people, capital }) as unknown as AbroadTown
+const beijing = settle('Beijing', 'Greater_China', 'Karrion', ['Karrion', 'Smithers', 'Li'], true)
+const shanghai = settle('Shanghai', 'Greater_China', 'Wu', ['Li_Two', 'Wu'])
+const quarry = settle('Quarry', 'Greater_China', 'Ruler1', [])
+const wide = { towns: [far, shanghai, beijing, { ...quarry, kind: 'quarry' }], byId: new Map() } as unknown as Abroad
+const known = knownPlayers(data, wide)
+const names = (people: { name: string }[]) => people.map(({ name }) => name).join()
+const search = (typed: string, online: string[] = []) => findOwners(typed, far, known, online)
+check(names(search('').residents) === 'Chief,Smith' && search('').elsewhere.length === 0 && search('').unheard === null, 'unasked, the town’s residents alone, its mayor once')
+check(names(search('smith').residents) === 'Smith' && names(search('smith').elsewhere) === 'Smithers' && search('smith').exact?.name === 'Smith', 'typing finds players elsewhere after the residents, and tells the very name')
+check(search('KARRION').exact?.name === 'Karrion' && search('KARRION').unheard === null && search('karr').exact === null && search('karr').unheard === 'karr', 'part of a name is nobody’s name, in any case')
+check(search('china').groups[0]?.name === 'Greater China' && names(search('china').groups[0].people) === 'Karrion,Wu,Li_Two,Smithers,Li', 'a nation finds its people: who leads it, its mayors, the rest')
+check(names(search('shanghai').groups[0].people) === 'Wu,Li_Two' && search('hina').groups.length === 0, 'and a town its own, by a word of its name')
+check(names([...search('li').elsewhere, ...search('li').groups.flatMap(({ people }) => people)]) === 'Li,Li_Two', 'the closest first, and nobody twice')
+check(names(search('dri', ['Drifter', 'Karrion']).elsewhere) === 'Drifter' && search('ruler1').exact === null, 'someone in no town while they’re online, and no site’s bot')
+check(search('Nobody_Knows').unheard === 'Nobody_Knows' && search('not a name').unheard === null, 'a name nobody has may be used, a sentence may not')
+check(playerNamed('karrion', data, wide)?.nation?.href === '/maps/nation/greater-china' && playerNamed('Baker', data, null)?.town?.href === '/maps/town/our_town', 'where an owner is from, Azania’s without the world')
 
 if (failed) {
   console.error('\nSome checks failed.')

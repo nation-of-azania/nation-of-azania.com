@@ -32,12 +32,13 @@ const refused = async (work: Promise<unknown>, status?: number) =>
 
 // ── The rules themselves ─────────────────────────────────────────────────────
 const town = { ruler: 'Mayor', people: ['Baker', '.Pocket'] }
-const entry = (more: object = {}) => ({ mine: false, madeUnder: 'Mayor', owner: null, ...more })
+const entry = (more: object = {}) => ({ mine: false, madeUnder: 'Mayor', owner: null, ownerOutside: false, ...more })
 check(livesIn(['baker'], town) && livesIn(['Mayor'], town) && livesIn(['.pocket'], town) && !livesIn(['Pocket'], town), 'residents and the mayor live in a town, in any case; a dot matters')
 check(changeLevel(['Mayor'], town, entry()) === 'all' && changeLevel(['Mayor'], town, entry({ madeUnder: 'Before' })) === null, 'a mayor changes what was added under them, not before them')
 check(mayTakeAway(['Mayor'], town, entry({ madeUnder: 'Before' })) && !mayTakeAway(['Baker'], town, entry()), 'a mayor may take away anything; a resident only their own')
 check(changeLevel(['Baker'], town, entry({ owner: 'Baker' })) === 'words' && changeLevel(['Gone'], town, entry({ mine: true })) === null && mayTakeAway(['Gone'], town, entry({ mine: true })), 'an owner has the words; who left the town only takes theirs away')
-check(ownerStanding('Baker', town) === 'owner' && ownerStanding('Gone', town) === 'former' && ownerStanding('Baker', null) === 'former' && ownerStanding('Baker', undefined) === 'unknown', 'an owner who left, or whose town fell, is a former one')
+check(ownerStanding('Baker', town, false) === 'owner' && ownerStanding('Gone', town, false) === 'former' && ownerStanding('Baker', null, false) === 'former' && ownerStanding('Baker', undefined, false) === 'unknown', 'an owner who left, or whose town fell, is a former one')
+check(ownerStanding('Envoy', town, true) === 'owner' && ownerStanding('Envoy', null, true) === 'former' && changeLevel(['Envoy'], town, entry({ owner: 'Envoy', ownerOutside: true })) === 'words' && changeLevel(['Envoy'], town, entry({ owner: 'Envoy' })) === null, 'an owner named from outside stays one while the town stands')
 check(!mayAddPhotos({ role: 'player' }) && mayAddPhotos({ role: 'player', photographer: true }) && mayAddPhotos({ role: 'resident' }) && !mayAddPhotos({ role: 'player', photographer: true, mapBarred: true }), 'photos need an admin’s word from those who signed themselves up')
 
 const payload = await getPayload({ config })
@@ -127,7 +128,16 @@ try {
   const worded = await change(neighbour, bakery.id, { name: 'Neighbour’s', hours: 'Evenings', category: 'bank', point: at(other.home!) })
   check(worded.name === 'Neighbour’s' && worded.hours === 'Evenings' && worded.category === 'shop' && worded.point.x === abroad.home![0], 'the owner writes its words and nothing else')
   check(await refused(change(neighbour, bakery.id, { deletedAt: new Date().toISOString() }), 403), 'and can’t take it away')
-  check(await refused(own(mayor, 'grant', java(other)[0]), 400), 'a place goes to nobody from elsewhere')
+  check(await refused(own(stranger, 'grant', java(other)[0]), 403) && (await refused(own(neighbour, 'grant', java(other)[0]), 403)), 'only the mayor gives it to someone from elsewhere')
+  const envoy = await own(mayor, 'grant', java(other)[0].toUpperCase())
+  check(envoy.owner === java(other)[0] && envoy.ownerOutside, 'the mayor does, in any case, and it’s spelt as the map spells it')
+  check((await change(stranger, bakery.id, { name: 'Embassy', category: 'bank' })).name === 'Embassy' && (await raw(bakery.id)).category === 'shop', 'who writes its words from there, and nothing else')
+  check((await refused(change(stranger, bakery.id, { ownerOutside: false, deletedAt: new Date().toISOString() }), 403)) && (await refused(add(stranger, abroad.home!), 403)), 'takes nothing away and adds nothing')
+  check((await own(mayor, 'grant', 'Nobody_Knows')).owner === 'Nobody_Knows' && (await refused(own(mayor, 'grant', 'not a name'), 400)), 'someone in no town may be named, a sentence may not')
+  check(await refused(change(stranger, bakery.id, { name: 'Still' }), 403), 'and whoever had it before has it no more')
+  const local = await own(mayor, 'grant', java(abroad)[1])
+  check(local.owner === java(abroad)[1] && !local.ownerOutside, 'a resident named after is a resident')
+  await change(neighbour, bakery.id, { name: 'Neighbour’s' })
   check((await own(neighbour, 'release')).owner === null, 'the owner can give it up')
 
   // ── Taking away, and back ──────────────────────────────────────────────────

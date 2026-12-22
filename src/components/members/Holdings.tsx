@@ -98,7 +98,8 @@ export function Holdings({ holdings, both }: { holdings: HoldingsOf; both: boole
                 {whose(place)}
                 {place.standing === 'former' ? (
                   <span className="mt-0.5 block text-coral-700">
-                    You don’t live in this town any more, so the map calls you its former owner and you can’t change it.
+                    {/* Someone named from outside the town only loses it with the town itself. */}
+                    {place.town ? 'You don’t live in this town any more' : 'Its town is no longer on the map'}, so the map calls you its former owner and you can’t change it.
                   </span>
                 ) : null}
               </Row>
@@ -130,7 +131,7 @@ export function Holdings({ holdings, both }: { holdings: HoldingsOf; both: boole
         <p className="border border-sand-300 bg-sand-100/50 px-6 py-7 text-[15px] leading-relaxed text-ink-700">
           {mayor
             ? 'Nobody’s waiting for an answer. When someone in your town says a place is theirs, you’ll decide here.'
-            : 'Run a shop, a farm or a café? Open it on the map and say it’s yours. Once your town’s mayor agrees, you can write its description and hours.'}
+            : 'Run a shop, a farm or a café? Open it on the map and say it’s yours. Once your town’s mayor agrees, you can write its description and hours. A mayor can also give you a place in a town you don’t live in, such as an embassy.'}
         </p>
       ) : null}
     </div>

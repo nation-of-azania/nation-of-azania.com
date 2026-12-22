@@ -158,7 +158,7 @@ export default async function AccountPage() {
 
         {player.names.length > 0 ? (
           <section aria-labelledby="places-you-own" className="mt-16">
-            <SectionHeading eyebrow="In your town" id="places-you-own" title="Places you own" />
+            <SectionHeading eyebrow="By a mayor’s word" id="places-you-own" title="Places you own" />
             <Suspense fallback={<p className="mt-6 text-sm text-ink-500">Looking up whose place is whose…</p>}>
               <TheirPlaces both={player.names.length > 1} holdings={holdings} />
             </Suspense>

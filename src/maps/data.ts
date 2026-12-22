@@ -95,6 +95,8 @@ export type MapPlace = Added & {
   hours: string | null
   /** The player whose place it is, and one who says it's theirs and waits for the mayor. */
   owner: string | null
+  /** The mayor named an owner from outside the town: theirs wherever they live. */
+  ownerOutside: boolean
   ownerAsked: string | null
   id: number
   name: string
@@ -232,11 +234,11 @@ export const mayAddHere = (rights: MapRights, town: number | null, people: TownP
  */
 export function rightsOver(
   rights: MapRights,
-  entry: Added & { town: number | null; owner?: string | null },
+  entry: Added & { town: number | null; owner?: string | null; ownerOutside?: boolean },
   people: TownPeople | null,
 ): { change: 'all' | 'words' | null; remove: boolean } {
   if (mayEditIn(rights, entry.town)) return { change: 'all', remove: true }
-  const seen = { mine: rights.actsAs.some((name) => name === entry.addedBy), madeUnder: people?.ruler ?? null, owner: entry.owner ?? null }
+  const seen = { mine: rights.actsAs.some((name) => name === entry.addedBy), madeUnder: people?.ruler ?? null, owner: entry.owner ?? null, ownerOutside: entry.ownerOutside ?? false }
   return { change: changeLevel(rights.actsAs, people, seen), remove: mayTakeAway(rights.actsAs, people, seen) }
 }
 
@@ -398,6 +400,7 @@ export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace
     description: place.description ?? null,
     hours: place.hours ?? null,
     owner: place.owner ?? null,
+    ownerOutside: place.ownerOutside === true,
     ownerAsked: place.ownerAsked ?? null,
     ...addedOf(place),
     photos: photosOf(place, photos),
