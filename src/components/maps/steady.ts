@@ -65,3 +65,12 @@ export function steadyTimeout(callback: () => void, ms: number): () => void {
  * ask again at once.
  */
 export const HIDDEN_FOR_MS = 30 * 60 * 1000
+
+/**
+ * How long the players' feed goes on, in sight or out of it, with nobody
+ * touching the page: every ask is a request against the site's monthly
+ * million, and a map left open asks nine hundred times an hour. The next
+ * touch, key or scroll asks again at once. The war view is made for
+ * watching, so it goes on as long as a hidden tab may.
+ */
+export const UNTOUCHED_FOR_MS = 10 * 60 * 1000
