@@ -138,6 +138,8 @@ export function Sheet({ paper }: { paper: Paper }) {
       aria-label={name}
       className={cn(
         'flex flex-col shadow-[0_1px_2px_rgba(11,42,64,0.16),0_14px_30px_-12px_rgba(11,42,64,0.28)]',
+        // With nothing printed yet, a short sheet rather than a tall blank one beside a full paper.
+        !lead && 'self-start',
         dress.sheet,
       )}
     >
