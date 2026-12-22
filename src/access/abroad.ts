@@ -1,6 +1,6 @@
 import type { Access, PayloadRequest } from 'payload'
 
-import { cartographyOf, type CartographyAccount } from '../maps/cartography'
+import { cartographyOf, playerNames, type CartographyAccount } from '../maps/cartography'
 import {
   mayPictureAbroad,
   mayPictureAnyAbroad,
@@ -15,16 +15,17 @@ import { getWorld } from '../lib/world'
 /**
  * Who may set the photos of towns and nations abroad (src/maps/photos.ts →
  * mayPictureAbroad): staff and the world rank any; anyone else, whatever
- * their rank, those of the town abroad their Minecraft name lives in, and
- * of its nation, as the Rulercraft map lists the residents.
+ * their rank, those of the town abroad they live in, under their Minecraft
+ * name or their Bedrock one, and of its nation, as the Rulercraft map lists
+ * the residents.
  *
  * Where someone lives is read from the world as the server already holds
  * it: the shared keeper (src/lib/world.ts → getWorld), the same parse of the
  * marker file the world's routes and pages use, rebuilt only when the file
  * is new; while the map is down, the world as last saved
  * (src/lib/snapshot.ts). It's read only when an actual change needs it,
- * from someone neither staff nor of the world rank with a Minecraft name,
- * and once per request; never when Payload works out what an account may
+ * from someone neither staff nor of the world rank with such a name, and
+ * once per request; never when Payload works out what an account may
  * do (on every signed-in visit to /session), so that costs nothing more.
  */
 
@@ -64,16 +65,16 @@ async function ourTowns(req: PayloadRequest): Promise<Set<string>> {
   return new Set(docs.map((town) => town.townyId).filter((id): id is string => Boolean(id)))
 }
 
-/** Where the signed-in person lives abroad, read once per request; nowhere without a Minecraft name, and nothing read then. */
+/** Where the signed-in person lives abroad, read once per request; nowhere without a name to look for, and nothing read then. */
 export async function standingFor(req: PayloadRequest): Promise<AbroadStanding> {
-  const name = (req.user as AbroadUser)?.minecraftName
-  if (!name?.trim()) return NO_STANDING
+  const names = playerNames(req.user as AbroadUser)
+  if (names.length === 0) return NO_STANDING
   const cached = req.context[STANDING_KEY] as Promise<AbroadStanding> | undefined
   if (cached) return cached
   const promise = (async () => {
     const [towns, ours] = await Promise.all([townsFor(req), ourTowns(req)])
     if (!towns) return NO_STANDING
-    return standingAbroad(name, towns.filter((town) => !town.id || !ours.has(town.id)))
+    return standingAbroad(names, towns.filter((town) => !town.id || !ours.has(town.id)))
   })()
   req.context[STANDING_KEY] = promise
   return promise
@@ -98,12 +99,12 @@ export async function mayPictureAnyAbroadFor(req: PayloadRequest): Promise<boole
 /**
  * Abroad photos (src/collections/maps/AbroadPhotos.ts): who may try at all,
  * without reading the world: staff and the world rank, and anyone with a
- * Minecraft name to live somewhere by. Payload asks this whenever it works
+ * name to live somewhere by. Payload asks this whenever it works
  * out what an account may do, so it stays this cheap; which town or nation
  * they may change is the collection's hooks' to say, row by row.
  */
 export const tryPictureAbroad: Access = ({ req }) => {
   const user = req.user as AbroadUser
   if (!user) return false
-  return cartographyOf(user) === 'world' || Boolean(user.minecraftName?.trim())
+  return cartographyOf(user) === 'world' || playerNames(user).length > 0
 }

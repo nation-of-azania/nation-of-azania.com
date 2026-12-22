@@ -159,11 +159,17 @@ Residents without grants are kept out of `/admin` and sent to `/account`.
 ### Your account
 
 Everyone manages their own account on `/account`, not in the admin panel:
-display name and password. The Minecraft name (their head on bylines;
-byline profiles follow a change) is shown there but set by admins alone
-(Users → *Minecraft name*), since on Azania Maps it decides which towns
-someone lives in, and so may draw in or picture: nobody may claim another
-player's name. Changing the password asks for the current one and
+display name and password. The names they play under are shown there but
+set by admins alone (Users → *Minecraft name* and *Bedrock name*), since on
+Azania Maps they decide which towns someone lives in, and so may draw in or
+picture: nobody may claim another player's name. The Minecraft name is their
+Java one, and their head on bylines (byline profiles follow a change). The
+Bedrock name is the one they play under on a phone, tablet or console, which
+Rulercraft writes with a dot in front (`.Name`; the dot is added if left out).
+To the server they are two players, each with a town of its own, so both
+towns count as theirs; either name may be left empty
+(`src/fields/minecraftName.ts`, `playerNames` in `src/maps/cartography.ts`).
+Changing the password asks for the current one and
 signs every other device out (`src/app/(frontend)/account/actions.ts`). The
 actions run as the signed-in user with access control on, so nobody can
 change their own access level. Forgotten passwords are reset by an admin
@@ -194,7 +200,7 @@ Collections (`src/collections/`):
   `.litematic` schematics.
 - **Profiles**: byline profiles, one per role a person writes in. See
   [Bylines and profiles](#bylines-and-profiles).
-- **Users**: accounts. Display name, username, Minecraft name, role
+- **Users**: accounts. Display name, username, Minecraft and Bedrock names, role
   (`guest | resident | editor | admin`) and context grants. No email; see
   [No email, anywhere](#no-email-anywhere).
 
@@ -1626,8 +1632,8 @@ something was being fetched.
 - **Who draws:**
   - Admins make a member **mayor** of towns (Users → Azania Maps). A mayor draws and edits places, roads and events inside those towns' claims, and writes the town's description. The claims are checked on every save.
   - A town's **photos** are for whoever may draw in it (below: its mayors, its residents of the town rank, the nation rank and up, staff); its **description** for its mayors and staff alone. The Towns collection lets anyone who may draw in a town update it, and says field by field what each may change: the photos (`photographTown`), the description (`describeTown`), and nothing Towny says (`src/access/maps.ts`). The **nation's photos**, on the map's front, are for staff and the nation rank and up: they may update Settings → Azania Maps through the API, which refuses them anything but the photos (`src/globals/AzaniaMaps.ts` → `onlyAdminsSetMore`); reading the settings, and the rest of them, stay the admins'.
-  - The **photos of a town or a nation abroad** (see *Photos abroad* above) are for its residents, whatever their rank: a town's for those whose account's Minecraft name the Rulercraft map lists among its residents, in any case; a nation's for the residents of any of its towns. Azania's own towns are no town abroad, so living in one counts for nothing here. The world rank and staff set any. The server says so on every change: **Abroad photos** lets in only accounts of the world rank or with a Minecraft name (`tryPictureAbroad`, which reads nothing, since Payload asks it of every signed-in visit to `/session`), and its hooks check the row itself on every create, change and delete, bulk deletes included (bulk changes are off; a row's town or nation is set once). Where someone lives is read from the world the server already holds, the shared keeper (`getWorld` in `src/lib/world.ts`: the one parse of the 5 MB marker file the world's routes and pages share, rebuilt only when the file is new), or the saved snapshot while the map is down, and Azania's towns from the database to leave them out (`src/access/abroad.ts`). It's read only for an actual change, by someone neither staff nor of the world rank, once per request: on a warm server a few milliseconds, on a cold one the marker file's read (a second or two), a handful of times a month. **Media** uploads are widened to the same people, an image of 4 MB at most, the world asked only of an upload itself.
-  - Each account also has a **cartography** rank (Users → Azania Maps → Cartography; `src/maps/cartography.ts`, `pnpm test:cartography`), each taking in the one before: *None*; *Their own towns*, the towns they are mayor of and the towns their Minecraft name lives in (as the Rulercraft map lists the residents); *All of Azania's towns*, inside any town's claims; *International and outside bounds*, anywhere, national roads between towns and drawing abroad included. A mayor always draws in their own towns, whatever their rank; editors and admins draw anywhere. Beside their name on the map it reads "draws anywhere", "draws in Azania's towns", "Mayor of GirlieTown" or "draws in Luixville".
+  - The **photos of a town or a nation abroad** (see *Photos abroad* above) are for its residents, whatever their rank: a town's for those whose account's Minecraft or Bedrock name the Rulercraft map lists among its residents, in any case; a nation's for the residents of any of its towns. Azania's own towns are no town abroad, so living in one counts for nothing here. The world rank and staff set any. The server says so on every change: **Abroad photos** lets in only accounts of the world rank or with a Minecraft or Bedrock name (`tryPictureAbroad`, which reads nothing, since Payload asks it of every signed-in visit to `/session`), and its hooks check the row itself on every create, change and delete, bulk deletes included (bulk changes are off; a row's town or nation is set once). Where someone lives is read from the world the server already holds, the shared keeper (`getWorld` in `src/lib/world.ts`: the one parse of the 5 MB marker file the world's routes and pages share, rebuilt only when the file is new), or the saved snapshot while the map is down, and Azania's towns from the database to leave them out (`src/access/abroad.ts`). It's read only for an actual change, by someone neither staff nor of the world rank, once per request: on a warm server a few milliseconds, on a cold one the marker file's read (a second or two), a handful of times a month. **Media** uploads are widened to the same people, an image of 4 MB at most, the world asked only of an upload itself.
+  - Each account also has a **cartography** rank (Users → Azania Maps → Cartography; `src/maps/cartography.ts`, `pnpm test:cartography`), each taking in the one before: *None*; *Their own towns*, the towns they are mayor of and the towns they live in under their Minecraft name or their Bedrock one (as the Rulercraft map lists the residents); *All of Azania's towns*, inside any town's claims; *International and outside bounds*, anywhere, national roads between towns and drawing abroad included. A mayor always draws in their own towns, whatever their rank; editors and admins draw anywhere. Beside their name on the map it reads "draws anywhere", "draws in Azania's towns", "Mayor of GirlieTown" or "draws in Luixville".
   - **Diplomats** (Users → Azania Maps) and admins set Azania's stance toward other nations from their panels (see *Diplomacy* above).
   - Map views belong to whoever drew them and are for anyone who writes articles.
   - Every edit to a place, road or event keeps a version, so vandalism is one restore away.

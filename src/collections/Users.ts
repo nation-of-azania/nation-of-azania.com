@@ -2,18 +2,19 @@ import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
 
 import { hasRole, isAdmin, isAdminField } from '../access'
 import { canUseAdmin, LEVEL_LABELS, LEVELS } from '../access/scope'
-import { minecraftNameField } from '../fields/minecraftName'
+import { bedrockNameField, minecraftNameField } from '../fields/minecraftName'
 import { CARTOGRAPHY, CARTOGRAPHY_LABELS } from '../maps/cartography'
 
 /**
  * Byline profiles take their name and Minecraft name from the owner when
- * created. When the owner's Minecraft name changes, profiles still showing the
- * old one (as name or head) follow it; anything set differently by hand stays.
+ * created. When the owner's Minecraft name changes, is cleared, or is given
+ * after there was none, profiles still showing the old one (as name or head)
+ * follow it; anything set differently by hand stays.
  */
-const followMinecraftName: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
-  const before = previousDoc?.minecraftName
-  const after = doc.minecraftName
-  if (!before || before === after) return doc
+const followMinecraftName: CollectionAfterChangeHook = async ({ doc, operation, previousDoc, req }) => {
+  const before = previousDoc?.minecraftName || null
+  const after = doc.minecraftName || null
+  if (operation === 'create' || before === after) return doc
   const { docs } = await req.payload.find({
     collection: 'profiles',
     where: { owner: { equals: doc.id } },
@@ -23,8 +24,8 @@ const followMinecraftName: CollectionAfterChangeHook = async ({ doc, previousDoc
   })
   for (const profile of docs) {
     const data = {
-      ...(profile.minecraftName === before ? { minecraftName: after ?? null } : {}),
-      ...(profile.name === before && after ? { name: after } : {}),
+      ...((profile.minecraftName || null) === before ? { minecraftName: after } : {}),
+      ...(before && after && profile.name === before ? { name: after } : {}),
     }
     if (Object.keys(data).length) {
       await req.payload.update({ collection: 'profiles', id: profile.id, data, depth: 0, req })
@@ -87,12 +88,26 @@ export const Users: CollectionConfig = {
       },
     },
     {
-      // Admins' alone to set: it decides, on Azania Maps, which towns someone lives in and so may draw in or
-      // picture (src/maps/cartography.ts, src/access/abroad.ts), so nobody may claim another player's name.
-      ...minecraftNameField(
-        'Used as the default name and head on this person’s byline profiles, and on Azania Maps to tell which towns they live in. Only admins may change it.',
-      ),
-      access: { update: isAdminField },
+      // The names they play under, either or both. Admins' alone to set: they decide, on Azania Maps, which towns
+      // someone lives in and so may draw in or picture (src/maps/cartography.ts → playerNames, src/access/abroad.ts),
+      // so nobody may claim another player's name.
+      type: 'row',
+      fields: [
+        {
+          ...minecraftNameField(
+            'Their Java name. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.',
+            '50%',
+          ),
+          access: { update: isAdminField },
+        },
+        {
+          ...bedrockNameField(
+            'The name they play under on a phone, tablet or console, if they do. The map shows it with a dot in front, which is added here if left out. The towns this name lives in count as theirs too. Only admins may change it.',
+            '50%',
+          ),
+          access: { update: isAdminField },
+        },
+      ],
     },
     {
       // Permissions only. In-world roles ("Co-Leader", "Editor-in-Chief") live
@@ -188,7 +203,7 @@ export const Users: CollectionConfig = {
           access: { create: isAdminField, update: isAdminField },
           admin: {
             description:
-              'Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
+              'Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
             condition: (data) => data?.role !== 'editor',
           },
         },

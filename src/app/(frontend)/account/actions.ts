@@ -42,7 +42,7 @@ const fieldErrors = (error: unknown): Record<string, string> | undefined =>
     ? Object.fromEntries(error.data.errors.map((entry) => [entry.path, entry.message]))
     : undefined
 
-/** Display name and Minecraft name. */
+/** Display name, and an admin's Minecraft and Bedrock names. */
 export async function updateAccount(
   _: AccountFormState,
   formData: FormData,
@@ -51,9 +51,11 @@ export async function updateAccount(
   if (!user) return signedOut
 
   const name = String(formData.get('name') ?? '').trim()
-  // The Minecraft name is admins' alone to change (Users → minecraftName): anyone else's form doesn't send it.
+  // The names they play under are admins' alone to change (Users → minecraftName, bedrockName): anyone else's form
+  // doesn't send them.
   const mayRename = user.role === 'admin'
   const minecraftName = String(formData.get('minecraftName') ?? '').trim()
+  const bedrockName = String(formData.get('bedrockName') ?? '').trim()
   if (!name) return { ok: false, errors: { name: 'Enter the name to show for your account.' } }
   if (name.length > 60) return { ok: false, errors: { name: 'Keep it to 60 characters.' } }
 
@@ -61,7 +63,7 @@ export async function updateAccount(
     await payload.update({
       collection: 'users',
       id: user.id,
-      data: mayRename ? { name, minecraftName: minecraftName || null } : { name },
+      data: mayRename ? { name, minecraftName: minecraftName || null, bedrockName: bedrockName || null } : { name },
       overrideAccess: false,
       user,
     })

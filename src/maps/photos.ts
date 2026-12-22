@@ -1,5 +1,5 @@
 import { nationKey, worldSlug } from './abroad'
-import { livesAmong, type Cartography } from './cartography'
+import { anyLivesAmong, type Cartography } from './cartography'
 import { abroadHref, nationHref } from './url'
 import type { WorldTown } from './world'
 
@@ -147,8 +147,8 @@ export function abroadRowOf(doc: { kind?: unknown; key?: unknown } | null | unde
 
 /**
  * Where someone lives abroad, by the world's reading: the towns abroad
- * whose residents include their Minecraft name, by Towny id, and the
- * nations of those towns, both as kept. Azania's own towns are left out
+ * whose residents include any of the names they play under (cartography.ts
+ * → playerNames), by Towny id, and the nations of those towns, both as kept. Azania's own towns are left out
  * by whoever reads it (they're no town abroad), and a site has no residents.
  */
 export type AbroadStanding = { towns: string[]; nations: string[] }
@@ -156,11 +156,11 @@ export type AbroadStanding = { towns: string[]; nations: string[] }
 export const NO_STANDING: AbroadStanding = { towns: [], nations: [] }
 
 export function standingAbroad(
-  minecraftName: string | null | undefined,
+  names: readonly string[],
   towns: readonly Pick<WorldTown, 'id' | 'nation' | 'people'>[],
 ): AbroadStanding {
-  if (!minecraftName?.trim()) return NO_STANDING
-  const homes = towns.filter((town) => town.id && livesAmong(minecraftName, town.people))
+  if (names.length === 0) return NO_STANDING
+  const homes = towns.filter((town) => town.id && anyLivesAmong(names, town.people))
   if (homes.length === 0) return NO_STANDING
   return {
     towns: homes.map((town) => abroadPhotoKey('town', town.id!)),

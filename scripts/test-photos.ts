@@ -164,14 +164,18 @@ check(ownerKey({ kind: 'town', id: 12 }) === 'town:12' && ownerKey({ kind: 'nati
     { id: 'quarry', nation: 'New_Zealand', people: [] },
     { id: null, nation: 'Atlantis', people: ['kiwi_bob'] },
   ]
-  check(same(standingAbroad('KIWI_BOB', world), { towns: ['oasis'], nations: ['new zealand'] }), 'a resident, in any case: their town and its nation')
-  check(same(standingAbroad(' .bedrockann ', world), { towns: ['oasis'], nations: ['new zealand'] }), 'a Bedrock player by their dotted name')
-  check(same(standingAbroad('Hermit', world), { towns: ['lonely'], nations: [] }), 'a town of no nation: the town alone')
-  check(standingAbroad('Nobody', world) === NO_STANDING && standingAbroad(null, world) === NO_STANDING && standingAbroad('  ', world) === NO_STANDING, 'nobody there, or no name: nowhere')
-  check(same(standingAbroad('BedrockAnn', world), NO_STANDING), 'the dot is part of a Bedrock name')
-  check(!standingAbroad('kiwi_bob', world).nations.includes('atlantis'), 'a town the map gives no id counts for nothing')
+  check(same(standingAbroad(['KIWI_BOB'], world), { towns: ['oasis'], nations: ['new zealand'] }), 'a resident, in any case: their town and its nation')
+  check(same(standingAbroad([' .bedrockann '], world), { towns: ['oasis'], nations: ['new zealand'] }), 'a Bedrock player by their dotted name')
+  check(same(standingAbroad(['Hermit'], world), { towns: ['lonely'], nations: [] }), 'a town of no nation: the town alone')
+  check(standingAbroad(['Nobody'], world) === NO_STANDING && standingAbroad([], world) === NO_STANDING && standingAbroad(['  '], world) === NO_STANDING, 'nobody there, or no name: nowhere')
+  check(same(standingAbroad(['BedrockAnn'], world), NO_STANDING), 'the dot is part of a Bedrock name')
+  check(
+    same(standingAbroad(['Hermit', '.BedrockAnn'], world), { towns: ['oasis', 'lonely'], nations: ['new zealand'] }),
+    'someone of two names, Java and Bedrock: the towns and nations of both',
+  )
+  check(!standingAbroad(['kiwi_bob'], world).nations.includes('atlantis'), 'a town the map gives no id counts for nothing')
 
-  const bob = standingAbroad('Kiwi_Bob', world)
+  const bob = standingAbroad(['Kiwi_Bob'], world)
   const town = (key: string) => ({ kind: 'town' as const, key })
   const nation = (key: string) => ({ kind: 'nation' as const, key })
   check(mayPictureAbroad('none', bob, town('oasis')), 'a resident sets their own town’s photos, with no rank at all')

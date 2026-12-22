@@ -16,6 +16,7 @@ import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
 import { articleHref, contextOf, formatDate, resolveByline } from '@/components/site/format'
 import { getSiteTree } from '@/lib/site'
+import { playerNames } from '@/maps/cartography'
 import type { Article, Profile } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Your Register' }
@@ -51,6 +52,45 @@ const ACCESS = {
 const idOf = (value: number | { id: number } | null | undefined) =>
   value == null ? undefined : typeof value === 'number' ? value : value.id
 
+/**
+ * Who they are on Rulercraft. Someone who plays under both a Java and a
+ * Bedrock name is two players there, so each has its line and says which it
+ * is (by its dot, since an older account may keep a Bedrock name as its
+ * Minecraft one). Only an admin can add a name, so only an admin is sent to
+ * the field.
+ */
+function OnRulercraft({ names, mayAdd }: { names: string[]; mayAdd: boolean }) {
+  const line = 'text-xs leading-snug text-ink-400 [overflow-wrap:anywhere]'
+  if (names.length === 0) {
+    return (
+      <p className={cn('mt-1', line)}>
+        {mayAdd ? (
+          <>
+            No Minecraft name on record ·{' '}
+            <a href="#your-details" className="font-medium text-sea-700 hover:text-sea-900">
+              Add one
+            </a>
+          </>
+        ) : (
+          'No Minecraft name on record. An administrator can add yours.'
+        )}
+      </p>
+    )
+  }
+  return (
+    <div className="mt-1 flex flex-col gap-0.5">
+      {names.map((name) => (
+        <p key={name} className={line}>
+          <span className="text-ink-500">{name}</span>{' '}
+          <span className="whitespace-nowrap">
+            on {names.length === 1 ? 'Rulercraft' : name.startsWith('.') ? 'Bedrock' : 'Java'}
+          </span>
+        </p>
+      ))}
+    </div>
+  )
+}
+
 function StatusBadge({ status }: { status?: Article['_status'] }) {
   const published = status === 'published'
   return (
@@ -75,6 +115,8 @@ export default async function AccountPage() {
   const access = ACCESS[(user.role ?? 'resident') as keyof typeof ACCESS]
   const isStaff = hasRole(user, 'editor', 'admin')
   const hasDesk = canUseAdmin(user)
+  // The names they play under are admins' alone to set (src/collections/Users.ts).
+  const maySetNames = user.role === 'admin'
   const tree = await getSiteTree()
   const contextName = (value: number | { id: number } | null | undefined) => {
     const id = idOf(value)
@@ -143,26 +185,14 @@ export default async function AccountPage() {
             {/* Standing */}
             <section className="border border-sand-300 bg-sand-50 p-6">
               <h2 className="text-[11px] uppercase tracking-[0.2em] text-saffron-600">Your standing</h2>
-              <div className="mt-4 flex items-center gap-4">
+              {/* The portrait stands above the names where the column is too narrow for a player name beside it. */}
+              <div className="mt-4 flex items-center gap-4 md:max-lg:flex-col md:max-lg:items-start">
                 <BylineAvatar byline={self} size={64} tone="gazette" />
-                <div className="min-w-0">
+                <div className="min-w-0 max-w-full">
                   <p className="truncate font-display text-xl leading-tight text-sea-950">
                     {displayName}
                   </p>
-                  <p className="mt-1 text-xs leading-snug text-ink-400">
-                    {user.minecraftName ? (
-                      <>
-                        <span className="text-ink-500">{user.minecraftName}</span> on Rulercraft
-                      </>
-                    ) : (
-                      <>
-                        No Minecraft name on record ·{' '}
-                        <a href="#your-details" className="font-medium text-sea-700 hover:text-sea-900">
-                          Add one
-                        </a>
-                      </>
-                    )}
-                  </p>
+                  <OnRulercraft names={playerNames(user)} mayAdd={maySetNames} />
                 </div>
               </div>
               <dl className="mt-5 flex flex-col gap-3 border-t border-sand-300 pt-5 text-sm">
@@ -330,15 +360,16 @@ export default async function AccountPage() {
         <section aria-labelledby="your-account" className="mt-16">
           <SectionHeading id="your-account" eyebrow="In your keeping" title="Your account" />
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-500">
-            Your name and your password are yours to change here, with no need to ask an
-            administrator; your Minecraft name, which decides the towns you may draw in on Azania
-            Maps, is set by one.
+            {maySetNames
+              ? 'Your display name, your password and the names you play under on Rulercraft are yours to change here.'
+              : 'Your display name and your password are yours to change here, with no need to ask an administrator. The names you play under on Rulercraft are set by one.'}
           </p>
           <div className="mt-8 grid gap-6 md:grid-cols-2">
             <DetailsForm
-              minecraftName={user.minecraftName ?? ''}
-              minecraftNameLocked={user.role !== 'admin'}
               name={user.name}
+              minecraftName={user.minecraftName ?? ''}
+              bedrockName={user.bedrockName ?? ''}
+              playerNamesLocked={!maySetNames}
             />
             <PasswordForm username={user.username} />
           </div>

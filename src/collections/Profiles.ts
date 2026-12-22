@@ -52,7 +52,8 @@ const fillDefaults: CollectionBeforeValidateHook = async ({
       .catch(() => null)
     if (owner) {
       data.name ||= owner.minecraftName || owner.name
-      data.minecraftName ||= owner.minecraftName || undefined
+      // Null, not undefined, when neither has one: undefined would keep the profile's old name when it's cleared.
+      data.minecraftName ||= owner.minecraftName || null
     }
   }
   return data

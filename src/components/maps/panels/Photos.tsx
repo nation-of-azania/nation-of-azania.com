@@ -55,13 +55,13 @@ export function keepPhotos(owner: PhotoOwner, photos: MapPhoto[]): void {
  */
 function useMayChange(maps: MapsActions | null, owner: PhotoOwner | undefined): boolean {
   const abroad = owner && isAbroadOwner(owner) ? owner : null
-  const name = maps?.rights.minecraftName ?? null
+  const names = maps?.rights.playsAs ?? null
   const towns = maps?.world?.towns
   // Where they live abroad, worked out once per world: only for a page abroad, and only for someone with a name to look for.
   const looking = abroad !== null
   const standing = useMemo(
-    () => (looking && name && towns ? standingAbroad(name, towns) : NO_STANDING),
-    [looking, name, towns],
+    () => (looking && names && towns ? standingAbroad(names, towns) : NO_STANDING),
+    [looking, names, towns],
   )
   if (!maps || !owner) return false
   if (abroad) return mayPictureAbroad(maps.rights.rank, standing, abroadPhotoRow(abroad))

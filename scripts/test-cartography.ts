@@ -13,7 +13,9 @@ import {
   mayorTowns,
   mayPictureNation,
   ownTowns,
+  playerNames,
 } from '../src/maps/cartography'
+import { BEDROCK_NAME, bedrockNameOf } from '../src/fields/minecraftName'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -25,6 +27,7 @@ const towns = [
   { id: 1, residents: ['Luixtiter', 'Canadaabc'] },
   { id: 2, residents: ['NoNamePlusEis'] },
   { id: 3, residents: [] },
+  { id: 4, residents: ['.Luix_Mobile'] },
 ]
 
 check(cartographyOf(null) === 'none' && cartographyOf({}) === 'none' && cartographyOf({ cartography: 'bogus' }) === 'none', 'no account, or no rank set: none')
@@ -35,6 +38,15 @@ const mayor = { mayorOf: [3], minecraftName: 'luixtiter' }
 check(ownTowns(mayor, towns).join() === '3', 'a mayor of no rank: their mayorship only, not the town they live in')
 check(ownTowns({ ...mayor, cartography: 'town' }, towns).sort().join() === '1,3', 'the town rank adds the towns they live in, the name in any case')
 check(ownTowns({ cartography: 'town' }, towns).length === 0, 'the town rank without a Minecraft name: no towns but mayorships')
+{
+  const both = { cartography: 'town', minecraftName: 'Luixtiter', bedrockName: '.Luix_Mobile' }
+  check(ownTowns(both, towns).sort().join() === '1,4', 'someone of two names, Java and Bedrock: the towns either lives in')
+  check(ownTowns({ cartography: 'town', bedrockName: '.luix_mobile' }, towns).join() === '4', 'a Bedrock name alone')
+  check(ownTowns({ cartography: 'town', minecraftName: '.Luix_Mobile' }, towns).join() === '4', 'a Bedrock name kept as the Minecraft one still counts')
+  check(ownTowns({ ...both, cartography: 'none' }, towns).length === 0, 'two names give no rank')
+  check(playerNames(both).join() === 'Luixtiter,.Luix_Mobile' && playerNames({ minecraftName: ' .A_b ', bedrockName: '.A_b' }).join() === '.A_b', 'both names, the same one once')
+  check(playerNames(null).length === 0 && playerNames({ minecraftName: ' ', bedrockName: null }).length === 0, 'no names: none')
+}
 check(!mayDraw('none', []) && mayDraw('none', [3]) && mayDraw('nation', []) && mayDraw('world', []), 'who may draw at all')
 
 check(mayDrawIn('town', [1], 1) && !mayDrawIn('town', [1], 2) && !mayDrawIn('town', [1], null), 'town: their own towns only')
@@ -66,6 +78,11 @@ check(livesAmong('luixtiter', ['Luixtiter', 'Canadaabc']) && livesAmong(' LUIXTI
 check(!livesAmong('Luix', ['Luixtiter']) && !livesAmong('Luixtiter2', ['Luixtiter']), 'the whole name, not part of it')
 check(!livesAmong('', ['']) && !livesAmong(null, ['x']) && !livesAmong(undefined, []) && !livesAmong('  ', ['  ']), 'no name lives anywhere')
 check(livesAmong('.Steve', ['.steve']) && !livesAmong('Steve', ['.steve']), 'a Bedrock name keeps its dot')
+
+// A Bedrock name as it's kept (src/fields/minecraftName.ts): with its dot, whether or not it was typed.
+check(bedrockNameOf(' Luix_Mobile ') === '.Luix_Mobile' && bedrockNameOf('.Luix_Mobile') === '.Luix_Mobile', 'the dot is added when it was left out')
+check(bedrockNameOf('') === null && bedrockNameOf('   ') === null, 'nothing typed: no name')
+check(BEDROCK_NAME.test('.Luix_Mobile') && !BEDROCK_NAME.test('.') && !BEDROCK_NAME.test('..Luix') && !BEDROCK_NAME.test('.Luix Mobile'), 'and what it may be')
 
 if (failed) {
   console.error('\nSome checks failed.')

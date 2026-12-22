@@ -44,6 +44,7 @@ import * as migration_20261203_162142_place_area_colour from './20261203_162142_
 import * as migration_20261203_162937_abroad_photos from './20261203_162937_abroad_photos';
 import * as migration_20261203_164849_join_area_colour_and_abroad_photos from './20261203_164849_join_area_colour_and_abroad_photos';
 import * as migration_20261208_120000_pesimkos_initiator from './20261208_120000_pesimkos_initiator';
+import * as migration_20261222_134413_bedrock_name from './20261222_134413_bedrock_name';
 
 export const migrations = [
   {
@@ -269,11 +270,16 @@ export const migrations = [
   {
     up: migration_20261203_164849_join_area_colour_and_abroad_photos.up,
     down: migration_20261203_164849_join_area_colour_and_abroad_photos.down,
-    name: '20261203_164849_join_area_colour_and_abroad_photos'
+    name: '20261203_164849_join_area_colour_and_abroad_photos',
   },
   {
     up: migration_20261208_120000_pesimkos_initiator.up,
     down: migration_20261208_120000_pesimkos_initiator.down,
     name: '20261208_120000_pesimkos_initiator',
+  },
+  {
+    up: migration_20261222_134413_bedrock_name.up,
+    down: migration_20261222_134413_bedrock_name.down,
+    name: '20261222_134413_bedrock_name'
   },
 ];

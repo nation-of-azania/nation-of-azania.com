@@ -5,8 +5,8 @@
  *
  * - `none`: no drawing; looking only.
  * - `town`: inside their own towns' claims: the towns they are mayor of, and
- *   the towns their Minecraft name lives in (as the Rulercraft map lists the
- *   residents).
+ *   the towns they live in, under their Minecraft name or their Bedrock one
+ *   (as the Rulercraft map lists the residents).
  * - `nation`: inside any of Azania's towns' claims.
  * - `world`: anywhere: between Azania's towns (national roads), abroad, and
  *   outside every town's bounds.
@@ -30,6 +30,7 @@ export type CartographyAccount = {
   role?: string | null
   cartography?: string | null
   minecraftName?: string | null
+  bedrockName?: string | null
   mayorOf?: (number | { id: number })[] | null
 } | null
 
@@ -63,11 +64,24 @@ export function livesAmong(name: string | null | undefined, residents: readonly 
   return Boolean(wanted) && residents.some((resident) => resident.trim().toLowerCase() === wanted)
 }
 
-/** The towns someone's Minecraft name lives in, by the residents the map lists (any case). */
+/**
+ * The names someone plays under, as their account has them: their Java one
+ * and their Bedrock one (with its dot), either, both or neither. To
+ * Rulercraft they are two players, each with a town of its own.
+ */
+export function playerNames(account: CartographyAccount): string[] {
+  const names = [account?.minecraftName, account?.bedrockName].map((name) => name?.trim() ?? '').filter(Boolean)
+  return [...new Set(names)]
+}
+
+/** Whether any of someone's names is among a town's residents. */
+export const anyLivesAmong = (names: readonly string[], residents: readonly string[]): boolean =>
+  names.some((name) => livesAmong(name, residents))
+
+/** The towns someone lives in under any of their names, by the residents the map lists (any case). */
 export function residentTowns(account: CartographyAccount, towns: ResidentTown[]): number[] {
-  const name = account?.minecraftName
-  if (!name?.trim()) return []
-  return towns.filter((town) => livesAmong(name, town.residents)).map((town) => town.id)
+  const names = playerNames(account)
+  return towns.filter((town) => anyLivesAmong(names, town.residents)).map((town) => town.id)
 }
 
 /**
@@ -107,5 +121,5 @@ export const mayPictureNation = (rank: Cartography): boolean => rank === 'nation
  * Towns and nations abroad have photos too, and no drawing in them: staff
  * and the world rank set any town's or nation's, and anyone else, whatever
  * their rank, those of the town abroad they live in and of its nation
- * (src/maps/photos.ts → mayPictureAbroad, by livesAmong above).
+ * (src/maps/photos.ts → mayPictureAbroad, by anyLivesAmong above).
  */

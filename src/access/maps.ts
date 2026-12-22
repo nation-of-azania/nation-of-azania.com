@@ -9,6 +9,7 @@ import {
   mayorTowns,
   mayPictureNation,
   ownTowns,
+  playerNames,
   type Cartography,
   type CartographyAccount,
   type ResidentTown,
@@ -23,8 +24,8 @@ import { getScope, NOTHING } from './scope'
  * has a cartography rank (src/maps/cartography.ts), set by admins under
  * Users → Azania Maps:
  *  - none: looks only;
- *  - town: inside their own towns: those they are mayor of, and those their
- *    Minecraft name lives in;
+ *  - town: inside their own towns: those they are mayor of, and those they
+ *    live in under their Minecraft name or their Bedrock one;
  *  - nation: inside any of Azania's towns;
  *  - world: anywhere, between towns, abroad and outside every town;
  *  - a mayor always draws in their own towns, and staff (editors, admins)
@@ -56,10 +57,10 @@ export function getMapRights(user: unknown, residentsOf: ResidentTown[] = []): M
 
 const RESIDENTS_KEY = 'azaniaResidents'
 
-/** Azania's towns and their residents, read once per request, only for someone of the town rank with a Minecraft name. */
+/** Azania's towns and their residents, read once per request, only for someone of the town rank with a name to look for. */
 async function residentsFor(req: PayloadRequest): Promise<ResidentTown[]> {
   const account = req.user as MapUser
-  if (cartographyOf(account) !== 'town' || !account?.minecraftName?.trim()) return []
+  if (cartographyOf(account) !== 'town' || playerNames(account).length === 0) return []
   const cached = req.context[RESIDENTS_KEY] as Promise<ResidentTown[]> | undefined
   if (cached) return cached
   const promise = req.payload

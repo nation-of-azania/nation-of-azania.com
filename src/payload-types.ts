@@ -392,9 +392,13 @@ export interface User {
    */
   name: string;
   /**
-   * Used as the default name and head on this person’s byline profiles, and on Azania Maps to tell which towns they live in. Only admins may change it.
+   * Their Java name. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.
    */
   minecraftName?: string | null;
+  /**
+   * The name they play under on a phone, tablet or console, if they do. The map shows it with a dot in front, which is added here if left out. The towns this name lives in count as theirs too. Only admins may change it.
+   */
+  bedrockName?: string | null;
   /**
    * Residents have the resident area, plus the contexts granted under Context access. Guests are the same, for writers from outside Azania, but see nothing meant for members (lists shown to members). Editors and admins act in every context. Roles within Azania ("Co-Leader") are set on Profiles.
    */
@@ -414,7 +418,7 @@ export interface User {
    */
   mayorOf?: (number | Town)[] | null;
   /**
-   * Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
+   * Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Minecraft or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
    */
   cartography?: ('none' | 'town' | 'nation' | 'world') | null;
   /**
@@ -1429,6 +1433,7 @@ export interface MediaSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   minecraftName?: T;
+  bedrockName?: T;
   role?: T;
   contextAccess?:
     | T
