@@ -7,7 +7,6 @@ import { COLOR, STYLE_THEME } from '@/components/og/tokens'
 import { BedrockMark } from '@/components/site/BedrockMark'
 import { BylineAvatar, type AvatarTone } from '@/components/site/BylineAvatar'
 import { formatDate, playerAvatar } from '@/components/site/format'
-import { dress } from '@/components/styles'
 import { getMapData, getMapView, getTownByName } from '@/lib/maps'
 import { worldSlug } from '@/maps/abroad'
 import { around, mapView, type MapData, type MapViewData } from '@/maps/data'
@@ -99,20 +98,20 @@ const VOICES: Record<
   },
   times: {
     avatar: 'times',
-    button: 'text-(--accent-ink) underline decoration-dotted underline-offset-2 hover:text-(--accent)',
-    caption: 'mt-2.5 text-sm leading-normal text-news-500',
+    button: 'text-(--accent-ink) underline underline-offset-2 hover:text-(--story-ink)',
+    caption: 'mt-[9px] font-desk text-sm leading-normal text-(--story-quiet)',
     captionPrefix: null,
-    frame: 'overflow-hidden bg-(--accent-wash)',
-    label: 'font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-(--accent-ink)',
-    link: 'text-(--accent-ink) underline decoration-lagoon-500 underline-offset-2 hover:text-(--accent)',
-    monogram: '[&>span]:bg-(--accent-faint) [&>span]:text-(--accent)',
-    name: 'font-news text-lg leading-tight font-bold text-news-900',
-    note: 'bg-news-100 text-news-500',
-    offline: 'border border-news-300 bg-news-50/95 text-news-700',
-    plate: 'px-4 pt-3 pb-3.5',
-    survey: 'mt-1.5 text-news-500',
-    value: 'text-sm text-news-700',
-    well: 'bg-news-200',
+    frame: 'overflow-hidden bg-(--accent-wash) font-desk',
+    label: 'font-label text-[13px] leading-normal text-(--story-quiet)',
+    link: 'text-(--accent-ink) underline underline-offset-2 hover:text-(--story-ink)',
+    monogram: '[&>span]:bg-(--hairline)',
+    name: 'font-news text-[length:calc(24px*var(--headline-size))] leading-[1.1] font-(--headline-weight) text-(--story-ink)',
+    note: 'bg-(--accent-wash) text-(--story-quiet)',
+    offline: 'bg-news-50/95 font-desk text-news-500',
+    plate: 'px-4 pt-3.5 pb-4',
+    survey: 'mt-1.5 font-desk! tracking-normal! text-[13px]! leading-normal text-(--story-quiet)',
+    value: 'text-[15px] leading-snug text-(--story-ink)',
+    well: 'bg-(--accent-wash)',
   },
   international: {
     avatar: 'international',
@@ -157,7 +156,7 @@ const VOICES: Record<
  */
 const CLAIM_INK: Record<Tone, string> = {
   gazette: COLOR.coral600,
-  times: COLOR.cinnabar700,
+  times: COLOR.cinnabar,
   international: COLOR.verdigris600,
   underground: COLOR.aniline700,
 }
@@ -285,9 +284,7 @@ export async function MapBlock({
   const aspectName = isAspectName(aspect) ? aspect : 'wide'
   const { width, height } = ASPECTS[aspectName]
 
-  // In the Times, a style's box rounds the pictures inside it; follow the hero.
-  const rounded = tone === 'times' && dress('times', style).boxed
-  const frame = cn(voice.frame, rounded && 'rounded-xl')
+  const { frame } = voice
 
   // A map view drawn on Azania Maps: its frame, layers and highlights, in place of a clipping.
   if (viewRef != null) {
@@ -297,7 +294,6 @@ export async function MapBlock({
         caption={caption}
         frame={frame}
         interactive={Boolean(interactive)}
-        rounded={rounded}
         style={style}
         tone={tone}
         view={view}
@@ -430,7 +426,7 @@ export async function MapBlock({
   return (
     <figure className="my-8">
       <div className={frame}>
-        <div className={cn('relative overflow-hidden', voice.well, rounded && 'rounded-lg')}>
+        <div className={cn('relative overflow-hidden', voice.well)}>
           {interactive ? (
             <div className="relative w-full" style={{ aspectRatio: `${width} / ${height}` }}>
               <MapEmbed
@@ -589,7 +585,6 @@ async function ViewFigure({
   tone,
   style,
   frame,
-  rounded,
   caption,
   interactive,
 }: {
@@ -598,7 +593,6 @@ async function ViewFigure({
   tone: Tone
   style: StyleId | null
   frame: string
-  rounded: boolean
   caption: string | null | undefined
   interactive: boolean
 }) {
@@ -657,7 +651,7 @@ async function ViewFigure({
   return (
     <figure className="my-8">
       <div className={frame}>
-        <div className={cn('relative overflow-hidden', voice.well, rounded && 'rounded-lg')}>
+        <div className={cn('relative overflow-hidden', voice.well)}>
           {interactive ? (
             <div className="relative w-full" style={{ aspectRatio: `${width} / ${height}` }}>
               <MapEmbed data={data} frame={mapsFrame} href={href} now={now}>

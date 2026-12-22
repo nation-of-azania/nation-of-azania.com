@@ -112,6 +112,20 @@ export async function getArticlesPage(
   }
 }
 
+/** How many articles a context and everything below it have published. */
+export async function countArticles(contextIds: number[]): Promise<number> {
+  try {
+    const payload = await getClient()
+    const { totalDocs } = await payload.count({
+      collection: 'articles',
+      where: { and: [PUBLISHED, inContexts(contextIds)] },
+    })
+    return totalDocs
+  } catch {
+    return 0
+  }
+}
+
 /** The article types in use among a context's published articles. */
 export async function getTypesInUse(contextIds: number[]): Promise<Set<string>> {
   try {

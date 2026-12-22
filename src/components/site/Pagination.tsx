@@ -2,31 +2,32 @@ import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
 
-/** Each design's pagination colours: the row's rule, its links and the dead ends. */
+/** Each design's pagination: the row's rule, its links and the dead ends, and the count between them. */
+const COUNT = 'text-[11px] uppercase tracking-[0.2em]'
 const TONES = {
   gazette: {
     rule: 'border-sand-300',
     link: 'text-sea-700 hover:text-sea-600',
     muted: 'text-ink-400/60',
-    count: 'text-ink-500',
+    count: `${COUNT} text-ink-500`,
   },
   times: {
-    rule: 'border-news-200',
-    link: 'text-cinnabar-700 hover:text-cinnabar-800',
-    muted: 'text-news-300',
+    rule: 'border-transparent',
+    link: 'font-semibold! text-[15px]! text-cinnabar underline-offset-4 hover:underline',
+    muted: 'text-[15px]! text-news-500/80',
     count: 'text-news-500',
   },
   international: {
     rule: 'border-paper-200',
     link: 'text-verdigris-700 hover:text-verdigris-800',
     muted: 'text-paper-300',
-    count: 'font-mono text-graphite-500',
+    count: `${COUNT} font-mono text-graphite-500`,
   },
   underground: {
     rule: 'border-dashed border-aniline-700',
     link: 'font-typewriter text-aniline-700 hover:text-aniline-900',
     muted: 'font-typewriter text-aniline-900/60',
-    count: 'font-typewriter text-aniline-900',
+    count: `${COUNT} font-typewriter text-aniline-900`,
   },
 } as const
 
@@ -74,7 +75,7 @@ export function Pagination({
           ← Previous
         </span>
       )}
-      <span className={cn('text-[11px] uppercase tracking-[0.2em]', tones.count)}>
+      <span className={tones.count}>
         Page {page} of {totalPages}
       </span>
       {hasNextPage ? (

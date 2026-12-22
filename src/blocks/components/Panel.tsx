@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { dress } from '@/components/styles'
 import type { PanelBlockType } from '@/payload-types'
 
 import { cn, type Tone, type Voice } from './shared'
@@ -17,11 +16,10 @@ type PanelProps = Pick<PanelBlockType, 'label'> & {
 /**
  * How each paper draws the box. The Gazette rules it like a notice in the
  * record: a hairline on the sand, the label in the eyebrow's ink. The Times
- * boxes it like a sidebar on the newsprint, the label bold in the desk's
- * ink; inside a style's box (GirlieTea's pink) it rounds its corners and
- * takes the box's own edge and wash, so it isn't a grey square in a pink
- * page. The registry files it behind a paper hairline with a mono label. An
- * underground paper rules it off with dashes, like something to cut out.
+ * hangs it from a black bar on the newsprint, or, on a style's sheet, from
+ * the style's own on its own wash. The registry files it behind a paper
+ * hairline with a mono label. An underground paper rules it off with dashes,
+ * like something to cut out.
  * Tints are a breath of colour, never a fill: the article's text still
  * reads as the article's text. Label and plain border read the style slots
  * where the paper has them, so GirlieTown's panels come out in rose.
@@ -35,8 +33,6 @@ const VOICES: Record<
     alert: string
     /** Border and ground per tint. */
     tints: Record<Tint, string>
-    /** Border and ground per tint inside the design's box, when a style has it on (the Times only). */
-    boxed?: Partial<Record<Tint, string>>
   }
 > = {
   gazette: {
@@ -50,22 +46,19 @@ const VOICES: Record<
       alert: 'border-coral-300/60 bg-coral-300/12',
     },
   },
+  // Under a black bar, like a story of its own set into the page. The cool and
+  // warm tints are mixed into the wash, so they sit on a style's sheet as well
+  // as on newsprint; an alert keeps the wash and takes the bar, and the label,
+  // in red.
   times: {
-    label: 'font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-(--accent-ink)',
-    alert: 'text-cinnabar-700',
+    label: 'font-label text-[15px] font-bold leading-normal text-(--story-ink)',
+    alert: 'text-(--accent-ink)!',
     tints: {
-      plain: 'border-news-200',
-      neutral: 'border-news-200 bg-news-100',
-      cool: 'border-lagoon-300/70 bg-lagoon-300/15',
-      warm: 'border-saffron-200 bg-saffron-100/55',
-      alert: 'border-cinnabar-200 bg-cinnabar-100/70',
-    },
-    boxed: {
-      plain: 'rounded-xl border-(--accent-faint)',
-      neutral: 'rounded-xl border-(--accent-faint) bg-(--accent-wash)',
-      cool: 'rounded-xl border-lagoon-300/70 bg-lagoon-300/15',
-      warm: 'rounded-xl border-saffron-200 bg-saffron-100/55',
-      alert: 'rounded-xl border-cinnabar-200 bg-cinnabar-100/70',
+      plain: 'border-x-0 border-b border-t-4 border-t-(--accent) border-b-(--hairline) px-0!',
+      neutral: 'border-x-0 border-b-0 border-t-4 border-(--accent) bg-(--accent-wash)',
+      cool: 'border-x-0 border-b-0 border-t-4 border-(--accent) bg-[color-mix(in_srgb,#c9e2f0_45%,var(--accent-wash))]',
+      warm: 'border-x-0 border-b-0 border-t-4 border-(--accent) bg-[color-mix(in_srgb,#fbeebc_45%,var(--accent-wash))]',
+      alert: 'border-x-0 border-b-0 border-t-4 border-(--accent-ink) bg-(--accent-wash)',
     },
   },
   // The registry has no yellow or red of its own (it carries none of Azania's
@@ -131,15 +124,13 @@ const INNER = cn(
  * rendered by RichText with the same converters as the article, so a
  * Discord quote or a map inside looks exactly as it does outside.
  */
-export function PanelBlock({ tint, label, tone, style, children }: PanelProps) {
+export function PanelBlock({ tint, label, tone, children }: PanelProps) {
   const voice = VOICES[tone]
   const chosen: Tint = tint in voice.tints ? tint : 'plain'
-  const boxed = tone === 'times' && dress('times', style).boxed
-  const frame = (boxed && voice.boxed?.[chosen]) || voice.tints[chosen]
   const heading = label?.trim()
 
   return (
-    <aside className={cn('my-8 border px-4 py-4 sm:px-6 sm:py-5', frame)} role="note">
+    <aside className={cn('my-8 border px-4 py-4 sm:px-6 sm:py-5', voice.tints[chosen])} role="note">
       {/* Padding, not margin, under the label: a figure first in the content keeps its own margin on top of it. */}
       {heading ? <p className={cn('pb-4', voice.label, chosen === 'alert' && voice.alert)}>{heading}</p> : null}
       <div className={INNER}>{children}</div>

@@ -53,31 +53,30 @@
   --color-flag-saffron: #d8962c;
   --color-flag-coral: #bb4631;
 
-  /* The Azanian Times — independent digital-news palette (cinnabar primary, lagoon accent). */
-  --color-cinnabar-950: #2a0b06;
-  --color-cinnabar-900: #47130a;
-  --color-cinnabar-800: #772012;
-  --color-cinnabar-700: #962c17;
-  --color-cinnabar-600: #b23a1f;
-  --color-cinnabar-500: #cb4c2c;
-  --color-cinnabar-300: #eb9b86;
-  --color-cinnabar-200: #f5cdc2;
-  --color-cinnabar-100: #fbe9e3;
+  /*
+   * The Azanian Times (src/components/times) — a paper of record: cool
+   * newsprint, black ink and one red. 50 is the paper, 100 a well in it (a
+   * panel, a monogram, a picture still loading), 300 a hairline, 500 the
+   * quiet text of a date or a caption (AA on both grounds) and 900 the ink.
+   * Cinnabar is kickers, links and the initial of a story (AA on the paper),
+   * and the ground of the band and the footer, where the type is white and a
+   * hairline `cinnabar-line`.
+   */
+  --color-cinnabar: #a3271a;
+  --color-cinnabar-line: #d98a80;
 
+  --color-news-50: #f3f4f2;
+  --color-news-100: #e8eae7;
+  --color-news-300: #b9bdbb;
+  --color-news-500: #4a4e52;
+  --color-news-900: #16181a;
+
+  /* The lagoon: Azeegle Maps' second colour (src/components/maps). */
   --color-lagoon-700: #0d5d69;
   --color-lagoon-600: #11707d;
   --color-lagoon-500: #198a98;
   --color-lagoon-400: #45a8b3;
   --color-lagoon-300: #8acbd2;
-
-  /* Cool newsprint ground for the Times (light news surface). */
-  --color-news-50: #faf9f6;
-  --color-news-100: #f2f0eb;
-  --color-news-200: #e3dfd6;
-  --color-news-300: #cdc7ba;
-  --color-news-500: #6b6862;
-  --color-news-700: #3b3935;
-  --color-news-900: #141311;
 
   /*
    * International — the neutral ground among nations, hosted by Azania but
@@ -106,40 +105,42 @@
   /*
    * Cherry Blossom — GirlieTown's style (src/components/styles/blossom),
    * after the cherry trees of the Cherry Grove: deep rose for text (700
-   * passes AA on every design's ground; 600 on the Times' newsprint and in
-   * its pink box), mulberry (800) for the Times' fills and rules — dark
-   * enough that a role line set over the wash at 80% still passes — the
-   * leaves' pink for rules and hairlines (400), the petals for tints and
-   * the box's edge (300, 200) and the palest blossom for grounds (100, the
-   * box; 200, the wash inside it). `blossom-plank` is cherry planks, the
-   * soft pink wood, at its palest: the Gazette's ground for the style,
-   * since a record is built rather than strewn with petals.
+   * passes AA on every design's ground), mulberry (800) where the map
+   * speaks in the style, the leaves' pink for rules (400), the petals for
+   * hairlines and tints (300, 200) and the palest blossom (100).
+   * `blossom-plank` is cherry planks, the soft pink wood, at its palest: the
+   * Gazette's ground for the style, since a record is built rather than
+   * strewn with petals. The Times prints GirlieTea on a sheet of its own,
+   * `blossom-tea`: its headlines and text in 900, its kickers and links in
+   * `blossom-berry`, its names and dates in `blossom-mauve` (all past AA on
+   * the sheet).
    */
-  --color-blossom-900: #5a1a3a;
+  --color-blossom-900: #3d0b24;
   --color-blossom-800: #7d2353;
   --color-blossom-700: #9b2f5e;
-  --color-blossom-600: #b24070;
   --color-blossom-400: #e58fb3;
   --color-blossom-300: #f2b4cb;
   --color-blossom-200: #f8d3e0;
   --color-blossom-100: #fbe7ee;
   --color-blossom-plank: #f7e9e5;
+  --color-blossom-tea: #fbe3ec;
+  --color-blossom-berry: #8a1c52;
+  --color-blossom-mauve: #6e2a4b;
 
   /*
    * Airmail — the Times' guest column (src/components/styles/airmail), a
    * letter from abroad: a cobalt that is the writer's ink, not the paper's
-   * cinnabar nor the Gazette's sea. 700 is kickers and links (passes AA on
-   * the newsprint and on the envelope), 800 the tag's fill and rules (a
-   * role line set over the wash at 80% still passes), 900 a headline on a
-   * card; 400 and 300 the sky behind a quotation mark; 200 the wash: the
-   * blue onionskin of the letter inside. `airmail-cream` is the envelope,
-   * the box's ground, a shade warmer than the newsprint around it; the
-   * chevrons on its edge are this cobalt beside the Times' own cinnabar.
+   * cinnabar nor the Gazette's sea. 900 is the letter itself, headline and
+   * text, 800 its rules, 700 kickers and links, 500 names and dates (all
+   * pass AA on the envelope); 300 a hairline, 200 the wash: the blue
+   * onionskin of the letter inside. `airmail-cream` is the envelope, a shade
+   * warmer than the newsprint around it; the chevrons on its edge are this
+   * cobalt beside the Times' own cinnabar.
    */
   --color-airmail-900: #122a5e;
   --color-airmail-800: #1b3f8f;
   --color-airmail-700: #2552b4;
-  --color-airmail-400: #7ea3e6;
+  --color-airmail-500: #46567e;
   --color-airmail-300: #a9c3ef;
   --color-airmail-200: #e3ecfa;
   --color-airmail-cream: #fcf5e4;
@@ -192,7 +193,15 @@
   --font-body: var(--font-source-sans), 'Source Sans 3', system-ui, -apple-system, sans-serif;
   /* Kickers, tags and eyebrows: the body face, as a token of its own so a style can swap it (src/components/styles/slots.ts). */
   --font-label: var(--font-source-sans), 'Source Sans 3', system-ui, -apple-system, sans-serif;
-  --font-news: var(--font-archivo), 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  /*
+   * The Azanian Times: `news` is its headlines, `story` its running text (one
+   * face, two tokens, so a style can swap the headlines and leave the text),
+   * `desk` its small print and `nameplate` its blackletter.
+   */
+  --font-news: var(--font-newsreader), 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-story: var(--font-newsreader), 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-desk: var(--font-archivo), 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --font-nameplate: var(--font-grenze-gotisch), 'Grenze Gotisch', 'UnifrakturCook', Georgia, serif;
   /* International: a rational, low-contrast serif for record titles… */
   --font-record: var(--font-plex-serif), 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
   /* …and its mono sibling for document numbers, dates and labels (Tailwind's font-mono). */

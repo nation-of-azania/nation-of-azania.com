@@ -16,6 +16,16 @@ import { useEffect, useState } from 'react'
  * common anonymous case; a signed-in visitor sees it resolve to their name.
  */
 export function AccountLink({ className }: { className?: string }) {
+  return <AccountLinkFor name={useAccountName()} className={className} />
+}
+
+/**
+ * The name of whoever is signed in, once /session has said; null for a
+ * visitor. It asks once, when the component that uses it mounts: a design
+ * whose masthead changes from page to page asks above both and hands the
+ * name down (src/components/times/Chrome.tsx), so turning a page asks nothing.
+ */
+export function useAccountName(): null | string {
   const [name, setName] = useState<null | string>(null)
 
   useEffect(() => {
@@ -35,6 +45,11 @@ export function AccountLink({ className }: { className?: string }) {
     }
   }, [])
 
+  return name
+}
+
+/** The link itself, for a name already known. */
+export function AccountLinkFor({ name, className }: { name: null | string; className?: string }) {
   return name ? (
     <Link href="/account" className={className}>
       {name}
