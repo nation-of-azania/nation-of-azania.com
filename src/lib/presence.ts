@@ -1,6 +1,8 @@
 import { getCache } from '@vercel/functions'
 import type { Payload } from 'payload'
 
+import { readPlayers, type LivePlayer } from '../maps/players'
+import { bitsOf, dayOf, packBits, slotOf } from '../maps/slots'
 import { DYNMAP_URL, DYNMAP_WORLD } from '../maps/source'
 
 import { USER_AGENT } from './address'
@@ -19,9 +21,6 @@ import { USER_AGENT } from './address'
  * from the record, nothing worse.
  */
 
-export const SLOT_MINUTES = 5
-export const SLOTS = (24 * 60) / SLOT_MINUTES
-const BYTES = SLOTS / 8
 const KEY = (day: string) => `azania-maps:presence:${day}`
 const DAYS_KEY = 'azania-maps:presence:days'
 const TTL_S = 4 * 24 * 60 * 60
@@ -30,29 +29,6 @@ const FETCH_TIMEOUT_MS = 4000
 const ACCOUNT = /^\.?[A-Za-z0-9_]{1,24}$/
 
 export type DaySlots = Record<string, string>
-
-export const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
-export const slotOf = (ms: number): number => Math.floor((ms % 86_400_000) / (SLOT_MINUTES * 60_000))
-
-export function bitsOf(packed: string | undefined): Uint8Array {
-  const bytes = new Uint8Array(BYTES)
-  if (!packed) return bytes
-  try {
-    const text = atob(packed)
-    for (let i = 0; i < Math.min(BYTES, text.length); i++) bytes[i] = text.charCodeAt(i)
-  } catch {
-    // An unreadable entry counts as none.
-  }
-  return bytes
-}
-
-export function packBits(bytes: Uint8Array): string {
-  let text = ''
-  for (const byte of bytes) text += String.fromCharCode(byte)
-  return btoa(text)
-}
-
-export const hasSlot = (bytes: Uint8Array, slot: number): boolean => Boolean(bytes[slot >> 3] & (1 << (slot & 7)))
 
 /** `day` with each of `names` online in `slot`. */
 export function withSlot(day: DaySlots, names: string[], slot: number): DaySlots {
@@ -71,7 +47,7 @@ export function mergeDays(a: DaySlots, b: DaySlots): DaySlots {
   for (const [name, packed] of Object.entries(b)) {
     const bytes = bitsOf(next[name])
     const more = bitsOf(packed)
-    for (let i = 0; i < BYTES; i++) bytes[i] |= more[i]
+    for (let i = 0; i < bytes.length; i++) bytes[i] |= more[i]
     next[name] = packBits(bytes)
   }
   return next
@@ -80,8 +56,11 @@ export function mergeDays(a: DaySlots, b: DaySlots): DaySlots {
 const isDay = (value: unknown): value is DaySlots =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.values(value as object).every((item) => typeof item === 'string')
 
+/** One reading of the map's live feed: everyone online, and those the map shows, with where they are. */
+export type Seen = { names: string[]; players: LivePlayer[] }
+
 /** Who is online now, from the map's live feed; null when it doesn't answer. */
-export async function onlineNow(): Promise<string[] | null> {
+export async function onlineNow(): Promise<Seen | null> {
   try {
     const response = await fetch(`${DYNMAP_URL}/up/world/${DYNMAP_WORLD}/${Date.now()}`, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -93,16 +72,14 @@ export async function onlineNow(): Promise<string[] | null> {
     // feed's `name` is the display name, colours and all).
     const body = (await response.json()) as { players?: { account?: unknown }[] }
     const names = (body.players ?? []).map((player) => player.account).filter((name): name is string => typeof name === 'string' && ACCOUNT.test(name))
-    return [...new Set(names)]
+    return { names: [...new Set(names)], players: readPlayers(body, DYNMAP_WORLD).players }
   } catch {
     return null
   }
 }
 
-/** Notes who is online now in the cache's record of the day. */
-export async function notePresence(now = Date.now(), names?: string[] | null): Promise<number | null> {
-  const online = names ?? (await onlineNow())
-  if (!online) return null
+/** Notes who is online in the cache's record of the day. */
+export async function notePresence(now: number, online: string[]): Promise<number | null> {
   const day = dayOf(now)
   try {
     const cache = getCache()

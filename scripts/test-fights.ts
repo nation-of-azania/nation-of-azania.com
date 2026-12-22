@@ -14,7 +14,8 @@ import { readFileSync } from 'node:fs'
 
 import { expectedAt, fighterScore, hourOfWeek, holdRate, recordsOf, turnout, usualHours, type SavedBattle } from '../src/maps/fighters'
 import { FAR, KEEP_WITHIN, attended, bannerAt, coverageOf, fighterOf, watchClosely, mergeMoments, packMoments, packTimes, triesOf, unpackMoments, unpackTimes, type Mark, type Moment } from '../src/maps/fights'
-import { packBits, withSlot } from '../src/lib/presence'
+import { withSlot } from '../src/lib/presence'
+import { packBits } from '../src/maps/slots'
 
 let failed = false
 function check(ok: boolean, what: string): void {

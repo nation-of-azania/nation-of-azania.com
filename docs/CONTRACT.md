@@ -86,25 +86,30 @@ must look right on the sand background without external wrappers.
 - Seal: `coral-700/600` (reef coral; pinned documents, warnings, the wax seal).
 - National colours: `flag-sea`, `flag-saffron`, `flag-coral` — the Azanian
   tricolour, used for the flag tick (`<FlagTick />`) and the masthead ribbon.
-- The Azanian Times: `cinnabar-950…100` (primary), `lagoon-700…300` (accent),
-  `news-50…900` (newsprint ground and text).
+- The Azanian Times: `cinnabar` (its one red; `cinnabar-line` for a hairline on
+  it), `news-50…900` (newsprint, hairlines and ink).
+- Azeegle Maps' second colour: `lagoon-700…300`.
 - Cherry Blossom (GirlieTown's style): `blossom-900…100` — rose for text
-  (700; 600 on newsprint), mulberry (800) for the Times' fills, the leaves'
-  pink for rules (400), petals for tints and the pink box (300–100) — and
+  (700), the leaves' pink for rules (400), petals for tints (300–100),
   `blossom-plank`, cherry planks at their palest, the Gazette's ground for
-  the style. Styles fill each design's accent slots
+  the style, and for GirlieTea in the Times `blossom-tea` (its sheet),
+  `blossom-berry` (kickers and links) and `blossom-mauve` (names and dates).
+  Styles fill each design's accent slots
   (`src/components/styles/slots.ts`), may swap its faces and switch on its
-  box where it offers one (the Times'); they never restyle a component.
+  box where it offers one (the Times' sheet); they never restyle a component.
+- Airmail (the Times' guest column): `airmail-900…200` and `airmail-cream`.
 - Discord block only: `dc-*` (Discord's own dark palette — never used elsewhere).
 - Fonts: `font-display` (Alegreya — headings, titles), `font-mark` (Marcellus —
-  the wordmark), `font-body` (Source Sans 3), `font-news` (Archivo — Times
-  nameplate and headlines), `font-label` (the body face behind kickers and
-  tags, a token of its own so a style can swap it) and `font-bubbly` (Fredoka —
-  Cherry Blossom's headlines and labels; not preloaded). Stream C loads them
-  via `next/font/google` with CSS variables `--font-alegreya`,
-  `--font-marcellus`, `--font-source-sans`, `--font-archivo` and
-  `--font-fredoka` on `<html>` (tokens already reference those variables;
-  loading them activates the real fonts).
+  the wordmark), `font-body` (Source Sans 3), `font-label` (the body face behind
+  kickers and tags, a token of its own so a style can swap it) and
+  `font-bubbly` (Fredoka — Cherry Blossom's headlines and labels). The Times:
+  `font-nameplate` (Grenze Gotisch, 700 only), `font-news` and `font-story`
+  (Newsreader — headlines, and running text) and `font-desk` (Archivo — its
+  small print). Stream C loads them via `next/font/google` with CSS variables
+  such as `--font-alegreya` and `--font-newsreader` on `<html>` (tokens already
+  reference those variables; loading them activates the real fonts). The
+  layout is every page's, so only the faces of the site's base dress are
+  preloaded.
 
 Voice: official gazette of a small proud harbour nation — restrained,
 typographic, lightly heraldic (hairline double rules, small-caps eyebrows, a

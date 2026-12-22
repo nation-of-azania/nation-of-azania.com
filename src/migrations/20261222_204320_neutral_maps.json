@@ -2823,6 +2823,14 @@
           "notNull": false,
           "default": false
         },
+        "clearance": {
+          "name": "clearance",
+          "type": "enum_users_clearance",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'none'"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -2935,6 +2943,85 @@
         }
       },
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users_texts": {
+      "name": "users_texts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "users_texts_order_parent": {
+          "name": "users_texts_order_parent",
+          "columns": [
+            {
+              "expression": "order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "users_texts_parent_fk": {
+          "name": "users_texts_parent_fk",
+          "tableFrom": "users_texts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -6376,6 +6463,71 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.govsec_days": {
+      "name": "govsec_days",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "read": {
+          "name": "read",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sightings": {
+          "name": "sightings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counts": {
+          "name": "counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "towns": {
+          "name": "towns",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "govsec_days_day_idx": {
+          "name": "govsec_days_day_idx",
+          "columns": [
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.draft_links": {
       "name": "draft_links",
       "schema": "",
@@ -7412,6 +7564,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "govsec_days_id": {
+          "name": "govsec_days_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "draft_links_id": {
           "name": "draft_links_id",
           "type": "integer",
@@ -7702,6 +7860,21 @@
           "method": "btree",
           "with": {}
         },
+        "payload_locked_documents_rels_govsec_days_id_idx": {
+          "name": "payload_locked_documents_rels_govsec_days_id_idx",
+          "columns": [
+            {
+              "expression": "govsec_days_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "payload_locked_documents_rels_draft_links_id_idx": {
           "name": "payload_locked_documents_rels_draft_links_id_idx",
           "columns": [
@@ -7950,6 +8123,19 @@
           "tableTo": "presence_days",
           "columnsFrom": [
             "presence_days_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_govsec_days_fk": {
+          "name": "payload_locked_documents_rels_govsec_days_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "govsec_days",
+          "columnsFrom": [
+            "govsec_days_id"
           ],
           "columnsTo": [
             "id"
@@ -9146,6 +9332,49 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.govsec": {
+      "name": "govsec",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "report": {
+          "name": "report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "made_at": {
+          "name": "made_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -9317,6 +9546,14 @@
         "town",
         "nation",
         "world"
+      ]
+    },
+    "public.enum_users_clearance": {
+      "name": "enum_users_clearance",
+      "schema": "public",
+      "values": [
+        "none",
+        "analyst"
       ]
     },
     "public.enum_towns_kind": {
@@ -9592,6 +9829,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "ff9f7e7c-5c36-4105-b7a8-f641b36ea85b",
+  "id": "bc8bdd37-c18c-4927-a5f5-a46d7e5ec791",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

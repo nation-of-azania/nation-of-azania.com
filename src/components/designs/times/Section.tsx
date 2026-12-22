@@ -1,28 +1,29 @@
 import Link from 'next/link'
 
+import { cn } from '@/blocks/components/shared'
 import { RichText } from '@/components/RichText'
 import { Breadcrumb } from '@/components/site/Breadcrumb'
 import { Emblem } from '@/components/site/Emblem'
 import { FeedLink } from '@/components/site/FeedLink'
 import { dress } from '@/components/styles'
-import { TimesCard } from '@/components/times/TimesCard'
+import { inRows, rowsOf } from '@/components/times/compose'
+import { COLUMN } from '@/components/times/Masthead'
+import { Rows } from '@/components/times/Rows'
+import { SHEET_PAGE, SheetEdge } from '@/components/times/sheet'
 import { contextHref, emblemOf, feedHref } from '@/lib/site'
 
 import type { SectionProps } from '../types'
 
 /**
  * A desk of the Times (Markets, Opinion…) at any depth: its name in the
- * desk's own colour over a rule of the same, its emblem — or its initial,
- * stamped — beside it, then its desks within and its stories, pinned first.
- * A desk in a style takes the style's colours and faces, and its mark in
- * place of the initial when it has no emblem; its stories' cards wear the
- * style's box, when it has one on.
+ * nameplate's blackletter over its own line, the desks and pages within it,
+ * then its stories, pinned first, the first across the page and the rest in
+ * rows. A desk in a style has its head on the style's sheet, in the style's
+ * faces and with its mark; the stories below wear the style themselves.
  */
 export function Section({ context, chain, style, subContexts, pages, pinned, latest }: SectionProps) {
-  const { attrs, Mark } = dress('times', style)
+  const { attrs, Mark, boxed } = dress('times', style)
   const ancestors = chain.slice(0, -1)
-  const parent = ancestors[ancestors.length - 1]
-  const level = ancestors.length > 1 && parent ? `Within ${parent.name}` : 'A desk of the Times'
   const stories = [...pinned, ...latest]
   const within = [
     ...subContexts.map((child) => ({ href: contextHref(child), label: child.name })),
@@ -30,81 +31,78 @@ export function Section({ context, chain, style, subContexts, pages, pinned, lat
   ]
 
   return (
-    <div {...attrs} className="mx-auto max-w-6xl px-6 py-10 md:py-12">
-      <header className="border-b-[3px] border-(--accent-ink) pb-6">
-        <Breadcrumb
-          chain={ancestors}
-          className="font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-news-500"
-          linkClassName="transition-colors hover:text-(--accent-ink)"
-          separatorClassName="text-news-300"
-        />
-        <div className="mt-4 flex items-center gap-5">
-          <Emblem
-            media={emblemOf(chain)}
-            size={72}
-            className="bg-(--accent-wash) p-1.5"
-            fallback={
-              Mark ? (
-                <Mark className="h-10 w-10 text-(--accent-ink)" />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="font-news text-4xl font-black uppercase leading-none text-(--accent-ink)"
+    <>
+      <header {...attrs} className={cn('text-(--story-ink)', boxed && SHEET_PAGE)}>
+        <div className={COLUMN}>
+          <div className={cn('flex items-center justify-between gap-x-10 pt-7 md:pt-11', boxed ? 'pb-7 md:pb-9' : 'pb-6 md:pb-8')}>
+            <div className="min-w-0">
+              {/* The masthead names the paper; only a desk within a desk needs the way back up. */}
+              {ancestors.length > 1 ? (
+                <Breadcrumb
+                  chain={ancestors}
+                  className="mb-3 text-[14px] font-semibold"
+                  linkClassName="text-(--accent-ink) underline-offset-4 hover:underline"
+                  separatorClassName="text-(--story-quiet)"
+                />
+              ) : null}
+              <h1 className="text-balance font-nameplate font-(--headline-weight) text-[length:calc(clamp(44px,8vw,92px)*var(--headline-size))] leading-[0.88]">
+                {context.name}
+              </h1>
+              {context.tagline ? (
+                <p className="mt-4 max-w-[760px] font-story text-xl leading-[1.35] md:text-[25px]">{context.tagline}</p>
+              ) : null}
+              {/* Follow the desk: in its own ink, so GirlieTea's reads in its berry. */}
+              <p className="mt-4">
+                <FeedLink
+                  className="text-(--accent-ink) underline-offset-4 hover:underline"
+                  href={feedHref(context)}
+                  title={`${context.name} as an RSS feed`}
                 >
-                  {context.name.charAt(0)}
-                </span>
-              )
-            }
-          />
-          <div className="min-w-0">
-            <p className="font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-(--accent-ink)">
-              {level}
-            </p>
-            <h1 className="mt-1 text-balance font-news text-4xl font-black uppercase leading-none tracking-tight text-(--accent-ink) md:text-5xl">
-              {context.name}
-            </h1>
+                  Subscribe to {context.name}
+                </FeedLink>
+              </p>
+            </div>
+            <Emblem
+              className="max-md:hidden"
+              fallback={Mark ? <Mark className="h-24 w-24 text-(--accent-ink)" /> : null}
+              media={emblemOf(chain)}
+              size={128}
+            />
           </div>
         </div>
-        {context.tagline ? <p className="mt-4 text-lg text-news-700">{context.tagline}</p> : null}
-        {/* Follow the desk: in its own ink and face, so GirlieTea's reads in rose Fredoka. */}
-        <p className="mt-4 font-label text-[11px] font-semibold uppercase tracking-[0.16em]">
-          <FeedLink
-            href={feedHref(context)}
-            className="text-(--accent-ink) transition-colors hover:text-lagoon-600"
-            title={`${context.name} as an RSS feed`}
-          >
-            Subscribe to {context.name}
-          </FeedLink>
-        </p>
+        {boxed ? <SheetEdge /> : null}
       </header>
 
-      {context.intro ? (
-        <RichText data={context.intro} tone="times" className="mt-8 max-w-3xl" />
-      ) : null}
+      <div className={cn(COLUMN, 'pb-8 md:pb-6')}>
+        {within.length > 0 ? (
+          <nav
+            aria-label={`Within ${context.name}`}
+            className={cn('flex flex-wrap gap-x-[26px] border-news-900 py-1', boxed ? 'border-b' : 'border-y')}
+          >
+            <span className="py-2 text-news-500">Within this desk</span>
+            <ul className="contents font-semibold">
+              {within.map((link) => (
+                <li key={link.href}>
+                  <Link className="block py-2 transition-colors hover:text-cinnabar" href={link.href}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
 
-      {within.length > 0 ? (
-        <nav
-          aria-label={`Within ${context.name}`}
-          className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 font-label text-[12px] font-semibold uppercase tracking-[0.14em] text-(--accent)"
-        >
-          <span className="text-news-500">Within this desk</span>
-          {within.map((link) => (
-            <Link key={link.href} href={link.href} className="transition-colors hover:text-lagoon-600">
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+        {context.intro ? <RichText className="max-w-[660px] pb-9 pt-7" data={context.intro} tone="times" /> : null}
 
-      {stories.length > 0 ? (
-        <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {stories.map((article) => (
-            <TimesCard key={article.id} article={article} />
-          ))}
-        </div>
-      ) : (
-        <p className="mt-10 text-news-500">No stories have been filed on this desk yet.</p>
-      )}
-    </div>
+        {stories.length > 0 ? (
+          // A styled desk's sheet ends the head by itself.
+          <div className={cn((!boxed || within.length > 0) && 'border-t-4 border-news-900')}>
+            <Rows rows={inRows(stories, [1, ...rowsOf(stories.length - 1)])} ruled />
+          </div>
+        ) : (
+          <p className={cn('pt-6 font-story text-xl', !boxed && 'border-t-4 border-news-900')}>No stories have been filed on this desk yet.</p>
+        )}
+      </div>
+    </>
   )
 }

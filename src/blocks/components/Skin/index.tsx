@@ -1,4 +1,3 @@
-import { dress } from '@/components/styles'
 import type { SkinBlockType } from '@/payload-types'
 
 import { cn, type Tone, type Voice } from '../shared'
@@ -13,7 +12,7 @@ const ANIMATIONS: ReadonlySet<string> = new Set<SkinAnimation>(['idle', 'walk', 
  * How each paper sets a portrait. The Gazette mounts it like a miniature:
  * a sand frame and mat, the name in the display serif, the office line in
  * the style's ink under a hairline in its accent. The Times prints it flat
- * in the paper's wash, the name in the headline grotesque. The registry
+ * in the paper's wash under a black bar, the name set as a headline. The registry
  * files it like a delegate's badge: a graphite hairline, mono labels, the
  * record serif. An underground paper pastes it up on a sheet of its own.
  */
@@ -43,14 +42,14 @@ const VOICES: Record<
     stage: 'bg-sand-50',
   },
   times: {
-    caption: 'mt-3 text-sm leading-normal text-news-700',
-    card: 'bg-(--accent-wash)',
-    eyebrow: 'font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-(--accent-ink)',
-    hint: 'font-label text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-news-500',
-    link: 'text-(--accent-ink) underline decoration-lagoon-500 underline-offset-2 hover:text-(--accent)',
-    name: 'mt-2 font-news text-2xl leading-tight font-black text-(--accent-deep) sm:text-3xl',
+    caption: 'mt-2.5 text-lg leading-[1.42] text-(--story-ink)',
+    card: 'border-t-4 border-(--accent) bg-(--accent-wash)',
+    eyebrow: 'font-label text-[15px] font-bold leading-normal text-(--accent-ink)',
+    hint: 'font-desk text-[13px] text-(--story-quiet)',
+    link: 'font-desk text-[15px] text-(--accent-ink) underline underline-offset-2 hover:text-(--story-ink)',
+    name: 'mt-1 [overflow-wrap:anywhere] font-news text-[length:calc(34px*var(--headline-size))] leading-[1.05] font-(--headline-weight) text-(--story-ink)',
     plate: 'px-5 py-5 sm:px-7',
-    rule: 'mt-3 h-0.5 w-10 bg-(--accent)',
+    rule: null,
     stage: '',
   },
   international: {
@@ -84,23 +83,21 @@ const VOICES: Record<
  * shows a still render of the player until the viewer has loaded, and keeps
  * it wherever WebGL is missing.
  */
-export function SkinBlock({ minecraftName, animation, caption, tone, style }: SkinProps) {
+export function SkinBlock({ minecraftName, animation, caption, tone }: SkinProps) {
   const name = minecraftName?.trim()
   if (!name) return null
   const voice = VOICES[tone]
   const chosen: SkinAnimation = animation && ANIMATIONS.has(animation) ? (animation as SkinAnimation) : 'idle'
   // Bedrock players (a leading ".") have no NameMC page.
   const namemc = name.startsWith('.') ? null : `https://namemc.com/profile/${encodeURIComponent(name)}`
-  const rounded = tone === 'times' && dress('times', style).boxed
 
   return (
-    <figure className={cn('my-10 flex flex-col sm:flex-row', voice.card, rounded && 'rounded-2xl')}>
+    <figure className={cn('my-10 flex flex-col sm:flex-row', voice.card)}>
       <div
         aria-label={`${name}’s Minecraft skin`}
         className={cn(
           'relative h-72 w-full shrink-0 overflow-hidden sm:aspect-[3/4] sm:h-auto sm:w-60',
           voice.stage,
-          rounded && 'rounded-xl',
         )}
         role="img"
       >

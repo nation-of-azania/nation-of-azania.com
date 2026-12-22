@@ -7,11 +7,11 @@ import { FACE } from '@/components/og/tokens'
  * Satori wants them: TTF buffers, one per weight. Static instances of the
  * site's own Google fonts, committed beside this file (see LICENSE.md), since
  * Satori reads neither woff2 nor next/font. Kept to the weights the cards
- * use: regular Alegreya for the Gazette's headlines, Archivo Black for the
- * Times', Plex Serif Medium for the registry's, Fredoka in the three weights
- * Cherry Blossom sets, Courier Prime for Airmail's postmark (Bold) and the
- * underground press, Stick No Bills for that press's headlines, and the
- * label faces beside them.
+ * use: regular Alegreya for the Gazette's headlines, Grenze Gotisch for the
+ * Times' nameplate over Newsreader and Archivo, Plex Serif Medium for the
+ * registry's, Fredoka in the weights Cherry Blossom sets, Courier Prime for
+ * Airmail's postmark (Bold) and the underground press, Stick No Bills for
+ * that press's headlines, and the label faces beside them.
  *
  * The files are referenced through `new URL(…, import.meta.url)`, which the
  * bundler resolves to the built output, so the route works from `next build`
@@ -20,14 +20,17 @@ import { FACE } from '@/components/og/tokens'
 export type CardFont = {
   name: string
   data: ArrayBuffer
-  weight: 400 | 500 | 600 | 700 | 800 | 900
+  weight: 400 | 500 | 600 | 700 | 800
   style: 'normal'
 }
 
 const FILES: { name: string; weight: CardFont['weight']; url: URL }[] = [
   { name: FACE.alegreya, weight: 400, url: new URL('./Alegreya-Regular.ttf', import.meta.url) },
+  { name: FACE.grenzeGotisch, weight: 700, url: new URL('./GrenzeGotisch-Bold.ttf', import.meta.url) },
+  { name: FACE.newsreader, weight: 400, url: new URL('./Newsreader-Regular.ttf', import.meta.url) },
+  { name: FACE.newsreader, weight: 700, url: new URL('./Newsreader-Bold.ttf', import.meta.url) },
+  { name: FACE.archivo, weight: 400, url: new URL('./Archivo-Regular.ttf', import.meta.url) },
   { name: FACE.archivo, weight: 700, url: new URL('./Archivo-Bold.ttf', import.meta.url) },
-  { name: FACE.archivo, weight: 900, url: new URL('./Archivo-Black.ttf', import.meta.url) },
   { name: FACE.sourceSans, weight: 400, url: new URL('./SourceSans3-Regular.ttf', import.meta.url) },
   { name: FACE.sourceSans, weight: 600, url: new URL('./SourceSans3-SemiBold.ttf', import.meta.url) },
   { name: FACE.plexSerif, weight: 500, url: new URL('./IBMPlexSerif-Medium.ttf', import.meta.url) },
@@ -35,7 +38,6 @@ const FILES: { name: string; weight: CardFont['weight']; url: URL }[] = [
   { name: FACE.plexMono, weight: 500, url: new URL('./IBMPlexMono-Medium.ttf', import.meta.url) },
   { name: FACE.fredoka, weight: 500, url: new URL('./Fredoka-Medium.ttf', import.meta.url) },
   { name: FACE.fredoka, weight: 600, url: new URL('./Fredoka-SemiBold.ttf', import.meta.url) },
-  { name: FACE.fredoka, weight: 700, url: new URL('./Fredoka-Bold.ttf', import.meta.url) },
   { name: FACE.courierPrime, weight: 400, url: new URL('./CourierPrime-Regular.ttf', import.meta.url) },
   { name: FACE.courierPrime, weight: 700, url: new URL('./CourierPrime-Bold.ttf', import.meta.url) },
   { name: FACE.stickNoBills, weight: 800, url: new URL('./StickNoBills-ExtraBold.ttf', import.meta.url) },

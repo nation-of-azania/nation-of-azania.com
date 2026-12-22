@@ -47,7 +47,8 @@ import * as migration_20261208_120000_pesimkos_initiator from './20261208_120000
 import * as migration_20261222_134413_bedrock_name from './20261222_134413_bedrock_name';
 import * as migration_20261222_150000_bedrock_names_moved from './20261222_150000_bedrock_names_moved';
 import * as migration_20261222_180246_underground_design from './20261222_180246_underground_design';
-import * as migration_20261222_191708_neutral_maps from './20261222_191708_neutral_maps';
+import * as migration_20261222_194513_govsec from './20261222_194513_govsec';
+import * as migration_20261222_204320_neutral_maps from './20261222_204320_neutral_maps';
 
 export const migrations = [
   {
@@ -296,8 +297,13 @@ export const migrations = [
     name: '20261222_180246_underground_design',
   },
   {
-    up: migration_20261222_191708_neutral_maps.up,
-    down: migration_20261222_191708_neutral_maps.down,
-    name: '20261222_191708_neutral_maps'
+    up: migration_20261222_194513_govsec.up,
+    down: migration_20261222_194513_govsec.down,
+    name: '20261222_194513_govsec',
+  },
+  {
+    up: migration_20261222_204320_neutral_maps.up,
+    down: migration_20261222_204320_neutral_maps.down,
+    name: '20261222_204320_neutral_maps'
   },
 ];

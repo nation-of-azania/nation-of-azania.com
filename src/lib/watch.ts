@@ -11,7 +11,8 @@ import { syncLists } from './lists'
 import type { SiegeAlertSettings } from './siegeAlerts'
 import { alertHeadline, alertMessage, planSieges, untold, watchFrom, type SiegeAlert } from './siegeWatch'
 import { pruneTracks, reworkBattles } from './battleTracker'
-import { flushPresence, notePresence } from './presence'
+import { noteSightings, workGovSec } from './govsec'
+import { flushPresence, notePresence, onlineNow } from './presence'
 import { dayOf, interestOf, marksOf, quietDecision, readNote, writeNote, type Marks, type QuietNote } from './quietWatch'
 import { saveSnapshot } from './snapshot'
 import { syncTowns, type SyncResult } from './towns'
@@ -133,7 +134,10 @@ export async function watchMap(payloadOf: () => Promise<Payload>, { force = fals
   const fresh = typeof file.timestamp === 'number' && now.getTime() - file.timestamp < STALE_FILE_MS
   const day = dayOf(now.getTime())
   // Who's online, for their usual hours (kept in the cache, written on a full run), and whether a battle is on.
-  const online = await notePresence(now.getTime()).catch(() => null)
+  const seen = await onlineNow()
+  const online = seen ? await notePresence(now.getTime(), seen.names).catch(() => null) : null
+  // And where, from the same reading, for Azeegle GovSec (src/lib/govsec.ts).
+  if (seen) await noteSightings(now.getTime(), seen.players)
   const onMap = fresh ? warOf(file).sieges : []
   const battles = onMap.filter((siege) => siege.battle).length
   const siegesOnMap = onMap.length
@@ -198,6 +202,8 @@ async function fullRun(
     // With the database awake anyway: who was online, from the cache into the database, battles' readings past their
     // keeping let go, and battles an older analysis worked out worked out again.
     await flushPresence(payload).catch((error: unknown) => payload.logger.error({ err: error, msg: 'Presence: saving failed' }))
+    // Where they were, likewise, and GovSec's report worked out anew every few hours.
+    await workGovSec(payload, now.getTime()).catch((error: unknown) => payload.logger.error({ err: error, msg: 'GovSec: the report failed' }))
     await pruneTracks(payload).catch((error: unknown) => payload.logger.error({ err: error, msg: 'Battle tracker: letting old readings go failed' }))
     // And battles an older analysis worked out, worked out again from their readings (a few a run).
     await reworkBattles(payload)

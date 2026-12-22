@@ -14,15 +14,19 @@ import type { StyleId } from '@/contexts/styles'
 export const FACE = {
   /** The Gazette's display serif. */
   alegreya: 'Alegreya',
-  /** The Times' grotesque: Bold for names, Black for headlines and the nameplate. */
+  /** The Times' nameplate and desks: Bold. */
+  grenzeGotisch: 'Grenze Gotisch',
+  /** The Times' text serif: Bold for headlines, Regular for a standfirst. */
+  newsreader: 'Newsreader',
+  /** The Times' small print: Bold for kickers and names, Regular for dates. */
   archivo: 'Archivo',
-  /** The body and label face of the Gazette and the Times. */
+  /** The body and label face of the Gazette, the registry and the maps. */
   sourceSans: 'Source Sans 3',
   /** The registry's record serif (Medium). */
   plexSerif: 'IBM Plex Serif',
   /** The registry's mono, for numbers, dates and labels. */
   plexMono: 'IBM Plex Mono',
-  /** Cherry Blossom's bubbly face: Medium, SemiBold, Bold. */
+  /** Cherry Blossom's bubbly face: Medium, SemiBold. */
   fredoka: 'Fredoka',
   /** The typewriter: Bold for the guest column's kickers and tag, Regular and Bold for the underground's text. */
   courierPrime: 'Courier Prime',
@@ -54,21 +58,14 @@ export const COLOR = {
   // Seal: reef coral.
   coral700: '#a63727',
   coral600: '#bb4631',
-  // The Azanian Times: cinnabar and lagoon on newsprint.
-  cinnabar900: '#47130a',
-  cinnabar800: '#772012',
-  cinnabar700: '#962c17',
-  cinnabar300: '#eb9b86',
-  cinnabar200: '#f5cdc2',
-  cinnabar100: '#fbe9e3',
-  lagoon500: '#198a98',
-  news50: '#faf9f6',
-  news100: '#f2f0eb',
-  news200: '#e3dfd6',
-  news300: '#cdc7ba',
-  news500: '#6b6862',
-  news700: '#3b3935',
-  news900: '#141311',
+  // The Azanian Times: black ink and cinnabar on newsprint.
+  cinnabar: '#a3271a',
+  cinnabarLine: '#d98a80',
+  news50: '#f3f4f2',
+  news100: '#e8eae7',
+  news300: '#b9bdbb',
+  news500: '#4a4e52',
+  news900: '#16181a',
   // International: registry paper, graphite, verdigris, and the slate accent slots.
   paper50: '#f8f8f5',
   paper100: '#f1f1ed',
@@ -84,29 +81,28 @@ export const COLOR = {
   slate: '#4a5566',
   slateWash: '#edeef0',
   // Cherry Blossom: GirlieTown's roses, petals and cherry planks.
-  blossom900: '#5a1a3a',
-  blossom800: '#7d2353',
+  blossom900: '#3d0b24',
   blossom700: '#9b2f5e',
   blossom600: '#b24070',
   blossom400: '#e58fb3',
   blossom300: '#f2b4cb',
   blossom200: '#f8d3e0',
-  blossom100: '#fbe7ee',
   blossomPlank: '#f7e9e5',
-  // Airmail: the guest column's cobalt ink, the sky behind its quotation mark, and its envelope.
+  // GirlieTea's sheet in the Times: its ground, its kickers, its names and dates.
+  blossomTea: '#fbe3ec',
+  blossomBerry: '#8a1c52',
+  blossomMauve: '#6e2a4b',
+  // Airmail: the guest column's cobalt ink, its quiet names and dates, its onionskin and its envelope.
   airmail900: '#122a5e',
   airmail800: '#1b3f8f',
   airmail700: '#2552b4',
-  airmail400: '#7ea3e6',
-  airmail300: '#a9c3ef',
+  airmail500: '#46567e',
   airmail200: '#e3ecfa',
   airmailCream: '#fcf5e4',
   // Azeegle: the maps' maker, whose sea their masthead is, and the lamp and sky in its name.
   azeegleSea: '#0f5f93',
   azeegleLamp: '#f6a81f',
   azeegleSky: '#cfe6f3',
-  // The Times' cinnabar at mid-strength: the paper's half of Airmail's chevrons.
-  cinnabar500: '#cb4c2c',
   // The underground press: the duplicator's violet, and the paper's own pulp.
   aniline900: '#24143f',
   aniline700: '#4a2a8a',
@@ -140,7 +136,7 @@ export const DRUM_COLOR: Record<Drum, string> = {
  */
 export const DESIGN_THEME: Record<Design, string> = {
   gazette: COLOR.sea800,
-  times: COLOR.cinnabar800,
+  times: COLOR.cinnabar,
   international: COLOR.verdigris700,
   underground: COLOR.aniline700,
 }
@@ -167,7 +163,7 @@ export const HEAD_PX = 64
 /** The panel a featured image fills, by design; the loader crops to it so nothing is cropped twice. */
 export const PICTURE: Record<Design, { width: number; height: number }> = {
   gazette: { width: 384, height: 434 },
-  times: { width: 420, height: 372 },
+  times: { width: 430, height: 448 },
   international: { width: 348, height: 418 },
   underground: { width: 400, height: 404 },
 }

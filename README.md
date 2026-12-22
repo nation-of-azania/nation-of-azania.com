@@ -240,6 +240,30 @@ links (`/times/<slug>`) redirect to `/times/articles/<slug>`.
 A new design is code: add it to `src/contexts/designs.ts` and build its views
 in `src/components/designs/` (`types.ts` lists what a design renders).
 
+**Times** is a grand old paper of record (`src/components/times`):
+blackletter nameplate (Grenze Gotisch), Newsreader for headlines and
+stories, Archivo for the small print, black ink and one red, cinnabar, on
+newsprint.
+
+- **The joke is in the furniture.** The Times calls itself independent and is
+  owned by Azeegle, and says both with a straight face: in the two boxes and
+  the band of the front page's masthead (`Masthead.tsx`), and in the seal and
+  the statement of independence in the footer (`Footer.tsx`), which the front
+  page, the archive and the desks carry.
+- **No jokes on an article.** Its real stories are about a war and a genocide,
+  so a story, a standing page and a draft have a small masthead and a footer
+  that says *An Azeegle company* and no more. Keep it that way, link previews
+  included.
+- **The front page has no places to fill.** `compose.ts` lays out however many
+  stories there are, with or without pictures: a lead, the next one to three
+  beside it where they come out about as tall, and the rest in rows of one
+  to four that reach the edge. Desks with nothing on the page are listed under
+  it.
+- **"No. 12"** on the band is the number of stories the paper has published,
+  its desks included: one count each time a page is rebuilt. Today's date
+  is the reader's own, written by the browser (`Today.tsx`), since the page is
+  cached.
+
 **Underground** is the rebel press (`src/components/underground`): papers
 printed at night on the back of Azeegle's forms. It carries any paper's
 name, emblem and tagline, and has none of its own.
@@ -279,16 +303,16 @@ It stays within the brand. A GirlieTown statement is still a Gazette record
 and a GirlieTea column is still the Times, set off by pink accents and
 small blossom marks. A style can go further inside a post where its owner
 asks: Cherry Blossom sets headlines and labels in a bubbly face, and in the
-Times a GirlieTea post sits in a pink box, on its own page and on every
-card, while the page around it stays the paper's. **Airmail** is the Times'
-guest column's, for writers from outside Azania whose drafts a Times editor
-publishes: a post is still the Times, in the Times' box dressed as an
-envelope — cream, with airmail chevrons round the edge in the writer's
-cobalt and the paper's cinnabar — its kickers typed like a postmark, a
-paper plane in a tag that reads *From abroad* on every post, and a standing
-note under the byline that the views are the writer's own, so a reader sees
-at a glance that this is an outside voice the paper hosts. Each style has a
-variant for every design it supports.
+Times a GirlieTea post is printed on a pink sheet, its whole page between the
+paper's masthead and its footer, and a pink card wherever it is listed.
+**Airmail** is the Times' guest column's, for writers from outside Azania
+whose drafts a Times editor publishes: a post is still the Times, on a sheet
+dressed as an envelope — cream, with airmail chevrons along the edge in the
+writer's cobalt and the paper's cinnabar — its kickers typed like a
+postmark and reading *From abroad* on every post, a paper plane before them
+on its own page, and a standing note under the byline that the views are the
+writer's own, so a reader sees at a glance that this is an outside voice the
+paper hosts. Each style has a variant for every design it supports.
 
 - **Admins give a context a style** (Contexts → Style), and everything below
   it inherits the style. A sub-context can set another style, or *Plain* to
@@ -331,9 +355,10 @@ A link pasted into Discord unfurls as a clipping of its paper: the page's
 Open Graph tags name the publication (`og:site_name`), the title and
 summary, and a 1200×630 card drawn at **`/og/<path>`** in the design's own
 voice (`src/components/og`): the Gazette's masthead and double rule, the
-Times' nameplate and black headline, the registry's Plex and verdigris, an
+Times' blackletter nameplate over a story, or its whole masthead for the
+front page, the registry's Plex and verdigris, an
 underground sheet on its own paper with a photograph in one ink;
-Cherry Blossom's rose, Fredoka and pink box where a context wears it. The
+Cherry Blossom's rose, Fredoka and pink sheet where a context wears it. The
 embed's side bar (`theme-color`) is the design's colour, or the style's.
 Every public path has a card (`/og/times` is the front page's), an unknown
 one gets the nation's, and a Discord webhook can ask for one directly.
@@ -602,9 +627,10 @@ map.
   (`mark.ts`). Its colours are `--color-azeegle-*` in `globals.css`, its
   face Fredoka (`font-azeegle`). The tab's icon and the front page's preview
   are files in `public/azeegle/`; redraw `card.png` if the top of the page
-  changes. The papers keep the crest's icon.
+  changes. The papers keep the crest's icon, but for the Times, whose own is
+  its blackletter T (`src/components/times/mark.ts`).
 - **What is its own:** the maps, and The Azanian Times, which says so in its
-  colophon and under any story that names Azeegle
+  masthead and footer and under any story that names Azeegle
   (`src/components/times/OwnerNote.tsx`). The Gazette is the Government's,
   powered by Azeegle Gov, and International its members', powered by
   Azeegle: each says so once, in its footer.
@@ -984,7 +1010,8 @@ carries what's already drawn into place until the fresh render lands.
   touch, since each ask is one of the month's million CDN requests: a map
   left open would make 900 an hour. The
   positions live in that browser alone — never in the address, never in
-  storage. Each player is a small Minecraft head (`layers/PlayersLayer.tsx`,
+  its storage (what the watch keeps of its own readings, for those cleared,
+  is under *Azeegle GovSec* below). Each player is a small Minecraft head (`layers/PlayersLayer.tsx`,
   plain Leaflet markers in a pane of their own, moved by one animation
   frame loop, so nothing else on the map is redrawn for a poll) that
   **glides** from one reading to the next rather than jumping: at a
@@ -1762,6 +1789,58 @@ something was being fetched.
   - `/maps/status` says whether the map is answering.
 - **Articles:** an article can name the towns, places and events it's about (*On Azeegle Maps* in the sidebar), and the nations, by name, abroad or not; a nation's page lists what was published about it. The article shows them as chips, in its paper's own hand, that open them on the map, and the town, place or event lists the article in return.
 
+### Azeegle GovSec
+
+Azeegle Gov's intelligence service, for Azania's leaders: where players
+abroad usually are and when, who they're seen with, how many of a nation are
+on in each battle session, who visits a town, and what changed. All of it is
+counted from the Rulercraft map's public feed, and all of it is about
+in-game characters: never link a player to a person, a Discord account or a
+place outside the game, and infer nothing about whoever is playing.
+
+**The code is public; what it knows is not.** Reading it takes a clearance:
+admins have one, and an admin gives it to an editor or resident under Users →
+*Azeegle GovSec*, for every nation or only those named. Guests never have
+one. `clearanceOf` (`src/access/govsec.ts`) decides, on the server, from the
+account as the database has it at that request, so a clearance taken away is
+gone at once. Every page and route gets the report through `govsecFor`
+(`src/lib/govsecReader.ts`), which cuts it down to the nations the reader is
+cleared for; anyone else gets a 404, and without a session cookie before
+Payload (and so the database) starts. Answers are `private, no-store`. The
+collections (`govsec-days`, and the global `govsec`) have no REST or GraphQL
+at all, for admins either.
+
+**The record** (`src/govsec/record.ts`, `src/lib/govsec.ts`). The watch reads
+the live feed for who is online anyway; from that same reading it notes the
+chunk each player stood in, six bytes a sighting, in Vercel's runtime cache,
+and a run that has the database awake moves it there, as presence does. So
+there's no schedule and no request of its own. Positions are kept 30 days;
+after that only how often each player was seen that day, for 180. Outside the
+battle sessions there's a reading every quarter of an hour, so a short trip
+is missed, and a player the map hides isn't seen at all.
+
+**The report** (`src/govsec/report.ts`) is worked out on such a run, at most
+every three hours, and saved whole, so a reader costs one query. Each finding
+says how many readings and days it rests on, and so how sure it is
+(`sureOf`). Azania's own residents are recorded with everyone else but have
+no file in it. `pnpm test:govsec` checks the record, the findings and the
+clearances.
+
+**Reading it** (`src/components/govsec/`). `/govsec` is the briefing, who
+usually turns up at each battle session, and a file for every player, town and
+nation. It's rendered at each request with the reader's whole report in it, so
+a file (`/govsec#player/…`, `#town/…`, `#nation/…`) opens without another
+request; to anyone not cleared it's an unknown address, status and title
+included. On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a
+cleared account gets a button, and only when they first press it do the rest
+(`map.tsx`) and `/govsec/report` come, once, kept in the page's memory and
+never polled. While the layer is open the address leaves out where the map
+stands. The report has no places by the hour, so an hour chosen on the layer
+lights the usual places of whoever is usually on then.
+
+What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
+positions and at most 1 MB of towns by day in the database.
+
 ## Database adapters and migrations
 
 `DATABASE_ADAPTER` selects the database:
@@ -2185,7 +2264,7 @@ src/
 │  ├─ maps/             # Azeegle Maps: the shell and scene, layers/ (plain SVG), leaflet/, globe/ (three.js, loaded when opened), panels/, editor/, still/ and embed/ (for the Map block)
 │  ├─ og/               # link-preview cards, one per design, drawn with Satori
 │  ├─ site/             # Gazette chrome (header, footer, crest, cards, …)
-│  ├─ times/            # Times chrome (masthead, footer, story cards)
+│  ├─ times/            # the Times: masthead, footer, stories, how a front page is composed
 │  ├─ underground/      # the rebel press: its board, its papers and inks
 │  └─ members/          # resident area (login form, header)
 ├─ contexts/            # designs and article types, the context tree
