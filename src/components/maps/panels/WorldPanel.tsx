@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { homeNationOf } from '@/maps/abroad'
+import { homeNationOf, sameNation } from '@/maps/abroad'
 import type { ContinentId } from '@/maps/continents'
 import { spoken } from '@/maps/data'
 import { ordinal } from '@/maps/marks'
@@ -12,6 +12,7 @@ import { abroadHref, nationHref, townHref } from '@/maps/url'
 import type { ContinentStats, NationRow, TownRow, WorldStats } from '@/maps/worldStats'
 
 import { useMaps } from '../context'
+import { nationOf } from '../viewer'
 import { useAppearance, useStore } from '../hooks'
 import { Notice } from '../ui/chrome'
 import { Hint } from '../ui/Hint'
@@ -130,11 +131,17 @@ function Segmented<T extends string>({ label, choices, value, onChange }: { labe
 }
 
 export function WorldPanel() {
-  const { world, worldStatus, data, look, liveStore } = useMaps()
-  const home = useMemo(() => homeNationOf(data.towns), [data.towns])
+  const { world, worldStatus, data, look, liveStore, viewer } = useMaps()
+  // Whose standing is told: the viewer's own nation's, and for a visitor nobody's in particular.
+  const home = useMemo(() => nationOf(viewer, homeNationOf(data.towns)), [viewer, data.towns])
+  const reading = world?.reading ?? null
+  // And whose towns the little map picks out.
+  const ours = useMemo(
+    () => new Set(home && reading ? reading.towns.flatMap((town) => (town.id && sameNation(town.nation, home) ? [town.id] : [])) : []),
+    [reading, home],
+  )
   const [appearance] = useAppearance()
   const { lazy, failed, retry } = useWorldLazy()
-  const reading = world?.reading ?? null
   const stats = useMemo(() => (lazy && reading ? lazy.statsOf(reading, home) : null), [lazy, reading, home])
   const frames = useMemo(() => (lazy && reading ? lazy.continentFrames(reading) : null), [lazy, reading])
   // Where a town's page is: Azania's own have their own, the rest are abroad under the slug the world gives them.
@@ -202,7 +209,7 @@ export function WorldPanel() {
             lazy={lazy}
             look={look}
             liveStore={liveStore}
-            ours={world!.ours}
+            ours={ours}
             stats={stats}
             world={reading!}
           />
@@ -282,8 +289,8 @@ function ComingWorld() {
 const COLUMN = 'font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500'
 
 /**
- * Azania's standing among the nations, under the totals: for the diplomats
- * first of all. One headline, its place on its own continent; then each
+ * The viewer's own nation's standing among the nations, under the totals
+ * (Azania's for an Azanian; none for a visitor). One headline, its place on its own continent; then each
  * measure's rank on the one scale of all the nations, and its share of
  * the world, as marks with the figure beside (ui/Marks.tsx). The ranking
  * below says the world's ranks again only as a list; the continents say
@@ -309,7 +316,7 @@ function Standing({ stats }: { stats: WorldStats }) {
   ]
   return (
     <section className="mx-4 mt-4 border border-l-4 border-sand-300 border-l-saffron-400 bg-sand-100/60 px-3 py-3">
-      <p className={EYEBROW}>Where Azania stands</p>
+      <p className={EYEBROW}>Where {spoken(nation.name)} stands</p>
       <p className="mt-1 font-display text-xl leading-tight text-sea-950">{headline}</p>
       <div className="mt-2.5 grid grid-cols-[3.25rem_minmax(0,1fr)_2.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-2 gap-y-1.5">
         <span />
@@ -375,7 +382,7 @@ function Continents({
   return (
     <PanelSection
       flush
-      hint="Where the server’s people are: each continent washed darker the more live there, every town a dot, Azania’s in saffron. The continents follow Natural Earth’s lines, the sea going to the nearest, and a town is counted where its home block stands."
+      hint={`Where the server’s people are: each continent washed darker the more live there, every town a dot${ours.size ? ', your nation’s in saffron' : ""}. The continents follow Natural Earth’s lines, the sea going to the nearest, and a town is counted where its home block stands.`}
       title="The continents"
     >
       <div className="mt-1 px-4">
@@ -597,7 +604,7 @@ function ContinentDetail({
   )
 }
 
-/** Every nation, ranked by people, towns or chunks; Azania picked out; the first ten, then all. */
+/** Every nation, ranked by people, towns or chunks; the viewer's own picked out; the first ten, then all. */
 function Nations({ stats, continentName }: { stats: WorldStats; continentName: Map<ContinentId, string> }) {
   const [measure, setMeasure] = useState<Measure>('residents')
   const [all, setAll] = useState(false)
@@ -617,7 +624,7 @@ function Nations({ stats, continentName }: { stats: WorldStats; continentName: M
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold text-ink-900 group-hover:text-sea-800">
             {spoken(nation.name)}
-            {nation.home ? <span className={cn(EYEBROW, 'ml-2 align-middle')}>Home</span> : null}
+            {nation.home ? <span className={cn(EYEBROW, 'ml-2 align-middle')}>Yours</span> : null}
           </span>
           <span aria-hidden="true" className="mt-1 block h-1 w-full bg-sand-200">
             <span className={cn('block h-full', nation.home ? 'bg-saffron-500' : 'bg-sea-700')} style={{ width: `${Math.max(1, (nation[measure] / most) * 100)}%` }} />

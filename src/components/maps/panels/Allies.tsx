@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { useMemo, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { homeNationOf, sameNation, worldSlug } from '@/maps/abroad'
+import { worldSlug } from '@/maps/abroad'
 import { alliancesWith, type Alliance, type AllianceSource } from '@/maps/alliances'
 import { spoken } from '@/maps/data'
-import { MAPS_PATH, nationHref } from '@/maps/url'
+import { nationHref } from '@/maps/url'
 
 import { useAlliances } from '../alliances'
 import { useMaps } from '../context'
@@ -81,8 +81,6 @@ export function AlliesList({
   onPick?: (nation: string) => void
   className?: string
 }) {
-  const { data } = useMaps()
-  const home = useMemo(() => homeNationOf(data.towns), [data.towns])
   const t = TONES[tone]
   const allies = useMemo(() => alliancesWith(nation, alliances), [nation, alliances])
   const waiting = status !== 'ready'
@@ -104,7 +102,7 @@ export function AlliesList({
         <span className="truncate">{spoken(ally)}</span>
       </button>
     ) : (
-      <Link className={t.link} href={sameNation(ally, home) ? MAPS_PATH : nationHref(worldSlug(ally))}>
+      <Link className={t.link} href={nationHref(worldSlug(ally))}>
         {spoken(ally)}
       </Link>
     )

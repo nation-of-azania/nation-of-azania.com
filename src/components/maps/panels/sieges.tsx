@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 
 import { homeNationOf, sameNation } from '@/maps/abroad'
 import { azaniaSide, bySiegeWeight, siegeHeadline, siegeTitle, type SiegeSide } from '@/maps/sieges'
+import { spoken } from '@/maps/data'
 import type { Siege } from '@/maps/world'
 
 import { useMaps } from '../context'
@@ -18,13 +19,13 @@ import { PanelSection } from './shared'
  * server's lower down; a besieged town's on its page; a nation's on its.
  */
 
-/** Every siege with Azania's side in it, Azania's own first. */
-function useSieges(): { siege: Siege; side: SiegeSide }[] {
-  const { war, data } = useMaps()
+/** Every siege with the side in it of the viewer's own nation, or of Azania's on its own page; its own first. */
+function useSieges(whose?: 'azania'): { siege: Siege; side: SiegeSide }[] {
+  const { war, data, sides } = useMaps()
   return useMemo(() => {
-    const home = { nation: homeNationOf(data.towns), towns: data.towns }
+    const home = whose ? { nation: homeNationOf(data.towns), towns: data.towns } : sides
     return bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, home) })))
-  }, [war.sieges, data.towns])
+  }, [war.sieges, data.towns, sides, whose])
 }
 
 /** Said under the sieges while the Rulercraft map isn't answering: they're the last known, as of when. */
@@ -40,7 +41,7 @@ function Stale() {
 }
 
 /** One siege in full: its badge, Azania's part in a headline, its figures, and the way to it on the map. */
-function SiegeBlock({ siege, side, className }: { siege: Siege; side: SiegeSide; className?: string }) {
+function SiegeBlock({ siege, side, us, className }: { siege: Siege; side: SiegeSide; us?: string; className?: string }) {
   const { openSiege } = useMaps()
   return (
     <section
@@ -53,7 +54,7 @@ function SiegeBlock({ siege, side, className }: { siege: Siege; side: SiegeSide;
           <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-coral-700">
             {siege.battle ? 'Siege · a battle on' : 'Siege · quiet'}
           </p>
-          <h2 className="font-display text-xl leading-tight text-coral-700">{siegeHeadline(siege, side)}</h2>
+          <h2 className="font-display text-xl leading-tight text-coral-700">{siegeHeadline(siege, side, us)}</h2>
           <p className="mt-0.5 text-[14px] text-ink-500">{siegeTitle(siege)}</p>
         </div>
       </div>
@@ -68,7 +69,7 @@ function SiegeBlock({ siege, side, className }: { siege: Siege; side: SiegeSide;
 
 /** Azania's sieges, at the top of the front: its towns besieged, then those it presses. */
 export function OurSieges() {
-  const ours = useSieges().filter((entry) => entry.side)
+  const ours = useSieges('azania').filter((entry) => entry.side)
   if (!ours.length) return null
   return (
     <div className="mt-4 space-y-3 px-4">
@@ -99,12 +100,33 @@ function SiegeRow({ siege, side }: { siege: Siege; side: SiegeSide }) {
 
 /** The rest of the server's sieges, on the front: Azania isn't in them, but they are news. */
 export function OtherSieges() {
-  const others = useSieges().filter((entry) => !entry.side)
+  const others = useSieges('azania').filter((entry) => !entry.side)
   if (!others.length) return null
+  return <SiegeSection entries={others} title={`Sieges on the server · ${others.length}`} />
+}
+
+/** Every siege on the server, whoever's: on the world's front, and beside a player's own nation (`besides`, whose own are told above). None is worth saying too. */
+export function WorldSieges({ besides }: { besides?: string }) {
+  const { war } = useMaps()
+  const all = useSieges()
+  const shown = besides ? all.filter(({ siege }) => !involves(siege, besides)) : all
+  if (!shown.length) {
+    // Before the war has answered there's nothing to say either way; beside a nation's own, none elsewhere isn't news.
+    if (besides || war.status === 'asking' || war.status === 'down') return null
+    return (
+      <PanelSection title="Sieges">
+        <p className="text-[15px] text-ink-500">None on the server just now.</p>
+      </PanelSection>
+    )
+  }
+  return <SiegeSection entries={shown} title={`${besides ? 'Sieges elsewhere' : 'Sieges'} · ${shown.length}`} />
+}
+
+function SiegeSection({ entries, title }: { entries: { siege: Siege; side: SiegeSide }[]; title: string }) {
   return (
-    <PanelSection flush title={`Sieges on the server · ${others.length}`}>
+    <PanelSection flush title={title}>
       <ul className="divide-y divide-sand-300/70">
-        {others.map(({ siege, side }) => (
+        {entries.map(({ siege, side }) => (
           <SiegeRow key={siege.townId} side={side} siege={siege} />
         ))}
       </ul>
@@ -117,17 +139,32 @@ export function OtherSieges() {
 
 /** A town's own siege, on its page, Azanian or abroad, by Towny's id. */
 export function TownSiege({ townyId }: { townyId: string | null }) {
+  const { mine } = useMaps()
   const entry = useSieges().find(({ siege }) => townyId && siege.townId === townyId)
   if (!entry) return null
-  return <SiegeBlock className="mx-4 mt-4" side={entry.side} siege={entry.siege} />
+  return <SiegeBlock className="mx-4 mt-4" side={entry.side} siege={entry.siege} us={mine ? spoken(mine) : undefined} />
+}
+
+/** Whether a nation is in a siege: pressing it, holding out against it, or its the town besieged. */
+export const involves = (siege: Siege, nation: string): boolean =>
+  sameNation(siege.attacker, nation) || sameNation(siege.defender, nation) || sameNation(siege.townNation, nation)
+
+/** The viewer's own nation's sieges, at the top of their front as Azania's are of its: unmissable, and told from their side. */
+export function TheirSieges({ nation }: { nation: string }) {
+  const theirs = useSieges().filter(({ siege }) => involves(siege, nation))
+  if (!theirs.length) return null
+  return (
+    <div className="mt-4 space-y-3 px-4">
+      {theirs.map(({ siege }) => (
+        <SiegeBlock key={siege.townId} side={sameNation(siege.attacker, nation) ? 'attacking' : 'defending'} siege={siege} us={spoken(nation)} />
+      ))}
+    </div>
+  )
 }
 
 /** A nation's sieges, on its page: those it presses and those it holds out against. */
 export function NationSieges({ nation }: { nation: string }) {
-  const theirs = useSieges().filter(
-    ({ siege }) =>
-      sameNation(siege.attacker, nation) || sameNation(siege.defender, nation) || sameNation(siege.townNation, nation),
-  )
+  const theirs = useSieges().filter(({ siege }) => involves(siege, nation))
   if (!theirs.length) return null
   return (
     <PanelSection flush title={`Sieges · ${theirs.length}`}>

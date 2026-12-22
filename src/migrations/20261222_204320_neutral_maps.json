@@ -2,6 +2,103 @@
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.articles_nations": {
+      "name": "articles_nations",
+      "schema": "",
+      "columns": {
+        "_order": {
+          "name": "_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "_parent_id": {
+          "name": "_parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "articles_nations_order_idx": {
+          "name": "articles_nations_order_idx",
+          "columns": [
+            {
+              "expression": "_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "articles_nations_parent_id_idx": {
+          "name": "articles_nations_parent_id_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "articles_nations_name_idx": {
+          "name": "articles_nations_name_idx",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "articles_nations_parent_id_fk": {
+          "name": "articles_nations_parent_id_fk",
+          "tableFrom": "articles_nations",
+          "tableTo": "articles",
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.articles": {
       "name": "articles",
       "schema": "",
@@ -490,6 +587,109 @@
           "tableTo": "events",
           "columnsFrom": [
             "events_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public._articles_v_version_nations": {
+      "name": "_articles_v_version_nations",
+      "schema": "",
+      "columns": {
+        "_order": {
+          "name": "_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "_parent_id": {
+          "name": "_parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "_articles_v_version_nations_order_idx": {
+          "name": "_articles_v_version_nations_order_idx",
+          "columns": [
+            {
+              "expression": "_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_articles_v_version_nations_parent_id_idx": {
+          "name": "_articles_v_version_nations_parent_id_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_articles_v_version_nations_name_idx": {
+          "name": "_articles_v_version_nations_name_idx",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "_articles_v_version_nations_parent_id_fk": {
+          "name": "_articles_v_version_nations_parent_id_fk",
+          "tableFrom": "_articles_v_version_nations",
+          "tableTo": "_articles_v",
+          "columnsFrom": [
+            "_parent_id"
           ],
           "columnsTo": [
             "id"
@@ -8721,6 +8921,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "statement_id": {
+          "name": "statement_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -8753,9 +8959,37 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "azania_maps_relations_statement_idx": {
+          "name": "azania_maps_relations_statement_idx",
+          "columns": [
+            {
+              "expression": "statement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "azania_maps_relations_statement_id_articles_id_fk": {
+          "name": "azania_maps_relations_statement_id_articles_id_fk",
+          "tableFrom": "azania_maps_relations",
+          "tableTo": "articles",
+          "columnsFrom": [
+            "statement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "azania_maps_relations_parent_id_fk": {
           "name": "azania_maps_relations_parent_id_fk",
           "tableFrom": "azania_maps_relations",
@@ -9319,8 +9553,7 @@
       "schema": "public",
       "values": [
         "none",
-        "analyst",
-        "director"
+        "analyst"
       ]
     },
     "public.enum_towns_kind": {
@@ -9360,6 +9593,7 @@
         "court",
         "post",
         "museum",
+        "casino",
         "library",
         "theatre",
         "worship",
@@ -9371,12 +9605,19 @@
         "port",
         "airfield",
         "portal",
+        "stargate",
         "park",
         "viewpoint",
         "beach",
+        "nature",
+        "danger",
         "farm",
         "mine",
         "workshop",
+        "smithy",
+        "warehouse",
+        "forestry",
+        "district",
         "residence",
         "landmark",
         "other"
@@ -9416,6 +9657,7 @@
         "court",
         "post",
         "museum",
+        "casino",
         "library",
         "theatre",
         "worship",
@@ -9427,12 +9669,19 @@
         "port",
         "airfield",
         "portal",
+        "stargate",
         "park",
         "viewpoint",
         "beach",
+        "nature",
+        "danger",
         "farm",
         "mine",
         "workshop",
+        "smithy",
+        "warehouse",
+        "forestry",
+        "district",
         "residence",
         "landmark",
         "other"
@@ -9580,6 +9829,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "76fa8408-ca7f-4f24-97ac-62b2748522cb",
+  "id": "bc8bdd37-c18c-4927-a5f5-a46d7e5ec791",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

@@ -1,10 +1,10 @@
 import type { Abroad } from '@/maps/abroad'
+import { townOfName } from '@/maps/battle'
 import { spoken, townCentre, type MapTown } from '@/maps/data'
 import { toLonLat, type LonLat } from '@/maps/globe'
 import { GROUND, NO_NATION } from '@/maps/palette'
-import { townOfPlayer, type LivePlayer } from '@/maps/players'
+import type { LivePlayer } from '@/maps/players'
 import type { SiegeOnMap } from '@/maps/sieges'
-import { settlements } from '@/maps/sites'
 import { isServerKind, serverLine } from '@/maps/trading'
 import type { MapSelection } from '@/maps/url'
 
@@ -120,19 +120,23 @@ export function buildMarks({
   sieges,
   selection,
   showWorld,
+  home,
 }: {
   towns: MapTown[]
   world: Abroad | null
   sieges: SiegeOnMap[]
   selection: MapSelection | null
   showWorld: boolean
+  /** Whether the globe is an Azanian's, whose towns glow large; on anybody else's they go unmarked. */
+  home: boolean
 }): MarkSets {
   const base: Mark[] = []
   const hits: MarkHit[] = []
   const picked = (kind: 'town' | 'abroad', slug: string) => selection?.kind === kind && selection.slug === slug
 
-  // Azania's towns, glowing.
+  // Azania's towns, glowing on an Azanian's globe; on anybody else's they go unmarked, as every nation's do, but for one that's open.
   for (const town of towns) {
+    if (!home && !picked('town', town.slug)) continue
     const centre = townCentre(town)
     if (!centre) continue
     const spot = toLonLat(centre)
@@ -206,9 +210,8 @@ export function playerHits(players: LivePlayer[]): PlayerHit[] {
   return players.map((player) => ({ spot: toLonLat([player.x, player.z]), radius: 2.5, name: player.name, line: 'Online now' }))
 }
 
-/** The players online, as small whitewash dots, Azania's own rimmed in saffron; they jump to where each reading has them. */
-export function buildPlayers(players: LivePlayer[], towns: MapTown[]): MarkBuffers {
-  const homes = settlements(towns)
+/** The players online, as small whitewash dots, those of the viewer's own nation (`mine`: its towns) rimmed in saffron; they jump to where each reading has them. */
+export function buildPlayers(players: LivePlayer[], mine: Parameters<typeof townOfName>[1]): MarkBuffers {
   return pack(
     players.map((player) => ({
       spot: toLonLat([player.x, player.z]),
@@ -218,7 +221,7 @@ export function buildPlayers(players: LivePlayer[], towns: MapTown[]): MarkBuffe
       core: 0,
       gap: 0,
       fill: INK.whitewash,
-      rimInk: townOfPlayer(player.name, homes) ? INK.saffron : INK.sea,
+      rimInk: townOfName(player.name, mine) ? INK.saffron : INK.sea,
       coreInk: NONE,
       ringInk: NONE,
     })),

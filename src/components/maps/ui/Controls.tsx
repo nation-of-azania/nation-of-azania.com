@@ -51,7 +51,9 @@ function LiveWords({ store }: { store: Store<LiveState> }) {
         ? 'offline'
         : live.status === 'asking'
           ? 'asking…'
-          : null
+          : live.status === 'resting'
+            ? 'paused till you’re back'
+            : null
   return words ? <span className="ml-auto text-[13px] text-ink-500">{words}</span> : null
 }
 
@@ -169,7 +171,50 @@ export function LayerMenu({
           </button>
         ))}
       </div>
-      <p className={cn(EYEBROW, 'mt-2.5 border-t border-sand-300/70 px-2 pt-2.5')}>Azania</p>
+      <p className={cn(EYEBROW, 'mt-2.5 border-t border-sand-300/70 px-2 pt-2.5')}>The world</p>
+      <ul className="mt-1.5">
+        <li>
+          <ExtraRow
+            checked={extras.world}
+            label="Other nations"
+            note="Every town on the server, in its nation’s colour; Azania stays in full."
+            onChange={(on) => onExtra('world', on)}
+            state={worldWords ? <span className="ml-auto text-[13px] text-ink-500">{worldWords}</span> : null}
+          />
+        </li>
+        <li>
+          <ExtraRow
+            checked={extras.players}
+            label="Players (live)"
+            note="Who’s on the server and where, read every few seconds while you’re about; left alone for ten minutes, it pauses until you touch the map. Nothing is kept."
+            onChange={(on) => onExtra('players', on)}
+            state={extras.players ? <LiveWords store={liveStore} /> : null}
+          />
+          {extras.players ? (
+            <label className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5 pl-9 text-[13px] text-ink-500 hover:bg-sand-100">
+              <input
+                checked={named}
+                className="h-3.5 w-3.5 accent-sea-800"
+                onChange={(e) => onNamed(e.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                Names beside the heads
+                <HintMark label="About the names" text="At every zoom but the whole world’s, where they’d hide it. Off, a name shows on hover, on the chosen player, and close in. Kept in this browser." />
+              </span>
+            </label>
+          ) : null}
+        </li>
+        <li>
+          <ExtraRow
+            checked={extras.war}
+            label="War view"
+            note="The map for the hour of a battle: the sieges’ zones to scale, the fighters with their health and armour, and a sidebar with the score and who’s where. The swords button is the same switch."
+            onChange={(on) => onExtra('war', on)}
+          />
+        </li>
+      </ul>
+      <p className={cn(EYEBROW, 'mt-1.5 border-t border-sand-300/70 px-2 pt-2.5')}>Azania</p>
       <ul className="mt-1.5">
         {(Object.keys(MAP_LAYERS) as MapLayer[]).map((layer) => (
           <li key={layer}>
@@ -195,55 +240,12 @@ export function LayerMenu({
             ) : null}
           </li>
         ))}
-      </ul>
-      <p className={cn(EYEBROW, 'mt-1.5 border-t border-sand-300/70 px-2 pt-2.5')}>The world</p>
-      <ul className="mt-1.5">
-        <li>
-          <ExtraRow
-            checked={extras.world}
-            label="Other nations"
-            note="Every town on the server, in its nation’s colour; Azania stays in full."
-            onChange={(on) => onExtra('world', on)}
-            state={worldWords ? <span className="ml-auto text-[13px] text-ink-500">{worldWords}</span> : null}
-          />
-        </li>
         <li>
           <ExtraRow
             checked={extras.diplomacy}
-            label="Diplomacy"
+            label="Azania’s diplomacy"
             note="Where Azania stands with the other nations, allies green and enemies red, with each nation’s reach: how far from its capital it may besiege. The pennant button is the same switch."
             onChange={(on) => onExtra('diplomacy', on)}
-          />
-        </li>
-        <li>
-          <ExtraRow
-            checked={extras.players}
-            label="Players (live)"
-            note="Who’s on the server and where, read every few seconds. Nothing is kept."
-            onChange={(on) => onExtra('players', on)}
-            state={extras.players ? <LiveWords store={liveStore} /> : null}
-          />
-          {extras.players ? (
-            <label className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5 pl-9 text-[13px] text-ink-500 hover:bg-sand-100">
-              <input
-                checked={named}
-                className="h-3.5 w-3.5 accent-sea-800"
-                onChange={(e) => onNamed(e.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                Names beside the heads
-                <HintMark label="About the names" text="At every zoom. Off, a name shows on hover, on the chosen player, and close in. Kept in this browser." />
-              </span>
-            </label>
-          ) : null}
-        </li>
-        <li>
-          <ExtraRow
-            checked={extras.war}
-            label="War view"
-            note="The map for the hour of a battle: the sieges’ zones to scale, the fighters with their health and armour, and a sidebar with the score and who’s where. The swords button is the same switch."
-            onChange={(on) => onExtra('war', on)}
           />
         </li>
       </ul>
@@ -417,7 +419,7 @@ export function Legend({ globe }: { globe: boolean }) {
             }
           />
           <LegendRow
-            label="Players online; Azania’s ringed"
+            label="Players online; your nation’s ringed"
             sample={
               <svg aria-hidden="true" className={SAMPLE} viewBox="0 0 48 20">
                 <rect fill={GROUND.sea500} height={12} rx={1} stroke={GROUND.saffron} strokeWidth={2} width={12} x={8} y={4} />
@@ -513,7 +515,7 @@ export function Legend({ globe }: { globe: boolean }) {
             }
           />
           <LegendRow
-            label="A siege Azania is in, ringed"
+            label="A siege your nation’s in, ringed"
             sample={
               <svg aria-hidden="true" className="h-6 w-12 shrink-0" viewBox="0 0 48 24">
                 <SiegeMarkGlyph battle breathe={false} scale={0.7} side="defending" x={24} y={12} />
@@ -521,7 +523,7 @@ export function Legend({ globe }: { globe: boolean }) {
             }
           />
           <LegendRow
-            hint={`How far from its capital a nation may besiege: ${reach} blocks. Shown with Diplomacy on, and in the war view.`}
+            hint={`How far from its capital a nation may besiege: ${reach} blocks. Shown with Azania’s diplomacy on, and in the war view.`}
             label={`A nation’s reach: ${reach} blocks`}
             sample={
               <svg aria-hidden="true" className="h-6 w-12 shrink-0" viewBox="0 0 48 24">
@@ -564,9 +566,9 @@ export function Legend({ globe }: { globe: boolean }) {
           ) : null}
         </ul>
         <p className={cn(EYEBROW, 'mt-2.5 px-1')}>
-          Diplomacy, when it’s on
+          Azania’s diplomacy, when it’s on
           <HintMark
-            label="About the diplomacy layer"
+            label="About Azania’s diplomacy"
             text="Each nation is washed in Azania’s stance toward it; a friend’s or foe’s name wears a pennant, and a siege one is in is ringed in its colour. Set from a nation’s page by Azania’s diplomats."
           />
         </p>

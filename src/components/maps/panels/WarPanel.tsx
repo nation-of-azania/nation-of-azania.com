@@ -132,7 +132,7 @@ export type WarPanelProps = {
 }
 
 export function WarPanel({ focus, siege: siegeId, onFocus, follow, onFollow, onLeave, captures, phase = null }: WarPanelProps) {
-  const { data, world, war } = useMaps()
+  const { data, world, war, sides } = useMaps()
   const home = useMemo(() => homeNationOf(data.towns), [data.towns])
   // The records, and the alliances with them, asked for as the view opens: every side below counts its allies.
   useAlliances(true)
@@ -141,10 +141,7 @@ export function WarPanel({ focus, siege: siegeId, onFocus, follow, onFollow, onL
     () => world?.reading.towns ?? data.towns.map((town) => ({ name: town.name, nation: town.nation, people: town.names, home: town.home })),
     [world, data.towns],
   )
-  const sieges = useMemo(() => {
-    const ours = { nation: home, towns: data.towns }
-    return bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, ours) })))
-  }, [war.sieges, home, data.towns])
+  const sieges = useMemo(() => bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, sides) }))), [war.sieges, sides])
   const current = sieges.find((entry) => entry.siege.townId === siegeId) ?? null
 
   let body: ReactNode
@@ -324,7 +321,7 @@ function BigClock() {
 /** A siege in the overview's list: its badge, the headline, and its score if a battle is on. */
 function SiegeRow({ entry, onOpen }: { entry: { siege: Siege; side: SiegeSide }; onOpen: () => void }) {
   const { siege, side } = entry
-  const { war } = useMaps()
+  const { mine, war } = useMaps()
   const now = useSecond()
   const readings = war.readings[siege.townId] ?? []
   const assessed = siege.battle && now ? assessBattle(siege, readings, now, { attackers: 0, defenders: 0 }) : null
@@ -334,7 +331,7 @@ function SiegeRow({ entry, onOpen }: { entry: { siege: Siege; side: SiegeSide };
       <button className="flex w-full items-start gap-3 px-1 py-2 text-left hover:bg-sand-50/5 focus-visible:outline-saffron-400" onClick={onOpen} type="button">
         <SiegeBadge className="mt-0.5 h-7 w-7" side={side} siege={siege} />
         <span className="min-w-0 flex-1">
-          <span className={cn('block font-display text-[18px] leading-tight', side ? 'text-saffron-300' : 'text-sand-50')}>{siegeHeadline(siege, side)}</span>
+          <span className={cn('block font-display text-[18px] leading-tight', side ? 'text-saffron-300' : 'text-sand-50')}>{siegeHeadline(siege, side, mine ? spoken(mine) : undefined)}</span>
           <SiegeLine className={cn(SECOND, 'mt-0.5')} siege={siege} />
           {score ? (
             <span className={cn(FIGURE, 'mt-1 flex items-baseline gap-2 text-[17px] font-semibold')}>
@@ -353,16 +350,17 @@ function SiegeRow({ entry, onOpen }: { entry: { siege: Siege; side: SiegeSide };
 
 /**
  * Who of the nations in the fight is online just now, nation by nation, the
- * lowest health first, each a row that watches them: Azania first when it's
+ * lowest health first, each a row that watches them: the reader's nation first when it's
  * one of them, and not at all when it isn't. The war view is about the
  * sieges on the server, not about home; only with no siege anywhere does it
- * fall back to Azania's own.
+ * fall back to the reader's own nation's.
  */
 function OnlineInTheFight({ nations, towns, onFocus }: { nations: string[]; towns: SideTown[]; onFocus: (focus: WarFocus) => void }) {
-  const { data, liveStore } = useMaps()
+  const { mine: home, liveStore } = useMaps()
   const live = useStore(liveStore)
-  const home = homeNationOf(data.towns)
   if (live.status === 'off') return null
+  // In peacetime, a visitor has nobody of their own to look for.
+  if (!nations.length && !home) return null
   const fighting = nations.length > 0
   const shown = fighting
     ? [...nations].sort((a, b) => Number(sameNation(b, home)) - Number(sameNation(a, home)))
@@ -382,8 +380,8 @@ function OnlineInTheFight({ nations, towns, onFocus }: { nations: string[]; town
   return (
     <section className="mt-3 px-4">
       <p className={EYEBROW}>
-        {fighting ? 'Online in the fight' : 'Azania online'} · {total}
-        {live.status === 'live' ? ` of ${live.online ?? live.players.length} on the server` : live.status === 'down' ? ' · the map isn’t answering' : ''}
+        {fighting ? 'Online in the fight' : `${spoken(home ?? '')} online`} · {total}
+        {live.status === 'live' ? ` of ${live.online ?? live.players.length} on the server` : live.status === 'down' ? ' · the map isn’t answering' : live.status === 'resting' ? ' · paused while you were away' : ''}
       </p>
       {groups.map((group) =>
         group.players.length ? (
@@ -402,7 +400,7 @@ function OnlineInTheFight({ nations, towns, onFocus }: { nations: string[]; town
         ) : null,
       )}
       {total === 0 && live.status === 'live' ? (
-        <p className="mt-1 text-[15px] text-sand-200/85">{fighting ? 'Nobody of the nations in the fight is on just now.' : 'Nobody of Azania is on just now.'}</p>
+        <p className="mt-1 text-[15px] text-sand-200/85">{fighting ? 'Nobody of the nations in the fight is on just now.' : `Nobody of ${spoken(home ?? '')} is on just now.`}</p>
       ) : null}
     </section>
   )
@@ -481,7 +479,7 @@ function SiegeView({
   phase: number | null
 }) {
   const { siege, side } = entry
-  const { war, liveStore } = useMaps()
+  const { war, liveStore, mine } = useMaps()
   const live = useStore(liveStore)
   const now = useSecond()
   const { allied } = useAlliances(false)
@@ -492,7 +490,7 @@ function SiegeView({
   const assessed = siege.battle && now ? assessBattle(siege, readings, now, { attackers: about.atBanner.attackers, defenders: about.atBanner.defenders }) : null
   // The outlook on it, for the sieges sharing its fighters: whether a side could leave the banner here (./Outlook.tsx draws the rest).
   const outlook = assessed && now ? outlookOf(siege, assessed.reading, now, phase, online ? totalOnline(online) : null) : null
-  // Azania's side as the sums name it, for the verdict: which side the reader is on.
+  // The reader's own side as the sums name it, for the verdict: which side the reader is on.
   const ours: BattleSide | null = side === 'attacking' ? 'attackers' : side === 'defending' ? 'defenders' : null
   const nations = [
     { side: 'attackers' as const, name: siege.attacker },
@@ -504,7 +502,7 @@ function SiegeView({
         <span className="mt-0.5">{back}</span>
         <SiegeBadge className="mt-0.5 h-8 w-8" side={side} siege={siege} />
         <div className="min-w-0 flex-1">
-          <h2 className={cn('font-display text-[20px] leading-tight', side ? 'text-saffron-300' : 'text-sand-50')}>{siegeHeadline(siege, side)}</h2>
+          <h2 className={cn('font-display text-[20px] leading-tight', side ? 'text-saffron-300' : 'text-sand-50')}>{siegeHeadline(siege, side, mine ? spoken(mine) : undefined)}</h2>
           <p className={cn(SECOND, 'mt-0.5 flex flex-wrap items-center gap-x-1.5')}>
             <span className={cn('font-semibold', siege.battle ? 'text-coral-400' : null)}>{siege.battle ? 'A battle on' : 'Quiet'}</span>
             {siege.town ? <span>· {spoken(siege.town)}</span> : null}
@@ -884,13 +882,13 @@ function SharedSieges({
   now: number
   onFocus: (focus: WarFocus) => void
 }) {
-  const { war, liveStore } = useMaps()
+  const { war, liveStore, mine } = useMaps()
   const live = useStore(liveStore)
   const sides = (['attackers', 'defenders'] as const)
     .map((side) => ({ side, shared: sharedSieges(siege, side, war.sieges, allied) }))
     .filter((entry) => entry.shared.length)
   if (!sides.length) return null
-  const who = (side: BattleSide) => (ours === side ? 'Azania' : sideName(siege, side))
+  const who = (side: BattleSide) => (ours === side && mine ? spoken(mine) : sideName(siege, side))
   return (
     <section className="mt-3 px-4">
       <p className={EYEBROW}>
@@ -965,7 +963,7 @@ function SharedSiegeRow({
   players: LivePlayer[]
   onFocus: (focus: WarFocus) => void
 }) {
-  const { war, data } = useMaps()
+  const { war, sides } = useMaps()
   const other = entry.siege
   // Who of this side stands over there, and how that battle goes for the side they'd fight on.
   const there = sideAtSiege(siege, side, other, players, towns, allied)
@@ -976,7 +974,7 @@ function SharedSiegeRow({
   const target: Target = theirs?.final ? 'siege' : 'session'
   const need = theirs?.needs[target][entry.side] ?? null
   const needWords = need ? holdersWords(need, assessed?.reading.banner ?? null, entry.side) : null
-  const theirBadgeSide = azaniaSide(other, { nation: homeNationOf(data.towns), towns: data.towns })
+  const theirBadgeSide = azaniaSide(other, sides)
   // Who fights over there: the side's own nation, or its ally, named.
   const allyName = entry.as === 'ally' ? spoken(nationOfSide(other, entry.side) ?? other.defender) : null
   const verb = entry.side === 'attackers' ? 'attacking' : 'defending'
@@ -1327,7 +1325,7 @@ function NationView({
           <p className="mt-0.5 text-[15px] text-sand-200/90">
             {n(residents)} resident{residents === 1 ? '' : 's'} · <span className={cn('font-semibold', online.length ? 'text-lagoon-300' : 'text-sand-50')}>{online.length} online</span>
             {members.length ? ` · ${members.length} town${members.length === 1 ? '' : 's'}` : ''}
-            {ours ? ' · Azania’s own' : ''}
+            {ours ? ' · your own' : ''}
             {nation?.capital ? (
               <HintMark
                 label="About its reach"
@@ -1378,7 +1376,7 @@ function NationView({
           </ul>
         ) : (
           <p className="mt-1 text-[15px] text-sand-200/85">
-            {live.status === 'live' ? `Nobody of ${spoken(name)} is on just now.` : live.status === 'down' ? 'The map isn’t answering, so who is on isn’t known.' : 'Asking who is on…'}
+            {live.status === 'live' ? `Nobody of ${spoken(name)} is on just now.` : live.status === 'down' ? 'The map isn’t answering, so who is on isn’t known.' : live.status === 'resting' ? 'Paused while you were away: touch the map and the players are back.' : 'Asking who is on…'}
           </p>
         )}
       </section>
@@ -1574,7 +1572,7 @@ function PlayerView({
         </>
       ) : (
         <p className="mt-3 px-4 text-[15px] leading-snug text-sand-200/85">
-          {live.status === 'live' ? 'Not on the server just now, or hidden from its map.' : live.status === 'down' ? 'The map isn’t answering, so where they are isn’t known.' : 'Asking the map…'}
+          {live.status === 'live' ? 'Not on the server just now, or hidden from its map.' : live.status === 'down' ? 'The map isn’t answering, so where they are isn’t known.' : live.status === 'resting' ? 'Paused while you were away: touch the map and the players are back.' : 'Asking the map…'}
         </p>
       )}
       <PlayerRecord name={name} />
@@ -1758,17 +1756,16 @@ function ExpectedGroup({
 
 /** The sheet's folded line on a phone while the view is on: the clock, and the siege that leads. */
 export function WarHandle() {
-  const { war, data } = useMaps()
+  const { war, sides, mine } = useMaps()
   const clock = useBattleClock()
-  const home = homeNationOf(data.towns)
-  const first = bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, { nation: home, towns: data.towns }) })))[0]
+  const first = bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, sides) })))[0]
   return (
     <span className="min-w-0 flex-1">
       <span className="block font-label text-[12px] font-semibold uppercase tracking-[0.16em] text-coral-400">
         War view{clock ? ` · ${clock.on ? `${clock.headline} left` : `next session ${clock.headline}`}` : ''}
       </span>
       <span className="block truncate font-display text-lg leading-tight text-sand-50">
-        {first ? siegeHeadline(first.siege, first.side) : 'No siege on the server'}
+        {first ? siegeHeadline(first.siege, first.side, mine ? spoken(mine) : undefined) : 'No siege on the server'}
       </span>
     </span>
   )

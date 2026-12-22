@@ -1,6 +1,6 @@
 import { homeNationOf, type Abroad } from './abroad'
 import type { MapData } from './data'
-import { azaniaSide, type SiegeOnMap } from './sieges'
+import { azaniaSide, type HomeSide, type SiegeOnMap } from './sieges'
 import type { Siege } from './world'
 
 /**
@@ -13,11 +13,11 @@ import type { Siege } from './world'
 
 /**
  * The sieges as the flat map's layers and the globe draw them: each with
- * Azania's side in it, and its town's claims and home, from Azania's own
- * towns (matched by Towny's id first) or else the world's.
+ * the side of the viewer's own nation in it (`home`; Azania's unless said),
+ * and its town's claims and home, from Azania's own towns (matched by
+ * Towny's id first) or else the world's.
  */
-export function siegesOnMap(sieges: Siege[], data: Pick<MapData, 'towns'>, abroad: Abroad | null): SiegeOnMap[] {
-  const home = { nation: homeNationOf(data.towns), towns: data.towns }
+export function siegesOnMap(sieges: Siege[], data: Pick<MapData, 'towns'>, abroad: Abroad | null, home: HomeSide = { nation: homeNationOf(data.towns), towns: data.towns }): SiegeOnMap[] {
   return sieges.map((siege) => {
     const own = data.towns.find((town) => town.townyId === siege.townId)
     const other = own ? null : abroad?.byId.get(siege.townId)

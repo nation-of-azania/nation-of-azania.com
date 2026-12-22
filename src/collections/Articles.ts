@@ -14,6 +14,7 @@ import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 import { hasRole, isEditorOrAdminField } from '../access'
 import { can, contextIdsWith, getScope, type Scope } from '../access/scope'
+import { askOfSignedArticles } from '../access/unsigned'
 import { contentBlocks } from '../blocks/config'
 import { DESIGNS, defaultTypeOf, isDesign, isUnsignedDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
 import { isStyle, STYLES, styleOptions, styleSupports } from '../contexts/styles'
@@ -282,6 +283,18 @@ export const Articles: CollectionConfig = {
         ],
       }
     },
+    // Every past save, drafts included. Payload lets anyone signed in read these unless told: only the writer, and those who publish there.
+    readVersions: async ({ req }): Promise<AccessResult> => {
+      if (!req.user) return false
+      const scope = await getScope(req)
+      if (scope.staff) return true
+      return {
+        or: [
+          { 'version.author': { equals: req.user.id } },
+          { 'version.context': { in: anyOf(contextIdsWith(scope, 'publish')) } },
+        ],
+      }
+    },
     create: async ({ req }) => {
       if (!req.user) return false
       const scope = await getScope(req)
@@ -320,6 +333,7 @@ export const Articles: CollectionConfig = {
     maxPerDoc: 30,
   },
   hooks: {
+    beforeOperation: [askOfSignedArticles],
     beforeValidate: [applyContext, applyDefaultByline],
     beforeChange: [enforcePublishing, stampPublishedAt, markFirstPublication],
     afterChange: [announceFirstPublication, refreshWhenPublished],
@@ -490,6 +504,28 @@ export const Articles: CollectionConfig = {
         position: 'sidebar',
         description: 'Towns, places or events this article is about. They link back to it on the map.',
       },
+    },
+    {
+      // Nations have no record of their own here, only their Towny name, so they're named as the diplomacy names them.
+      name: 'nations',
+      type: 'array',
+      label: 'Nations',
+      labels: { singular: 'Nation', plural: 'Nations' },
+      maxRows: 12,
+      admin: {
+        position: 'sidebar',
+        initCollapsed: false,
+        description: 'Nations this article is about. Their pages on Azeegle Maps list it. A nation renamed in game has to be picked again.',
+      },
+      fields: [
+        {
+          name: 'name',
+          type: 'text',
+          required: true,
+          index: true,
+          admin: { components: { Field: { path: '/components/admin/WorldNameField#WorldNameField', clientProps: { of: 'nations' } } } },
+        },
+      ],
     },
     {
       // "Share the draft": links that show the latest draft to anyone who has

@@ -61,6 +61,8 @@ export const Users: CollectionConfig = {
     admin: ({ req }) => canUseAdmin(req.user),
     create: isAdmin,
     delete: isAdmin,
+    // Lifting the lock after too many wrong passwords; Payload would let anyone signed in do it for anyone.
+    unlock: isAdmin,
     // Staff see every account (author bylines in the admin UI). Members, who
     // may be representatives of other nations, see only their own.
     read: ({ req }) => {

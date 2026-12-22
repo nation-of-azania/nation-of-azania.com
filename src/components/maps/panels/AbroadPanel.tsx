@@ -19,6 +19,7 @@ import type { SpawnRoute, SpawnTown } from '@/maps/spawn'
 import { isServerKind } from '@/maps/trading'
 import { abroadHref, nationHref, townHref } from '@/maps/url'
 import { CAPITAL_WAR_RADIUS } from '@/maps/world'
+import type { Article } from '@/payload-types'
 
 import { SiteBadge } from '../layers/SiteMark'
 import { Pips, ReachBar } from '../ui/Marks'
@@ -29,7 +30,7 @@ import { BeliefsSection } from './BeliefsChart'
 import type { Coming } from './coming'
 import { Arrival, Look, Survey } from './islands'
 import { NationPeople, Residents } from './people'
-import { EYEBROW, Facts, money, PanelHead, PanelSection, RulerHead } from './shared'
+import { ArticleLinks, EYEBROW, Facts, money, PanelHead, PanelSection, RulerHead } from './shared'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
 import { NationSieges, TownSiege } from './sieges'
@@ -318,6 +319,7 @@ export function NationPanel({
   capital,
   ours,
   photos,
+  articles,
 }: {
   nation: NationSummary
   /** Where Azania stands with it; null when neutral. */
@@ -329,6 +331,8 @@ export function NationPanel({
   ours: OurTown[]
   /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
   photos: Coming<MapPhoto[]>
+  /** The papers' articles that name it (Articles → nations); undefined while the page is on its way. */
+  articles: Coming<Article[]>
 }) {
   const towns = members.filter((town) => town.kind === 'town')
   const sites = members
@@ -383,8 +387,6 @@ export function NationPanel({
         />
       </div>
 
-      <StanceNote className="mx-4 mt-4" nation={nation.name} relation={relation} />
-
       <div className="mt-4 px-4">
         <Facts
           items={[
@@ -418,6 +420,9 @@ export function NationPanel({
         />
       </div>
 
+      {/* The nation's own facts first; then where Azania stands with it, which is Azania's to say, not the map's. */}
+      <StanceNote className="mx-4 mt-4" nation={nation.name} relation={relation} />
+
       <GovSecSlot className="mx-4 mt-5" subject={{ kind: 'nation', name: nation.name }} />
 
       <NationSieges nation={nation.name} />
@@ -428,7 +433,7 @@ export function NationPanel({
       <BeliefsSection beliefs={nation.beliefs} towns={towns.length} />
 
       {nation.capital && capital ? (
-        <PanelSection hint={REACH_HINT} title="Nation reach">
+        <PanelSection hint={REACH_HINT} title="Its reach and Azania’s">
           {/* The capitals' distance against the reach, then each side's towns within the other's, as pips with the names. */}
           {(() => {
             const between = blocksBetween(nation.capital.home, capital.home)
@@ -555,6 +560,12 @@ export function NationPanel({
           ))}
         </ul>
       </PanelSection>
+
+      {articles?.length ? (
+        <PanelSection hint="Articles in Azania’s papers that name it." title="In the papers">
+          <ArticleLinks articles={articles} emptyNote="" />
+        </PanelSection>
+      ) : null}
 
       <NationPeople members={members} nation={nation} />
     </article>

@@ -57,6 +57,14 @@ export const ICONS: Record<PlaceCategory, { d: string; fill?: boolean }> = {
     d: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
     fill: true,
   },
+  casino: { d: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM8.5 8.2v.6M8.2 8.5h.6M12 11.7v.6M11.7 12h.6M15.5 15.2v.6M15.2 15.5h.6' },
+  stargate: { d: 'M7.5 19a9 9 0 1 1 9 0M3 21h18M12 2.5V6M3.5 9l3 1.2M20.5 9l-3 1.2' },
+  nature: { d: 'M4 13l8-10 8 10M2 18c1.7-2 3.3-2 5 0s3.3 2 5 0 3.3-2 5 0 3.3 2 5 0' },
+  danger: { d: 'M12 3l10 18H2zM12 10v5M12 18h.01' },
+  smithy: { d: 'M7 6h14v2.5c-3.5 0-6 1.5-6 4.5v2h3v4H7v-4h3v-2c-4 0-7-2-8-5.5h5z' },
+  warehouse: { d: 'M3 21V9l9-6 9 6v12M7 21v-9h10v9M7 16h10' },
+  forestry: { d: 'M4 21L14 7M11 4c3-1.5 6-1 9 1.5 0 4-1 6.5-3.5 8.5L9.5 8.5z' },
+  district: { d: 'M3 21V11h6v10M9 21V4h6v17M15 21v-8h6v8M2 21h20' },
   other: { d: 'M5 12h.01M12 12h.01M19 12h.01' },
 }
 

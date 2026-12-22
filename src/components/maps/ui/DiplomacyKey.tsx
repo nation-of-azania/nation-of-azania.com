@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useMemo } from 'react'
 
 import { cn } from '@/blocks/components/shared'
@@ -105,7 +106,7 @@ export function DiplomacyKey({
               ) : (
                 <ul className="mt-0.5 flex flex-wrap gap-x-1 gap-y-0.5">
                   {list.map(({ relation, slug, besieged }) => (
-                    <li key={relation.nation}>
+                    <li className="inline-flex max-w-full items-center" key={relation.nation}>
                       {slug ? (
                         <Hint
                           text={`${relation.note ? `${relation.note} · ` : ''}${besieged ? 'In a siege · ' : ''}Opens ${spoken(relation.nation)} on the map.`}
@@ -133,6 +134,7 @@ export function DiplomacyKey({
                           </button>
                         </Hint>
                       )}
+                      {relation.statement ? <StatementMark nation={relation.nation} statement={relation.statement} /> : null}
                     </li>
                   ))}
                 </ul>
@@ -145,9 +147,9 @@ export function DiplomacyKey({
   )
 
   const hide = (
-    <Hint described={false} text="Hide the diplomacy layer">
+    <Hint described={false} text="Hide Azania’s diplomacy">
       <button
-        aria-label="Hide the diplomacy layer"
+        aria-label="Hide Azania’s diplomacy"
         className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center text-ink-500 hover:text-ink-900 focus-visible:outline-saffron-500"
         onClick={onHide}
         type="button"
@@ -176,7 +178,7 @@ export function DiplomacyKey({
       <details aria-label="Azania’s diplomacy" className={cn(frame, 'group')}>
         <summary className="flex cursor-pointer select-none items-center gap-2 px-3 py-2 focus-visible:outline-saffron-500 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
-            <span className={cn(EYEBROW, 'block')}>Diplomacy</span>
+            <span className={cn(EYEBROW, 'block')}>Azania’s diplomacy</span>
             <span className="mt-1 block group-open:hidden">{counts}</span>
           </span>
           <Icon className="h-3.5 w-3.5 shrink-0 text-ink-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" name="chevron" />
@@ -201,6 +203,21 @@ export function DiplomacyKey({
         {foot}
       </div>
     </section>
+  )
+}
+
+/** The Government's statement on a nation, beside its name in the key: a sheet of the Gazette, its headline on hover. */
+function StatementMark({ nation, statement }: { nation: string; statement: NonNullable<Relation['statement']> }) {
+  return (
+    <Hint text={`Official statement: ${statement.title}`}>
+      <Link
+        aria-label={`Azania’s statement on ${spoken(nation)}: ${statement.title}`}
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-sea-700 hover:text-sea-900 focus-visible:outline-saffron-500"
+        href={statement.href}
+      >
+        <Icon className="h-3.5 w-3.5" name="article" />
+      </Link>
+    </Hint>
   )
 }
 

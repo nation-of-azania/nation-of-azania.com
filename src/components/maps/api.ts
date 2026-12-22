@@ -234,12 +234,27 @@ export const api = {
    * Sets Azania's stance toward a nation ('neutral' takes it off the list),
    * for admins and diplomats; resolves to the whole diplomacy as it now stands.
    */
-  saveStance: async (nation: string, stance: Stance | 'neutral', note: string): Promise<Relation[]> => {
+  saveStance: async (nation: string, stance: Stance | 'neutral', note: string, statement?: number | null): Promise<Relation[]> => {
     const body = await request<{ relations: Relation[] }>('/maps/diplomacy', {
       method: 'POST',
-      body: JSON.stringify({ nation, stance, note }),
+      body: JSON.stringify({ nation, stance, note, statement }),
     })
     return body.relations
+  },
+  /** The Gazette's latest published articles, those with these words in the title when given: what may be a stance's official statement. */
+  officialStatements: async (words = ''): Promise<{ id: number; title: string; publishedAt: string | null }[]> => {
+    const query = new URLSearchParams({
+      'where[and][0][design][equals]': 'gazette',
+      'where[and][1][_status][equals]': 'published',
+      ...(words.trim() ? { 'where[and][2][title][like]': words.trim() } : {}),
+      'select[title]': 'true',
+      'select[publishedAt]': 'true',
+      sort: '-publishedAt',
+      limit: '12',
+      depth: '0',
+    })
+    const body = await request<{ docs: { id: number; title: string; publishedAt?: string | null }[] }>(`/api/articles?${query}`)
+    return body.docs.map(({ id, title, publishedAt }) => ({ id, title, publishedAt: publishedAt ?? null }))
   },
   saveAbout: (id: number, about: string) =>
     write<unknown>('PATCH', `/api/towns/${id}?depth=0`, { about }),

@@ -2,19 +2,20 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 
-import { homeNationOf, relationWith, sameNation, type Abroad } from '@/maps/abroad'
-import { heartland, type MapData, type MapRights, type MapTown, type MapViewData, type Relation } from '@/maps/data'
+import { homeNationOf, relationWith, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
+import { siteFacts } from '@/maps/sites'
+import { heartland, spoken, type MapData, type MapRights, type MapTown, type MapViewData, type Relation } from '@/maps/data'
 import { roundPoint, type Bounds, type Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
 import { siegesOnMap } from '@/maps/besieged'
-import { azaniaSide } from '@/maps/sieges'
+import { azaniaSide, type HomeSide } from '@/maps/sieges'
 import { DIPLOMACY_VEIL, GROUND, nationInk, NO_NATION, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
 import type { MapLayer, Stance, ViewAspect } from '@/maps/registry'
 import { clampToWorld, copyNearest, WORLD_WIDTH, wrapPoint } from '@/maps/source'
 import type { EventPhase } from '@/maps/time'
 import type { MapPosition, MapSelection } from '@/maps/url'
 import { frameInViewport, zoomForSpan } from '@/maps/view'
-import type { Siege, War } from '@/maps/world'
+import type { Siege, War, WorldTown } from '@/maps/world'
 
 import type { EditorUpdate } from './context'
 
@@ -127,6 +128,12 @@ export type SceneProps = {
   capitals: War['capitals']
   radius: number
   showReach: boolean
+  /** The viewer's own nation (../viewer.ts), Azania's included, glowing softly on the map; null for a visitor, whose map favours nobody. */
+  mine: string | null
+  /** The same as a side in a siege. */
+  sides: HomeSide
+  /** Every town known and who lives there, for whose player is whose. */
+  people: Pick<WorldTown, 'name' | 'nation' | 'people' | 'home'>[]
   /** Whether the players online are shown, and the feed they're read from. */
   live: boolean
   liveStore: Store<LiveState>
@@ -197,7 +204,7 @@ function nearby(target: LookTarget, near: number): LookTarget {
  * this turns it into the picture and sends back what the map says.
  */
 export function MapScene(props: SceneProps) {
-  const { initial, editor, onApi, onMove, onPointer, onEditor, live, liveStore, named, war, pickStore, data } = props
+  const { initial, editor, onApi, onMove, onPointer, onEditor, live, liveStore, named, war, pickStore, data, mine, sides, people } = props
   const { world, sieges, siegeOpen, onSiege, govsec: GovSecLayer } = props
   const mapRef = useRef<L.Map | null>(null)
   const editorRef = useLatest(editor)
@@ -376,7 +383,9 @@ export function MapScene(props: SceneProps) {
     (point: Point, event: L.LeafletMouseEvent) => {
       const current = editorRef.current
       if (!current) {
-        if (!onClearRef.current || performance.now() - opened.current < CLEAR_AFTER_MS) return
+        // By when the click was made, not when it got here: on a slow phone the drawing of what it opened can take longer
+        // than the wait, and the same tap would then close it again.
+        if (!onClearRef.current || event.originalEvent.timeStamp - opened.current < CLEAR_AFTER_MS) return
         window.clearTimeout(clearing.current)
         clearing.current = window.setTimeout(() => {
           clearing.current = 0
@@ -498,8 +507,8 @@ export function MapScene(props: SceneProps) {
       : abroad
         ? { kind: 'abroad', slug: abroad.slug }
         : null
-    return { siege, side: azaniaSide(siege, { nation: homeNationOf(data.towns), towns: data.towns }), town }
-  }, [siegeOpen, sieges, data.towns, world])
+    return { siege, side: azaniaSide(siege, sides), town }
+  }, [siegeOpen, sieges, data.towns, world, sides])
 
   const wantsClicks = editorWantsClicks(editor)
   const frame =
@@ -536,6 +545,7 @@ export function MapScene(props: SceneProps) {
               side={open.side}
               siege={open.siege}
               town={open.town}
+              us={mine ? spoken(mine) : undefined}
             />
           ) : null}
           {/* A spot asked about by a right click or a long press: its coordinates, the way there, and in the war view its distance to the banner. */}
@@ -543,7 +553,7 @@ export function MapScene(props: SceneProps) {
           {/* The war view: the fighters off the edge of the map, marked on its border. */}
           {war ? <EdgeArrows allegiance={war.heads.allegiance} onPick={war.heads.onPick} store={liveStore} watch={war.heads.watch} /> : null}
           {/* The players online: Leaflet markers of their own, moved per frame, outside the overlay and its renders. */}
-          <PlayersLayer data={data} enabled={live} named={named} pick={pickStore} store={liveStore} war={war?.heads ?? null} />
+          <PlayersLayer data={data} enabled={live} mine={mine} named={named} people={people} pick={pickStore} store={liveStore} war={war?.heads ?? null} />
           {GovSecLayer ? <GovSecLayer /> : null}
         </>
       }
@@ -588,6 +598,8 @@ const Layers = memo(function Layers({
   capitals,
   radius,
   showReach,
+  mine,
+  sides,
   war,
   showPast,
   now,
@@ -648,16 +660,32 @@ const Layers = memo(function Layers({
     editor?.kind === 'view' ? editor.draft.drawings : viewing ? viewing.drawings : []
   // In the war view the places and the events step aside: nothing a fighter needs, and in the way of the heads.
   const fighting = war !== null
+  // The world around the nation, drawn for itself or for the diplomacy; never in an article's view, which is the nation's own.
+  const worldShown = abroad && (showWorld || diplomacy) && !viewLayers ? abroad : null
+  const home = useHome(data, mine)
+  const styleOf = useNationStyles(abroad, diplomacy ? data.relations : null)
+  // The viewer's own nation glows: Azania in its saffron, another in its own colour; with the diplomacy drawn, the
+  // stances have the glow to themselves but for Azania's, whose they are.
+  const own = !home?.led && mine ? (abroad?.nationByName.get(mine) ?? null) : null
+  const ownInk = own && !diplomacy ? nationInk(own.colour).line : null
+  // On anybody else's map Azania is one of the nations, and from far out its towns wait as theirs do: a capital's dot and
+  // the sites' badges, and every name nearer in. Unless Azania is what's being looked at.
+  const azaniaOpen =
+    Boolean(home) &&
+    selection !== null &&
+    (selection.kind === 'nation' ? selection.slug === worldSlug(home!.name) : selection.kind !== 'abroad' && selection.kind !== 'world')
+  const plain = Boolean(home) && !home!.led && !viewLayers && !editor && !azaniaOpen && projection.zoom < HOME_TOWNS_FROM
+  const seat = plain ? capitals.find((each) => sameNation(each.nation, home!.name)) : null
+  const markedTowns = plain
+    ? data.towns.filter((town) => projection.zoom >= SEATS_FROM && (siteFacts(town) || (seat && spoken(town.name) === spoken(seat.town))))
+    : data.towns
   const shown = {
-    towns: show('towns') ? data.towns : [],
+    towns: show('towns') && !plain ? data.towns : [],
     roads: show('roads') ? roads : [],
     places: show('places') && !fighting ? places : [],
     events: show('events') && !fighting ? events : [],
   }
-  // The world around the nation, drawn for itself or for the diplomacy; never in an article's view, which is the nation's own.
-  const worldShown = abroad && (showWorld || diplomacy) && !viewLayers ? abroad : null
-  const home = useHome(data)
-  const styleOf = useNationStyles(abroad, diplomacy ? data.relations : null)
+  const glow = home?.led ? (show('towns') ? { towns: data.towns } : null) : own && ownInk ? { towns: own.members, line: ownInk, light: ownInk } : null
   const selectedAbroad = {
     town: selection?.kind === 'abroad' ? selection.slug : null,
     nation: selection?.kind === 'nation' ? selection.slug : null,
@@ -666,8 +694,8 @@ const Layers = memo(function Layers({
   const towns = data.towns
   const relations = diplomacy ? data.relations : null
   const drawnSieges = useMemo<SiegeToDraw[]>(
-    () => siegesOnMap(sieges, { towns }, abroad).map((entry) => ({ ...entry, ring: relations ? ringOf(entry.siege, relations) : null })),
-    [sieges, towns, abroad, relations],
+    () => siegesOnMap(sieges, { towns }, abroad, sides).map((entry) => ({ ...entry, ring: relations ? ringOf(entry.siege, relations) : null })),
+    [sieges, towns, abroad, sides, relations],
   )
   // The reach of the wars: Azania's (with its layer on; in the war view, when it's in the fight), and another nation's while it's open or hovered.
   const reachOf = useReaches(capitals, abroad, styleOf)
@@ -747,7 +775,7 @@ const Layers = memo(function Layers({
           styleOf={styleOf}
         />
       ) : null}
-      {worldShown && show('towns') ? <HomeGlow part="casing" projection={at} towns={data.towns} /> : null}
+      {worldShown && glow ? <HomeGlow {...glow} part="casing" projection={at} /> : null}
       {show('towns') ? (
         <TownsLayer
           emphasised={emphasised}
@@ -757,7 +785,7 @@ const Layers = memo(function Layers({
           towns={data.towns}
         />
       ) : null}
-      {show('roads') ? (
+      {show('roads') && !plain ? (
         <RoadsLayer
           onSelect={(road) => onSelect({ kind: 'road', id: road.id })}
           part="roads"
@@ -777,7 +805,7 @@ const Layers = memo(function Layers({
    */
   const marks = (at: Projection, plan: LabelPlan) => (
     <>
-      {worldShown && show('towns') ? <HomeGlow part="discs" projection={at} towns={data.towns} /> : null}
+      {worldShown && glow ? <HomeGlow {...glow} part="discs" projection={at} /> : null}
       {homeReach ? <NationReach part="name" projection={at} radius={radius} reach={homeReach} /> : null}
       {openReach ? <NationReach part="name" projection={at} radius={radius} reach={openReach} /> : null}
       {warReaches.map((reach) => (
@@ -812,13 +840,15 @@ const Layers = memo(function Layers({
           outposts={plan.outposts}
           projection={at}
           selected={selectedTown}
-          towns={data.towns}
+          towns={markedTowns}
         />
       ) : null}
       {worldShown ? (
         <AbroadMarks
           abroad={worldShown}
+          home={home}
           labels={plan.abroad}
+          mine={own?.slug ?? null}
           onSelect={onSelect}
           projection={at}
           selected={selectedAbroad}
@@ -889,15 +919,26 @@ const Layers = memo(function Layers({
 
 /**
  * Azania among the nations far out: its Towny name, set across its
- * heartland like any other nation's, in the deep sea of its own claims.
+ * heartland like any other nation's, in the deep sea of its own claims; and
+ * set apart (`led`) on an Azanian's map.
  */
-function useHome(data: MapData): HomeNation | null {
+/** From here in Azania's towns are named on a map that isn't an Azanian's, as the other nations' are; and from here in the capital is marked, and the sites. */
+const HOME_TOWNS_FROM = -3.5
+const SEATS_FROM = -5.5
+
+function useHome(data: MapData, mine: string | null): HomeNation | null {
   return useMemo(() => {
     const name = homeNationOf(data.towns)
     const extent = heartland(data.towns)
     if (!name || !extent) return null
-    return { name, extent, heart: [(extent.minX + extent.maxX) / 2, (extent.minZ + extent.maxZ) / 2] }
-  }, [data.towns])
+    return {
+      name,
+      extent,
+      heart: [(extent.minX + extent.maxX) / 2, (extent.minZ + extent.maxZ) / 2],
+      chunks: data.towns.reduce((sum, town) => sum + town.chunks, 0),
+      led: sameNation(name, mine),
+    }
+  }, [data.towns, mine])
 }
 
 /**

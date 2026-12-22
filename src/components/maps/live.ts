@@ -7,7 +7,7 @@ import { LIVE_PLAYERS_EVERY_MS, PLAYERS_EVERY_MS, type LivePlayer, type LivePlay
 import { DYNMAP_WORLD } from '@/maps/source'
 
 import { createStore, type Store } from './hooks'
-import { HIDDEN_FOR_MS, steadyTimeout } from './steady'
+import { HIDDEN_FOR_MS, steadyTimeout, UNTOUCHED_FOR_MS } from './steady'
 
 /**
  * Who is online, as the map in the browser has it: the Rulercraft map's
@@ -29,13 +29,16 @@ export type LiveState = {
   online: number | null
   /** When the server answered, in ms since the epoch. */
   at: number
-  /** 'asking' until the first answer; 'down' while the Rulercraft map isn't answering. */
-  status: 'off' | 'asking' | 'live' | 'down'
+  /** 'asking' until the first answer; 'down' while the Rulercraft map isn't answering; 'resting' once nobody has touched the page for a while. */
+  status: 'off' | 'asking' | 'live' | 'down' | 'resting'
   /** How often the feed is asked just now, in ms: a head glides from one reading to the next over this. */
   every: number
   /** The sieges as their markers were last rewritten, which the feed carries too (./war.ts takes them up); empty when it carried none. */
   sieges: LiveSiege[]
 }
+
+/** What counts as somebody being there. */
+const TOUCHES = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
 
 const OFF: LiveState = { players: [], online: null, at: 0, status: 'off', every: PLAYERS_EVERY_MS, sieges: [] }
 /** While the map is down, each ask waits twice as long as the last, up to this. */
@@ -92,7 +95,9 @@ function readAnswer(body: unknown, every: number): LiveState {
  * stacks; waits longer and longer while the map is down. It goes on while
  * the tab is out of sight (behind the game, or shared in a call), on a
  * clock a hidden tab doesn't slow (./steady.ts), for up to HIDDEN_FOR_MS,
- * and asks at once when it's back in sight.
+ * and asks at once when it's back in sight. With nobody touching the page
+ * it rests sooner (UNTOUCHED_FOR_MS) and says so, with no heads left on the
+ * map to go stale, until the next touch.
  */
 export function useLivePlayers(enabled: boolean, { fast = false }: { fast?: boolean } = {}): Store<LiveState> {
   const store = useMemo(() => createStore<LiveState>(OFF), [])
@@ -113,8 +118,25 @@ export function useLivePlayers(enabled: boolean, { fast = false }: { fast?: bool
     let wait = every
     let cancelTimer: (() => void) | null = null
     let hiddenSince = document.visibilityState === 'visible' ? null : Date.now()
-    // Out of sight for long enough, the feed rests until the tab is back.
-    const resting = () => hiddenSince !== null && Date.now() - hiddenSince > HIDDEN_FOR_MS
+    let touchedAt = Date.now()
+    const untouchedFor = fast ? HIDDEN_FOR_MS : UNTOUCHED_FOR_MS
+    // Out of sight or untouched for long enough, the feed rests until the tab is back or somebody is.
+    const resting = () => {
+      const now = Date.now()
+      return (hiddenSince !== null && now - hiddenSince > HIDDEN_FOR_MS) || now - touchedAt > untouchedFor
+    }
+    let rested = false
+    const rest = () => {
+      if (rested) return
+      rested = true
+      store.set({ ...OFF, status: 'resting', every })
+    }
+    const wake = () => {
+      if (rested) store.set({ ...OFF, status: 'asking', every })
+      rested = false
+      wait = every
+      void poll()
+    }
 
     // When the last ask went out: the next goes out a beat after it, not a beat after its answer, so the asks keep
     // time with the heads' glide (a beat long) and an answer's own delay isn't added to every reading.
@@ -122,10 +144,16 @@ export function useLivePlayers(enabled: boolean, { fast = false }: { fast?: bool
     const schedule = () => {
       cancelTimer?.()
       cancelTimer = null
-      if (!cancelled && !resting()) cancelTimer = steadyTimeout(poll, Math.max(0, wait - (Date.now() - askedAt)))
+      if (cancelled) return
+      if (resting()) rest()
+      else cancelTimer = steadyTimeout(poll, Math.max(0, wait - (Date.now() - askedAt)))
     }
     const poll = async () => {
-      if (cancelled || inFlight || resting()) return
+      if (cancelled || inFlight) return
+      if (resting()) {
+        rest()
+        return
+      }
       inFlight = true
       askedAt = Date.now()
       try {
@@ -150,16 +178,22 @@ export function useLivePlayers(enabled: boolean, { fast = false }: { fast?: bool
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         hiddenSince = null
-        wait = every
-        void poll()
+        touchedAt = Date.now()
+        wake()
       } else hiddenSince ??= Date.now()
     }
+    const onTouch = () => {
+      touchedAt = Date.now()
+      if (rested) wake()
+    }
     document.addEventListener('visibilitychange', onVisibility)
+    for (const touch of TOUCHES) window.addEventListener(touch, onTouch, { passive: true, capture: true })
     void poll()
     return () => {
       cancelled = true
       cancelTimer?.()
       document.removeEventListener('visibilitychange', onVisibility)
+      for (const touch of TOUCHES) window.removeEventListener(touch, onTouch, { capture: true })
       // Nothing cleared here: turned off, the next run clears the heads; switched between feeds, they stay.
     }
   }, [enabled, fast, store])

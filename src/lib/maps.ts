@@ -1,9 +1,11 @@
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
-import { getPayload, type Where } from 'payload'
+import { getPayload, type Payload, type Where } from 'payload'
 import { cache } from 'react'
 
+import { articleHref } from '@/components/site/format'
 import { getTowns, type Town } from '@/lib/dynmap'
+import { OFFICIAL, type Statement } from '@/maps/statements'
 
 import {
   mapEvent,
@@ -12,6 +14,7 @@ import {
   NO_NATION,
   photoIdsOf,
   photosOf,
+  spoken,
   mapRoad,
   mapTown,
   mapView,
@@ -45,14 +48,38 @@ const getClient = () => getPayload({ config })
 const ALL = { limit: 0, pagination: false as const, depth: 0 }
 
 /** Azania's diplomacy as the map shows it, from Settings → Azania Maps: every relation with a nation and a stance. */
-export const relationsOf = (relations: { nation?: string | null; stance?: string | null; note?: string | null }[] | null | undefined): Relation[] =>
+type RelationRow = { nation?: string | null; stance?: string | null; note?: string | null; statement?: number | { id: number } | null }
+export const relationsOf = (relations: RelationRow[] | null | undefined, statements: Map<number, Statement> = new Map()): Relation[] =>
   (relations ?? [])
     .filter((relation) => relation.nation?.trim() && isStance(relation.stance))
     .map((relation) => ({
       nation: relation.nation!.trim(),
       stance: relation.stance as Stance,
       note: relation.note?.trim() || null,
+      statement: statements.get(idOf(relation.statement) ?? -1) ?? null,
     }))
+
+const idOf = (value: number | { id: number } | null | undefined): number | undefined =>
+  typeof value === 'number' ? value : value?.id
+
+/** The official statements the stances link, by id: one light read, and none when no stance has one. */
+export async function statementsOf(payload: Payload, relations: RelationRow[] | null | undefined): Promise<Map<number, Statement>> {
+  const ids = [...new Set((relations ?? []).map((relation) => idOf(relation.statement)).filter((id): id is number => id !== undefined))]
+  if (ids.length === 0) return new Map()
+  const { docs } = await payload.find({
+    collection: 'articles',
+    where: { and: [{ id: { in: ids } }, OFFICIAL] },
+    ...ALL,
+    depth: 1,
+    select: { title: true, slug: true, context: true, publishedAt: true },
+  })
+  return new Map(
+    docs.map((doc) => {
+      const article = doc as Article
+      return [article.id, { id: article.id, title: article.title, href: articleHref(article), date: article.publishedAt ?? null }]
+    }),
+  )
+}
 
 /** The whole nation, once per render. */
 export const getMapData = cache(async (): Promise<MapData> => {
@@ -93,7 +120,7 @@ export const getMapData = cache(async (): Promise<MapData> => {
       roads: roads.docs.map(mapRoad).filter(present),
       events: events.docs.map(mapEvent).filter(present),
       // Only the diplomacy and the nation's photos: the rest of the settings stay with the admins.
-      relations: relationsOf(settings?.relations),
+      relations: relationsOf(settings?.relations, await statementsOf(payload, settings?.relations).catch(() => new Map())),
       nation: { photos: photosOf(settings, photos) },
     }
   } catch {
@@ -144,6 +171,23 @@ export async function getArticlesAbout(
     const { docs } = await payload.find({
       collection: 'articles',
       where,
+      sort: '-publishedAt',
+      limit,
+      depth: 1,
+    })
+    return docs
+  } catch {
+    return []
+  }
+}
+
+/** The articles that name a nation (Articles → nations), however its name is spaced or cased there. */
+export async function getArticlesAboutNation(name: string, limit = 8): Promise<Article[]> {
+  try {
+    const payload = await getClient()
+    const { docs } = await payload.find({
+      collection: 'articles',
+      where: { and: [{ _status: { equals: 'published' } }, { 'nations.name': { in: [...new Set([name, spoken(name)])] } }] },
       sort: '-publishedAt',
       limit,
       depth: 1,

@@ -44,7 +44,12 @@ import {
  * cache such a card for less long. A page of Azania Maps is built the same
  * way from the map's own data, in ./ogMaps.ts.
  */
-export type Loaded = { card: Card; complete: boolean }
+export type Loaded = {
+  card: Card
+  complete: boolean
+  /** Its address carries no version, since nothing says when what it shows last changed (the world abroad): kept a week, not a year. */
+  unversioned?: boolean
+}
 
 const GENERIC: Loaded = { card: { kind: 'generic' }, complete: true }
 

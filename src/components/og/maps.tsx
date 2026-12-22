@@ -56,7 +56,7 @@ function Masthead() {
     >
       <AzeegleMark color="#ffffff" height={41} product="Maps" productColor={COLOR.azeegleSky} />
       <Caps font={FACE.sourceSans} size={13} tracking={0.18} color={COLOR.azeegleSky}>
-        Towns · Places · Roads · Events
+        Nations · Towns · Places · Roads
       </Caps>
     </div>
   )
@@ -75,8 +75,25 @@ function DoubleRule() {
 /** The small mark before the eyebrow: what kind of thing this is, drawn as the map draws it. */
 function KindMark({ subject }: { subject: MapSubject }) {
   switch (subject.what) {
+    case 'world':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M12 3a9 9 0 100 18 9 9 0 000-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"
+            fill="none"
+            stroke={GROUND.sea800}
+            strokeWidth="1.8"
+          />
+        </svg>
+      )
     case 'nation':
-      return <FlagTick height={14} />
+      return subject.name === 'Azania' ? (
+        <FlagTick height={14} />
+      ) : (
+        <Disc colour={GROUND.sea800} d="M7 3v18M7 4h10l-3 4 3 4H7" fill={false} size={28} />
+      )
+    case 'server':
+      return <Disc colour={subject.mark.colour} d={subject.mark.d} fill={subject.mark.fill} ink={subject.mark.ink} size={28} />
     case 'town':
       return (
         <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
@@ -100,7 +117,7 @@ function KindMark({ subject }: { subject: MapSubject }) {
 }
 
 /** A pin's disc with a category's glyph on its 24 grid, as PlacePin draws it (src/components/maps/layers). */
-function Disc({ colour, d, fill, size }: { colour: string; d: string; fill: boolean; size: number }) {
+function Disc({ colour, d, fill, size, ink = GROUND.whitewash }: { colour: string; d: string; fill: boolean; size: number; ink?: string }) {
   const r = size / 2
   const scale = (size * 0.58) / 24
   return (
@@ -109,8 +126,8 @@ function Disc({ colour, d, fill, size }: { colour: string; d: string; fill: bool
       <g transform={`translate(${r - 12 * scale} ${r - 12 * scale}) scale(${scale})`}>
         <path
           d={d}
-          fill={fill ? GROUND.whitewash : 'none'}
-          stroke={GROUND.whitewash}
+          fill={fill ? ink : 'none'}
+          stroke={ink}
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -144,12 +161,17 @@ function SiteDisc({ mark, size }: { mark: { d: string; fill: boolean; ink: strin
 /** The words above the name: the kind, and where it is. */
 function eyebrowOf(subject: MapSubject): ReactNode {
   const parts: string[] =
-    subject.what === 'nation'
+    subject.what === 'world'
+      ? ['The world, charted']
+      : subject.what === 'nation'
       ? ['The Nation, charted']
+      : subject.what === 'server'
+      ? [subject.kind, 'Run by the server']
       : subject.what === 'town'
         ? ['Town', subject.nation ?? 'Without a nation']
         : subject.what === 'site'
-          ? [subject.kind, `Held by ${subject.holder}`]
+          ? // A long name would run off the panel; who holds it is among the figures below too.
+            [subject.kind, ...(subject.kind.length + subject.holder.length <= 18 ? [`Held by ${subject.holder}`] : [])]
           : subject.what === 'place'
             ? [subject.category.label, ...(subject.town ? [subject.town] : [])]
             : subject.what === 'road'
@@ -164,13 +186,13 @@ function eyebrowOf(subject: MapSubject): ReactNode {
 }
 
 const titleOf = (subject: MapSubject): string =>
-  subject.what === 'nation' ? 'Azania' : subject.what === 'event' ? subject.title : subject.name
+  subject.what === 'world' ? 'The Rulercraft world' : subject.what === 'event' ? subject.title : subject.name
 
 /** The particulars beside the picture. */
 function Panel({ card }: { card: MapCard }) {
   const { subject } = card
   const title = titleOf(subject)
-  const size = fitSize(title, { width: COLUMN, max: subject.what === 'nation' ? 58 : 52, min: 30, lines: 3, ratio: 0.46 })
+  const size = fitSize(title, { width: COLUMN, max: subject.what === 'nation' || subject.what === 'world' ? 58 : 52, min: 30, lines: 3, ratio: 0.46 })
   return (
     <div
       style={{
@@ -210,7 +232,7 @@ function Panel({ card }: { card: MapCard }) {
             {card.facts.map((fact, index) => (
               <div
                 key={fact.label}
-                style={{ ...col, gap: 5, width: COLUMN / 2, marginTop: index >= 2 ? 20 : 0, paddingRight: 12 }}
+                style={{ ...col, gap: 5, width: COLUMN / 2, paddingTop: index >= 2 ? 18 : 0, paddingRight: 12 }}
               >
                 <Caps font={FACE.sourceSans} size={11} tracking={0.18} color={COLOR.ink500}>
                   {fact.label}
@@ -264,10 +286,20 @@ function Phone() {
 /** What the map's own panel shows under the name, by kind. */
 function Particulars({ subject }: { subject: MapSubject }) {
   switch (subject.what) {
+    case 'world':
     case 'nation':
       return (
         <div style={{ marginTop: 16, fontSize: 21, lineHeight: 1.35, color: COLOR.ink500 }}>
-          Its towns, places, roads and events, on the Rulercraft map.
+          {subject.what === 'world' ? 'Every nation and town, and who’s about, from the server’s live map.' : subject.line}
+        </div>
+      )
+    case 'server':
+      return (
+        <div style={{ ...col, marginTop: 18 }}>
+          <Lines clamp={5} size={18} style={{ marginTop: 0 }}>
+            {subject.about}
+          </Lines>
+          {subject.spawn ? <Way spawn={subject.spawn} /> : null}
         </div>
       )
     case 'town':
@@ -327,30 +359,7 @@ function Particulars({ subject }: { subject: MapSubject }) {
           <Lines clamp={3} size={18} style={{ marginTop: subject.pays ? 14 : 0 }}>
             {subject.terms}
           </Lines>
-          {subject.spawn ? (
-            <div style={{ ...col, alignItems: 'flex-start', gap: 8, marginTop: 16 }}>
-              <div
-                style={{
-                  fontFamily: FACE.plexMono,
-                  fontWeight: 500,
-                  fontSize: 17,
-                  lineHeight: 1,
-                  padding: '8px 11px',
-                  color: COLOR.sea800,
-                  background: COLOR.sand100,
-                  border: `1px solid ${COLOR.sand300}`,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {subject.spawn.command}
-              </div>
-              {subject.spawn.then ? (
-                <Caps font={FACE.sourceSans} size={12} tracking={0.16} color={COLOR.ink500}>
-                  {subject.spawn.then}
-                </Caps>
-              ) : null}
-            </div>
-          ) : null}
+          {subject.spawn ? <Way spawn={subject.spawn} /> : null}
         </div>
       )
     case 'place':
@@ -398,6 +407,34 @@ function Particulars({ subject }: { subject: MapSubject }) {
         </div>
       )
   }
+}
+
+/** The way to somewhere that is nobody's `/t spawn`: the nearest town's, and the walk from it. */
+function Way({ spawn }: { spawn: { command: string; then: string | null } }) {
+  return (
+    <div style={{ ...col, alignItems: 'flex-start', gap: 8, marginTop: 16 }}>
+      <div
+        style={{
+          fontFamily: FACE.plexMono,
+          fontWeight: 500,
+          fontSize: 17,
+          lineHeight: 1,
+          padding: '8px 11px',
+          color: COLOR.sea800,
+          background: COLOR.sand100,
+          border: `1px solid ${COLOR.sand300}`,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {spawn.command}
+      </div>
+      {spawn.then ? (
+        <Caps font={FACE.sourceSans} size={12} tracking={0.16} color={COLOR.ink500}>
+          {spawn.then}
+        </Caps>
+      ) : null}
+    </div>
+  )
 }
 
 /** A few lines of prose under the name, cut with an ellipsis where they run long. */
@@ -452,8 +489,34 @@ function Picture({ picture }: { picture: MapPicture }) {
  * lozenge under it. A held site's name goes in gold without the lozenge:
  * its mark is already in the picture, drawn by renderClip.
  */
-function TownName({ x, y, text, selected, site }: MapPicture['labels'][number]) {
+function TownName({ x, y, text, selected, site, nation }: MapPicture['labels'][number]) {
   const size = 14
+  if (nation) {
+    const wide = Math.round(text.length * 12 * 0.8 + 16)
+    return (
+      <div
+        style={{
+          ...row,
+          justifyContent: 'center',
+          position: 'absolute',
+          left: Math.round(x - wide / 2),
+          top: Math.round(y - 10),
+          width: wide,
+          height: 20,
+          background: 'rgba(251,248,241,0.9)',
+          fontFamily: FACE.sourceSans,
+          fontWeight: 600,
+          fontSize: 12,
+          letterSpacing: 1.2,
+          lineHeight: 1,
+          color: COLOR.sea950,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {text}
+      </div>
+    )
+  }
   const tracking = size * 0.14
   const w = Math.round(text.length * size * 0.66 + text.length * tracking + 22)
   const h = 28

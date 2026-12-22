@@ -178,6 +178,17 @@ actions run as the signed-in user with access control on, so nobody can
 change their own access level. Forgotten passwords are reset by an admin
 (Users → edit), since accounts have no email.
 
+Being signed in means nothing by itself: a guest is signed in too. Payload's
+own defaults say otherwise, so what they leave open is closed in the
+collections: **past saves** (`readVersions`, drafts among them) are for the
+writer, those who publish there and staff; the map's for staff; lifting a
+locked account is the admins'. And since a hidden field can still be asked
+about, a filter or a sort that leans on an article's author or a profile's
+owner is answered only from those the asker may see
+(`src/access/unsigned.ts`). `pnpm test:access` asks as a visitor, a guest, a
+resident, a publisher, an editor and an admin, on the seeded development
+database; add to it with anything new an account may read or do.
+
 Enforcement happens on the server, twice. Collection and field **access
 control** (`src/access/`) restricts reads, writes and specific fields (for
 example, only those who can publish in an article's context can pin it, and
@@ -294,6 +305,10 @@ name, emblem and tagline, and has none of its own.
 - **It mocks the company, never a person.** No players, no accusations, and
   nothing that passes for a real warning, form or sign-in. The footer says
   that it is fiction; keep that line.
+- **The first one is The Off Switch** (`/the-off-switch`), opened by a
+  migration with two demo pieces: a pinned leaflet that explains to writers
+  how the board is used, and an unsigned worry. All of it is ordinary
+  content, to be renamed, edited or deleted in the desk.
 
 ### Styles
 
@@ -374,7 +389,11 @@ held site's frames its claims in gold around its mark, with what it pays,
 its terms and the nearest town's spawn, since a site is nobody's; a
 place's has its pin, large, and its lines; a road's its whole course, picked
 out in gold; an event's its pennant beside a calendar leaf, the time in UTC;
-`/maps` itself the heartland with every town named. The picture is the same
+`/maps/nation/azania` the heartland with every town named. The rest of the
+world has cards too: `/maps` the whole world, each nation's ground in its
+colour and the great ones named; another nation its heartland and towns; a
+town abroad, a site another nation holds and the server's own trading
+outposts and landmarks the same as Azania's would. The picture is the same
 clipping `/mapclip` draws, at the card's size, with the roads and places
 around it; the towns' names are set over it. When the Rulercraft map isn't
 answering the card goes out without the picture — the sea, and a word — and
@@ -385,7 +404,8 @@ static TTFs committed under `src/app/(frontend)/og/fonts/` and fetches
 heads and pictures itself, with a short timeout and a monogram or blank
 in place of anything slow. Cards are cached for a year at the CDN; the
 page's metadata versions the URL (`?v=<updatedAt>`) so they turn over
-with the page.
+with the page. Nothing says when the world abroad last changed, so the
+world's, a nation's and a town's abroad are kept a week (`unversioned`).
 
 ### RSS feeds
 
@@ -632,6 +652,10 @@ map.
 - **The stand** carries the papers whose design has a dress in
   `Newsstand.tsx`. A paper Azeegle wouldn't sell is left out by leaving its
   design out.
+- **One window isn't watching.** While a top-level context with the
+  Underground design exists, listed or not, a window in the picture
+  (`Nobody.tsx`) has nobody at it and is a link to the first of them; the
+  page says nothing about it, and without one every window watches.
 - **What the front page never does:** ask for a password or anything about
   the visitor, look like another company's page, or joke about a player. The
   sign-in page isn't dressed as Azeegle's, on purpose: a made-up company's
@@ -644,9 +668,25 @@ Azeegle Maps (`/maps`), Azania Maps until December 2026, is the site's own map, 
 pictures: a full-screen map in the Gazette's hand, with a panel beside it (a
 sheet drawn up over it on a phone) that holds whatever is open.
 
+**Whose map it is.** It's for any player of the server, so it opens on
+whoever's looking (`viewer.ts`, `panels/Front.tsx`): a visitor on the whole
+world, with *The world at a glance* (who's on, the sieges, the largest
+nations, Azania one of them); a signed-in player of another nation on that
+nation, softly lit in its colour, with its sieges, people, allies and towns
+first; an Azanian, or staff, on Azania's heartland and *Azania at a glance*.
+The pages are cached and the same for everyone, so this is worked out in the
+browser from what it has fetched anyway: the player names on the account
+(`/session`) against the residents in `/maps/world.json`. The browser
+remembers the answer (`az-maps-home` in its storage), so the next visit opens
+there at once; the first flies there, once, and only if the map hasn't been
+touched. An address that names a spot or a page always wins.
+`/maps/nation/azania` is Azania's own front for everyone. For anyone but an
+Azanian, Azania's towns are named from the same zoom as other nations', and
+its diplomacy is called Azania's and stays off until it's opened.
+
 On a wide screen it's laid out as a guide's map is. While nothing is open
-the panel is folded to a strip down the left, Azania's name set along it, so
-the world has the room; a press on the strip unfolds Azania's front, and a
+the panel is folded to a strip down the left, the name of whose front it is set
+along it, so the world has the room; a press on the strip unfolds that front, and a
 click on the map folds it again. Opening anything unfolds the panel (the war
 view, the diplomacy layer, drawing and an article's highlights keep it
 open), and as it folds and unfolds the world stays where it is on the screen
@@ -964,14 +1004,14 @@ carries what's already drawn into place until the fresh render lands.
   entry a sample and a label of a few words, in two columns; what a sample
   can't say on its own is its entry's hint); the
   **players online** as a list (the heads button among the controls: everyone
-  on the server by nation, Azania's first, searched by typing, with the total
+  on the server by nation, the viewer's first, searched by typing, with the total
   in its head; a click flies to the player and opens their card, or in the
   war view hands them to its sidebar, and there every row carries health and
   armour); a **spot asked about** with a right click, or a long press on a
   phone (`layers/SpotMenu.tsx`): a small card there with the block's
   coordinates to copy, the nearest town's `/t spawn` and the walk from it,
   in the war view the distance to the banner and the sprint, and a way to
-  centre the map there; the nation at a glance on the map's own front — its
+  centre the map there; Azania at a glance (its front, and `/maps/nation/azania`) — its
   photos at the head, then any siege
   Azania is in, first of all; the players' towns, residents and chunks
   with the census's trend; a small ledger of **Holdings**: the sites the
@@ -983,7 +1023,11 @@ carries what's already drawn into place until the fresh render lands.
   `src/maps/players.ts`; no function of the site's runs for it) and kept
   nowhere: the browser asks every four seconds on the beat (two in the war
   view) while the layer is on, in sight or for half an hour out of it
-  (less and less often while the map is down), and the
+  (less and less often while the map is down). After ten minutes with
+  nobody touching the page (`UNTOUCHED_FOR_MS` in `steady.ts`; half an hour
+  in the war view, which is made for watching) it rests until the next
+  touch, since each ask is one of the month's million CDN requests: a map
+  left open would make 900 an hour. The
   positions live in that browser alone — never in the address, never in
   its storage (what the watch keeps of its own readings, for those cleared,
   is under *Azeegle GovSec* below). Each player is a small Minecraft head (`layers/PlayersLayer.tsx`,
@@ -1317,8 +1361,11 @@ which the routes insist on, so every viewer shares one copy.
 
   **Setting a stance on the map** (`panels/Stance.tsx`): admins and
   diplomats (Users → Azeegle Maps → Diplomat) get *Set the stance* there: the
-  six stances and a note, saved through `POST /maps/diplomacy` as the
-  signed-in person. The layer, its key and the panels change at once; the
+  six stances, a note and, if there is one, the **official statement**: an
+  article published in the Gazette (`src/maps/statements.ts`), since only
+  the Government speaks for Azania, linked wherever the stance is said. One
+  taken down, or moved to another paper, stops being linked. All of it is
+  saved through `POST /maps/diplomacy` as the signed-in person. The layer, its key and the panels change at once; the
   map holds what was saved ahead of the cached pages until they catch up.
 - **Outlaw lists** (`panels/people.tsx`). A town abroad's page lists its
   residents, the ruler first, each with their head, whether they're online
@@ -1725,9 +1772,9 @@ something was being fetched.
   - The Towny nation is "Azania" (it was "Canada" until October 2026). When Towny renames it, the next reading follows by itself: if a named nation is gone from the map and most of the towns that counted under it now share one other nation, the settings take that name, and the reading's note says so. A nation that falls apart is no rename; its towns stop counting until an admin names where they went.
   - `src/lib/towns.ts` reads the map's marker file into the **Towns** collection.
   - Towns are keyed on Towny's own town id, so a renamed town keeps its places, mayors, description and photos. A town that leaves or falls is kept, marked. The sync writes only what Towny says, so the description and photos, written on the map, are never touched by it.
-- **Diplomacy:** also under Settings → Azeegle Maps, a nation, a stance (allied, friendly, tense, hostile, at war) and a line for readers. Every nation not named is neutral. It is public: the map's diplomacy layer, the front and the nations' pages show it to anyone, and the siege alerts tell the sieges Azania's allies are in (see *Discord announcements*).
+- **Diplomacy:** also under Settings → Azeegle Maps, a nation, a stance (allied, friendly, tense, hostile, at war), a line for readers and an official statement to link. Every nation not named is neutral. It is public: the map's diplomacy layer, the front and the nations' pages show it to anyone, and the siege alerts tell the sieges Azania's allies are in (see *Discord announcements*).
   - Nations and towns in these settings are **picked from the Rulercraft map** rather than typed (`src/components/admin/WorldNameField.tsx`, reading `/maps/world.json`), so they're spelt as the map has them. A name saved before and gone from the map since stays, marked "not on the map now".
-  - **Admins and diplomats** can also set a stance from a nation's panel on Azeegle Maps: an admin makes a member a **diplomat** under Users → Azeegle Maps (editors too). `POST /maps/diplomacy` (`src/app/(frontend)/maps/diplomacy/route.ts`) sets one nation's stance and note, or takes it off the list with `neutral`, leaving the rest as it is; it takes only a nation on the map now, or one already listed, and never Azania.
+  - **Admins and diplomats** can also set a stance from a nation's panel on Azeegle Maps: an admin makes a member a **diplomat** under Users → Azeegle Maps (editors too). `POST /maps/diplomacy` (`src/app/(frontend)/maps/diplomacy/route.ts`) sets one nation's stance, note and statement, or takes it off the list with `neutral`, leaving the rest as it is; it takes only a nation on the map now, or one already listed, and never Azania.
 - **When the map is read:**
   - every five minutes in the battle sessions' hours and every quarter of an hour otherwise, by the **watch** (`/maps/watch`, `src/lib/watch.ts`): two jobs at cron-job.org ask for it (set up in an admin's account there; they need no password; see **The watch's schedule** below), and it reads the marker file once, brings the towns up to date when the last reading is ten minutes old, and tells the **siege alerts** (see *Discord announcements* below). So Azania's towns are some ten to fifteen minutes behind Towny's own markers, visitors or none;
   - after a page of Azeegle Maps finds the last reading a quarter of an hour old, should the schedule stall;
@@ -1759,7 +1806,7 @@ something was being fetched.
   - Ground the map hasn't drawn comes back from it as a transparent picture, and while the map is down its tiles don't come at all: either way the world's sheet shows through (`/maps/sheet.webp`, the whole world as one picture made from level 5, kept 6 hours at the CDN and in the browser). The browser makes the sheet from the level-5 tiles itself only if the server's hasn't come in 9 seconds (`leaflet/sheet.ts` → `WHOLE_WAIT_MS`); at 2.5 seconds, the first reader in each CDN region after a deploy or a quiet spell asked the tile route for up to 684 tiles.
   - The site's own tile route, `/maps/tiles/<map>/<level>/<column>/<row>.jpg`, is still there for what the browser can't take from the map: a tile reaching past a pole, whose void it clears, and the level-5 tiles the browser draws the sheet from when `/maps/sheet.webp` is slow (a canvas can read only its own site's pictures, and the Rulercraft map sends no CORS headers). The CDN keeps those an hour (levels 4 and 5 six hours, in the browser too) and goes on serving the last good one for a month while the map errors.
   - `/maps/status` says whether the map is answering.
-- **Articles:** an article can name the towns, places and events it's about (*On Azeegle Maps* in the sidebar). The article shows them as chips, in its paper's own hand, that open them on the map, and the town, place or event lists the article in return.
+- **Articles:** an article can name the towns, places and events it's about (*On Azeegle Maps* in the sidebar), and the nations, by name, abroad or not; a nation's page lists what was published about it. The article shows them as chips, in its paper's own hand, that open them on the map, and the town, place or event lists the article in return.
 
 ### Azeegle GovSec
 
@@ -1835,6 +1882,9 @@ positions and at most 1 MB of towns by day in the database.
 
 - `sqlite` (the default): a local file (`DATABASE_URL=file:./azania.db`). In
   dev the schema is **pushed** automatically, with no migration files involved.
+  If `pnpm dev` stops with "index … already exists" after a pull, the push
+  couldn't add a link to a table you already had: move `azania.db` away and
+  `pnpm seed` a new one.
 - `postgres`: production (Neon). Schema changes are applied from **migration
   files** in `src/migrations/`. The production build applies them
   automatically; see [Deploying](#deploying-push-to-main).

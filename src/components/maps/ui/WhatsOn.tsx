@@ -116,14 +116,17 @@ export function WhatsOnStrip({
   onOpen,
   selected,
   className,
+  home = true,
 }: {
   data: MapData
   now: number
   onOpen: (event: MapEvent) => void
   selected: number | null
+  /** Whether it's on an Azanian's map: open from the first, and needing no word of whose events they are. */
+  home?: boolean
   className?: string
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(home)
   const events = sortEvents(data.events, now).filter((event) => eventPhase(event, now) !== 'past')
   if (events.length === 0) return null
   const live = events.filter((event) => eventPhase(event, now) === 'now').length
@@ -142,7 +145,7 @@ export function WhatsOnStrip({
         type="button"
       >
         <Icon className="h-4 w-4 text-coral-700" name="flag" />
-        <span className={EYEBROW}>What’s on</span>
+        <span className={EYEBROW}>What’s on{home ? '' : ' in Azania'}</span>
         <span className="text-[13px] text-ink-500">
           {live ? `${live} happening now · ` : ''}
           {events.length} coming

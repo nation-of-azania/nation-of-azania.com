@@ -5,14 +5,16 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { BEDROCK_SVG } from '@/components/site/BedrockMark'
 import { GovSecSlot } from '@/components/govsec/gate'
 import { minecraftHeadUrl } from '@/components/site/format'
-import { captureEndsAt, type Captures } from '@/maps/battle'
-import { spoken, type MapData, type MapTown } from '@/maps/data'
+import { cn } from '@/blocks/components/shared'
+import { sameNation } from '@/maps/abroad'
+import { captureEndsAt, townOfName, type Captures } from '@/maps/battle'
+import { spoken, type MapData } from '@/maps/data'
 import type { Point } from '@/maps/geo'
 import { diedBetween, jumpedBetween, type Fix } from '@/maps/motion'
-import { isBedrockName, MAX_ARMOR, MAX_HEALTH, TELEPORT_BLOCKS, townOfPlayer, type LivePlayer } from '@/maps/players'
-import { settlements } from '@/maps/sites'
+import { isBedrockName, MAX_ARMOR, MAX_HEALTH, TELEPORT_BLOCKS, type LivePlayer } from '@/maps/players'
 import { WORLD_WIDTH } from '@/maps/source'
 import { spawnRoute } from '@/maps/spawn'
+import type { WorldTown } from '@/maps/world'
 
 import type { LiveState } from '../live'
 import type { Store } from '../hooks'
@@ -28,15 +30,18 @@ import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { LOW_HEALTH } from '../ui/Vitals'
 import type { Allegiance } from '../warView'
 
+/** A town and who lives there, as a player's nation is read from it. */
+type Lived = Pick<WorldTown, 'name' | 'nation' | 'people' | 'home'>
+
 /**
  * Who is online and where, live: each player a small Minecraft head on the
  * map, gliding from one reading to the next rather than jumping every few
- * seconds, Azania's own residents ringed in saffron. Plain Leaflet markers
+ * seconds, the viewer's own nation's ringed in saffron. Plain Leaflet markers
  * in a pane of their own, moved by one animation frame loop writing
  * transforms — nothing of React's runs per frame, and the SVG overlay with
  * every other layer is never touched for a poll. Names stand beside the
- * heads at every zoom while the viewer has it so (`named`, on unless they
- * turned it off); otherwise on hover, on the chosen player, and close in.
+ * heads while the viewer has it so (`named`, on unless they turned it off),
+ * at every zoom but the whole world's; otherwise on hover, on the chosen player, and close in.
  * A click opens a small card beside the head with who they are, where,
  * and the way there as a player has it.
  *
@@ -73,6 +78,8 @@ import type { Allegiance } from '../warView'
 
 /** The names show for everyone from this zoom in; before that, on hover and on the chosen player. */
 const NAMED_FROM = 0.5
+/** And from here out, at the scale of the whole world, for nobody but the hovered and the chosen: a few dozen tags would hide the nations under them. The war view's stay. */
+const AFAR_BELOW = -5.25
 /** The head's size on the map, in CSS px: 8 skin pixels at 3 each. */
 const HEAD_PX = 24
 /** The marker's box, head and ring; the anchor is its middle. */
@@ -211,9 +218,9 @@ function PlayerHead({ name }: { name: string }) {
 }
 
 /** The marker's element: the head, the name beneath it, and under the name the two bars the war view shows. */
-function iconFor(player: LivePlayer, town: MapTown | null): { icon: L.DivIcon; element: HTMLElement } {
+function iconFor(player: LivePlayer, town: Lived | null, mine: boolean): { icon: L.DivIcon; element: HTMLElement } {
   const element = document.createElement('div')
-  element.className = `az-player az-player-new${town ? ' az-player-azanian' : ''}`
+  element.className = `az-player az-player-new${mine ? ' az-player-mine' : ''}`
   element.setAttribute('role', 'button')
   element.setAttribute('aria-label', `${player.name}, online${isBedrockName(player.name) ? ' on Bedrock' : ''}${town ? `, of ${spoken(town.name)}` : ''}`)
   element.appendChild(headOf(player.name))
@@ -317,6 +324,8 @@ function setVitals(element: HTMLElement, player: LivePlayer): void {
 export function PlayersLayer({
   store,
   data,
+  people,
+  mine,
   enabled,
   named,
   war = null,
@@ -324,6 +333,10 @@ export function PlayersLayer({
 }: {
   store: Store<LiveState>
   data: MapData
+  /** Every town known and who lives there: the world's once it has come, Azania's before. */
+  people: Lived[]
+  /** The viewer's own nation, whose players are ringed; null for a visitor, who has none. */
+  mine: string | null
   enabled: boolean
   /** Names beside every head, at every zoom (the viewer's setting). */
   named: boolean
@@ -332,8 +345,9 @@ export function PlayersLayer({
   pick?: Store<{ name: string } | null> | null
 }) {
   const { map, version } = useLeaflet()
-  const towns = useMemo(() => settlements(data.towns), [data.towns])
-  const townsRef = useLatest(towns)
+  const ours = useMemo(() => (mine ? people.filter((town) => sameNation(town.nation, mine)) : []), [people, mine])
+  const peopleRef = useLatest(people)
+  const oursRef = useLatest(ours)
   const entries = useRef(new Map<string, Entry>())
   const [chosen, setChosen] = useState<string | null>(null)
   const chosenRef = useLatest(chosen)
@@ -349,7 +363,10 @@ export function PlayersLayer({
     if (map.getPane(PANE)) return
     const pane = map.createPane(PANE)
     pane.style.zIndex = '620'
-    const near = () => pane.classList.toggle('az-players-near', map.getZoom() >= NAMED_FROM)
+    const near = () => {
+      pane.classList.toggle('az-players-near', map.getZoom() >= NAMED_FROM)
+      pane.classList.toggle('az-players-afar', map.getZoom() < AFAR_BELOW)
+    }
     map.on('zoomend', near)
     near()
   }, [map])
@@ -446,8 +463,7 @@ export function PlayersLayer({
     /** A fresh head for a player, at a spot in one copy of the world, fading in. */
     const headAt = (player: LivePlayer, spot: Point, world: number): HeadOn => {
       const fight = warRef.current
-      const town = townOfPlayer(player.name, townsRef.current)
-      const { icon, element } = iconFor(player, town)
+      const { icon, element } = iconFor(player, townOfName(player.name, peopleRef.current), townOfName(player.name, oursRef.current) !== null)
       setVitals(element, player)
       if (fight) {
         setPart(element, player.name, fight)
@@ -642,7 +658,7 @@ export function PlayersLayer({
       held.clear()
       setChosen(null)
     }
-  }, [enabled, store, map, townsRef, chosenRef, warRef, placeCardRef])
+  }, [enabled, store, map, peopleRef, oursRef, chosenRef, warRef, placeCardRef])
 
   // The map drawn afresh (settled, paused or re-based): the heads come and go in the echoes as the layers do.
   useEffect(() => restand.current?.(), [version])
@@ -658,6 +674,12 @@ export function PlayersLayer({
       setChosen(chosen.name)
     })
   }, [pick, warRef])
+
+  // The viewer's own nation's heads, ringed, on those already standing: who the viewer is, and who lives where, may be learnt after them.
+  useEffect(() => {
+    for (const [name, entry] of entries.current)
+      for (const { element } of entry.heads) element.classList.toggle('az-player-mine', townOfName(name, ours) !== null)
+  }, [ours])
 
   // The captures under way: each capturing head's ring filled a little further every second until the check that completes it.
   const captures = war?.captures ?? null
@@ -733,7 +755,7 @@ export function PlayersLayer({
   }, [picked, map, placeCardRef])
 
   if (!enabled || !picked) return null
-  return <PlayerCard data={data} name={picked} onClose={() => setChosen(null)} ref={cardRef} store={store} towns={towns} />
+  return <PlayerCard data={data} mine={mine} name={picked} onClose={() => setChosen(null)} people={people} ref={cardRef} store={store} />
 }
 
 /**
@@ -746,14 +768,16 @@ function PlayerCard({
   name,
   store,
   data,
-  towns,
+  people,
+  mine,
   onClose,
   ref,
 }: {
   name: string
   store: Store<LiveState>
   data: MapData
-  towns: MapTown[]
+  people: Lived[]
+  mine: string | null
   onClose: () => void
   ref: React.RefObject<HTMLDivElement | null>
 }) {
@@ -766,7 +790,7 @@ function PlayerCard({
   const words = recordWords(record, fighters)
   const player = live.players.find((candidate) => candidate.name === name)
   if (!player) return null
-  const town = townOfPlayer(name, towns)
+  const town = townOfName(name, people)
   const route = spawnRoute(at(player), data.towns)
   // Whole blocks, as F3 shows them.
   const [x, y, z] = [player.x, player.y, player.z].map(Math.round)
@@ -780,7 +804,7 @@ function PlayerCard({
       role="dialog"
     >
       <div className="flex items-start gap-2.5 px-3 pt-2.5">
-        <span className="az-player-portrait mt-0.5 shrink-0" data-azanian={town ? '' : undefined}>
+        <span className="az-player-portrait mt-0.5 shrink-0" data-mine={town && mine && sameNation(town.nation, mine) ? '' : undefined}>
           <PlayerHead key={name} name={name} />
         </span>
         <div className="min-w-0 flex-1">
@@ -790,10 +814,11 @@ function PlayerCard({
           <p className="mt-0.5 text-[12px] leading-snug text-ink-500">
             {town ? (
               <>
-                <span className="font-semibold text-saffron-600">Azanian</span> · of {spoken(town.name)}
+                {town.nation ? <span className={cn('font-semibold', mine && sameNation(town.nation, mine) ? 'text-saffron-600' : 'text-ink-700')}>{spoken(town.nation)}</span> : 'Of no nation'} ·{' '}
+                {spoken(town.name)}
               </>
             ) : (
-              'On the server, not of Azania'
+              'Of no town the map knows'
             )}
           </p>
           {record?.fought ? (

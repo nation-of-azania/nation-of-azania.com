@@ -26,7 +26,7 @@ export function WorldTeaser() {
         <span className="block truncate text-[13px] text-ink-500">
           {towns && residents != null
             ? `${towns.length.toLocaleString('en-GB')} towns and ${residents.toLocaleString('en-GB')} people in ${nations} nations, continent by continent`
-            : 'Every continent, nation and town on the server, and where Azania stands'}
+            : 'Every continent, nation and town on the server'}
         </span>
       </span>
       <Icon className="h-4 w-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5" name="arrow" />

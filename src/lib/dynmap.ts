@@ -146,6 +146,8 @@ export type ClipOptions = {
   size?: { width: number; height: number }
   /** Claims to draw, in block coordinates (Towny areas). */
   outlines?: Outline[]
+  /** Ground drawn under the claims, each in a colour of its own and thin enough for the whole world: the nations'. */
+  areas?: { outlines: Outline[]; colour: string }[]
   /** Roads to draw over the claims, as the map draws them. */
   courses?: ClipCourse[]
   /** Pins to set over everything else. */
@@ -196,7 +198,7 @@ function clipScale(options: ClipOptions): { level: number; scale: number } {
  * all, so they can say so rather than show bare ground as if it were sea.
  */
 export async function renderClip(options: ClipOptions): Promise<Clip> {
-  const { x, z, map, outlines = [], courses = [], marks = [], pin = false } = options
+  const { x, z, map, outlines = [], areas = [], courses = [], marks = [], pin = false } = options
   const { level, scale: upscale } = clipScale(options)
   const { width, height } = sizeOf(options)
   const colour = /^#[0-9a-f]{6}$/i.test(options.colour ?? '') ? options.colour! : '#ff5fa2'
@@ -259,6 +261,16 @@ export async function renderClip(options: ClipOptions): Promise<Clip> {
     return [((point.px - left) * upscale).toFixed(1), ((point.py - top) * upscale).toFixed(1)].join(',')
   }
   const stroke = Math.max(2, Math.min(4, 1 + upscale))
+  const grounds = areas
+    .map(({ outlines: ground, colour: ink }) => {
+      const d = ground
+        .filter((outline) => outline.x.length > 2 && outline.x.length === outline.z.length)
+        .map((outline) => `M${outline.x.map((bx, i) => toOutput(bx, outline.z[i])).join('L')}Z`)
+        .join('')
+      const safe = /^#[0-9a-f]{6}$/i.test(ink) ? ink : '#fbf8f1'
+      return d ? `<path d="${d}" fill="${safe}" fill-opacity="0.55" stroke="${safe}" stroke-width="1.2" stroke-linejoin="round"/>` : ''
+    })
+    .join('')
   const polygons = outlines
     .filter((outline) => outline.x.length > 2 && outline.x.length === outline.z.length)
     .map(
@@ -303,7 +315,7 @@ export async function renderClip(options: ClipOptions): Promise<Clip> {
     ? `<circle cx="${cx}" cy="${cy}" r="11" fill="#ffffff"/><circle cx="${cx}" cy="${cy}" r="7" fill="${colour}"/>`
     : ''
   const overlay = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${polygons}${casings.join('')}${fills.join('')}${pins.join('')}${pinSvg}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${grounds}${polygons}${casings.join('')}${fills.join('')}${pins.join('')}${pinSvg}</svg>`,
   )
 
   const image = await sharp(base)

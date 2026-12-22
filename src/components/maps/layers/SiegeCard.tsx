@@ -22,6 +22,7 @@ import { SiegeBadge, SiegeFigures } from '../ui/Siege'
 export function SiegeCard({
   siege,
   side,
+  us,
   town,
   near,
   onClose,
@@ -29,6 +30,8 @@ export function SiegeCard({
 }: {
   siege: Siege
   side: SiegeSide
+  /** Whose side that is, spoken: the viewer's own nation. */
+  us?: string
   /** The besieged town's page, when it's on the map. */
   town: MapSelection | null
   /** Where the reader is looking, as an x on the map (MapScene.tsx → eye). */
@@ -114,7 +117,7 @@ export function SiegeCard({
           </p>
           <p className="font-display text-base leading-tight text-sea-950 [overflow-wrap:anywhere]">{siegeTitle(siege)}</p>
           {side ? (
-            <p className="mt-0.5 text-[13px] font-semibold leading-snug text-coral-700">{siegeHeadline(siege, side)}</p>
+            <p className="mt-0.5 text-[13px] font-semibold leading-snug text-coral-700">{siegeHeadline(siege, side, us)}</p>
           ) : null}
         </div>
         <button

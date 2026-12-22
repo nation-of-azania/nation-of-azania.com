@@ -19,11 +19,13 @@ import { HeaderPhotos } from './Photos'
 import { OtherSieges, OurSieges } from './sieges'
 import { EYEBROW, PanelSection } from './shared'
 import { DiplomatHint } from './Stance'
+import { StatementLink } from './Statement'
 import { YourViews } from './views'
 import { WorldTeaser } from './WorldTeaser'
 
 /**
- * The map's own front: the nation's photos at the head (./Photos.tsx),
+ * Azania at a glance: its own page (/maps/nation/azania), and the map's
+ * front for an Azanian (./Front.tsx). The nation's photos at the head (./Photos.tsx),
  * the nation at a glance (its totals, with the
  * census's trend beneath), what it holds, where it stands with the other
  * nations, what's on, and the towns.
@@ -131,7 +133,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
           }
           flush
           hint="Where Azania stands with the other nations, as its diplomats set it. Every nation not listed is neutral."
-          title="Diplomacy"
+          title="Azania’s diplomacy"
         >
           <ul className="divide-y divide-sand-300/70">
             {relations.map((relation) => (
@@ -156,6 +158,8 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
                     {stanceLabel(relation.stance)}
                   </span>
                 </Link>
+                {/* Beside the row, not in it: the row opens the nation, this the Government's word on it. */}
+                {relation.statement ? <StatementLink className="pb-2.5 pl-12 pr-4" statement={relation.statement} /> : null}
               </li>
             ))}
           </ul>
