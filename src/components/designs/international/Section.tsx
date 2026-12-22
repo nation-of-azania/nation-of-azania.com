@@ -90,7 +90,7 @@ export function Section({ context, chain, subContexts, pages, pinned, latest }: 
           action={
             <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
               {top ? (
-                <Link href={archiveHref(top)} className={INTL_ACTION}>
+                <Link href={archiveHref(top)} prefetch={false} className={INTL_ACTION}>
                   The full register →
                 </Link>
               ) : null}

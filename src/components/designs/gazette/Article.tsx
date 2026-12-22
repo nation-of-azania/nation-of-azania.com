@@ -179,6 +179,7 @@ export function Article({ article, chain, style, draft }: ArticleProps) {
         ) : null}
         <Link
           href={top ? archiveHref(top) : '/'}
+          prefetch={false}
           className="text-sea-700 transition-colors hover:text-sea-600"
         >
           {section ? 'The Gazette' : '← The Gazette'}

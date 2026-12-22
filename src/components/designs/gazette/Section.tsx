@@ -115,7 +115,7 @@ export function Section({ context, chain, style, subContexts, pages, pinned, lat
           action={
             <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm font-medium">
               {top ? (
-                <Link href={archiveHref(top)} className="text-sea-700 transition-colors hover:text-sea-600">
+                <Link href={archiveHref(top)} prefetch={false} className="text-sea-700 transition-colors hover:text-sea-600">
                   The whole Gazette →
                 </Link>
               ) : null}

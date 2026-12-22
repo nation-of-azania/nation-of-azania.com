@@ -44,7 +44,7 @@ export function FrontFooter({ nav }: { nav: SiteNav }) {
                 </Link>
               </li>
               <li className="hidden md:block">
-                <Link className={LINK} href={archiveHref(nav.top)}>
+                <Link className={LINK} href={archiveHref(nav.top)} prefetch={false}>
                   Archive
                 </Link>
               </li>

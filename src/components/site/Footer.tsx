@@ -13,7 +13,7 @@ import { FeedLink } from './FeedLink'
  */
 export function Footer({ nav }: { nav: SiteNav }) {
   const record = [
-    { href: archiveHref(nav.top), label: 'The Gazette' },
+    { href: archiveHref(nav.top), label: 'The Gazette', prefetch: false },
     ...nav.sections,
     ...nav.pages,
   ]
@@ -53,7 +53,7 @@ export function Footer({ nav }: { nav: SiteNav }) {
               <ul className="mt-4 space-y-2.5 text-sm">
                 {record.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className={linkClass}>
+                    <Link href={link.href} prefetch={link.prefetch} className={linkClass}>
                       {link.label}
                     </Link>
                   </li>

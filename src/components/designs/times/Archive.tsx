@@ -34,6 +34,7 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
                   aria-current={option === type ? 'page' : undefined}
                   className="block border-b-[3px] border-transparent pb-2 pt-[11px] transition-colors hover:text-cinnabar focus-visible:-outline-offset-2 aria-[current]:border-cinnabar md:pb-[9px] md:pt-3"
                   href={archiveHref(top, option)}
+                  prefetch={false}
                 >
                   {option ? TYPE_LABELS[option] : 'All'}
                 </Link>
@@ -65,7 +66,7 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
           {totalDocs > 0 ? (
             <>
               There is no page {page}.{' '}
-              <Link className="font-semibold text-cinnabar underline underline-offset-[3px]" href={archiveHref(top, type)}>
+              <Link className="font-semibold text-cinnabar underline underline-offset-[3px]" href={archiveHref(top, type)} prefetch={false}>
                 Back to the first →
               </Link>
             </>

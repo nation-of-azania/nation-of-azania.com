@@ -16,7 +16,7 @@ const desksOf = (nav: SiteNav) => [
   { href: contextHref(nav.top), label: 'Front page', exact: true },
   ...nav.sections.map((link) => ({ ...link, exact: false })),
   // A story's address is under the archive's, but it isn't in it.
-  { href: archiveHref(nav.top), label: 'Archive', exact: true },
+  { href: archiveHref(nav.top), label: 'Archive', exact: true, prefetch: false },
   ...nav.pages.map((link) => ({ ...link, exact: true })),
 ]
 
@@ -52,6 +52,7 @@ function Desks({ nav, className, linkClassName }: { nav: SiteNav; className: str
               )}
               exact={link.exact}
               href={link.href}
+              prefetch={link.prefetch}
             >
               {link.label}
             </NavLink>
