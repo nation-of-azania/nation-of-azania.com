@@ -4,7 +4,7 @@ import { ContextHomeLink } from '@/components/site/ContextHomeLink'
  * A missing page inside a top-level context, within that context's chrome.
  * The page cannot know which design wraps it, so it speaks in the voice the
  * shell sets as custom properties (--design-display, --design-ink, …): the
- * Gazette's serif, the Times' black grotesque, the registry's record face.
+ * Gazette's serif, the Times' Newsreader, the registry's record face.
  */
 export default function NotFound() {
   return (

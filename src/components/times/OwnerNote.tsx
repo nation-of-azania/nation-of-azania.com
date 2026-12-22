@@ -25,14 +25,11 @@ export function OwnerNote({
 }) {
   if (!names(article)) return null
   return (
-    <p className={cn('flex items-center gap-2 text-sm italic text-news-500', className)}>
-      <span aria-hidden="true" className="h-px w-4 shrink-0 bg-lagoon-500" />
-      <span>
-        <Link href="/" prefetch={false} className="underline-offset-4 hover:text-news-900 hover:underline">
-          Azeegle
-        </Link>{' '}
-        owns {paper}.
-      </span>
+    <p className={cn('border-t border-(--hairline) pt-3 text-(--story-quiet)', className)}>
+      <Link className="underline underline-offset-4 hover:text-(--story-ink)" href="/" prefetch={false}>
+        Azeegle
+      </Link>{' '}
+      owns {paper}.
     </p>
   )
 }

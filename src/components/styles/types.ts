@@ -10,23 +10,22 @@ export type Mark = ComponentType<{ className?: string }>
 /**
  * One style on one design: a colour for every slot the design exposes
  * (src/components/styles/slots.ts); optionally a mark the design shows
- * where it has one of its own — the seal on a Gazette record, the Opinion
- * tag on a Times column, the emblem frame of a section without an emblem —
+ * where it has one of its own — the seal on a Gazette record, the kicker of
+ * a Times column, the emblem frame of a section without an emblem —
  * the faces to set its type in, the design's box switched on, and a
  * standing tag and note for the design to print on every post in the style.
  */
 export type Variant<D extends Design> = {
   colours: Slots<D>
   Mark?: Mark
-  /** Faces to swap (DESIGN_FACES): `display` behind headlines and names, `label` behind kickers and tags, `body` behind running text. */
+  /** Faces to swap (DESIGN_FACES): `display` behind headlines and names, `label` behind kickers and tags, `body` behind running text, `plate` behind the Times' blackletter. */
   fonts?: Faces
-  /** Switch on the design's box (DESIGN_BOXES) with a colour for each of its slots; only a design that offers one takes it. */
+  /** Switch on the design's box (DESIGN_BOXES) with a value for each of its slots; only a design that offers one takes it. */
   box?: BoxSlots<D>
   /**
-   * A word or two the design prints on every post in the style where it tags
-   * its own kinds of post — the Times' solid tag, which reads "Opinion" on a
-   * signed view — with the mark beside it, so a reader sees at a glance whose
-   * post this is. The design's own word moves into the kicker beside it.
+   * A word or two the design prints first in the kicker of every post in the
+   * style, with the mark beside it, so a reader sees at a glance whose post
+   * this is.
    */
   tag?: string
   /**

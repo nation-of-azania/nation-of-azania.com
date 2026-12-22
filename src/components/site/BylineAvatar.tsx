@@ -9,7 +9,7 @@ import { bylineInitials, type ResolvedByline } from './format'
  * 8×8 skin pixels of a Minecraft head land on whole device pixels at 1× and
  * 2× — no half-pixel seams.
  */
-export type AvatarSize = 24 | 32 | 40 | 48 | 64
+export type AvatarSize = 24 | 32 | 40 | 48 | 64 | 96
 
 /**
  * The size `minecraftHeadUrl` requests, declared as the intrinsic size: the
@@ -21,10 +21,11 @@ const HEAD_SOURCE_PX = 64
  * Each publication frames its people differently. The Gazette mounts them
  * like portrait miniatures — a hairline sand frame and a thin mat — and, for
  * people without a face, stamps their initials in sea on sand. The Times
- * prints them flat, as a newspaper would, with a cinnabar monogram. The
- * International registry files them like a delegate's badge: a hairline
- * graphite frame and a verdigris monogram in the record serif. An
- * underground paper has one ink to print them in, so a head comes out violet.
+ * prints them flat, as a newspaper would, with a monogram in the red
+ * blackletter of its nameplate. The International registry files them like a
+ * delegate's badge: a hairline graphite frame and a verdigris monogram in
+ * the record serif. An underground paper has one ink to print them in, so a
+ * head comes out violet.
  */
 export type AvatarTone = 'gazette' | 'times' | 'international' | 'underground'
 
@@ -34,8 +35,8 @@ const TONE: Record<AvatarTone, { frame: string; mark: string }> = {
     mark: 'bg-sea-800 font-mark text-sand-100',
   },
   times: {
-    frame: 'bg-news-100',
-    mark: 'bg-cinnabar-100 font-news font-black text-cinnabar-800',
+    frame: 'bg-(--accent-wash)',
+    mark: 'bg-(--accent-wash) font-nameplate font-bold text-(--accent-ink)',
   },
   international: {
     frame: 'box-content border border-paper-300 bg-paper-100',
@@ -65,6 +66,8 @@ export function BylineAvatar({ byline, size, tone, className }: Props) {
   const tones = TONE[tone]
   const box = { width: size, height: size }
   const initials = avatar ? '' : bylineInitials(name)
+  // Blackletter is narrow, and set larger to weigh the same.
+  const scale = tone === 'times' ? 1.25 : 1
 
   return (
     <span className={cn('inline-block shrink-0 overflow-hidden', tones.frame, className)}>
@@ -93,7 +96,7 @@ export function BylineAvatar({ byline, size, tone, className }: Props) {
       ) : (
         <span
           aria-hidden="true"
-          style={{ ...box, fontSize: Math.round(size * (initials.length > 1 ? 0.4 : 0.52)) }}
+          style={{ ...box, fontSize: Math.round(size * scale * (initials.length > 1 ? 0.4 : 0.52)) }}
           className={cn(
             'flex select-none items-center justify-center leading-none tracking-[0.04em]',
             tones.mark,

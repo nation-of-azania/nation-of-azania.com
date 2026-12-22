@@ -1,42 +1,33 @@
-import Link from 'next/link'
-
 import { PreviewTools } from '@/components/PreviewTools'
 import { RichText } from '@/components/RichText'
 import { Breadcrumb } from '@/components/site/Breadcrumb'
-import { contextHref } from '@/lib/site'
+import { COLUMN } from '@/components/times/Masthead'
 
 import type { PageProps } from '../types'
 
-/** A standing page in the Times' dress, with the way back up when it sits on a desk. */
+/** A standing page: its title over a black rule and its text in the column a story's stands in, with the way back up when it sits on a desk. */
 export function Page({ page, chain, draft }: PageProps) {
-  const home = chain[chain.length - 1]
   return (
-    <article className="mx-auto max-w-3xl px-6 py-12 md:py-16">
+    <article className={COLUMN}>
       {draft ? <PreviewTools /> : null}
-      <header>
+      <header className="border-b-4 border-news-900 pb-6 pt-7 md:pb-8 md:pt-11">
         {chain.length > 1 ? (
           <Breadcrumb
             chain={chain}
-            current={page.title}
-            className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-news-500"
-            linkClassName="transition-colors hover:text-cinnabar-700"
-            separatorClassName="text-news-300"
+            className="mb-3 text-[14px] font-semibold"
+            linkClassName="text-cinnabar underline-offset-4 hover:underline"
+            separatorClassName="text-news-500"
           />
         ) : null}
-        <h1 className="font-news text-4xl font-black leading-[1.03] text-news-900 md:text-5xl">
+        <h1 className="max-w-[1060px] text-balance font-news text-[clamp(38px,5.6vw,72px)] font-bold leading-[0.98] tracking-[-0.024em] [overflow-wrap:anywhere]">
           {page.title}
         </h1>
-        <div aria-hidden="true" className="mt-6 h-0.5 w-full bg-cinnabar-800" />
       </header>
-      <RichText data={page.content} tone="times" className="mt-10" />
-      <footer className="mt-14 border-t border-news-200 pt-6">
-        <Link
-          href={home ? contextHref(home) : '/'}
-          className="text-sm font-semibold text-cinnabar-700 transition-colors hover:text-cinnabar-800"
-        >
-          ← {home?.name ?? 'Front Page'}
-        </Link>
-      </footer>
+      <RichText
+        className="max-w-[660px] pb-12 pt-7 md:pb-16 md:pt-10 lg:ml-[268px]"
+        data={page.content}
+        tone="times"
+      />
     </article>
   )
 }

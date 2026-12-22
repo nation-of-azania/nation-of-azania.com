@@ -240,6 +240,30 @@ links (`/times/<slug>`) redirect to `/times/articles/<slug>`.
 A new design is code: add it to `src/contexts/designs.ts` and build its views
 in `src/components/designs/` (`types.ts` lists what a design renders).
 
+**Times** is a grand old paper of record (`src/components/times`):
+blackletter nameplate (Grenze Gotisch), Newsreader for headlines and
+stories, Archivo for the small print, black ink and one red, cinnabar, on
+newsprint.
+
+- **The joke is in the furniture.** The Times calls itself independent and is
+  owned by Azeegle, and says both with a straight face: in the two boxes and
+  the band of the front page's masthead (`Masthead.tsx`), and in the seal and
+  the statement of independence in the footer (`Footer.tsx`), which the front
+  page, the archive and the desks carry.
+- **No jokes on an article.** Its real stories are about a war and a genocide,
+  so a story, a standing page and a draft have a small masthead and a footer
+  that says *An Azeegle company* and no more. Keep it that way, link previews
+  included.
+- **The front page has no places to fill.** `compose.ts` lays out however many
+  stories there are, with or without pictures: a lead, the next one to three
+  beside it where they come out about as tall, and the rest in rows of one
+  to four that reach the edge. Desks with nothing on the page are listed under
+  it.
+- **"No. 12"** on the band is the number of stories the paper has published,
+  its desks included: one count each time a page is rebuilt. Today's date
+  is the reader's own, written by the browser (`Today.tsx`), since the page is
+  cached.
+
 **Underground** is the rebel press (`src/components/underground`): papers
 printed at night on the back of Azeegle's forms. It carries any paper's
 name, emblem and tagline, and has none of its own.
@@ -279,16 +303,16 @@ It stays within the brand. A GirlieTown statement is still a Gazette record
 and a GirlieTea column is still the Times, set off by pink accents and
 small blossom marks. A style can go further inside a post where its owner
 asks: Cherry Blossom sets headlines and labels in a bubbly face, and in the
-Times a GirlieTea post sits in a pink box, on its own page and on every
-card, while the page around it stays the paper's. **Airmail** is the Times'
-guest column's, for writers from outside Azania whose drafts a Times editor
-publishes: a post is still the Times, in the Times' box dressed as an
-envelope — cream, with airmail chevrons round the edge in the writer's
-cobalt and the paper's cinnabar — its kickers typed like a postmark, a
-paper plane in a tag that reads *From abroad* on every post, and a standing
-note under the byline that the views are the writer's own, so a reader sees
-at a glance that this is an outside voice the paper hosts. Each style has a
-variant for every design it supports.
+Times a GirlieTea post is printed on a pink sheet, its whole page between the
+paper's masthead and its footer, and a pink card wherever it is listed.
+**Airmail** is the Times' guest column's, for writers from outside Azania
+whose drafts a Times editor publishes: a post is still the Times, on a sheet
+dressed as an envelope — cream, with airmail chevrons along the edge in the
+writer's cobalt and the paper's cinnabar — its kickers typed like a
+postmark and reading *From abroad* on every post, a paper plane before them
+on its own page, and a standing note under the byline that the views are the
+writer's own, so a reader sees at a glance that this is an outside voice the
+paper hosts. Each style has a variant for every design it supports.
 
 - **Admins give a context a style** (Contexts → Style), and everything below
   it inherits the style. A sub-context can set another style, or *Plain* to
@@ -331,9 +355,10 @@ A link pasted into Discord unfurls as a clipping of its paper: the page's
 Open Graph tags name the publication (`og:site_name`), the title and
 summary, and a 1200×630 card drawn at **`/og/<path>`** in the design's own
 voice (`src/components/og`): the Gazette's masthead and double rule, the
-Times' nameplate and black headline, the registry's Plex and verdigris, an
+Times' blackletter nameplate over a story, or its whole masthead for the
+front page, the registry's Plex and verdigris, an
 underground sheet on its own paper with a photograph in one ink;
-Cherry Blossom's rose, Fredoka and pink box where a context wears it. The
+Cherry Blossom's rose, Fredoka and pink sheet where a context wears it. The
 embed's side bar (`theme-color`) is the design's colour, or the style's.
 Every public path has a card (`/og/times` is the front page's), an unknown
 one gets the nation's, and a Discord webhook can ask for one directly.
@@ -597,9 +622,10 @@ map.
   (`mark.ts`). Its colours are `--color-azeegle-*` in `globals.css`, its
   face Fredoka (`font-azeegle`). The tab's icon and the front page's preview
   are files in `public/azeegle/`; redraw `card.png` if the top of the page
-  changes. The papers keep the crest's icon.
+  changes. The papers keep the crest's icon, but for the Times, whose own is
+  its blackletter T (`src/components/times/mark.ts`).
 - **What is its own:** the maps, and The Azanian Times, which says so in its
-  colophon and under any story that names Azeegle
+  masthead and footer and under any story that names Azeegle
   (`src/components/times/OwnerNote.tsx`). The Gazette is the Government's,
   powered by Azeegle Gov, and International its members', powered by
   Azeegle: each says so once, in its footer.
@@ -2154,7 +2180,7 @@ src/
 │  ├─ maps/             # Azeegle Maps: the shell and scene, layers/ (plain SVG), leaflet/, globe/ (three.js, loaded when opened), panels/, editor/, still/ and embed/ (for the Map block)
 │  ├─ og/               # link-preview cards, one per design, drawn with Satori
 │  ├─ site/             # Gazette chrome (header, footer, crest, cards, …)
-│  ├─ times/            # Times chrome (masthead, footer, story cards)
+│  ├─ times/            # the Times: masthead, footer, stories, how a front page is composed
 │  ├─ underground/      # the rebel press: its board, its papers and inks
 │  └─ members/          # resident area (login form, header)
 ├─ contexts/            # designs and article types, the context tree

@@ -1,80 +1,71 @@
 import Link from 'next/link'
 
-import { cn } from '@/blocks/components/shared'
 import { Pagination } from '@/components/site/Pagination'
-import { TimesCard } from '@/components/times/TimesCard'
+import { Listing } from '@/components/times/Listing'
+import { COLUMN } from '@/components/times/Masthead'
 import { TYPE_LABELS } from '@/contexts/designs'
 import { archiveHref } from '@/lib/site'
 
 import type { ArchiveProps } from '../types'
 
-/** Every story the Times has printed, newest first, by kind. */
+/** Every story the Times has printed, newest first, as an index: one to a line, by kind. */
 export function Archive({ top, result, page, type, types }: ArchiveProps) {
   const docs = result?.docs ?? []
   const totalDocs = result?.totalDocs ?? 0
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10 md:py-12">
-      <header className="border-b-2 border-cinnabar-800 pb-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-news-500">{top.name}</p>
-        <h1 className="mt-2 font-news text-4xl font-black uppercase tracking-tight text-cinnabar-800 md:text-5xl">
-          The Archive
-        </h1>
-        {types.length > 1 ? (
-          <nav aria-label="Filter by type" className="mt-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-news-500">
-              Kind of story
-            </p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {[null, ...types].map((option) => (
-                <li key={option ?? 'all'}>
-                  <Link
-                    href={archiveHref(top, option)}
-                    aria-current={option === type ? 'page' : undefined}
-                    className={cn(
-                      'inline-block px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors',
-                      option === type
-                        ? 'bg-cinnabar-800 text-news-50'
-                        : 'bg-news-100 text-cinnabar-800 hover:bg-news-200 hover:text-cinnabar-900',
-                    )}
-                  >
-                    {option ? TYPE_LABELS[option] : 'All'}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+    <div className={COLUMN}>
+      <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-6 pt-7 md:pb-8 md:pt-11">
+        <div>
+          <h1 className="font-nameplate text-[clamp(44px,8vw,92px)] font-bold leading-[0.88]">Archive</h1>
+          <p className="mt-4 font-story text-xl leading-[1.35] md:text-[25px]">Every story since the first issue</p>
+        </div>
+        {totalDocs > 0 ? (
+          <p className="text-news-500">
+            {totalDocs} {totalDocs === 1 ? 'story' : 'stories'}
+          </p>
         ) : null}
-        <p className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-news-500">
-          <span>{type ? `${TYPE_LABELS[type]} only` : 'Every kind of story'}</span>
-          {totalDocs > 0 ? (
-            <span>
-              {totalDocs} {totalDocs === 1 ? 'story' : 'stories'}
-            </span>
-          ) : null}
-        </p>
       </header>
-      {docs.length > 0 ? (
-        <>
-          <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {docs.map((article) => (
-              <TimesCard key={article.id} article={article} />
+      {types.length > 1 ? (
+        <nav aria-label="Kind of story" className="border-t border-news-900">
+          <ul className="no-scrollbar flex gap-x-[22px] overflow-x-auto font-semibold md:flex-wrap md:gap-x-[30px]">
+            {[null, ...types].map((option) => (
+              <li className="shrink-0" key={option ?? 'all'}>
+                <Link
+                  aria-current={option === type ? 'page' : undefined}
+                  className="block border-b-[3px] border-transparent pb-2 pt-[11px] transition-colors hover:text-cinnabar focus-visible:-outline-offset-2 aria-[current]:border-cinnabar md:pb-[9px] md:pt-3"
+                  href={archiveHref(top, option)}
+                >
+                  {option ? TYPE_LABELS[option] : 'All'}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
+        </nav>
+      ) : null}
+      {docs.length > 0 ? (
+        <div className="pb-14">
+          <ol className="border-t-4 border-news-900">
+            {docs.map((article, index) => (
+              <li className="border-b border-news-300 py-5 md:py-7" key={article.id}>
+                <Listing article={article} eager={index < 3} />
+              </li>
+            ))}
+          </ol>
           <Pagination
-            tone="times"
-            page={result?.page ?? page}
-            totalPages={result?.totalPages ?? 1}
-            hasPrevPage={result?.hasPrevPage ?? false}
             hasNextPage={result?.hasNextPage ?? false}
+            hasPrevPage={result?.hasPrevPage ?? false}
             hrefFor={(target) => archiveHref(top, type, target)}
+            page={result?.page ?? page}
+            tone="times"
+            totalPages={result?.totalPages ?? 1}
           />
-        </>
+        </div>
       ) : (
-        <p className="mt-10 text-news-500">
+        <p className="border-t-4 border-news-900 pb-20 pt-6 font-story text-xl">
           {totalDocs > 0 ? (
             <>
               There is no page {page}.{' '}
-              <Link href={archiveHref(top, type)} className="font-semibold text-cinnabar-700 hover:text-cinnabar-800">
+              <Link className="font-semibold text-cinnabar underline underline-offset-[3px]" href={archiveHref(top, type)}>
                 Back to the first →
               </Link>
             </>
