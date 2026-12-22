@@ -90,8 +90,10 @@ async function letGo(payload: Payload, now: number): Promise<void> {
 /** GovSec's part of a run that has the database awake: the record saved, and every three hours what's past keeping let go and the report worked out. */
 export async function workGovSec(payload: Payload, now = Date.now()): Promise<void> {
   await flushSightings(payload)
-  const last = await payload.findGlobal({ slug: 'govsec', depth: 0, select: { madeAt: true } })
-  if (last.madeAt && now - Date.parse(last.madeAt) < REPORT_EVERY_MS) return
+  const last = await payload.findGlobal({ slug: 'govsec', depth: 0, select: { madeAt: true, report: true } })
+  // A report of another shape can't be shown (savedReport), so it doesn't put the next one off.
+  const usable = (last.report as Report | null | undefined)?.version === REPORT_VERSION
+  if (usable && last.madeAt && now - Date.parse(last.madeAt) < REPORT_EVERY_MS) return
   await letGo(payload, now)
   const world = await getWorld()
   if (!world) return
