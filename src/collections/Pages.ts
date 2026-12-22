@@ -76,6 +76,12 @@ export const Pages: CollectionConfig = {
         }
       )
     },
+    // Payload lets anyone signed in read past saves unless told: only those who publish there.
+    readVersions: async ({ req }): Promise<AccessResult> => {
+      if (!req.user) return false
+      const scope = await getScope(req)
+      return scope.staff || { 'version.context': { in: anyOf(contextIdsWith(scope, 'publish')) } }
+    },
     create: async ({ req }) => contextIdsWith(await getScope(req), 'publish').length > 0,
     update: async ({ req }): Promise<AccessResult> => {
       const scope = await getScope(req)

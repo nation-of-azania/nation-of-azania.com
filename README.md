@@ -178,6 +178,17 @@ actions run as the signed-in user with access control on, so nobody can
 change their own access level. Forgotten passwords are reset by an admin
 (Users → edit), since accounts have no email.
 
+Being signed in means nothing by itself: a guest is signed in too. Payload's
+own defaults say otherwise, so what they leave open is closed in the
+collections: **past saves** (`readVersions`, drafts among them) are for the
+writer, those who publish there and staff; the map's for staff; lifting a
+locked account is the admins'. And since a hidden field can still be asked
+about, a filter or a sort that leans on an article's author or a profile's
+owner is answered only from those the asker may see
+(`src/access/unsigned.ts`). `pnpm test:access` asks as a visitor, a guest, a
+resident, a publisher, an editor and an admin, on the seeded development
+database; add to it with anything new an account may read or do.
+
 Enforcement happens on the server, twice. Collection and field **access
 control** (`src/access/`) restricts reads, writes and specific fields (for
 example, only those who can publish in an article's context can pin it, and

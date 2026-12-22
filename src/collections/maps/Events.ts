@@ -1,5 +1,6 @@
 import { APIError, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
 
+import { isEditorOrAdmin } from '../../access'
 import { createMapFeature, editMapFeature } from '../../access/maps'
 import { authorshipFields, placeOnMap, pointField, pointOf, townField } from './shared'
 
@@ -33,6 +34,8 @@ export const Events: CollectionConfig = {
   },
   access: {
     read: () => true,
+    // Past saves, those undone among them: staff.
+    readVersions: isEditorOrAdmin,
     create: createMapFeature,
     update: editMapFeature,
     delete: editMapFeature,

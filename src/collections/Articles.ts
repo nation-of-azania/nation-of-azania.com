@@ -14,6 +14,7 @@ import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 import { hasRole, isEditorOrAdminField } from '../access'
 import { can, contextIdsWith, getScope, type Scope } from '../access/scope'
+import { askOfSignedArticles } from '../access/unsigned'
 import { contentBlocks } from '../blocks/config'
 import { DESIGNS, defaultTypeOf, isDesign, isUnsignedDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
 import { isStyle, STYLES, styleOptions, styleSupports } from '../contexts/styles'
@@ -282,6 +283,18 @@ export const Articles: CollectionConfig = {
         ],
       }
     },
+    // Every past save, drafts included. Payload lets anyone signed in read these unless told: only the writer, and those who publish there.
+    readVersions: async ({ req }): Promise<AccessResult> => {
+      if (!req.user) return false
+      const scope = await getScope(req)
+      if (scope.staff) return true
+      return {
+        or: [
+          { 'version.author': { equals: req.user.id } },
+          { 'version.context': { in: anyOf(contextIdsWith(scope, 'publish')) } },
+        ],
+      }
+    },
     create: async ({ req }) => {
       if (!req.user) return false
       const scope = await getScope(req)
@@ -320,6 +333,7 @@ export const Articles: CollectionConfig = {
     maxPerDoc: 30,
   },
   hooks: {
+    beforeOperation: [askOfSignedArticles],
     beforeValidate: [applyContext, applyDefaultByline],
     beforeChange: [enforcePublishing, stampPublishedAt, markFirstPublication],
     afterChange: [announceFirstPublication, refreshWhenPublished],

@@ -1,5 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig, PayloadRequest } from 'payload'
 
+import { isEditorOrAdmin } from '../../access'
 import { createMapFeature, editMapFeature, mapRightsFor, mayDrawInTown } from '../../access/maps'
 import { isPoint, roadCourse, samplePath, type Point } from '../../maps/geo'
 import { followMoves, sharedInto, snapToRoads, type JunctionRoad } from '../../maps/junctions'
@@ -114,6 +115,8 @@ export const Roads: CollectionConfig = {
   },
   access: {
     read: () => true,
+    // Past saves, those undone among them: staff.
+    readVersions: isEditorOrAdmin,
     create: createMapFeature,
     update: editMapFeature,
     delete: editMapFeature,

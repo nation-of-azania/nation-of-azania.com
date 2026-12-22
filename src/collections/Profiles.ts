@@ -8,8 +8,9 @@ import type {
 
 import { ValidationError } from 'payload'
 
-import { hasRole, isAuthenticated, isEditorOrAdminField } from '../access'
+import { hasRole, isEditorOrAdminField } from '../access'
 import { can, contextIdsWith, getScope } from '../access/scope'
+import { askOfOpenProfiles } from '../access/unsigned'
 import { isUnsignedDesign } from '../contexts/designs'
 import { minecraftNameField } from '../fields/minecraftName'
 
@@ -105,11 +106,13 @@ export const Profiles: CollectionConfig = {
   },
   access: {
     read: () => true,
-    create: isAuthenticated,
+    // Whoever writes somewhere: a byline signs articles, and fillDefaults holds it to the contexts they write in.
+    create: async ({ req }) => Boolean(req.user) && contextIdsWith(await getScope(req), 'write').length > 0,
     update: canManage,
     delete: canManage,
   },
   hooks: {
+    beforeOperation: [askOfOpenProfiles],
     beforeValidate: [fillDefaults],
     beforeChange: [setLabel],
   },

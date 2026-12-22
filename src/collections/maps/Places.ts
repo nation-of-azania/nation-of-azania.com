@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { isEditorOrAdmin } from '../../access'
 import { createMapFeature, editMapFeature } from '../../access/maps'
 import { isPoint, type Point } from '../../maps/geo'
 import { AREA_COLOURS } from '../../maps/palette'
@@ -23,6 +24,8 @@ export const Places: CollectionConfig = {
   },
   access: {
     read: () => true,
+    // Past saves, those undone among them: staff.
+    readVersions: isEditorOrAdmin,
     create: createMapFeature,
     update: editMapFeature,
     delete: editMapFeature,
