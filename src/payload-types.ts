@@ -392,7 +392,7 @@ export interface User {
    */
   name: string;
   /**
-   * The name they play under on a computer. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.
+   * The name they play under on a computer. The default name and head on their byline profiles, and on Azeegle Maps it tells which towns they live in. Only admins may change it.
    */
   minecraftName?: string | null;
   /**
@@ -414,15 +414,15 @@ export interface User {
       }[]
     | null;
   /**
-   * Draw and edit places, roads and events inside these towns’ claims on Azania Maps, and write the town’s description. Towns → a town shows who Towny says rules it.
+   * Draw and edit places, roads and events inside these towns’ claims on Azeegle Maps, and write the town’s description. Towns → a town shows who Towny says rules it.
    */
   mayorOf?: (number | Town)[] | null;
   /**
-   * Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Java or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
+   * Where they may draw and edit places, roads and events on Azeegle Maps. Their own towns: those they are mayor of and those their Java or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.
    */
   cartography?: ('none' | 'town' | 'nation' | 'world') | null;
   /**
-   * Set where Azania stands with other nations (allied, at war, …) from their panels on Azania Maps. Admins can always.
+   * Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.
    */
   diplomat?: boolean | null;
   updatedAt: string;
@@ -446,7 +446,7 @@ export interface User {
   collection: 'users';
 }
 /**
- * Read from the Rulercraft map. Which towns count as Azanian is set under Settings → Azania Maps.
+ * Read from the Rulercraft map. Which towns count as Azanian is set under Settings → Azeegle Maps.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "towns".
@@ -455,15 +455,15 @@ export interface Town {
   id: number;
   name: string;
   /**
-   * Its address on Azania Maps: /maps/town/<slug>.
+   * Its address on Azeegle Maps: /maps/town/<slug>.
    */
   slug: string;
   /**
-   * A few lines about the town, written by its mayor. Shown on its page on Azania Maps.
+   * A few lines about the town, written by its mayor. Shown on its page on Azeegle Maps.
    */
   about?: string | null;
   /**
-   * Up to 6 photos, the first at the head of the town’s page on Azania Maps. Images only. Set there by its mayors, its residents who draw, and cartographers.
+   * Up to 6 photos, the first at the head of the town’s page on Azeegle Maps. Images only. Set there by its mayors, its residents who draw, and cartographers.
    */
   photos?: (number | Media)[] | null;
   /**
@@ -588,7 +588,7 @@ export interface Profile {
   createdAt: string;
 }
 /**
- * Drawn on Azania Maps (/maps) by mayors and cartographers.
+ * Drawn on Azeegle Maps (/maps) by mayors and cartographers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "places".
@@ -676,7 +676,7 @@ export interface Place {
   createdAt: string;
 }
 /**
- * Shown on Azania Maps (/maps) while upcoming, and kept afterwards.
+ * Shown on Azeegle Maps (/maps) while upcoming, and kept afterwards.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "events".
@@ -755,7 +755,7 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Photos of towns and nations abroad, set on their pages on Azania Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.
+ * Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "abroad-photos".
@@ -768,14 +768,14 @@ export interface AbroadPhoto {
    */
   key: string;
   /**
-   * Up to 6 photos, the first at the head of the page on Azania Maps. Images only. To take them all away, delete the row.
+   * Up to 6 photos, the first at the head of the page on Azeegle Maps. Images only. To take them all away, delete the row.
    */
   photos: (number | Media)[];
   updatedAt: string;
   createdAt: string;
 }
 /**
- * Drawn on Azania Maps (/maps) by mayors and cartographers.
+ * Drawn on Azeegle Maps (/maps) by mayors and cartographers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "roads".
@@ -816,7 +816,7 @@ export interface Road {
     | boolean
     | null;
   /**
-   * Optional: the road’s cross-section as built, left to right looking along it the way it was drawn: lanes (width, dir with/against/both), lines (dashed/solid), strips (grass/paved: a median between lanes, a verge beside them) and pavements, in blocks; the drawn line always runs down the middle of the lanes. Changes along the road (changes: at and over, in blocks along it, to other parts) narrow or widen it. Set in the road editor on Azania Maps (src/maps/lanes.ts).
+   * Optional: the road’s cross-section as built, left to right looking along it the way it was drawn: lanes (width, dir with/against/both), lines (dashed/solid), strips (grass/paved: a median between lanes, a verge beside them) and pavements, in blocks; the drawn line always runs down the middle of the lanes. Changes along the road (changes: at and over, in blocks along it, to other parts) narrow or widen it. Set in the road editor on Azeegle Maps (src/maps/lanes.ts).
    */
   lanes?:
     | {
@@ -837,7 +837,7 @@ export interface Road {
   createdAt: string;
 }
 /**
- * Drawn on Azania Maps (/maps) and shown in articles through the Map block.
+ * Drawn on Azeegle Maps (/maps) and shown in articles through the Map block.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "map-views".
@@ -861,7 +861,7 @@ export interface MapView {
   span: number;
   aspect: 'wide' | 'square' | 'banner';
   /**
-   * Which of Azania Maps’ own layers show under the highlights.
+   * Which of Azeegle Maps’ own layers show under the highlights.
    */
   layers?: ('towns' | 'places' | 'roads' | 'events')[] | null;
   /**
@@ -1808,7 +1808,7 @@ export interface Discord {
      */
     laidByAzania?: boolean | null;
     /**
-     * Allies are the nations set to Allied under Settings → Azania Maps → Diplomacy, or from a nation’s panel on Azania Maps. Their sieges are posted in green, and when fighting starts and when one ends follow the switches above.
+     * Allies are the nations set to Allied under Settings → Azeegle Maps → Diplomacy, or from a nation’s panel on Azeegle Maps. Their sieges are posted in green, and when fighting starts and when one ends follow the switches above.
      */
     allies?: ('besieged' | 'involved' | 'off') | null;
     /**
@@ -1858,7 +1858,7 @@ export interface AzaniaMap {
       }[]
     | null;
   /**
-   * Where Azania stands with other nations, for the map’s diplomacy layer, which anyone can see, and the siege alerts for allies (Settings → Discord). Nations not named here are neutral. Admins and diplomats (Users → Azania Maps) can also set these from a nation’s panel on Azania Maps.
+   * Where Azania stands with other nations, for the map’s diplomacy layer, which anyone can see, and the siege alerts for allies (Settings → Discord). Nations not named here are neutral. Admins and diplomats (Users → Azeegle Maps) can also set these from a nation’s panel on Azeegle Maps.
    */
   relations?:
     | {
@@ -1886,7 +1886,7 @@ export interface AzaniaMap {
       }[]
     | null;
   /**
-   * Up to 6 photos, the first at the head of Azania Maps’ front page. Images only. Staff and cartographers of the nation rank also set them from the map.
+   * Up to 6 photos, the first at the head of Azeegle Maps’ front page. Images only. Staff and cartographers of the nation rank also set them from the map.
    */
   photos?: (number | Media)[] | null;
   syncedAt?: string | null;
@@ -2171,11 +2171,11 @@ export interface DiscordBlockType {
  */
 export interface MapBlockType {
   /**
-   * A view drawn on Azania Maps (/maps), with its frame, layers and highlights. Leave empty to clip the map around a town or coordinates instead.
+   * A view drawn on Azeegle Maps (/maps), with its frame, layers and highlights. Leave empty to clip the map around a town or coordinates instead.
    */
   view?: (number | null) | MapView;
   /**
-   * Off: a still picture, quickest to load. On: readers can pan and zoom, and open it on Azania Maps.
+   * Off: a still picture, quickest to load. On: readers can pan and zoom, and open it on Azeegle Maps.
    */
   interactive?: boolean | null;
   /**

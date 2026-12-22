@@ -13,7 +13,7 @@ export const PresenceDays: CollectionConfig = {
   labels: { singular: 'Presence day', plural: 'Presence' },
   admin: {
     useAsTitle: 'day',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['day', 'players'],
     description: 'Who was online, in five-minute slots, recorded by the watch.',
   },

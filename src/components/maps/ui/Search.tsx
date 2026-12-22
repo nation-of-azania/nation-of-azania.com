@@ -239,7 +239,7 @@ export function Search({
           aria-autocomplete="list"
           aria-controls={listId}
           aria-expanded={showList}
-          aria-label="Search Azania Maps"
+          aria-label="Search Azeegle Maps"
           autoComplete="off"
           autoFocus={autoFocus}
           className={cn(

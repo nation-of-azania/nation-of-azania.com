@@ -30,7 +30,7 @@ export function IntlNav({ nav }: { nav: SiteNav }) {
           </span>
           <nav aria-label="Elsewhere" className="flex shrink-0 items-center gap-x-4">
             <Link href="/maps" className="hidden transition-colors hover:text-graphite-900 sm:inline">
-              Azania Maps
+              Azeegle Maps
             </Link>
             {nav.elsewhere.map((link) => (
               <Link

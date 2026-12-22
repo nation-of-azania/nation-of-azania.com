@@ -4,13 +4,14 @@ import { after } from 'next/server'
 import { getPayload } from 'payload'
 import type { ReactNode } from 'react'
 
+import { AZEEGLE_ICONS, AZEEGLE_THEME } from '@/components/azeegle/brand'
 import { MapsShell } from '@/components/maps/MapsShell'
-import { CARD, DESIGN_THEME } from '@/components/og/tokens'
+import { CARD } from '@/components/og/tokens'
 import { getMapData } from '@/lib/maps'
 import { syncIfStale } from '@/lib/towns'
 
 /**
- * Azania Maps (/maps): the map fills the viewport, and the pages beneath
+ * Azeegle Maps (/maps): the map fills the viewport, and the pages beneath
  * this layout — the front, a town, a place, a road, an event — render into
  * its panel. The pages are the same for everyone and cached, regenerated
  * a quarter of an hour after they're last asked for (and at once after
@@ -35,17 +36,17 @@ const APPEARANCE_SCRIPT =
   "(function(){try{var s=localStorage.getItem('az-maps-appearance');var w=/[?&]layers=[^&]*\\bwar\\b/.test(location.search);if(s==='dark'||(s!=='light'&&w))document.documentElement.setAttribute('data-az-theme','dark');else if(s==='light')document.documentElement.setAttribute('data-az-theme','light')}catch(e){}})()"
 
 export const metadata: Metadata = {
-  title: { default: 'Azania Maps', template: '%s · Azania Maps' },
-  description:
-    'The Nation of Azania, charted: its towns, places, roads and events on the Rulercraft map.',
+  title: { absolute: 'Azeegle Maps', template: '%s · Azeegle Maps' },
+  description: 'Towns, nations, places, roads and events on the Rulercraft map, by Azeegle.',
+  icons: AZEEGLE_ICONS,
   openGraph: {
-    siteName: 'Azania Maps',
+    siteName: 'Azeegle Maps',
     type: 'website',
-    images: [{ url: '/og/azania', ...CARD, alt: 'Azania Maps' }],
+    images: [{ url: '/og/maps', ...CARD, alt: 'Azeegle Maps' }],
   },
 }
 
-export const viewport: Viewport = { themeColor: DESIGN_THEME.gazette }
+export const viewport: Viewport = { themeColor: AZEEGLE_THEME }
 
 export default async function MapsLayout({ children }: { children: ReactNode }) {
   const data = await getMapData()

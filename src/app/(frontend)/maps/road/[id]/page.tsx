@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!road) return { title: 'Not on the map' }
   const title = road.name ?? 'Unnamed road'
   // Measured along the course as drawn, bends included.
-  const description = `${ROAD_KINDS[road.kind].label} on Azania Maps, ${Math.round(roadLength(road)).toLocaleString('en-GB')} blocks long.`
+  const description = `${ROAD_KINDS[road.kind].label} on Azeegle Maps, ${Math.round(roadLength(road)).toLocaleString('en-GB')} blocks long.`
   return mapsMetadata({ title, description, path: roadHref(road.id), updatedAt: road.updatedAt })
 }
 

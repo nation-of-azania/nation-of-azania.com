@@ -12,7 +12,7 @@ export const TownCensus: CollectionConfig = {
   labels: { singular: 'Census entry', plural: 'Census' },
   admin: {
     useAsTitle: 'key',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['date', 'town', 'residents', 'chunks', 'nation'],
     description: 'Recorded daily from the Rulercraft map.',
   },

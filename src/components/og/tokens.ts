@@ -97,6 +97,10 @@ export const COLOR = {
   airmail300: '#a9c3ef',
   airmail200: '#e3ecfa',
   airmailCream: '#fcf5e4',
+  // Azeegle: the maps' maker, whose sea their masthead is, and the lamp and sky in its name.
+  azeegleSea: '#0f5f93',
+  azeegleLamp: '#f6a81f',
+  azeegleSky: '#cfe6f3',
   // The Times' cinnabar at mid-strength: the paper's half of Airmail's chevrons.
   cinnabar500: '#cb4c2c',
 } as const
@@ -138,5 +142,5 @@ export const PICTURE: Record<Design, { width: number; height: number }> = {
   international: { width: 348, height: 418 },
 }
 
-/** The map on an Azania Maps card (./maps.tsx): drawn at exactly this size by renderClip, so nothing is scaled. */
+/** The map on an Azeegle Maps card (./maps.tsx): drawn at exactly this size by renderClip, so nothing is scaled. */
 export const MAP_PICTURE = { width: 760, height: 555 } as const

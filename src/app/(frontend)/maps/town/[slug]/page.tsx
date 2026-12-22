@@ -29,8 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = spoken(town.name)
   const site = siteFacts(town)
   const description = site
-    ? `${name} on Azania Maps: ${siteSummary(site)}.`
-    : `${name} on Azania Maps: ${town.residents} resident${town.residents === 1 ? '' : 's'}, ${town.chunks} claimed chunks${town.ruler ? `, ruled by ${town.ruler}` : ''}.`
+    ? `${name} on Azeegle Maps: ${siteSummary(site)}.`
+    : `${name} on Azeegle Maps: ${town.residents} resident${town.residents === 1 ? '' : 's'}, ${town.chunks} claimed chunks${town.ruler ? `, ruled by ${town.ruler}` : ''}.`
   return mapsMetadata({ title: name, description, path: townHref(town.slug), updatedAt: town.updatedAt })
 }
 

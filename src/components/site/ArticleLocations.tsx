@@ -106,10 +106,10 @@ export function ArticleLocations({
   )
   if (bare) return list
   return (
-    <aside aria-label="On Azania Maps" className={cn(voice.row, className)}>
+    <aside aria-label="On Azeegle Maps" className={cn(voice.row, className)}>
       <p className={cn('mb-2.5 flex items-center gap-2', voice.label)}>
         <Icon className="h-3.5 w-3.5" name="pin" />
-        On Azania Maps
+        On Azeegle Maps
       </p>
       {list}
     </aside>

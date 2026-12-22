@@ -28,10 +28,10 @@ export const Towns: CollectionConfig = {
   labels: { singular: 'Town', plural: 'Towns' },
   admin: {
     useAsTitle: 'name',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['name', 'kind', 'azanian', 'nation', 'ruler', 'residentCount', 'chunks'],
     description:
-      'Read from the Rulercraft map. Which towns count as Azanian is set under Settings → Azania Maps.',
+      'Read from the Rulercraft map. Which towns count as Azanian is set under Settings → Azeegle Maps.',
   },
   access: {
     read: () => true,
@@ -53,7 +53,7 @@ export const Towns: CollectionConfig = {
           unique: true,
           index: true,
           access: { update: synced },
-          admin: { readOnly: true, width: '50%', description: 'Its address on Azania Maps: /maps/town/<slug>.' },
+          admin: { readOnly: true, width: '50%', description: 'Its address on Azeegle Maps: /maps/town/<slug>.' },
         },
       ],
     },
@@ -62,7 +62,7 @@ export const Towns: CollectionConfig = {
       type: 'textarea',
       // Its mayors' and staff's alone, though more may change the town's photos.
       access: { update: describeTown },
-      admin: { description: 'A few lines about the town, written by its mayor. Shown on its page on Azania Maps.' },
+      admin: { description: 'A few lines about the town, written by its mayor. Shown on its page on Azeegle Maps.' },
       validate: (value: null | string | undefined) =>
         !value || value.length <= 600 || 'At most 600 characters.',
     },
@@ -76,7 +76,7 @@ export const Towns: CollectionConfig = {
       filterOptions: { mimeType: { contains: 'image' } },
       access: { update: photographTown },
       admin: {
-        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the town’s page on Azania Maps. Images only. Set there by its mayors, its residents who draw, and cartographers.`,
+        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the town’s page on Azeegle Maps. Images only. Set there by its mayors, its residents who draw, and cartographers.`,
       },
     },
     {

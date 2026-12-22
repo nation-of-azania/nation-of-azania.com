@@ -1,7 +1,7 @@
 # Rulercraft war rules
 
 The rules of war on the Rulercraft server, kept here for reference: what
-Azania Maps' war view counts with (src/maps/battle.ts) and what a decree or
+Azeegle Maps' war view counts with (src/maps/battle.ts) and what a decree or
 an article about a war can be checked against. Given by the nation's
 leadership on 31 October 2026, from the server's own announcement (the part
 marked "should be up to date"). An older copy of the Rulercraft wiki's War
@@ -213,9 +213,9 @@ from where they live and their nation's alliances (its source,
 
 So an ally of both sides defends. Allied nations' fighters can move between
 their sieges in the same session and score at either. The Rulercraft map
-shows no alliances. Azania Maps learns them from the battles (a player of
+shows no alliances. Azeegle Maps learns them from the battles (a player of
 one nation taking the banner for another's side), from Azania's diplomacy,
-and from a list the diplomats keep (Settings → Azania Maps → Alliances;
+and from a list the diplomats keep (Settings → Azeegle Maps → Alliances;
 src/maps/alliances.ts).
 
 **Reversal bonus.** Taking the banner from the enemy is a reversal. In
@@ -295,7 +295,7 @@ American Syndicate), laid during the session:
 - **Defenders' points are written with a minus.** The marker reads
   "+730 / -1530" for 730 to the attackers and 1,530 to the defenders; the
   balance after the session was 730 − 1,530 = −800. The sign is the way the
-  points move the balance; both are points earned. (Azania Maps read the
+  points move the balance; both are points earned. (Azeegle Maps read the
   minus as negative points until then.)
 - **No reversal bonus.** At South_America_Quarry the attackers held the
   banner from 00:13:50 with one holder (+10 a tick to 730), the defenders
@@ -359,7 +359,7 @@ banner control list)." So the banner zone is 18 blocks, not SiegeWar's
 default 16, and a capture counts only off the town's claims (SiegeWar's
 `banner_control_session_check_wilderness`). In SiegeWar's code the 18 holds
 up and down as well as across the ground; the map gives no banner height,
-so Azania Maps checks the ground only, and leaves out readings on any town's
+so Azeegle Maps checks the ground only, and leaves out readings on any town's
 claims (src/maps/battle.ts → inBannerZone). The five minutes are confirmed
 the same way. It fits the captures logged so far: at SiegeWar's checks the
 capturers stood within about 15 blocks.

@@ -48,7 +48,7 @@ const refreshMaps: GlobalAfterChangeHook = ({ doc, previousDoc, req }) => {
 const onlyAdminsSetMore: GlobalBeforeOperationHook = ({ args, operation, overrideAccess, req }) => {
   if (operation !== 'update' || overrideAccess || hasRole(req.user, 'admin')) return args
   if (beyondPhotos(args?.data).length) {
-    throw new APIError('Only admins change Azania Maps’ settings; from the map, the nation’s photos alone.', 403, null, true)
+    throw new APIError('Only admins change Azeegle Maps’ settings; from the map, the nation’s photos alone.', 403, null, true)
   }
   return args
 }
@@ -59,7 +59,7 @@ const TOWN_PICKER = { path: '/components/admin/WorldNameField#WorldNameField', c
 
 export const AzaniaMaps: GlobalConfig = {
   slug: 'azania-maps',
-  label: 'Azania Maps',
+  label: 'Azeegle Maps',
   admin: {
     group: 'Settings',
     description:
@@ -101,7 +101,7 @@ export const AzaniaMaps: GlobalConfig = {
       labels: { singular: 'Relation', plural: 'Relations' },
       admin: {
         description:
-          'Where Azania stands with other nations, for the map’s diplomacy layer, which anyone can see, and the siege alerts for allies (Settings → Discord). Nations not named here are neutral. Admins and diplomats (Users → Azania Maps) can also set these from a nation’s panel on Azania Maps.',
+          'Where Azania stands with other nations, for the map’s diplomacy layer, which anyone can see, and the siege alerts for allies (Settings → Discord). Nations not named here are neutral. Admins and diplomats (Users → Azeegle Maps) can also set these from a nation’s panel on Azeegle Maps.',
       },
       fields: [
         {
@@ -156,7 +156,7 @@ export const AzaniaMaps: GlobalConfig = {
       maxRows: PHOTOS_MAX,
       filterOptions: { mimeType: { contains: 'image' } },
       admin: {
-        description: `Up to ${PHOTOS_MAX} photos, the first at the head of Azania Maps’ front page. Images only. Staff and cartographers of the nation rank also set them from the map.`,
+        description: `Up to ${PHOTOS_MAX} photos, the first at the head of Azeegle Maps’ front page. Images only. Staff and cartographers of the nation rank also set them from the map.`,
       },
     },
     {

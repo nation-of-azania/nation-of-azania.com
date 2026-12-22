@@ -307,7 +307,7 @@ export function whenLines(siege: Siege, schedule: SessionSchedule | null, now: D
 
 /** What the embed says beneath its title. */
 function description(alert: SiegeAlert, href: string, schedule: SessionSchedule | null, now: Date): string {
-  const see = `[See it on Azania Maps](${href})`
+  const see = `[See it on Azeegle Maps](${href})`
   const when = whenLines(alert.siege, schedule, now).join('\n')
   switch (alert.kind) {
     case 'laid':
@@ -339,7 +339,7 @@ export function alertMessage(alert: SiegeAlert, href: string, settings: SiegeAle
         description: clip(description(alert, href, scheduleOf(settings.sessionTimes, settings.sessionZone), now), 4096),
         color: alert.party.ally ? ALLY_COLOUR : SIEGE_COLOUR,
         fields: figures(alert.siege, alert.kind),
-        footer: { text: 'Azania Maps · read off the Rulercraft map' },
+        footer: { text: 'Azeegle Maps · read off the Rulercraft map' },
         timestamp: now.toISOString(),
       },
     ],

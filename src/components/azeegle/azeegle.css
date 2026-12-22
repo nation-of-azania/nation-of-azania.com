@@ -1,0 +1,40 @@
+/*
+ * Azeegle's front page: the two things a utility can't say. The rest is
+ * Tailwind, in the components (src/components/azeegle).
+ */
+
+/*
+ * The lamps in the windows. Each sits half up on its sill, as the suns do
+ * in the name, until ./Watched.tsx says where the pointer is; then it
+ * leans that way (--x and --y are the window's own place in the scene) and
+ * rises for something above it. Never far, and never below the sill.
+ */
+.az-watched[data-watching] .az-lamp {
+  transform: translate(
+    calc(clamp(-1, (var(--look-x) - var(--x)) * 5, 1) * 5px),
+    calc(clamp(-1, (var(--look-y) - var(--y)) * 3, 0) * 5px)
+  );
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* The light on the point comes on, once, as the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .az-beam {
+    animation: az-light 1.8s 0.25s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+}
+
+@keyframes az-light {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  20% {
+    opacity: 0.1;
+  }
+  100% {
+    opacity: 1;
+  }
+}

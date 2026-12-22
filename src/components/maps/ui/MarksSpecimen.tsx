@@ -137,7 +137,7 @@ export function MarksSpecimen() {
   return (
     <main className="min-h-screen bg-sand-50 font-body text-ink-900">
       <div className="px-4 pt-4">
-        <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-saffron-600">Azania Maps · specimen</p>
+        <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-saffron-600">Azeegle Maps · specimen</p>
         <h1 className="mt-1 font-display text-2xl text-sea-950">The panels’ marks</h1>
         <p className="mt-1 max-w-prose text-[14px] text-ink-500">
           Each mark in the row size and the panel size, on the light panel, the war sidebar and the dark appearance. Hover a mark for the sentence it says to a screen reader.

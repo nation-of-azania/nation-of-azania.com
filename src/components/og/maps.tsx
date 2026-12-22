@@ -5,13 +5,13 @@ import { GROUND } from '@/maps/palette'
 import { isBedrockName } from '@/maps/players'
 
 import type { MapCard, MapPicture, MapSubject } from './model'
-import { Avatar, type AvatarTone, Canvas, Caps, CrestMark, Dot, FlagTick, col, fitSize, row } from './shared'
+import { Avatar, type AvatarTone, AzeegleMark, Canvas, Caps, CrestMark, Dot, FlagTick, col, fitSize, row } from './shared'
 import { COLOR, FACE, HEAD_PX, MAP_PICTURE } from './tokens'
 
 /**
- * Azania Maps' card: the map as the page shows it — the panel beside the
- * picture — under a masthead in the Gazette's hand, since the map is set
- * in it. The picture is the clipping renderClip drew, with the thing on it
+ * Azeegle Maps' card: the map as the page shows it — the panel beside the
+ * picture, in the Gazette's hand, since the map is set in it — under the
+ * masthead of its maker. The picture is the clipping renderClip drew, with the thing on it
  * the way the map draws it; the towns' names are set over it here, in the
  * small capitals the map uses. The panel names the thing, shows what the
  * map's own panel would (the ruler's head or initial, a place's glyph, a held site's
@@ -41,37 +41,23 @@ export function MapsCard({ card }: { card: MapCard }) {
   )
 }
 
-/** The national ribbon over the sea masthead, with the map's wordmark where the Gazette's goes. */
+/** Azeegle's masthead: the maps' name on their maker's sea. */
 function Masthead() {
   return (
-    <div style={{ ...col, flexShrink: 0 }}>
-      <div style={{ height: 8, background: COLOR.saffron400 }} />
-      <div style={{ height: 3, background: COLOR.coral600 }} />
-      <div
-        style={{
-          ...row,
-          justifyContent: 'space-between',
-          height: 64,
-          padding: `0 ${GUTTER}px`,
-          background: COLOR.sea900,
-        }}
-      >
-        <div style={{ ...row, gap: 14 }}>
-          <CrestMark color={COLOR.saffron300} height={38} />
-          <div style={{ ...col, gap: 7 }}>
-            <Caps font={FACE.alegreya} size={23} tracking={0.3} color={COLOR.sand50}>
-              <span>Azania</span>
-              <span style={{ color: COLOR.saffron300, marginLeft: 9 }}>Maps</span>
-            </Caps>
-            <Caps font={FACE.sourceSans} size={11} tracking={0.22} color="rgba(235,226,205,0.72)">
-              The Nation, charted
-            </Caps>
-          </div>
-        </div>
-        <Caps font={FACE.sourceSans} size={13} tracking={0.18} color="rgba(235,226,205,0.78)">
-          Towns · Places · Roads · Events
-        </Caps>
-      </div>
+    <div
+      style={{
+        ...row,
+        flexShrink: 0,
+        justifyContent: 'space-between',
+        height: 75,
+        padding: `0 ${GUTTER}px`,
+        background: COLOR.azeegleSea,
+      }}
+    >
+      <AzeegleMark color="#ffffff" height={41} product="Maps" productColor={COLOR.azeegleSky} />
+      <Caps font={FACE.sourceSans} size={13} tracking={0.18} color={COLOR.azeegleSky}>
+        Towns · Places · Roads · Events
+      </Caps>
     </div>
   )
 }
@@ -159,7 +145,7 @@ function SiteDisc({ mark, size }: { mark: { d: string; fill: boolean; ink: strin
 function eyebrowOf(subject: MapSubject): ReactNode {
   const parts: string[] =
     subject.what === 'nation'
-      ? ['The Nation of Azania']
+      ? ['The Nation, charted']
       : subject.what === 'town'
         ? ['Town', subject.nation ?? 'Without a nation']
         : subject.what === 'site'
@@ -178,7 +164,7 @@ function eyebrowOf(subject: MapSubject): ReactNode {
 }
 
 const titleOf = (subject: MapSubject): string =>
-  subject.what === 'nation' ? 'Azania Maps' : subject.what === 'event' ? subject.title : subject.name
+  subject.what === 'nation' ? 'Azania' : subject.what === 'event' ? subject.title : subject.name
 
 /** The particulars beside the picture. */
 function Panel({ card }: { card: MapCard }) {

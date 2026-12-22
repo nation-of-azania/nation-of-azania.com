@@ -77,10 +77,10 @@ export const AbroadPhotos: CollectionConfig = {
   labels: { singular: 'Photos abroad', plural: 'Photos abroad' },
   admin: {
     useAsTitle: 'key',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['key', 'kind', 'photos', 'updatedAt'],
     description:
-      'Photos of towns and nations abroad, set on their pages on Azania Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.',
+      'Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.',
   },
   access: {
     read: () => true,
@@ -135,7 +135,7 @@ export const AbroadPhotos: CollectionConfig = {
       maxRows: PHOTOS_MAX,
       filterOptions: { mimeType: { contains: 'image' } },
       admin: {
-        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the page on Azania Maps. Images only. To take them all away, delete the row.`,
+        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the page on Azeegle Maps. Images only. To take them all away, delete the row.`,
       },
     },
   ],

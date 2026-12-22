@@ -145,6 +145,23 @@
   --color-airmail-cream: #fcf5e4;
 
   /*
+   * Azeegle — the company that keeps Azania (src/components/azeegle): the
+   * nation's own colours on a cloudless day, as a company would have them.
+   * `sea` is the name's ink and the brand's one strong colour (AA on white
+   * and on the sky), `lamp` the light in it, `deep` the water at the foot
+   * of the coast and `ink` its text; `sky` and `haze` are grounds, `glow`
+   * the lamp's beam.
+   */
+  --color-azeegle-ink: #0b2a40;
+  --color-azeegle-deep: #0b3a5b;
+  --color-azeegle-sea: #0f5f93;
+  --color-azeegle-shoal: #2f86b8;
+  --color-azeegle-sky: #cfe6f3;
+  --color-azeegle-haze: #eef6fa;
+  --color-azeegle-lamp: #f6a81f;
+  --color-azeegle-glow: #fff0c4;
+
+  /*
    * Discord's own dark palette — used ONLY by the Discord Quote content block
    * (src/blocks/components/Discord), so a quoted exchange looks like the real
    * client rather than a re-skin of it. These are Discord's dark-theme values:
@@ -182,6 +199,8 @@
   --font-mono: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   /* Cherry Blossom's voice: a plump, rounded sans for GirlieTown's headlines and labels (src/components/styles/blossom). */
   --font-bubbly: var(--font-fredoka), 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  /* Azeegle's voice: the same rounded face, a cheerful company's (src/components/azeegle). */
+  --font-azeegle: var(--font-fredoka), 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
   /* Airmail's voice: a typewriter face for the guest column's kickers and tags, like a postmark (src/components/styles/airmail). */
   --font-typewriter: var(--font-courier-prime), 'Courier Prime', 'Courier New', Courier, monospace;
   /* Discord ships "gg sans"; visitors won't have it, so this is its fallback stack. */

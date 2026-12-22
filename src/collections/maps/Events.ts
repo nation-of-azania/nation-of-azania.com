@@ -27,9 +27,9 @@ export const Events: CollectionConfig = {
   labels: { singular: 'Event', plural: 'Events' },
   admin: {
     useAsTitle: 'title',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['title', 'startsAt', 'town', 'updatedAt'],
-    description: 'Shown on Azania Maps (/maps) while upcoming, and kept afterwards.',
+    description: 'Shown on Azeegle Maps (/maps) while upcoming, and kept afterwards.',
   },
   access: {
     read: () => true,

@@ -37,9 +37,9 @@ function describe(town: AbroadFacts, nation: NationSummary | null): string {
   if (isSiteKind(town.kind)) {
     const title = siteTitle({ kind: town.kind, income: town.income, resource: town.resource, note: null }).toLowerCase()
     const pays = incomeWords(town.income)
-    return `${name} on Azania Maps: ${title} held by ${of ?? 'nobody'}${pays ? `, paying ${pays}` : ''}.`
+    return `${name} on Azeegle Maps: ${title} held by ${of ?? 'nobody'}${pays ? `, paying ${pays}` : ''}.`
   }
-  return `${name}, ${town.capital && of ? `capital of ${of}` : of ? `a town of ${of}` : 'a town of no nation'}, on Azania Maps: ${town.residents} resident${town.residents === 1 ? '' : 's'}, ${town.chunks} claimed chunks${town.ruler ? `, ruled by ${town.ruler}` : ''}.`
+  return `${name}, ${town.capital && of ? `capital of ${of}` : of ? `a town of ${of}` : 'a town of no nation'}, on Azeegle Maps: ${town.residents} resident${town.residents === 1 ? '' : 's'}, ${town.chunks} claimed chunks${town.ruler ? `, ruled by ${town.ruler}` : ''}.`
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

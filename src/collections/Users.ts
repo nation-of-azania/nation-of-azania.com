@@ -95,7 +95,7 @@ export const Users: CollectionConfig = {
       fields: [
         {
           ...minecraftNameField(
-            'The name they play under on a computer. The default name and head on their byline profiles, and on Azania Maps it tells which towns they live in. Only admins may change it.',
+            'The name they play under on a computer. The default name and head on their byline profiles, and on Azeegle Maps it tells which towns they live in. Only admins may change it.',
             'A name with a dot in front is a Bedrock one: enter it under Bedrock name.',
             '50%',
           ),
@@ -181,7 +181,7 @@ export const Users: CollectionConfig = {
       // Drawing rights on Azania Maps (src/access/maps.ts). Mayors draw on
       // /maps, not in this panel, so these grant no admin access.
       type: 'collapsible',
-      label: 'Azania Maps',
+      label: 'Azeegle Maps',
       admin: {
         initCollapsed: true,
         // Admins may do all of it; editors draw anywhere already, and may only be made diplomats.
@@ -197,7 +197,7 @@ export const Users: CollectionConfig = {
           access: { create: isAdminField, update: isAdminField },
           admin: {
             description:
-              'Draw and edit places, roads and events inside these towns’ claims on Azania Maps, and write the town’s description. Towns → a town shows who Towny says rules it.',
+              'Draw and edit places, roads and events inside these towns’ claims on Azeegle Maps, and write the town’s description. Towns → a town shows who Towny says rules it.',
             condition: (data) => data?.role !== 'editor',
           },
         },
@@ -211,7 +211,7 @@ export const Users: CollectionConfig = {
           access: { create: isAdminField, update: isAdminField },
           admin: {
             description:
-              'Where they may draw and edit places, roads and events on Azania Maps. Their own towns: those they are mayor of and those their Java or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
+              'Where they may draw and edit places, roads and events on Azeegle Maps. Their own towns: those they are mayor of and those their Java or Bedrock name lives in. All of Azania’s towns: inside any town’s claims. International and outside bounds: anywhere, national roads between towns included. A mayor always draws in their own towns.',
             condition: (data) => data?.role !== 'editor',
           },
         },
@@ -225,7 +225,7 @@ export const Users: CollectionConfig = {
           access: { create: isAdminField, update: isAdminField },
           admin: {
             description:
-              'Set where Azania stands with other nations (allied, at war, …) from their panels on Azania Maps. Admins can always.',
+              'Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.',
           },
         },
       ],

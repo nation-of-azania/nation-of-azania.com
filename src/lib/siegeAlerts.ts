@@ -89,7 +89,7 @@ function promised(settings: SiegeAlertSettings): string {
     involved: ' So are the sieges Azania’s allies (the nations its diplomacy calls allied) are in, besieged or besieging, in green.',
     off: '',
   }[alliesWanted(settings)]
-  return `Azania Maps will post here ${list}.${settings.laidByAzania ? ' The sieges Azania lays are posted too.' : ''}${allies}`
+  return `Azeegle Maps will post here ${list}.${settings.laidByAzania ? ' The sieges Azania lays are posted too.' : ''}${allies}`
 }
 
 /**

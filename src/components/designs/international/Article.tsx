@@ -139,7 +139,7 @@ export function Article({ article, chain, draft }: ArticleProps) {
             ) : null}
             {locationChips(article).length ? (
               <div className="sm:col-span-2 lg:col-span-1">
-                <dt className={DT}>On Azania Maps</dt>
+                <dt className={DT}>On Azeegle Maps</dt>
                 <dd className="mt-2">
                   <ArticleLocations article={article} bare tone="international" />
                 </dd>

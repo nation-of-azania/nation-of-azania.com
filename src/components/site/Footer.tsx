@@ -5,7 +5,12 @@ import { archiveHref, feedHref, type SiteNav } from '@/lib/site'
 import { Crest } from './Crest'
 import { FeedLink } from './FeedLink'
 
-/** Deep-sea colophon with the crest, the national motto and site links. */
+/**
+ * Deep-sea colophon with the crest, the national motto and site links. The
+ * Gazette is the Government's, not Azeegle's: all it says of the company is
+ * that its branch for the Government keeps the presses running, in the
+ * Gazette's own ink, after the copyright.
+ */
 export function Footer({ nav }: { nav: SiteNav }) {
   const record = [
     { href: archiveHref(nav.top), label: 'The Gazette' },
@@ -13,7 +18,7 @@ export function Footer({ nav }: { nav: SiteNav }) {
     ...nav.pages,
   ]
   const elsewhere = [
-    { href: '/maps', label: 'Azania Maps', prefetch: undefined },
+    { href: '/maps', label: 'Azeegle Maps', prefetch: undefined },
     ...nav.elsewhere.map((link) => ({ ...link, prefetch: undefined })),
     { href: '/admin', label: 'Registry (Admin)', prefetch: false },
   ]
@@ -70,7 +75,17 @@ export function Footer({ nav }: { nav: SiteNav }) {
           </div>
         </div>
         <div className="mt-12 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-t border-sand-200/15 pt-6 text-xs text-sand-200/60">
-          <p>© {new Date().getFullYear()} The Nation of Azania.</p>
+          <p>
+            © {new Date().getFullYear()} The Nation of Azania. Powered by{' '}
+            <Link
+              href="/#gov"
+              prefetch={false}
+              className="underline-offset-4 transition-colors hover:text-sand-50 hover:underline focus-visible:outline-saffron-300"
+            >
+              Azeegle Gov
+            </Link>
+            .
+          </p>
           {/* The whole Gazette, as a feed: beside the colophon, where a reader looks for how to follow a paper. */}
           <FeedLink
             href={feedHref(nav.top)}

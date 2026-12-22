@@ -128,7 +128,7 @@ export function NationAllies({ nation }: { nation: string }) {
   const { now } = useMaps()
   return (
     <PanelSection
-      hint="As far as Azania Maps can know, since the Rulercraft map names no allies: set by Azania’s diplomats, or seen in the battles, where a player of the one fought for the other. SiegeWar counts a mutual ally’s soldiers for either side of a siege."
+      hint="As far as Azeegle Maps can know, since the Rulercraft map names no allies: set by Azania’s diplomats, or seen in the battles, where a player of the one fought for the other. SiegeWar counts a mutual ally’s soldiers for either side of a siege."
       title="Allies"
     >
       <AlliesList alliances={alliances} nation={nation} now={now} status={status} tone="panel" />

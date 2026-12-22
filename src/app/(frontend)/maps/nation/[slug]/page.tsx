@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const { nation } = page
   const name = spoken(nation.name)
-  const description = `${name} on Azania Maps: ${nation.towns} town${nation.towns === 1 ? '' : 's'}, ${nation.residents} resident${nation.residents === 1 ? '' : 's'}${nation.capital ? `, its capital ${spoken(nation.capital.name)}` : ''}.`
+  const description = `${name} on Azeegle Maps: ${nation.towns} town${nation.towns === 1 ? '' : 's'}, ${nation.residents} resident${nation.residents === 1 ? '' : 's'}${nation.capital ? `, its capital ${spoken(nation.capital.name)}` : ''}.`
   return mapsMetadata({ title: name, description, path: nationHref(nation.slug), updatedAt: null })
 }
 

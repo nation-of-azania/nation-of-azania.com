@@ -1764,7 +1764,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
           {!wide ? (
             <div className="absolute left-3 right-3 top-3 z-20 flex items-center gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 border border-sand-300 bg-sand-50 py-1 pl-2.5 pr-1 shadow-[0_1px_2px_rgba(22,25,31,0.08)]">
-                <Wordmark small />
+                <Wordmark />
                 <Search className="min-w-0 flex-1" data={data} onPick={select} world={world} />
               </div>
             </div>
@@ -1867,7 +1867,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 */}
                 <div className="pointer-events-none absolute right-3 top-3 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
                   <div className="flex max-w-[26rem] items-center gap-3 rounded-full border border-sand-300/60 bg-sand-50/70 py-1.5 pl-3 pr-4 shadow-[0_1px_4px_rgba(22,25,31,0.12)] backdrop-blur-sm">
-                    <Wordmark small />
+                    <Wordmark />
                     {account ? (
                       <>
                         <span aria-hidden="true" className="h-4 w-px shrink-0 bg-sand-300" />

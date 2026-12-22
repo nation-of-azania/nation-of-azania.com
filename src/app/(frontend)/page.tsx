@@ -1,12 +1,34 @@
-import { notFound, redirect } from 'next/navigation'
+import type { Metadata, Viewport } from 'next'
 
-import { getHomePath } from '@/lib/site'
+import { Front } from '@/components/azeegle/Front'
+import { AZEEGLE_CARD, AZEEGLE_ICONS, AZEEGLE_THEME } from '@/components/azeegle/brand'
+import { getFrontTowns, getPapers } from '@/lib/azeegle'
 
+const DESCRIPTION =
+  'The company that keeps Azania: Azeegle Maps, Azeegle Gov, and the latest from the Azania Gazette, The Azanian Times and International.'
+
+export const metadata: Metadata = {
+  title: { absolute: 'Azeegle · We keep Azania' },
+  description: DESCRIPTION,
+  icons: AZEEGLE_ICONS,
+  openGraph: {
+    siteName: 'Azeegle',
+    type: 'website',
+    title: 'Azeegle · We keep Azania',
+    description: DESCRIPTION,
+    url: '/',
+    images: [AZEEGLE_CARD],
+  },
+  twitter: { card: 'summary_large_image', images: [AZEEGLE_CARD.url] },
+}
+
+export const viewport: Viewport = { themeColor: AZEEGLE_THEME }
+
+/** Cached for everyone alike, half an hour at a time, and rebuilt when something is published (src/hooks/refreshSite.ts). */
 export const revalidate = 1800
 
-/** The site root forwards to the first listed top-level context (Government). */
-export default async function RootIndex() {
-  const home = await getHomePath()
-  if (!home) notFound()
-  redirect(home)
+/** The site's root is Azeegle's front page: the company, and the nation it keeps. */
+export default async function FrontPage() {
+  const [papers, towns] = await Promise.all([getPapers(), getFrontTowns()])
+  return <Front papers={papers} towns={towns} />
 }

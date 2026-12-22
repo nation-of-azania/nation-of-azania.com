@@ -167,7 +167,7 @@ function AboutForm({
           className={cn(FIELD, 'min-h-40')}
           maxLength={600}
           onChange={(event) => onChange({ ...editor, text: event.target.value })}
-          placeholder="What the town is, who built it, what to see. Shown on its page on Azania Maps."
+          placeholder="What the town is, who built it, what to see. Shown on its page on Azeegle Maps."
           value={editor.text}
         />
       </Field>

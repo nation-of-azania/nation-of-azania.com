@@ -829,6 +829,7 @@ html[data-az-theme='dark'] .az-maps:not([data-theme]) {
   --color-coral-600: #e0644c;
   --color-lagoon-600: #8acbd2;
   --color-lagoon-500: #45a8b3;
+  --color-azeegle-sea: #fbf8f1;
   background-color: #0f2638;
 }
 /* The backdrops keep the night sea whatever the tokens say: the root behind the map, and the map's own loading sheet. */

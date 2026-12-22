@@ -113,10 +113,10 @@ export function serverAbout(kind: ServerKind): string[] {
 export function serverSummary(place: ServerPlace): string {
   const name = place.name
   if (place.kind === 'landmark') {
-    return `${name} on Azania Maps: one of the Rulercraft server’s landmarks. Nobody holds it, and no siege can take it.`
+    return `${name} on Azeegle Maps: one of the Rulercraft server’s landmarks. Nobody holds it, and no siege can take it.`
   }
   const setting = tradingSetting(name)
-  return `${name} on Azania Maps: one of the Rulercraft server’s trading outposts${setting ? `, ${SETTING_WORDS[setting]}` : ''}, where players trade items with the server at its prices, and new players can arrive through the portals. Nobody holds it, and no siege can take it.`
+  return `${name} on Azeegle Maps: one of the Rulercraft server’s trading outposts${setting ? `, ${SETTING_WORDS[setting]}` : ''}, where players trade items with the server at its prices, and new players can arrive through the portals. Nobody holds it, and no siege can take it.`
 }
 
 /**

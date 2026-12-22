@@ -468,7 +468,7 @@ export const Articles: CollectionConfig = {
       type: 'relationship',
       relationTo: ['towns', 'places', 'events'],
       hasMany: true,
-      label: 'On Azania Maps',
+      label: 'On Azeegle Maps',
       admin: {
         position: 'sidebar',
         description: 'Towns, places or events this article is about. They link back to it on the map.',

@@ -1,14 +1,15 @@
 import Link from 'next/link'
 
+import { AzeegleWordmark } from '@/components/azeegle/Wordmark'
 import { FeedLink } from '@/components/site/FeedLink'
 import { archiveHref, contextHref, feedHref, type SiteNav } from '@/lib/site'
 
-/** The Azanian Times colophon: deep cinnabar, lagoon accents, an independent tone. */
+/** The Azanian Times colophon: deep cinnabar, lagoon accents, an independent tone, and its owner's name. */
 export function TimesFooter({ nav }: { nav: SiteNav }) {
   const links = [
     { href: contextHref(nav.top), label: 'Front Page', prefetch: undefined },
     { href: archiveHref(nav.top), label: 'Archive', prefetch: undefined },
-    { href: '/maps', label: 'Azania Maps', prefetch: undefined },
+    { href: '/maps', label: 'Azeegle Maps', prefetch: undefined },
     ...nav.elsewhere.map((link) => ({ ...link, prefetch: undefined })),
     { href: '/admin', label: 'Registry (Admin)', prefetch: false },
   ]
@@ -55,11 +56,21 @@ export function TimesFooter({ nav }: { nav: SiteNav }) {
             </ul>
           </nav>
         </div>
-        <div className="mt-12 border-t border-cinnabar-700 pt-6 text-xs text-news-100/60">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-cinnabar-700 pt-6 text-xs text-news-100/60">
           <p>
             © {new Date().getFullYear()} The Azanian Times — an independent paper of the Nation
             of Azania.
           </p>
+          {/* Who owns it, where a paper says so, in the paper's ink. */}
+          <Link
+            href="/"
+            prefetch={false}
+            className="inline-flex items-baseline gap-[0.35em] text-news-100/80 transition-colors hover:text-lagoon-300"
+          >
+            An
+            <AzeegleWordmark className="h-[1.3em] w-auto translate-y-[0.31em]" plain />
+            company
+          </Link>
         </div>
       </div>
     </footer>

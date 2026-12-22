@@ -17,9 +17,9 @@ export const Places: CollectionConfig = {
   labels: { singular: 'Place', plural: 'Places' },
   admin: {
     useAsTitle: 'name',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['name', 'category', 'town', 'updatedAt'],
-    description: 'Drawn on Azania Maps (/maps) by mayors and cartographers.',
+    description: 'Drawn on Azeegle Maps (/maps) by mayors and cartographers.',
   },
   access: {
     read: () => true,

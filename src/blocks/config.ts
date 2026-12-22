@@ -390,7 +390,7 @@ export const MapBlock: Block = {
       label: 'Map view',
       admin: {
         description:
-          'A view drawn on Azania Maps (/maps), with its frame, layers and highlights. Leave empty to clip the map around a town or coordinates instead.',
+          'A view drawn on Azeegle Maps (/maps), with its frame, layers and highlights. Leave empty to clip the map around a town or coordinates instead.',
         // The description, with the way to Azania Maps to draw or redraw one.
         components: { Description: '/components/admin/MapViewLink#MapViewLink' },
       },
@@ -401,7 +401,7 @@ export const MapBlock: Block = {
       label: 'Let readers move the map',
       defaultValue: false,
       admin: {
-        description: 'Off: a still picture, quickest to load. On: readers can pan and zoom, and open it on Azania Maps.',
+        description: 'Off: a still picture, quickest to load. On: readers can pan and zoom, and open it on Azeegle Maps.',
       },
     },
     {

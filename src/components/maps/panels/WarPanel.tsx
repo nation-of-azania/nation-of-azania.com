@@ -166,7 +166,7 @@ export function WarPanel({ focus, siege: siegeId, onFocus, follow, onFollow, onL
   return (
     <div className="az-war flex min-h-full flex-col bg-sea-950 text-sand-50">
       <header className="flex items-center gap-3 border-b border-sand-50/10 px-4 py-2">
-        <Wordmark small tone="dark" />
+        <Wordmark tone="dark" />
         <SessionLine />
         <Hint text="Back to the map as it was.">
           <button

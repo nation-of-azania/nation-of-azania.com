@@ -63,7 +63,7 @@ export function IntlFooter({ nav }: { nav: SiteNav }) {
             ))}
             <li>
               <Link href="/maps" className={LINK}>
-                Azania Maps
+                Azeegle Maps
               </Link>
             </li>
             <li>
@@ -76,6 +76,11 @@ export function IntlFooter({ nav }: { nav: SiteNav }) {
       </div>
       <div className="mx-auto max-w-6xl border-t border-paper-200 px-6 py-6 font-mono text-[11px] text-graphite-500">
         © {new Date().getFullYear()} The initiatives and their authors. Hosted by the Nation of Azania.
+        Powered by{' '}
+        <Link href="/" prefetch={false} className="underline-offset-4 hover:text-verdigris-700 hover:underline">
+          Azeegle
+        </Link>
+        .
       </div>
     </footer>
   )

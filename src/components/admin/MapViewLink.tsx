@@ -27,7 +27,7 @@ export function MapViewLink({ path, field }: FieldDescriptionClientProps) {
           style={{ whiteSpace: 'nowrap' }}
           target="_blank"
         >
-          {id ? 'Edit this view ↗' : 'Draw a new view on Azania Maps ↗'}
+          {id ? 'Edit this view ↗' : 'Draw a new view on Azeegle Maps ↗'}
         </a>
       </span>
     </div>

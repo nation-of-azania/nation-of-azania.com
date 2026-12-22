@@ -249,7 +249,7 @@ let watch: SiegeWatch
   const laid = alertMessage({ kind: 'laid', siege: siege('id-cape', 'Balkan_Kingdom', 'Azania'), party: AZANIA_DEFENDS }, href, on, at(0))
   check(laid.content === '<@&123456789012345678> **Cape Town is under siege**', `a siege against Azania pings the role (${laid.content})`)
   check(JSON.stringify(laid.allowed_mentions) === '{"parse":[],"roles":["123456789012345678"]}', 'and only that role')
-  check(laid.embeds[0].url === href && laid.embeds[0].description.includes(href), 'and links to the siege on Azania Maps')
+  check(laid.embeds[0].url === href && laid.embeds[0].description.includes(href), 'and links to the siege on Azeegle Maps')
   check(laid.embeds[0].title === 'Siege: Balkan Kingdom vs Azania', `titled as SiegeWar does (${laid.embeds[0].title})`)
   check(laid.embeds[0].fields.some((field) => field.name === 'Banner at' && field.value === 'X 1201 · Z -340'), 'with where the banner stands')
   const ours = alertMessage({ kind: 'laid', siege: siege('id-lima', 'Azania', 'Peru'), party: { side: 'attacking', ally: null } }, href, on, at(0))

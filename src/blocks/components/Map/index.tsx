@@ -515,7 +515,7 @@ export async function MapBlock({
           {/* Kept together, so a narrow screen wraps the links as one line under the reference. */}
           <span className="inline-flex items-baseline gap-x-3">
             <a className={voice.link} href={mapsLink}>
-              Azania Maps
+              Azeegle Maps
             </a>
             <span aria-hidden="true" className="opacity-50">
               ·
@@ -598,7 +598,7 @@ async function ViewFigure({
               voice.note,
             )}
           >
-            <p className="max-w-md">This map view is no longer on Azania Maps.</p>
+            <p className="max-w-md">This map view is no longer on Azeegle Maps.</p>
           </div>
         </div>
         {captionLine ? <figcaption>{captionLine}</figcaption> : null}
@@ -620,7 +620,7 @@ async function ViewFigure({
   const [cx, cz] = view.centre.map(Math.round)
   const href = mapsHref({ at: { centre: view.centre, zoom: zoomForSpan(view.span, COLUMN_PX) }, view: view.id })
   const route = spawnRoute([cx, cz], nation.towns)
-  const alt = `Azania Maps around x ${cx}, z ${cz}, ${Math.round(view.span).toLocaleString('en-GB')} blocks across${view.drawings.length ? ', with highlights' : ''}`
+  const alt = `Azeegle Maps around x ${cx}, z ${cz}, ${Math.round(view.span).toLocaleString('en-GB')} blocks across${view.drawings.length ? ', with highlights' : ''}`
   const still = (
     <MapStill
       alt={alt}
@@ -670,7 +670,7 @@ async function ViewFigure({
           </span>
           {route ? <SpawnLine route={route} voice={voice} /> : null}
           <a className={voice.link} href={href}>
-            Open on Azania Maps
+            Open on Azeegle Maps
           </a>
         </p>
       </figcaption>

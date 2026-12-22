@@ -17,7 +17,7 @@ export const Battles: CollectionConfig = {
   labels: { singular: 'Battle', plural: 'Battles' },
   admin: {
     useAsTitle: 'title',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['title', 'startedAt', 'coverage', 'fought'],
     description: 'Recorded from the Rulercraft map during battle sessions, a reading every few seconds.',
   },

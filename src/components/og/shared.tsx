@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+import { halfSun, lockup, WORDMARK } from '@/components/azeegle/mark'
 import { CREST_BOX, CrestShapes } from '@/components/site/Crest'
 import { PLANE, PLANE_GRID } from '@/components/styles/airmail/Plane'
 import { PETALS, PETALS_GRID } from '@/components/styles/blossom/Blossom'
@@ -146,6 +147,39 @@ export function CrestMark({ color, height }: { color: string; height: number }) 
       xmlns="http://www.w3.org/2000/svg"
     >
       {CrestShapes({ color })}
+    </svg>
+  )
+}
+
+/** Azeegle's name with a product's after it, as the site sets it (src/components/azeegle/mark.ts), `height` px tall. */
+export function AzeegleMark({
+  product,
+  color,
+  productColor,
+  height,
+}: {
+  product: string
+  color: string
+  productColor: string
+  height: number
+}) {
+  const { letters, ratio, viewBox } = lockup(product)
+  return (
+    <svg width={Math.round(height * ratio)} height={height} viewBox={viewBox} xmlns="http://www.w3.org/2000/svg">
+      <g fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={WORDMARK.weight}>
+        <path d={WORDMARK.letters} />
+        <path d={WORDMARK.bars} strokeWidth={WORDMARK.barWeight} />
+        {letters.map((letter) => (
+          <g key={letter.x} stroke={productColor} transform={`translate(${letter.x} 0)`}>
+            <path d={letter.d} />
+            {letter.bar ? <path d={letter.bar} strokeWidth={WORDMARK.barWeight} /> : null}
+          </g>
+        ))}
+      </g>
+      <path
+        d={WORDMARK.suns.map((x) => halfSun(x, WORDMARK.horizon, WORDMARK.sun)).join('')}
+        fill={COLOR.azeegleLamp}
+      />
     </svg>
   )
 }

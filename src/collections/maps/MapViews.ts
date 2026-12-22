@@ -24,9 +24,9 @@ export const MapViews: CollectionConfig = {
   labels: { singular: 'Map view', plural: 'Map views' },
   admin: {
     useAsTitle: 'title',
-    group: 'Azania Maps',
+    group: 'Azeegle Maps',
     defaultColumns: ['title', 'aspect', 'updatedAt'],
-    description: 'Drawn on Azania Maps (/maps) and shown in articles through the Map block.',
+    description: 'Drawn on Azeegle Maps (/maps) and shown in articles through the Map block.',
   },
   access: {
     read: () => true,
@@ -72,7 +72,7 @@ export const MapViews: CollectionConfig = {
       hasMany: true,
       defaultValue: ['towns', 'places', 'roads'],
       options: options(MAP_LAYERS),
-      admin: { description: 'Which of Azania Maps’ own layers show under the highlights.' },
+      admin: { description: 'Which of Azeegle Maps’ own layers show under the highlights.' },
     },
     {
       name: 'drawings',

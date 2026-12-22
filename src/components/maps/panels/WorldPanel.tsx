@@ -231,7 +231,7 @@ export function WorldPanel() {
             </Notice>
           ) : (
             <p className="text-[15px] leading-relaxed text-ink-500">
-              The world comes from the Rulercraft map, which isn’t answering, and Azania Maps hasn’t a copy of it saved yet. Try again in a few
+              The world comes from the Rulercraft map, which isn’t answering, and Azeegle Maps hasn’t a copy of it saved yet. Try again in a few
               minutes.
             </p>
           )}

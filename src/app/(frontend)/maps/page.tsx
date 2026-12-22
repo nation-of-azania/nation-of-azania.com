@@ -9,12 +9,16 @@ import { mapsMetadata } from './metadata'
 export async function generateMetadata(): Promise<Metadata> {
   const data = await getMapData()
   const latest = data.towns.map((town) => town.updatedAt).sort().at(-1)
-  return mapsMetadata({
-    title: 'Azania Maps',
-    description: 'The Nation of Azania, charted: its towns, places, roads and events on the Rulercraft map.',
-    path: '/maps',
-    updatedAt: latest,
-  })
+  return {
+    ...mapsMetadata({
+      title: 'Azeegle Maps',
+      description: 'Towns, nations, places, roads and events on the Rulercraft map, by Azeegle.',
+      path: '/maps',
+      updatedAt: latest,
+    }),
+    // The map's own name alone in the tab, without the nation's after it.
+    title: { absolute: 'Azeegle Maps' },
+  }
 }
 
 /** Cached for everyone alike, a quarter of an hour at a time (see ../layout.tsx). */

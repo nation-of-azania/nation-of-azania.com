@@ -180,13 +180,6 @@ export async function getPageLinks(context: Context): Promise<NavLink[]> {
   }
 }
 
-/** Where `/` leads: the first listed top-level context. */
-export async function getHomePath(): Promise<string | null> {
-  const tree = await getSiteTree()
-  const first = tree.roots.find((root) => root.listed !== false) ?? tree.roots[0]
-  return first ? contextHref(first) : null
-}
-
 /** What a URL under a top-level context points to, before anything is fetched. */
 export type Route =
   | { kind: 'home'; top: Context }

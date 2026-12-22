@@ -1,0 +1,146 @@
+import Link from 'next/link'
+
+import { FeedLink } from '@/components/site/FeedLink'
+import type { FrontTown, Paper } from '@/lib/azeegle'
+import { SITE_FEED_HREF } from '@/lib/site'
+
+import './azeegle.css'
+import { Coast } from './Coast'
+import { Coverage } from './Coverage'
+import { Gov } from './Gov'
+import { carried, Newsstand } from './Newsstand'
+import { Watched } from './Watched'
+import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
+
+/**
+ * Azeegle's front page: the company that keeps Azania, and the parts of
+ * the nation it keeps. From the top: the coast under its light, the maps,
+ * the Government's branch with the Gazette, the other papers with their
+ * latest, how it began, and the small print.
+ *
+ * The voice: a cheerful company that means well and has never been told
+ * no. It says only true things about the site, never explains a joke, and
+ * never makes one about a player. The footer's last line steps out of it,
+ * and says plainly what this is.
+ */
+
+const PILL =
+  'inline-flex h-12 items-center rounded-full px-5 font-azeegle text-[1.0625rem] sm:px-6 sm:text-lg font-medium transition-colors focus-visible:outline-azeegle-ink'
+const H2 = 'font-azeegle text-[2.5rem] font-medium leading-[1.05] tracking-[-0.01em] text-azeegle-ink md:text-5xl'
+
+export function Front({ papers, towns }: { papers: Paper[]; towns: FrontTown[] }) {
+  const stand = carried(papers)
+  const gazette = stand.find((paper) => paper.design === 'gazette')
+  const press = stand.filter((paper) => paper !== gazette)
+  const links = [{ href: '/maps', label: 'Maps' }, ...stand.map((paper) => ({ href: paper.href, label: paper.short }))]
+  return (
+    <div className="relative overflow-x-clip bg-white text-azeegle-ink">
+      <header className="absolute inset-x-0 top-0 z-10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-3 px-6 pt-6 md:pt-8">
+          <Link className="text-azeegle-sea focus-visible:outline-azeegle-ink" href="/" prefetch={false}>
+            <AzeegleWordmark className="h-9 w-auto md:h-11" />
+          </Link>
+          <nav aria-label="Services">
+            <ul className="-mx-2 flex text-[15px] font-semibold md:text-base">
+              {links.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    className="block rounded-full px-2 py-1.5 transition-colors hover:text-azeegle-sea focus-visible:outline-azeegle-ink md:px-3.5"
+                    href={link.href}
+                    prefetch={false}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <Watched className="relative overflow-clip bg-azeegle-sky">
+          <Coast className="absolute -bottom-px left-[-19rem] w-[49rem] max-w-none md:left-0 md:w-full" />
+          <div className="relative mx-auto max-w-6xl px-6 pb-[19rem] pt-40 md:min-h-[min(54vw+10rem,62rem)] md:pb-[24vw] md:pt-[clamp(8.5rem,13vw,12rem)]">
+            <h1 className="max-w-[36rem] font-azeegle text-[3.5rem] font-semibold leading-[0.98] tracking-[-0.02em] md:text-[clamp(4rem,7.4vw,6.5rem)]">
+              We keep Azania.
+            </h1>
+            <p className="mt-5 max-w-[30rem] text-lg leading-relaxed md:text-xl md:leading-relaxed">
+              The light on Founders’ Point, the maps, the presses, the post. If it works, it’s probably ours.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-2.5 sm:gap-3">
+              <Link className={`${PILL} bg-azeegle-sea text-white hover:bg-azeegle-deep`} href="/maps" prefetch={false}>
+                Open the map
+              </Link>
+              <a className={`${PILL} bg-white text-azeegle-sea hover:bg-azeegle-glow`} href="#papers">
+                Read the papers
+              </a>
+            </div>
+          </div>
+        </Watched>
+
+        <Coverage towns={towns} />
+
+        {gazette ? <Gov gazette={gazette} /> : null}
+
+        <section aria-labelledby="papers" className="bg-azeegle-haze">
+          <div className="mx-auto max-w-6xl px-6 py-20 md:py-28">
+            <h2 className={H2} id="papers">
+              Read all about it. We have.
+            </h2>
+            <p className="mb-10 mt-5 max-w-xl text-lg leading-relaxed md:mb-12">
+              The latest from everyone else with something to say.
+            </p>
+            <Newsstand papers={press} />
+          </div>
+        </section>
+
+        <section aria-labelledby="company" className="bg-white">
+          <div className="mx-auto grid max-w-6xl items-center gap-x-20 gap-y-10 px-6 py-20 md:grid-cols-[auto_minmax(0,1fr)] md:py-28">
+            <AzeegleSymbol className="h-40 w-40 text-azeegle-sea md:h-64 md:w-64" />
+            <div className="max-w-xl">
+              <h2 className={H2} id="company">
+                It started with a lamp.
+              </h2>
+              <p className="mt-6 text-lg leading-relaxed">
+                Somebody had to keep the light on Founders’ Point, so we did. Then somebody had to chart the coast, and
+                run the presses, and see that the harbour opened on time.
+              </p>
+              <p className="mt-4 text-lg leading-relaxed">Nobody has ever asked us to stop. We would remember.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-azeegle-sky bg-azeegle-haze text-[15px]">
+        <div className="mx-auto max-w-6xl px-6 py-10">
+          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
+            <ul className="-my-1.5 flex flex-wrap gap-x-6">
+              {[{ href: '/maps', label: 'Azeegle Maps' }, ...links.slice(1)].map((link) => (
+                <li key={link.href}>
+                  <Link className="inline-block py-1.5 hover:text-azeegle-sea hover:underline" href={link.href} prefetch={false}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <FeedLink
+                  className="py-1.5 hover:text-azeegle-sea hover:underline"
+                  href={SITE_FEED_HREF}
+                  title="Everything published in Azania, as an RSS feed"
+                >
+                  All the papers by RSS
+                </FeedLink>
+              </li>
+            </ul>
+            <p>© {new Date().getFullYear()} Azeegle. All rights reserved, yours included.</p>
+          </div>
+          <p className="mt-7 border-t border-azeegle-sky pt-6 leading-relaxed">
+            Azeegle is a fictional company from the Nation of Azania, a Minecraft nation on the Rulercraft server. It has
+            nothing to do with any real company.
+          </p>
+        </div>
+      </footer>
+    </div>
+  )
+}

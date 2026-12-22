@@ -205,7 +205,7 @@ export const Discord: GlobalConfig = {
                 width: '60%',
                 isClearable: false,
                 description:
-                  'Allies are the nations set to Allied under Settings → Azania Maps → Diplomacy, or from a nation’s panel on Azania Maps. Their sieges are posted in green, and when fighting starts and when one ends follow the switches above.',
+                  'Allies are the nations set to Allied under Settings → Azeegle Maps → Diplomacy, or from a nation’s panel on Azeegle Maps. Their sieges are posted in green, and when fighting starts and when one ends follow the switches above.',
               },
             },
             {

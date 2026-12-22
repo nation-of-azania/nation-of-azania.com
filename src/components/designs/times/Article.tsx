@@ -13,6 +13,7 @@ import {
   resolveImage,
 } from '@/components/site/format'
 import { dress } from '@/components/styles'
+import { OwnerNote } from '@/components/times/OwnerNote'
 import { TIMES_BOX } from '@/components/times/TimesBox'
 import { TimesByline } from '@/components/times/TimesByline'
 import { contextHref } from '@/lib/site'
@@ -152,6 +153,7 @@ export function Article({ article, chain, style, draft }: ArticleProps) {
         ) : null}
 
         <RichText data={article.content} tone="times" style={style} className="mt-10" />
+        <OwnerNote article={article} className="mt-8" paper={top?.name ?? 'this paper'} />
         <ArticleLocations article={article} className="mt-10" tone="times" />
       </div>
 
