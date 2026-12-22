@@ -15,5 +15,5 @@ export async function govsecFor(headers: Headers): Promise<{ clearance: Clearanc
   const clearance = clearanceOf(user)
   if (!clearance) return null
   const report = await savedReport(payload)
-  return { clearance, report: report && reportFor(report, clearance.nations) }
+  return { clearance, report: report && reportFor(report, clearance) }
 }

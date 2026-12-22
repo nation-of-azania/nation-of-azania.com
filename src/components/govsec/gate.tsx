@@ -29,7 +29,7 @@ import { subjectOf, type Subject } from './words'
 /** What the reader has open in the panel: a player's file, the players at a mark, or everyone on at the hour. */
 export type GovSecPick = { kind: 'player'; name: string } | { kind: 'here'; at: string; names: string[] } | { kind: 'list' }
 
-/** The hour of the day (UTC) the layer shows, null for any; and the one nation it shows, null for all. */
+/** The hour of the day (UTC) the layer shows, null for any; and the one nation it shows: null for everyone abroad, `HOME` (./words.ts) for Azania's own. */
 export type GovSecView = { hour: number | null; nation: string | null }
 
 type Chunk = typeof import('./map')
@@ -47,6 +47,8 @@ export type GovSec = {
   pick: GovSecPick | null
   setPick: (pick: GovSecPick | null) => void
   view: Store<GovSecView>
+  /** Whether they're cleared for Azania's own, too. */
+  home: boolean
 }
 
 const HASH = '#govsec'
@@ -61,7 +63,9 @@ export function useGovSec({ session, page, away, onOpen, onPick }: {
   onOpen: () => void
   onPick: () => void
 }): GovSec | null {
-  const cleared = clearanceOf(session) !== null
+  const clearance = clearanceOf(session)
+  const cleared = clearance !== null
+  const home = clearance?.home ?? false
   const [chosen, setChosen] = useState(false)
   const [picked, setPicked] = useState<{ pick: GovSecPick; page: string } | null>(null)
   const [got, setGot] = useState<Pick<GovSec, 'status' | 'report' | 'chunk'>>({ status: 'idle', report: null, chunk: null })
@@ -128,7 +132,7 @@ export function useGovSec({ session, page, away, onOpen, onPick }: {
 
   const on = chosen && !away
   const pick = !away && picked?.page === page ? picked.pick : null
-  return useMemo(() => (cleared ? { ...got, on, open, close, load, pick, setPick, view } : null), [cleared, got, on, open, close, load, pick, setPick, view])
+  return useMemo(() => (cleared ? { ...got, on, open, close, load, pick, setPick, view, home } : null), [cleared, got, on, open, close, load, pick, setPick, view, home])
 }
 
 /** GovSec's button, beside the map's others: Azeegle's lighthouse, lit. */
@@ -178,18 +182,19 @@ function Trouble({ govsec }: { govsec: GovSec }): ReactNode {
  * GovSec's part of a panel on the map: a section of a town's or a nation's
  * page, or a few lines on a player's card. Nothing at all for a reader who
  * isn't cleared; for one who is, a button until the report has been
- * fetched, so that looking about the map doesn't ask for it.
+ * fetched, so that looking about the map doesn't ask for it. `ours`, on one
+ * of Azania's own residents: for a director alone.
  */
-export function GovSecSlot({ subject, className }: { subject: Subject; className?: string }) {
+export function GovSecSlot({ subject, className, ours }: { subject: Subject; className?: string; ours?: boolean }) {
   const govsec = useMapsIfAny()?.govsec
-  if (!govsec) return null
+  if (!govsec || (ours && !govsec.home)) return null
   if (govsec.status === 'ready' && govsec.chunk) return <govsec.chunk.Slot className={className} subject={subject} />
   return (
     <div className={cn('gs-card flex flex-wrap items-center gap-x-3 gap-y-1 border border-sand-300 bg-sand-50 px-3 py-2 text-[15px] text-ink-900', className)}>
       {govsec.status === 'idle' ? (
         <TextButton className="w-full px-2 py-1" onClick={govsec.load}>
           <AzeegleSymbol className="h-4 w-4" />
-          What GovSec has seen
+          What GovSec knows
         </TextButton>
       ) : (
         <Trouble govsec={govsec} />

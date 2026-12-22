@@ -61,6 +61,8 @@
     --color-saffron-500: #f6a81f;
     --color-azeegle-sea: #ffffff;
     --color-coral-700: #f08b74;
+    --color-coral-600: #e0644c;
+    --color-lagoon-600: #8acbd2;
   }
   .gs-head {
     background: #123a56;
@@ -111,11 +113,6 @@
 /* On the map, the sections of the panel's own page set the spacing. */
 .gs .gs-file {
   gap: 1.1rem;
-}
-/* With little behind it, a verdict is set as the guess it is. */
-.gs-file[data-sure='low'] .gs-verdict {
-  color: var(--color-ink-500);
-  font-style: italic;
 }
 
 .gs-alarm {
@@ -444,4 +441,87 @@
 }
 .gs-day[data-any] input::-webkit-slider-thumb {
   background: var(--color-ink-400);
+}
+
+/*
+ * Azania's own, which only a director has: what's counted there is in the
+ * saffron the map rings Azanians in, never in a foreigner's blue, and a
+ * tag says whose it is.
+ */
+.gs-page,
+.gs {
+  --gs-ours: #9a5f0c;
+  --gs-ours-ground: #fff0c4;
+  --gs-ours-ink: #3d2600;
+}
+.az-maps[data-theme='dark'] .gs {
+  --gs-ours: #f0a52a;
+  --gs-ours-ground: #4a340c;
+  --gs-ours-ink: #ffe9b8;
+}
+@media (prefers-color-scheme: dark) {
+  .gs-page {
+    --gs-ours: #f0a52a;
+    --gs-ours-ground: #4a340c;
+    --gs-ours-ink: #ffe9b8;
+  }
+}
+/* The second is for the map's own dark, which is set on .gs itself. */
+.gs-ours,
+.az-maps[data-theme] .gs.gs-ours {
+  --gs-bar: var(--gs-ours);
+}
+.gs-ours-tag {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--gs-ours-ground);
+  color: var(--gs-ours-ink);
+  box-shadow: inset 0 0 0 1px var(--gs-ours);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+/* A director's two pages. */
+.gs-pages {
+  display: flex;
+  gap: 1.75rem;
+  border-bottom: 1px solid var(--color-sand-300);
+}
+.gs-pages a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  font-family: var(--font-azeegle);
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--color-ink-700);
+}
+.gs-pages a:hover {
+  color: var(--color-ink-900);
+}
+.gs-pages a[aria-current] {
+  border-color: var(--gs-bar);
+  color: var(--color-ink-900);
+}
+
+/* The battle record's marks (maps/maps.css) in GovSec's colours: the sides as the map has them, light or dark. */
+.gs-page {
+  --az-atk: #bb4631;
+  --az-def: #2c6b93;
+}
+@media (prefers-color-scheme: dark) {
+  .gs-page {
+    --az-atk: #f08b74;
+    --az-def: #8cc0e8;
+  }
+}
+:is(.gs-page, .gs) .az-week {
+  --az-strip: var(--gs-bar) !important;
 }

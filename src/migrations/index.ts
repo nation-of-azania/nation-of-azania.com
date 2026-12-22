@@ -48,6 +48,7 @@ import * as migration_20261222_134413_bedrock_name from './20261222_134413_bedro
 import * as migration_20261222_150000_bedrock_names_moved from './20261222_150000_bedrock_names_moved';
 import * as migration_20261222_180246_underground_design from './20261222_180246_underground_design';
 import * as migration_20261222_194513_govsec from './20261222_194513_govsec';
+import * as migration_20261222_212125_govsec_director from './20261222_212125_govsec_director';
 
 export const migrations = [
   {
@@ -298,6 +299,11 @@ export const migrations = [
   {
     up: migration_20261222_194513_govsec.up,
     down: migration_20261222_194513_govsec.down,
-    name: '20261222_194513_govsec'
+    name: '20261222_194513_govsec',
+  },
+  {
+    up: migration_20261222_212125_govsec_director.up,
+    down: migration_20261222_212125_govsec_director.down,
+    name: '20261222_212125_govsec_director'
   },
 ];

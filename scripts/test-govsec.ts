@@ -8,7 +8,9 @@
  */
 import { clearanceOf } from '../src/access/govsec'
 import { chunkOf, countsOf, EMPTY_DAY, mergeRecords, slotsRead, unpackSightings, withReading, type DayRecord } from '../src/govsec/record'
+import { packBits } from '../src/maps/slots'
 import { dayTownsOf, reportFor, reportOf, sureOf, type Finding, type RecordedDay } from '../src/govsec/report'
+import { withSlot } from '../src/lib/presence'
 import type { World, WorldTown } from '../src/maps/world'
 
 let failed = false
@@ -75,7 +77,7 @@ const report = reportOf({
 })
 const player = (name: string) => report.players.find((one) => one.name === name)
 const king = player('RedKing')!
-check(!player('Citizen'), 'Azania’s own residents have no file')
+check(report.players.filter((one) => one.ours).map((one) => one.name).join() === 'Citizen' && report.towns.filter((one) => one.ours).map((one) => one.name).join() === 'Cape' && report.nations.filter((one) => one.ours).map((one) => one.name).join() === 'Azania', 'Azania’s own are marked as such, and nobody else')
 check(king.nation === 'Redland' && king.mayor && king.places[0].town === 'Red' && king.places[1].town === 'Blue', 'a player’s town, office and usual places')
 check(king.hours[18] === 1 && king.hours[4] === 0 && king.hours[12] === 1, 'their hours, of the readings made')
 check(king.places[0].hours[18] === 20 && king.places[0].hours[12] === 0 && king.places[1].hours[12] === 20, 'and at which hours they’re at each')
@@ -83,7 +85,6 @@ check(king.with[0]?.name === 'Red3' && king.with[0].readings === 20 && king.with
 check(player('Red4')!.with.every((other) => other.name !== 'Blue3'), 'passing through spawn together is no company')
 const red = report.nations.find((one) => one.name === 'Redland')!
 check(red.stance === 'war' && red.sessions.length === 3 && red.sessions.find((one) => one.hour === 19)!.average === 1, 'how many of a nation are on in each session, by the server’s clock')
-check(!report.nations.some((one) => one.name === 'Azania') && !report.towns.some((one) => one.name === 'Cape'), 'Azania isn’t among those abroad')
 const blue = report.towns.find((one) => one.name === 'Blue')!
 check(blue.visitors.map((one) => one.name).join() === 'RedKing,Red3' && blue.rulerSeen === null, 'a town’s visitors, and a mayor never seen')
 const of = (kind: Finding['kind']) => report.findings.filter((one) => one.kind === kind)
@@ -99,12 +100,44 @@ const let_go = reportOf({ now, days: [{ day: dayAt(19), read: '', sightings: nul
 check(let_go.towns.find((one) => one.name === 'Blue')!.rulerSeen === Date.parse(`${dayAt(19)}T00:00:00Z`), 'a day whose positions are gone still says who was seen')
 check(sureOf(5, 1) === 'low' && sureOf(500, 2) === 'low' && sureOf(20, 5) === 'fair' && sureOf(60, 10) === 'good', 'many readings on few days are still little to go on')
 
+// With Azeegle Maps' record of who was online: longer, and with those the map hides.
+const slotsOf = (names: string[], hours: number[]) => hours.reduce((slots, hour) => withSlot(slots, names, hour * 12), {} as Record<string, string>)
+const online = Array.from({ length: 40 }, (_, i) => ({ day: dayAt(40 - i), slots: { ...slotsOf(['Red2', 'BlueKing'], [18]), ...slotsOf(['Hidden'], [6]) } }))
+const both = reportOf({ now, days: days.slice(-3), online, towns: [], world, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] })
+const hidden = both.players.find((one) => one.name === 'Hidden')!
+check(hidden.last === null && hidden.places.length === 0 && hidden.readings === 0 && hidden.sure === 'low' && hidden.online.days === 40 && hidden.online.sure === 'fair' && hidden.hours[6]! > 0.9, 'someone the map hides has their hours, and no place')
+check(both.online.days === 41 && both.days === 3 && both.towns.find((one) => one.name === 'Blue')!.rulerSeen === Date.parse(`${dayAt(1)}T18:00:00Z`), 'the longer record says when a mayor was last on')
+const gone = reportOf({ now, days: days.slice(-1), online: online.slice(0, 20), towns: [], world, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] })
+check(!both.findings.some((one) => one.kind === 'mayor') && gone.findings.some((one) => one.kind === 'mayor' && one.player === 'BlueKing' && one.days === 21), 'and who has been gone, from the first report')
+const joined = reportOf({ now, days: days.slice(-1), towns: [], world: { ...world, towns: [...towns, town('New', 'Azania', 40_000, ['Newcomer', 'Red2'])] }, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] })
+check(joined.towns.find((one) => one.name === 'New')?.ours === true && joined.players.find((one) => one.name === 'Red2')?.ours === true, 'a town just come to Azania is its own before the site has heard of it')
+const left = reportOf({ now, days: days.slice(-1), towns: [], world: { ...world, towns: [...towns, town('Old', 'Azania', 40_000, ['Loyal']), town('Lost', 'Redland', 50_000, ['Turncoat'])] }, ours: ['Cape', 'Old', 'Lost'].map((name) => ({ townyId: `id-${name}`, name })), relations: [] })
+check(!left.nations.find((one) => one.name === 'Redland')!.ours && !left.players.some((one) => one.nation === 'Redland' && one.ours), 'and one gone over doesn’t make its new nation Azania’s')
+check(reportOf({ now, days: [], online: [{ day: 'nonsense', slots: { X: packBits(new Uint8Array(36).fill(255)) } }, { day: dayAt(1), slots: null }], towns: [], world, ours: [], relations: [] }).players.length === 0, 'an unreadable day counts for nothing')
+
 // Who may read it.
-check(clearanceOf(null) === null && clearanceOf({ role: 'resident' }) === null && clearanceOf({ role: 'editor', clearance: 'none' }) === null, 'nobody is cleared by default, editors included')
-check(clearanceOf({ role: 'guest', clearance: 'analyst' }) === null, 'a guest never is')
-check(clearanceOf({ role: 'admin' })?.nations === null && clearanceOf({ role: 'resident', clearance: 'analyst', clearedNations: [' '] })?.nations === null, 'admins and analysts read all of it')
-const scoped = reportFor(report, clearanceOf({ role: 'resident', clearance: 'analyst', clearedNations: ['blueland'] })!.nations)
+const analyst = { role: 'resident', clearance: 'analyst' } as const
+check(clearanceOf(null) === null && clearanceOf({ role: 'resident' }) === null && clearanceOf({ role: 'editor', clearance: 'none' }) === null && clearanceOf({ role: 'resident', clearance: 'owner' }) === null, 'nobody is cleared by default, editors included')
+check(clearanceOf({ role: 'guest', clearance: 'analyst' }) === null && clearanceOf({ role: 'guest', clearance: 'director' }) === null, 'a guest never is')
+check(clearanceOf({ role: 'admin' })?.home === true && clearanceOf({ role: 'editor', clearance: 'director' })?.home === true && clearanceOf({ role: 'editor', clearance: 'analyst' })?.home === false, 'Azania’s own are for admins and directors')
+check(clearanceOf({ role: 'admin' })?.nations === null && clearanceOf({ ...analyst, clearedNations: [' '] })?.nations === null, 'admins and analysts read of every nation abroad')
+// Red3 kept company with the citizen for a while, and the citizen visited Red, so that there's more to leave out.
+const mixed = reportOf({
+  now,
+  days: days.map((one, i) => ({ ...one, ...(({ read, sightings }) => ({ read, sightings }))(withReading({ read: one.read, sightings: one.sightings! }, [at('Citizen', 10_032, 32), at('Blue2', 10_040, 32)], 8 * 12 + 1 + (i % 3))) })),
+  towns: [{ day: dayAt(7), towns: { ...week, 'id-Cape': ['Cape', 'Azania', 'Citizen', 9, 60, 90_000] } }],
+  world, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [],
+})
+const named = (of: unknown) => /Citizen/.test(JSON.stringify(of))
+const asDirector = reportFor(mixed, clearanceOf({ role: 'resident', clearance: 'director' })!)
+check(asDirector.players.some((one) => one.name === 'Citizen') && asDirector.players.find((one) => one.name === 'Blue2')!.with[0].name === 'Citizen' && asDirector.towns.find((one) => one.name === 'Red')!.visitors.some((one) => one.name === 'Citizen') && asDirector.findings.some((one) => one.ours), 'a director reads of Azania’s own, wherever they come up')
+const asAnalyst = reportFor(mixed, clearanceOf(analyst)!)
+check(!named(asAnalyst) && !asAnalyst.findings.some((one) => 'town' in one && one.town === 'Cape') && !asAnalyst.towns.some((one) => one.name === 'Cape') && !asAnalyst.nations.some((one) => one.name === 'Azania') && asAnalyst.players.length > 0, 'an analyst reads nothing of them, nowhere in the report')
+check(!named(reportFor(mixed, clearanceOf({ ...analyst, clearedNations: ['Azania'] })!)), 'and naming Azania among an analyst’s nations doesn’t give it')
+const scopedDirector = reportFor(mixed, clearanceOf({ role: 'resident', clearance: 'director', clearedNations: ['Blueland'] })!)
+check(named(scopedDirector) && !/Red[2-4K]/.test(JSON.stringify(scopedDirector.players)), 'a director for one nation abroad reads of it and of Azania')
+const scoped = reportFor(report, clearanceOf({ ...analyst, clearedNations: ['blueland'] })!)
 check(scoped.players.length > 0 && !/Red/.test(JSON.stringify(scoped)), 'cleared for one nation, nothing of another’s is in the report')
-check(reportFor(report, ['Nowhere']).players.length === 0, 'cleared for a nation that isn’t there, nothing is')
+check(reportFor(report, { nations: ['Nowhere'], home: false }).players.length === 0, 'cleared for a nation that isn’t there, nothing is')
 
 process.exit(failed ? 1 : 0)

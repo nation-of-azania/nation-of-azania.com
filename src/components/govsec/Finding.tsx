@@ -10,7 +10,7 @@ import { money } from '../maps/panels/shared'
 import { Named, StanceTag } from './marks'
 import { agoWords, count, dayWords, timeWords } from './words'
 
-/** A town named, linked unless it's one with no file: gone from the map, or Azania's own. */
+/** A town named, linked if there's a file of it. */
 const Town = ({ name }: { name: string }) => <Named kind="town" name={name} />
 
 const nationName = (name: string | null) => (name ? spoken(name) : 'no nation')
@@ -32,7 +32,7 @@ function said(finding: Finding, now: number): { what: ReactNode; basis: ReactNod
         ),
         basis: (
           <>
-            Seen {when} UTC, last {agoWords(last, now)}, in {count(readings, 'reading')}:{' '}
+            Seen on the map {when} UTC, last {agoWords(last, now)}, in {count(readings, 'reading')}:{' '}
             {players.map((player, index) => (
               <span key={player}>
                 {index ? (index === players.length - 1 ? ' and ' : ', ') : null}
@@ -69,18 +69,18 @@ function said(finding: Finding, now: number): { what: ReactNode; basis: ReactNod
       return { what: <><Town name={finding.town} />’s bank is down to {money(finding.to)}</>, basis: `${down(finding.from, finding.to)} on the ${money(finding.from)} it held ${ago(finding.days)}.` }
     case 'mayor':
       return {
-        what: <><Town name={finding.town} />’s mayor hasn’t been seen</>,
+        what: <><Town name={finding.town} />’s mayor hasn’t been online</>,
         basis: (
           <>
-            {finding.seen === null ? <span className="[overflow-wrap:anywhere]">{finding.player}</span> : <Named kind="player" name={finding.player} />}{' '}
-            {finding.seen === null ? `not seen on the map once in ${count(finding.days, 'day')} of the record.` : `last seen on the map on ${dayWords(finding.seen)}, ${count(finding.days, 'day')} ago.`}
+            <Named kind="player" name={finding.player} />{' '}
+            {finding.seen === null ? `not online once in ${count(finding.days, 'day')} of the record.` : `last online on ${dayWords(finding.seen)}, ${count(finding.days, 'day')} ago.`}
           </>
         ),
       }
     case 'quiet':
       return {
-        what: <><Named kind="player" name={finding.player} /> has stopped turning up</>,
-        basis: `Seen in ${count(finding.readings, 'reading')}, and not once since ${dayWords(finding.seen)}.`,
+        what: <><Named kind="player" name={finding.player} /> {finding.ours ? 'hasn’t been on for a while' : 'has stopped turning up'}</>,
+        basis: `Online in ${count(finding.readings, 'reading')}, and not once since ${dayWords(finding.seen)}.`,
       }
   }
 }

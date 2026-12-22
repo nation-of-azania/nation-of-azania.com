@@ -1,22 +1,27 @@
-import { nationKey, relationWith, sameNation } from '../maps/abroad'
+import type { Clearance } from '../access/govsec'
+import { homeNationOf, nationKey, relationWith, sameNation } from '../maps/abroad'
 import { RULES, serverClock, sessionClock } from '../maps/battle'
 import type { Relation } from '../maps/data'
 import { inOutlines, type Point } from '../maps/geo'
 import type { Stance } from '../maps/registry'
-import { SLOT_MINUTES } from '../maps/slots'
+import { SLOT_MINUTES, SLOTS, bitsOf, hasSlot } from '../maps/slots'
 import type { World, WorldTown } from '../maps/world'
 import { middleOf, slotsRead, unpackSightings, type DaySightings } from './record'
 
 /**
- * What Azeegle GovSec makes of its record (src/govsec/record.ts): where
- * players abroad usually are and when, who they're seen with, how many of a
- * nation are on in each battle session, who visits a town, and what changed.
- * Everything is counted from readings of the public map, and every finding
- * carries how many readings and days it rests on, and so how sure it is
- * (sureOf). In-game only: hours are the readings' own, in UTC, and nothing
- * is inferred from them about the person playing. Azania's own residents
- * aren't in it, but as the ones a gathering is near. Pure; src/lib/govsec.ts
- * runs it.
+ * What Azeegle GovSec makes of two records. Where players usually are, who
+ * they're seen with and who visits a town come from its own, of positions
+ * (src/govsec/record.ts). When they're on, how many of a nation are on in
+ * each battle session, and who has stopped turning up come from the one
+ * Azeegle Maps keeps of who is online (src/lib/presence.ts), which is
+ * longer, and has those the map hides. Every finding carries how many
+ * readings and days it rests on, and so how sure it is (sureOf). In-game
+ * only: hours are the readings' own, in UTC, and nothing is inferred from
+ * them about the person playing.
+ *
+ * Whatever is of Azania's own residents and towns is marked `ours`, and
+ * `reportFor` leaves it out for anyone below a director's clearance
+ * (src/access/govsec.ts). Pure; src/lib/govsec.ts runs it.
  */
 
 /** Together: this near each other at the same reading. */
@@ -28,8 +33,9 @@ const GATHERING = { players: 3, blocks: 400 }
 /** Quiet: seen on this many days of the record, and not in the last `days`. */
 const QUIET = { seenDays: 4, days: 7 }
 const MAYOR_QUIET_DAYS = 14
-/** Mayors unseen are many, and old news by the next day: only the weightiest are told, after what changed; every town's file says it of its own. */
-const MAYORS_TOLD = 8
+/** Those who've gone are many, and old news by the next day: only the weightiest are told, after what changed; every file says it of its own. */
+const GONE_TOLD = 8
+const FINDINGS_TOLD = 60
 /** Places in open country are told apart by squares this wide. */
 const WILDS = 256
 const DAY = 86_400_000
@@ -42,6 +48,9 @@ export const sureOf = (readings: number, days: number): Sure =>
 /** A town on a day: name, nation, ruler, residents, chunks, bank; by Towny's id (or its name). */
 export type DayTowns = Record<string, [string, string | null, string | null, number, number, number | null]>
 
+/** A day of who was online: for each name, a bit for each five-minute slot (src/lib/presence.ts). */
+export type OnlineDay = { day: string; slots: Record<string, string> | null }
+
 export type RecordedDay = {
   day: string
   read: string
@@ -53,39 +62,45 @@ export type RecordedDay = {
 /** A place someone is often seen: a town's claims, or open country near one. `at` is the middle of the chunk they're most in there; `hours`, how many of its readings fell in each hour of the day (UTC). */
 export type Place = { town: string | null; near: string | null; at: Point; readings: number; share: number; hours: number[] }
 
-export type PlayerFile = {
+/** What a figure rests on. */
+export type Basis = { readings: number; days: number; sure: Sure }
+
+/** Azania's own, for a director's eyes. */
+type Ours = { ours?: true }
+
+export type PlayerFile = Ours & Basis & {
   name: string
   town: string | null
   nation: string | null
   mayor: boolean
-  /** Where and when last seen; `at` null when only the day is still known (seen is then that day's start). */
+  /** When last online, on the map or hidden from it. */
   seen: number
-  at: Point | null
-  readings: number
-  days: number
-  sure: Sure
+  /** Where and when last on the map; null for someone it hasn't shown. */
+  last: { at: Point; ms: number } | null
+  /** Where they usually are; `readings`, `days` and `sure` above are of these positions, 0 for someone the map hasn't shown. */
   places: Place[]
-  /** For each hour of the day (UTC), the share of its readings they were on the map in, 0–1; null where none was made. */
+  /** For each hour of the day (UTC), the share of its readings they were online in, 0–1; null where none was made. What it rests on is `online`. */
   hours: (number | null)[]
-  with: { name: string; nation: string | null; readings: number; days: number }[]
+  online: Basis
+  with: (Ours & { name: string; nation: string | null; readings: number; days: number })[]
 }
 
-/** A battle session by the server's clock: how many of a nation (or a town without one) were on, on average and at most. */
-export type SessionCount = { hour: number; average: number; most: number; readings: number; days: number; sure: Sure }
+/** A battle session by the server's clock: how many of a nation (or a town without one) were online, on average and at most. */
+export type SessionCount = Basis & { hour: number; average: number; most: number }
 
-export type NationFile = {
+export type NationFile = Ours & {
   name: string
   stance: Stance | null
   towns: number
   residents: number
-  /** Its players seen in the record. */
+  /** How many of its players have a file. */
   seen: number
   sessions: SessionCount[]
-  /** Its residents on the map by the hour (UTC), on average; null where nothing was read. */
+  /** Its residents online by the hour (UTC), on average; null where nothing was read. */
   hours: (number | null)[]
 }
 
-export type TownFile = {
+export type TownFile = Ours & {
   id: string
   name: string
   nation: string | null
@@ -93,13 +108,13 @@ export type TownFile = {
   chunks: number
   bank: number | null
   ruler: string | null
-  /** When its mayor was last seen; null for not in the record. */
+  /** When its mayor was last online; null for not in the record. */
   rulerSeen: number | null
   /** For a town without a nation, its own; else its nation's say it. */
   sessions: SessionCount[] | null
   hours: (number | null)[]
   /** People from elsewhere seen in its claims. */
-  visitors: { name: string; nation: string | null; readings: number; days: number; last: number }[]
+  visitors: (Ours & { name: string; nation: string | null; readings: number; days: number; last: number })[]
 }
 
 /** What a finding is of, by its kind; its nation, Azania's stance to it, and how much it weighs beside the others go with it. */
@@ -112,14 +127,20 @@ type Found =
   | { kind: 'mayor'; town: string; player: string; seen: number | null; days: number }
   | { kind: 'quiet'; player: string; town: string | null; seen: number; readings: number }
 
-export type Finding = { nation: string | null; stance: Stance | null; weight: number } & Found
+export type Finding = Ours & { nation: string | null; stance: Stance | null; weight: number } & Found
+
+/** The shape of a saved report: one of another isn't read (src/lib/govsec.ts). */
+export const REPORT_VERSION = 2
 
 export type Report = {
+  version: typeof REPORT_VERSION
   at: number
-  /** The first day of the record, how many days it has positions for, and how many readings those rest on. */
+  /** The first day of the record of positions, how many days it has, and how many readings those rest on. */
   since: string | null
   days: number
   readings: number
+  /** The same of the record of who was online. */
+  online: { since: string | null; days: number; readings: number }
   findings: Finding[]
   players: PlayerFile[]
   towns: TownFile[]
@@ -159,6 +180,7 @@ type Resident = { name: string; town: WorldTown }
 export function reportOf({
   now,
   days,
+  online = [],
   towns: census,
   world,
   ours,
@@ -166,6 +188,7 @@ export function reportOf({
 }: {
   now: number
   days: RecordedDay[]
+  online?: OnlineDay[]
   /** The towns as they were, by day: at least yesterday's and a week ago's, where kept. */
   towns: { day: string; towns: DayTowns }[]
   world: World
@@ -175,7 +198,10 @@ export function reportOf({
 }): Report {
   const ourIds = new Set(ours.map((town) => town.townyId).filter(Boolean))
   const ourNames = new Set(ours.map((town) => key(town.name)))
-  const isOurs = (town: WorldTown) => (town.id ? ourIds.has(town.id) : false) || ourNames.has(key(town.name))
+  const known = (town: WorldTown) => (town.id ? ourIds.has(town.id) : false) || ourNames.has(key(town.name))
+  // Whatever is in Azania's nation is its own, so that a town just come to it isn't read about before the site has heard of it.
+  const homeNation = homeNationOf(world.towns.filter(known))
+  const isOurs = (town: WorldTown) => known(town) || sameNation(town.nation, homeNation)
   const stanceOf = (nation: string | null) => relationWith(nation, relations)?.stance ?? null
   const homes = new Map<string, Resident>()
   for (const town of world.towns) for (const name of town.people) homes.set(key(name), { name, town })
@@ -221,9 +247,46 @@ export function reportOf({
     readings.push(...slots.values())
   }
 
-  const hourOf = (ms: number) => new Date(ms).getUTCHours()
+  // Who was online at each reading: Maps' record, and whoever the positions have besides. A slot with anybody in it was
+  // read; Maps' record doesn't say which found nobody.
+  const onlineReadings = new Map<number, { ms: number; day: string; ids: Set<string> }>()
+  const readingAt = (ms: number, day: string) => {
+    let reading = onlineReadings.get(ms)
+    if (!reading) onlineReadings.set(ms, (reading = { ms, day, ids: new Set() }))
+    return reading
+  }
+  for (const { day, slots } of online) {
+    const start = Date.parse(`${day}T00:00:00Z`)
+    if (Number.isNaN(start)) continue
+    for (const [name, packed] of Object.entries(slots ?? {})) {
+      const id = key(name)
+      if (!names.has(id)) names.set(id, name)
+      const bits = bitsOf(packed)
+      for (let slot = 0; slot < SLOTS; slot++) if (hasSlot(bits, slot)) readingAt(start + slot * SLOT_MINUTES * 60_000, day).ids.add(id)
+    }
+  }
+  for (const { ms, day, here } of readings) {
+    const { ids } = readingAt(ms, day)
+    for (const one of here) ids.add(one.id)
+  }
+  const onlineInOrder = [...onlineReadings.values()].sort((a, b) => a.ms - b.ms)
+
+  const hourOf = (ms: number) => Math.floor(ms / 3_600_000) % 24
   const readAt = new Array<number>(24).fill(0)
-  for (const reading of readings) readAt[hourOf(reading.ms)]++
+  /** When each was online: by the hour, on how many readings and days, and last. */
+  const on = new Map<string, { hours: number[]; readings: number; days: Set<string>; last: number }>()
+  for (const { ms, day, ids } of onlineInOrder) {
+    const hour = hourOf(ms)
+    readAt[hour]++
+    for (const id of ids) {
+      let one = on.get(id)
+      if (!one) on.set(id, (one = { hours: new Array<number>(24).fill(0), readings: 0, days: new Set(), last: 0 }))
+      one.hours[hour]++
+      one.readings++
+      one.days.add(day)
+      one.last = ms
+    }
+  }
 
   // Who's seen with whom, away from either's own town and from where everyone passes through (spawn, the trading outposts, a siege's crowd counts).
   const company = new Map<string, Map<string, { readings: number; days: Set<string> }>>()
@@ -251,14 +314,19 @@ export function reportOf({
   }
   const nationOf = (id: string) => homes.get(id)?.town.nation ?? null
 
+  /** Those with the most readings: so many from abroad and so many of Azania's own, so that leaving these out shows in no list's length. */
+  const mostOf = <T extends { readings: number }>(all: [string, T][], many: number): [string, T][] => {
+    const sorted = all.sort((a, b) => b[1].readings - a[1].readings)
+    const [ours, abroad] = [true, false].map((which) => sorted.filter(([id]) => isAzanian(id) === which).slice(0, many))
+    return [...abroad, ...ours].sort((a, b) => b[1].readings - a[1].readings)
+  }
+
   const players: PlayerFile[] = []
-  for (const [id, list] of seen) {
-    if (!list.length || isAzanian(id)) continue
+  for (const [id, times] of on) {
+    const list = seen.get(id) ?? []
     const home = homes.get(id)
     const places = new Map<string, { town: WorldTown | null; chunks: Map<string, { at: Point; readings: number }>; readings: number; hours: number[] }>()
-    const onAt = new Array<number>(24).fill(0)
     for (const one of list) {
-      onAt[hourOf(one.ms)]++
       const where = one.town ? `town:${one.town.id ?? one.town.name}` : `wilds:${Math.floor(one.at[0] / WILDS)},${Math.floor(one.at[1] / WILDS)}`
       const place = places.get(where) ?? { town: one.town, chunks: new Map<string, { at: Point; readings: number }>(), readings: 0, hours: new Array<number>(24).fill(0) }
       const chunk = place.chunks.get(one.at.join()) ?? { at: one.at, readings: 0 }
@@ -268,15 +336,16 @@ export function reportOf({
       place.hours[hourOf(one.ms)]++
       places.set(where, place)
     }
-    const last = list[list.length - 1]
+    const last = list.at(-1)
     const seenDays = new Set(list.map((one) => one.day)).size
     players.push({
       name: names.get(id)!,
       town: home?.town.name ?? null,
       nation: home?.town.nation ?? null,
       mayor: Boolean(home?.town.ruler && key(home.town.ruler) === id),
-      seen: last.ms,
-      at: last.at,
+      ...(isAzanian(id) && { ours: true as const }),
+      seen: times.last,
+      last: last ? { at: last.at, ms: last.ms } : null,
       readings: list.length,
       days: seenDays,
       sure: sureOf(list.length, seenDays),
@@ -287,12 +356,12 @@ export function reportOf({
           const at = [...place.chunks.values()].sort((a, b) => b.readings - a.readings)[0].at
           return { town: place.town?.name ?? null, near: place.town ? null : nearest(at), at, readings: place.readings, share: round(place.readings / list.length), hours: place.hours }
         }),
-      hours: onAt.map((on, hour) => (readAt[hour] ? round(on / readAt[hour]) : null)),
-      with: [...(company.get(id) ?? [])]
-        .filter(([other, pair]) => pair.readings >= COMPANY_READINGS && pair.days.size >= 2 && !isAzanian(other))
-        .sort((a, b) => b[1].readings - a[1].readings)
-        .slice(0, 5)
-        .map(([other, pair]) => ({ name: names.get(other)!, nation: nationOf(other), readings: pair.readings, days: pair.days.size })),
+      hours: times.hours.map((count, hour) => (readAt[hour] ? round(count / readAt[hour]) : null)),
+      online: { readings: times.readings, days: times.days.size, sure: sureOf(times.readings, times.days.size) },
+      with: mostOf(
+        [...(company.get(id) ?? [])].filter(([, pair]) => pair.readings >= COMPANY_READINGS && pair.days.size >= 2),
+        5,
+      ).map(([other, pair]) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), readings: pair.readings, days: pair.days.size })),
     })
   }
   players.sort((a, b) => b.seen - a.seen || a.name.localeCompare(b.name))
@@ -313,7 +382,7 @@ export function reportOf({
   }
   // The session, by the server's clock, is worked out once an hour of the record.
   const sessionAt = new Map<number, number | null>()
-  for (const { ms, day, here } of readings) {
+  for (const { ms, day, ids } of onlineInOrder) {
     const hour = Math.floor(ms / 3_600_000)
     if (!sessionAt.has(hour)) {
       const clock = sessionClock(hour * 3_600_000)
@@ -327,7 +396,7 @@ export function reportOf({
       sessionRead.set(session, read)
     }
     const counts = new Map<string, number>()
-    for (const one of here) for (const group of groups(one.id)) counts.set(group, (counts.get(group) ?? 0) + 1)
+    for (const id of ids) for (const group of groups(id)) counts.set(group, (counts.get(group) ?? 0) + 1)
     for (const [group, count] of counts) {
       const tally = tallies.get(group) ?? { onAt: new Array<number>(24).fill(0), sessions: new Map<number, { total: number; most: number }>() }
       tally.onAt[hourOf(ms)] += count
@@ -340,7 +409,7 @@ export function reportOf({
       tallies.set(group, tally)
     }
   }
-  /** The residents of a town (`town:<id>`) or nation (`nation:<key>`) on the map at each session, and by the hour. */
+  /** The residents of a town (`town:<id>`) or nation (`nation:<key>`) online at each session, and by the hour. */
   const strength = (group: string): { sessions: SessionCount[]; hours: (number | null)[] } => {
     const tally = tallies.get(group)
     return {
@@ -356,8 +425,7 @@ export function reportOf({
 
   const lastSeen = (name: string | null): number | null => {
     if (!name) return null
-    const list = seen.get(key(name))
-    return list?.length ? list[list.length - 1].ms : (lastDay.get(key(name)) ?? null)
+    return on.get(key(name))?.last ?? lastDay.get(key(name)) ?? null
   }
   const visits = new Map<WorldTown, Map<string, { readings: number; days: Set<string>; last: number }>>()
   for (const [id, list] of seen) {
@@ -373,13 +441,14 @@ export function reportOf({
       visits.set(one.town, guests)
     }
   }
-  const theirs = world.towns.filter((town) => town.kind === 'town' && !isOurs(town))
-  const towns: TownFile[] = theirs.map((town) => {
+  const settled = world.towns.filter((town) => town.kind === 'town')
+  const towns: TownFile[] = settled.map((town) => {
     const strong = strength(`town:${town.id ?? town.name}`)
     return {
       id: town.id ?? town.name,
       name: town.name,
       nation: town.nation,
+      ...(isOurs(town) && { ours: true as const }),
       residents: town.residents,
       chunks: town.chunks,
       bank: town.bank,
@@ -387,19 +456,15 @@ export function reportOf({
       rulerSeen: lastSeen(town.ruler),
       sessions: town.nation ? null : strong.sessions,
       hours: strong.hours,
-      visitors: [...(visits.get(town) ?? [])]
-        .filter(([id]) => !isAzanian(id))
-        .sort((a, b) => b[1].readings - a[1].readings)
-        .slice(0, 8)
-        .map(([id, guest]) => ({ name: names.get(id)!, nation: nationOf(id), readings: guest.readings, days: guest.days.size, last: guest.last })),
+      visitors: mostOf([...(visits.get(town) ?? [])], 8)
+        .map(([id, guest]) => ({ name: names.get(id)!, nation: nationOf(id), ...(isAzanian(id) && { ours: true as const }), readings: guest.readings, days: guest.days.size, last: guest.last })),
     }
   })
 
-  const ourNations = new Set(world.towns.filter((town) => isOurs(town) && town.nation).map((town) => nationKey(town.nation!)))
   const nations: NationFile[] = world.nations
-    .filter((nation) => !ourNations.has(nationKey(nation.name)))
     .map((nation) => ({
       name: nation.name,
+      ...(sameNation(nation.name, homeNation) && { ours: true as const }),
       stance: stanceOf(nation.name),
       towns: nation.towns,
       residents: nation.residents,
@@ -413,8 +478,8 @@ export function reportOf({
     const stance = stanceOf(nation)
     return stance ? { war: 3, hostile: 2.5, tense: 2, ally: 0.8, friendly: 0.8 }[stance] : 1
   }
-  const find = (nation: string | null, weight: number, found: Found) =>
-    findings.push({ nation, stance: stanceOf(nation), weight: round(weight * heed(nation)), ...found })
+  const find = (nation: string | null, weight: number, found: Found, ours = false) =>
+    findings.push({ nation, stance: stanceOf(nation), weight: round(weight * heed(nation)), ...(ours && { ours: true as const }), ...found })
 
   const azanian = homed.filter(isOurs)
   const gatherings = new Map<string, Extract<Finding, { kind: 'gathering' }>>()
@@ -459,48 +524,71 @@ export function reportOf({
   }
   const week = before(7)
   if (week) {
-    for (const town of theirs) {
+    for (const town of settled) {
       const old = week[town.id ?? town.name]
       if (!old) continue
       const [, , , residents, chunks, bank] = old
       const lost = (from: number, to: number, share: number, least: number) => from - to >= least && to <= from * (1 - share)
-      if (lost(residents, town.residents, 0.2, 3)) find(town.nation, 4, { kind: 'residents', town: town.name, from: residents, to: town.residents, days: 7 })
-      if (lost(chunks, town.chunks, 0.2, 10)) find(town.nation, 3, { kind: 'chunks', town: town.name, from: chunks, to: town.chunks, days: 7 })
-      if (bank !== null && town.bank !== null && lost(bank, town.bank, 0.5, 5000)) find(town.nation, 3, { kind: 'bank', town: town.name, from: bank, to: town.bank, days: 7 })
+      if (lost(residents, town.residents, 0.2, 3)) find(town.nation, 4, { kind: 'residents', town: town.name, from: residents, to: town.residents, days: 7 }, isOurs(town))
+      if (lost(chunks, town.chunks, 0.2, 10)) find(town.nation, 3, { kind: 'chunks', town: town.name, from: chunks, to: town.chunks, days: 7 }, isOurs(town))
+      if (bank !== null && town.bank !== null && lost(bank, town.bank, 0.5, 5000)) find(town.nation, 3, { kind: 'bank', town: town.name, from: bank, to: town.bank, days: 7 }, isOurs(town))
     }
   }
   // Silence says something only once the record is long enough to have heard them.
   const since = recorded[0]?.day ?? null
-  const span = since ? (now - Date.parse(`${since}T00:00:00Z`)) / DAY : 0
+  const onlineSince = onlineInOrder[0]?.day ?? null
+  const heardFrom = [since, onlineSince].filter((day) => day !== null).sort()[0]
+  const span = heardFrom ? (now - Date.parse(`${heardFrom}T00:00:00Z`)) / DAY : 0
   if (span >= MAYOR_QUIET_DAYS) {
-    for (const town of theirs) {
+    for (const town of settled) {
       if (!town.ruler || town.residents < 3) continue
       const last = lastSeen(town.ruler)
-      if (last === null || now - last >= MAYOR_QUIET_DAYS * DAY) find(town.nation, 0.5 + Math.min(0.4, town.residents / 50), { kind: 'mayor', town: town.name, player: town.ruler, seen: last, days: Math.floor(last === null ? span : (now - last) / DAY) })
+      if (last === null || now - last >= MAYOR_QUIET_DAYS * DAY) find(town.nation, 0.5 + Math.min(0.4, town.residents / 50), { kind: 'mayor', town: town.name, player: town.ruler, seen: last, days: Math.floor(last === null ? span : (now - last) / DAY) }, isOurs(town))
     }
   }
   for (const player of players) {
     const ago = now - player.seen
     // Said for a week after they fall quiet, not for as long as the record remembers them.
-    if (player.days >= QUIET.seenDays && ago >= QUIET.days * DAY && ago < 2 * QUIET.days * DAY) find(player.nation, player.mayor ? 2 : 1, { kind: 'quiet', player: player.name, town: player.town, seen: player.seen, readings: player.readings })
+    if (player.online.days >= QUIET.seenDays && ago >= QUIET.days * DAY && ago < 2 * QUIET.days * DAY) find(player.nation, (player.mayor ? 2 : 1) + Math.min(0.9, player.online.days / 40), { kind: 'quiet', player: player.name, town: player.town, seen: player.seen, readings: player.online.readings }, player.ours)
   }
   findings.sort((a, b) => b.weight - a.weight)
-  let mayors = 0
-  const told = findings.filter((finding) => finding.kind !== 'mayor' || ++mayors <= MAYORS_TOLD).slice(0, 60)
+  // Azania's own are counted apart, so that they take no place from those abroad.
+  const told = [false, true].flatMap((ours) => {
+    const gone = { mayor: 0, quiet: 0 }
+    return findings.filter((finding) => Boolean(finding.ours) === ours && ((finding.kind !== 'mayor' && finding.kind !== 'quiet') || ++gone[finding.kind] <= GONE_TOLD)).slice(0, FINDINGS_TOLD)
+  })
+  told.sort((a, b) => b.weight - a.weight)
 
-  return { at: now, since, days: new Set(readings.map((reading) => reading.day)).size, readings: readings.length, findings: told, players, towns, nations }
+  return {
+    version: REPORT_VERSION,
+    at: now,
+    since,
+    days: new Set(readings.map((reading) => reading.day)).size,
+    readings: readings.length,
+    online: { since: onlineSince, days: new Set(onlineInOrder.map((reading) => reading.day)).size, readings: onlineInOrder.length },
+    findings: told,
+    players,
+    towns,
+    nations,
+  }
 }
 
-/** The report as someone cleared for these nations alone may read it (null: for all): nobody and nowhere else named in it. */
-export function reportFor(report: Report, nations: string[] | null): Report {
-  if (!nations) return report
-  const cleared = new Set(nations.map(nationKey))
-  const may = (nation: string | null) => nation !== null && cleared.has(nationKey(nation))
+/**
+ * The report as someone with this clearance may read it. Azania's own are
+ * in it only for a director, whatever nations the reader is cleared for;
+ * and for someone cleared for certain nations, nobody and nowhere of
+ * another is named.
+ */
+export function reportFor(report: Report, { nations, home }: Clearance): Report {
+  if (!nations && home) return report
+  const cleared = nations && new Set(nations.map(nationKey))
+  const abroad = (nation: string | null) => !cleared || (nation !== null && cleared.has(nationKey(nation)))
+  const may = (one: { ours?: true; nation: string | null }) => (one.ours ? home : abroad(one.nation))
   return {
     ...report,
-    findings: report.findings.filter((finding) => may(finding.nation) && (finding.kind !== 'moved' || ((!finding.from || may(finding.from)) && (!finding.to || may(finding.to))))),
-    players: report.players.filter((player) => may(player.nation)).map((player) => ({ ...player, with: player.with.filter((other) => may(other.nation)) })),
-    towns: report.towns.filter((town) => may(town.nation)).map((town) => ({ ...town, visitors: town.visitors.filter((visitor) => may(visitor.nation)) })),
-    nations: report.nations.filter((nation) => may(nation.name)),
+    findings: report.findings.filter((finding) => may(finding) && (!cleared || finding.ours || finding.kind !== 'moved' || ((!finding.from || abroad(finding.from)) && (!finding.to || abroad(finding.to))))),
+    players: report.players.filter(may).map((player) => ({ ...player, with: player.with.filter(may) })),
+    towns: report.towns.filter(may).map((town) => ({ ...town, visitors: town.visitors.filter(may) })),
+    nations: report.nations.filter((nation) => (nation.ours ? home : abroad(nation.name))),
   }
 }

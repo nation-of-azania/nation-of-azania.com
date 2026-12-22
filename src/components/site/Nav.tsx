@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 import { archiveHref, contextHref, type SiteNav } from '@/lib/site'
 
-import { AccountLink } from './AccountLink'
+import { GovernmentAccountLink } from './AccountLink'
 import { Crest } from './Crest'
 import { NavLink } from './NavLink'
 
@@ -58,7 +58,7 @@ export function Nav({ nav }: { nav: SiteNav }) {
             </Link>
           ))}
           <span aria-hidden="true" className="hidden h-3.5 w-px bg-sand-200/25 sm:block" />
-          <AccountLink className="font-medium text-sand-200 transition-colors hover:text-saffron-200 focus-visible:outline-saffron-300" />
+          <GovernmentAccountLink className="font-medium text-sand-200 transition-colors hover:text-saffron-200 focus-visible:outline-saffron-300" />
         </nav>
       </div>
 
