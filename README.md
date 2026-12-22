@@ -244,13 +244,6 @@ in `src/components/designs/` (`types.ts` lists what a design renders).
 printed at night on the back of Azeegle's forms. It carries any paper's
 name, emblem and tagline, and has none of its own.
 
-Its writers are anonymous unless they sign. An empty byline stays empty (the
-desk fills it in everywhere else), a profile made for such a paper is a pen
-name and takes nothing from its owner, and the account behind an article or a
-profile is shown only to its owner, those who publish the paper (articles) and
-staff: `canSeeAuthor` in `src/collections/Articles.ts`, `canSeeOwner` in
-`src/collections/Profiles.ts`.
-
 - **What a paper lists is a cork board, what is opened is a sheet.** Its
   front, sections and back issues are the board. A leaflet, a leak or a
   manifesto is taken down and read as a page on its own coloured paper; a
@@ -264,7 +257,12 @@ staff: `canSeeAuthor` in `src/collections/Articles.ts`, `canSeeOwner` in
   hand, name the slug in `inks.ts` → `CHOSEN`. It never sets text.
 - **Writers are anonymous.** Without a byline profile an article is unsigned,
   on its page, in the feed, on the card and in Discord; it never falls back
-  to the account's name, as the other papers do.
+  to the account's name, as the other papers do. The desk leaves an empty
+  byline empty here, a profile made for such a paper is a pen name and takes
+  nothing from its owner, and the account behind an article is shown only to
+  its writer, those who publish the paper and staff (`canSeeAuthor` in
+  `src/collections/Articles.ts`; a profile's owner, `canSeeOwner` in
+  `src/collections/Profiles.ts`, only to the owner and staff).
 - **Azeegle doesn't carry it.** It isn't on the front page's stand, and its
   articles aren't in `/feed.xml`, which is the nation's; each paper has its
   own feed. The other papers' menus do list it unless *Show in navigation*
