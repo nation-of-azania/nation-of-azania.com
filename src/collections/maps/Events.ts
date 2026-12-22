@@ -1,11 +1,15 @@
 import { APIError, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
 
 import { isEditorOrAdmin } from '../../access'
-import { createMapFeature, editMapFeature } from '../../access/maps'
-import { authorshipFields, placeOnMap, pointField, pointOf, townField } from './shared'
+import { createMapFeature, editMapFeature, readMapFeature, removeMapFeature } from '../../access/maps'
+import { authorshipFields, emptyOldTrash, placeOnMap, pointField, pointOf, standingFields, townField } from './shared'
+
+const idOf = (value: unknown): unknown => (typeof value === 'object' && value ? (value as { id?: unknown }).id : value)
 
 /** An event held at a place stands where the place does. */
 const standAtPlace: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  // Taken away, put back, or already in the trash: it stands where it stood.
+  if (data.deletedAt || originalDoc?.deletedAt) return data
   const placeValue = data.place !== undefined ? data.place : originalDoc?.place
   const placeId = typeof placeValue === 'object' && placeValue ? placeValue.id : placeValue
   if (placeId == null) {
@@ -13,6 +17,8 @@ const standAtPlace: CollectionBeforeChangeHook = async ({ data, originalDoc, req
     throw new APIError('Choose a place, or give a point.', 400, null, true)
   }
   const place = await req.payload.findByID({ collection: 'places', id: placeId, depth: 0, req }).catch(() => null)
+  // Its place has gone since: the event keeps the spot.
+  if (!place && idOf(originalDoc?.place) === placeId && pointOf(originalDoc?.point)) return { ...data, point: originalDoc?.point }
   if (!place) throw new APIError('That place is no longer on the map.', 400, null, true)
   data.point = { x: place.point.x, z: place.point.z }
   return data
@@ -33,13 +39,15 @@ export const Events: CollectionConfig = {
     description: 'Shown on Azeegle Maps (/maps) while upcoming, and kept afterwards.',
   },
   access: {
-    read: () => true,
+    read: readMapFeature,
     // Past saves, those undone among them: staff.
     readVersions: isEditorOrAdmin,
     create: createMapFeature,
     update: editMapFeature,
-    delete: editMapFeature,
+    delete: removeMapFeature,
   },
+  // Taken away is kept a month, and can be put back (src/maps/standing.ts → TRASH_DAYS).
+  trash: true,
   versions: { maxPerDoc: 25 },
   hooks: {
     beforeChange: [
@@ -49,6 +57,7 @@ export const Events: CollectionConfig = {
         return point ? [point] : []
       }),
     ],
+    afterChange: [emptyOldTrash],
   },
   fields: [
     { name: 'title', type: 'text', required: true, maxLength: 100 },
@@ -88,5 +97,6 @@ export const Events: CollectionConfig = {
     },
     townField,
     ...authorshipFields,
+    ...standingFields,
   ],
 }

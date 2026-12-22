@@ -22,7 +22,8 @@ export const Battles: CollectionConfig = {
     description: 'Recorded from the Rulercraft map during battle sessions, a reading every few seconds.',
   },
   access: {
-    read: () => true,
+    // The site reads these itself and shows what it makes of them; the raw records are the admins'.
+    read: isAdmin,
     create: () => false,
     update: () => false,
     delete: isAdmin,

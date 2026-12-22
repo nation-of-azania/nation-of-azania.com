@@ -1163,7 +1163,7 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
           {draft.line.length >= 2 ? (
             <RoadsLayer
               projection={projection}
-              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null }]}
+              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null }]}
             />
           ) : null}
           {/* Junctions the road has already, at its own points: under the handles, which are their nodes. */}

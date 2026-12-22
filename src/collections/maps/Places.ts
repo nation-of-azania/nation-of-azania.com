@@ -1,12 +1,12 @@
 import type { CollectionConfig } from 'payload'
 
-import { isEditorOrAdmin } from '../../access'
-import { createMapFeature, editMapFeature } from '../../access/maps'
+import { isEditorOrAdmin, isEditorOrAdminField } from '../../access'
+import { createMapFeature, editMapFeature, photographPlace, readMapFeature, removeMapFeature } from '../../access/maps'
 import { isPoint, type Point } from '../../maps/geo'
 import { AREA_COLOURS } from '../../maps/palette'
 import { options, PLACE_CATEGORIES } from '../../maps/registry'
 import { PHOTOS_MAX } from '../../maps/data'
-import { authorshipFields, pathField, pathPoints, placeOnMap, pointField, pointOf, townField } from './shared'
+import { authorshipFields, emptyOldTrash, pathField, pathPoints, placeOnMap, pointField, pointOf, standingFields, townField } from './shared'
 
 /**
  * Named places on Azania Maps: a pin with a category (café, town hall, port…)
@@ -23,13 +23,15 @@ export const Places: CollectionConfig = {
     description: 'Drawn on Azeegle Maps (/maps) by mayors and cartographers.',
   },
   access: {
-    read: () => true,
+    read: readMapFeature,
     // Past saves, those undone among them: staff.
     readVersions: isEditorOrAdmin,
     create: createMapFeature,
     update: editMapFeature,
-    delete: editMapFeature,
+    delete: removeMapFeature,
   },
+  // Taken away is kept a month, and can be put back (src/maps/standing.ts → TRASH_DAYS).
+  trash: true,
   versions: { maxPerDoc: 25 },
   hooks: {
     beforeChange: [
@@ -40,6 +42,7 @@ export const Places: CollectionConfig = {
         return [...(pin ? [pin] : []), ...pathPoints(outline.length > 2 ? [...outline, outline[0]] : outline)]
       }),
     ],
+    afterChange: [emptyOldTrash],
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 80 },
@@ -63,8 +66,30 @@ export const Places: CollectionConfig = {
       relationTo: 'media',
       hasMany: true,
       maxRows: PHOTOS_MAX,
+      access: { create: photographPlace, update: photographPlace },
       filterOptions: { mimeType: { contains: 'image' } },
       admin: { description: `Up to ${PHOTOS_MAX} photos, the first shown first. Images only.` },
+    },
+    {
+      name: 'hours',
+      type: 'text',
+      maxLength: 120,
+      admin: { description: 'When it’s open, in a few words: “Most evenings”, “When the flag is up”.' },
+    },
+    {
+      // Whose it is: a player who lives in the town, as its mayor confirmed (src/app/(frontend)/maps/ownership). It says nothing of the plot in the game.
+      name: 'owner',
+      type: 'text',
+      maxLength: 17,
+      access: { create: isEditorOrAdminField, update: isEditorOrAdminField },
+      admin: { position: 'sidebar', description: 'The player who runs it. They may write its name, description and hours.' },
+    },
+    {
+      name: 'ownerAsked',
+      type: 'text',
+      maxLength: 17,
+      access: { create: () => false, update: isEditorOrAdminField },
+      admin: { position: 'sidebar', description: 'A resident who says it’s theirs, until the mayor answers.' },
     },
     pointField({ name: 'point', label: 'Pin', required: true, height: true, description: 'Where the pin stands, in blocks.' }),
     pathField({
@@ -82,5 +107,6 @@ export const Places: CollectionConfig = {
     },
     townField,
     ...authorshipFields,
+    ...standingFields,
   ],
 }

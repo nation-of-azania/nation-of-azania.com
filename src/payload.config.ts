@@ -11,12 +11,14 @@ import { guardClearance } from './access/govsecSort'
 import { Articles } from './collections/Articles'
 import { Contexts } from './collections/Contexts'
 import { DraftLinks } from './collections/DraftLinks'
+import { Invites } from './collections/Invites'
 import { ListChanges } from './collections/ListChanges'
 import { Lists } from './collections/Lists'
 import { Media } from './collections/Media'
 import { Pages } from './collections/Pages'
 import { Profiles } from './collections/Profiles'
 import { Users } from './collections/Users'
+import { Walks } from './collections/Walks'
 import { Events } from './collections/maps/Events'
 import { MapViews } from './collections/maps/MapViews'
 import { Places } from './collections/maps/Places'
@@ -124,6 +126,8 @@ export default buildConfig({
     DraftLinks,
     Lists,
     ListChanges,
+    Invites,
+    Walks,
   ],
   globals: [Discord, AzaniaMaps, MapSnapshot, GovSec],
   editor: lexicalEditor(),

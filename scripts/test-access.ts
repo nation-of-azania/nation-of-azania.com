@@ -34,7 +34,7 @@ const account = async (username: string) => {
 type Asker = (User & { collection: 'users' }) | null
 
 try {
-  const make = async (role: 'guest' | 'resident', name: string, contextAccess: User['contextAccess'] = []) => {
+  const make = async (role: 'guest' | 'player' | 'resident', name: string, contextAccess: User['contextAccess'] = []) => {
     const doc = await payload.create({
       collection: 'users',
       data: { username: `${name}-${stamp}`, password: `test-${stamp}-password`, name, role, contextAccess },
@@ -143,6 +143,14 @@ try {
   check((await accounts(null)).length === 0 && (await accounts(guest)).join() === String(guest.id), 'a visitor sees no accounts, a guest their own')
   const raised = await payload.update({ collection: 'users', id: guest.id, data: { role: 'admin', minecraftName: 'IPaaat' }, user: guest, overrideAccess: false, depth: 0 })
   check(raised.role === 'guest' && !raised.minecraftName, 'a guest can’t raise themselves, nor take a player’s name')
+  // ── The map's raw records ──────────────────────────────────────────────────
+  const player = await make('player', 'player')
+  for (const collection of ['battles', 'presence-days'] as const) {
+    const opens = (user: Asker) => payload.find({ collection, user, overrideAccess: false, limit: 1, depth: 0, sort: '-createdAt', where: { id: { exists: true } } }).then(() => true).catch(() => false)
+    for (const [who, user] of [['a visitor', null], ['a guest', guest], ['a player', player], ['a resident', resident], ['an editor', editor]] as const) check(!(await opens(user)), `${collection}: ${who} doesn’t read them`)
+    check(await opens(admin), `${collection}: an admin does`)
+  }
+  check((await lists(player)) === 'public', 'a player of no town of Azania’s: public lists')
   const unlocks = (user: Asker) =>
     payload.unlock({ collection: 'users', data: { username: writer.username! } as never, overrideAccess: false, req: { user } as never }).then(() => true).catch(() => false)
   check(!(await unlocks(guest)) && !(await unlocks(null)), 'a guest can’t lift the lock on an account')

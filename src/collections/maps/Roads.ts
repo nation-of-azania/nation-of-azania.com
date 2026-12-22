@@ -1,12 +1,12 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig, PayloadRequest } from 'payload'
 
 import { isEditorOrAdmin } from '../../access'
-import { createMapFeature, editMapFeature, mapRightsFor, mayDrawInTown } from '../../access/maps'
+import { createMapFeature, editMapFeature, readMapFeature, removeMapFeature, mapRightsFor, mayDrawInTown } from '../../access/maps'
 import { isPoint, roadCourse, samplePath, type Point } from '../../maps/geo'
 import { followMoves, sharedInto, snapToRoads, type JunctionRoad } from '../../maps/junctions'
 import { followLaneEnds, HAS_LANES, lanesProblem, parseLanes } from '../../maps/lanes'
 import { options, ROAD_KINDS, ROAD_SHAPES, type RoadKind } from '../../maps/registry'
-import { authorshipFields, JUNCTIONS, pathField, placeOnMap, townField } from './shared'
+import { authorshipFields, emptyOldTrash, JUNCTIONS, pathField, SERVERS_OWN, placeOnMap, standingFields, townField } from './shared'
 
 /** A curved road's sharp corners: indices of its inner points. */
 const cornersOf = (value: unknown): number[] =>
@@ -17,7 +17,7 @@ const idOf = (value: unknown): number | null =>
   typeof value === 'number' ? value : typeof (value as { id?: unknown } | null)?.id === 'number' ? (value as { id: number }).id : null
 const kindOf = (value: unknown): RoadKind => (typeof value === 'string' && value in ROAD_KINDS ? (value as RoadKind) : 'street')
 
-type Other = JunctionRoad & { town: number | null }
+type Other = JunctionRoad & { town: number | null; by: number | null }
 
 /** Every road but one, as junctions are worked out from (src/maps/junctions.ts), with its town. */
 async function otherRoads(req: PayloadRequest, except: unknown): Promise<Other[]> {
@@ -25,7 +25,7 @@ async function otherRoads(req: PayloadRequest, except: unknown): Promise<Other[]
     collection: 'roads',
     pagination: false,
     depth: 0,
-    select: { kind: true, line: true, shape: true, corners: true, town: true, lanes: true },
+    select: { kind: true, line: true, shape: true, corners: true, town: true, lanes: true, createdBy: true },
     req,
   })
   return docs
@@ -38,6 +38,7 @@ async function otherRoads(req: PayloadRequest, except: unknown): Promise<Other[]
       corners: cornersOf(road.corners),
       lanes: parseLanes(road.lanes),
       town: idOf(road.town),
+      by: idOf(road.createdBy),
     }))
 }
 
@@ -47,7 +48,7 @@ async function otherRoads(req: PayloadRequest, except: unknown): Promise<Other[]
  * another meets it at one spot (src/maps/junctions.ts → snapToRoads).
  */
 const snapPoints: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
-  if (req.context[JUNCTIONS] || !Array.isArray(data.line)) return data
+  if (req.context[JUNCTIONS] || req.context[SERVERS_OWN] || data.deletedAt || originalDoc?.deletedAt || !Array.isArray(data.line)) return data
   const line = lineOf(data.line)
   if (line.length < 2) return data
   data.line = snapToRoads({ id: originalDoc?.id, line }, await otherRoads(req, originalDoc?.id))
@@ -64,12 +65,12 @@ const snapPoints: CollectionBeforeChangeHook = async ({ data, originalDoc, req }
  * own saves share nothing further.
  */
 const shareNodes: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req }) => {
-  if (req.context[JUNCTIONS]) return doc
+  if (req.context[JUNCTIONS] || req.context[SERVERS_OWN] || doc.deletedAt) return doc
   const line = lineOf(doc.line)
   if (line.length < 2) return doc
   const others = await otherRoads(req, doc.id)
   const rights = await mapRightsFor(req)
-  const mayChange = (road: JunctionRoad) => !req.user || mayDrawInTown(rights, (road as Other).town ?? null)
+  const mayChange = (road: JunctionRoad) => !req.user || mayDrawInTown(rights, (road as Other).town ?? null) || (road as Other).by === req.user.id
   const changed = new Map<Other['id'], { line: Point[]; corners?: number[] }>()
   if (operation === 'update') {
     for (const moved of followMoves(lineOf(previousDoc?.line), line, others, mayChange)) {
@@ -114,13 +115,15 @@ export const Roads: CollectionConfig = {
     description: 'Drawn on Azeegle Maps (/maps) by mayors and cartographers.',
   },
   access: {
-    read: () => true,
+    read: readMapFeature,
     // Past saves, those undone among them: staff.
     readVersions: isEditorOrAdmin,
     create: createMapFeature,
     update: editMapFeature,
-    delete: editMapFeature,
+    delete: removeMapFeature,
   },
+  // Taken away is kept a month, and can be put back (src/maps/standing.ts → TRASH_DAYS).
+  trash: true,
   versions: { maxPerDoc: 25 },
   hooks: {
     beforeChange: [
@@ -131,7 +134,7 @@ export const Roads: CollectionConfig = {
         return samplePath(roadCourse(line, doc.shape === 'curved' ? 'curved' : 'straight', cornersOf(doc.corners)))
       }),
     ],
-    afterChange: [shareNodes],
+    afterChange: [shareNodes, emptyOldTrash],
   },
   fields: [
     {
@@ -191,5 +194,6 @@ export const Roads: CollectionConfig = {
     },
     townField,
     ...authorshipFields,
+    ...standingFields,
   ],
 }

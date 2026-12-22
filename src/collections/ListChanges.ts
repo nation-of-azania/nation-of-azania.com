@@ -15,7 +15,7 @@ import { listVisibility } from '../access/lists'
 
 const isStaff = (user: unknown) => hasRole(user as { role?: Role | null }, 'admin', 'editor')
 
-const readChanges: Access = ({ req }) => listVisibility(req.user, 'list.visibility')
+const readChanges: Access = ({ req }) => listVisibility(req, 'list.visibility')
 
 /** Only the note is anyone's to change. */
 const fixed = { create: () => false, update: () => false }

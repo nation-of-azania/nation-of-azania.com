@@ -2,10 +2,13 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { APIError, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
 
-import { isEditorOrAdmin } from '../access'
+import { isEditorOrAdmin, isEditorOrAdminField } from '../access'
 import { mayPictureAnyAbroadFor } from '../access/abroad'
 import { canDrawOnMap, mapRightsFor } from '../access/maps'
 import { canUseAdmin } from '../access/scope'
+import { hasRole } from '../access'
+import { playerNames } from '../maps/cartography'
+import { actingNames, mayAddPhotos } from '../maps/standing'
 import { editedFilename, editStamp, renamedSizes } from '../lib/mediaNames'
 
 const filename = fileURLToPath(import.meta.url)
@@ -40,6 +43,14 @@ const onlyImagesFromTheMap: CollectionBeforeChangeHook = ({ operation, req }) =>
   if (typeof file.size === 'number' && file.size > PHOTO_MAX_BYTES) throw new APIError('That photo is too large: 4 MB at most.', 400, null, true)
 }
 
+/** Who a photo is from: the account, for staff, and the name they play under, for readers of the map. */
+const stampUploader: CollectionBeforeChangeHook = ({ data, operation, req }) => {
+  if (operation !== 'create' || !req.user) return data
+  data.uploadedBy = req.user.id
+  data.addedBy = playerNames(req.user)[0] ?? null
+  return data
+}
+
 const renameEditedImage: CollectionBeforeChangeHook = ({ collection, data, operation, originalDoc, req }) => {
   const upload = typeof collection.upload === 'object' ? collection.upload : null
   if (operation !== 'update' || !upload?.disableLocalStorage || !req.file || req.context?.skipCloudStorage) return data
@@ -69,6 +80,8 @@ export const Media: CollectionConfig = {
     create: async ({ req, data }) =>
       canUseAdmin(req.user) ||
       canDrawOnMap(await mapRightsFor(req)) ||
+      // In the town they live in, of a place they may change: trusted with photos.
+      (mayAddPhotos(req.user) && actingNames(req.user).length > 0) ||
       (data !== undefined && (await mayPictureAnyAbroadFor(req))),
     update: isEditorOrAdmin,
     delete: isEditorOrAdmin,
@@ -106,7 +119,7 @@ export const Media: CollectionConfig = {
     focalPoint: true,
   },
   hooks: {
-    beforeChange: [onlyImagesFromTheMap, renameEditedImage],
+    beforeChange: [onlyImagesFromTheMap, stampUploader, renameEditedImage],
   },
   fields: [
     {
@@ -116,6 +129,20 @@ export const Media: CollectionConfig = {
       admin: {
         description: 'Describe the image for screen readers, or the model for its caption.',
       },
+    },
+    {
+      name: 'addedBy',
+      type: 'text',
+      label: 'Added by',
+      access: { create: () => false, update: isEditorOrAdminField },
+      admin: { description: 'The player who added it, as readers of the map see them.' },
+    },
+    {
+      name: 'uploadedBy',
+      type: 'relationship',
+      relationTo: 'users',
+      access: { create: () => false, read: ({ req }) => hasRole(req.user, 'editor', 'admin'), update: () => false },
+      admin: { readOnly: true },
     },
   ],
 }

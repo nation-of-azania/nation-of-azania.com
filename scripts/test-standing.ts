@@ -1,0 +1,242 @@
+/**
+ * Who may add, change, take away and own what on Azeegle Maps, in any
+ * nation; a walk in the game that proves a player; and a sign-up by it. Asked
+ * of Payload as each account, on the seeded development database (`pnpm
+ * seed` first), in SQLite only, against the world as it's last saved or
+ * read; takes away what it adds.
+ *
+ *   pnpm test:standing
+ */
+import config from '@payload-config'
+import { createLocalReq, getPayload } from 'payload'
+
+import { isMemberFor } from '../src/access'
+import { changeOwnership } from '../src/lib/ownership'
+import { worldReading } from '../src/lib/snapshot'
+import { undoWork } from '../src/lib/undoWork'
+import { arrive, beginWalk, finishJoin, finishLink, finishReset, type Tools } from '../src/lib/walk'
+import type { Point } from '../src/maps/geo'
+import { changeLevel, livesIn, mayAddPhotos, mayTakeAway, ownerStanding } from '../src/maps/standing'
+import type { WorldTown } from '../src/maps/world'
+import type { User } from '../src/payload-types'
+
+if (process.env.DATABASE_ADAPTER === 'postgres' || process.env.VERCEL) throw new Error('Only on the development database.')
+process.exitCode = 1
+let failed = false
+function check(ok: boolean, what: string): void {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} — ${what}`)
+  if (!ok) failed = true
+}
+const refused = async (work: Promise<unknown>, status?: number) =>
+  work.then(() => false, (error: { status?: number }) => status === undefined || error.status === status || (console.log('     got', error.status, (error as Error).message), false))
+
+// ── The rules themselves ─────────────────────────────────────────────────────
+const town = { ruler: 'Mayor', people: ['Baker', '.Pocket'] }
+const entry = (more: object = {}) => ({ mine: false, madeUnder: 'Mayor', owner: null, ...more })
+check(livesIn(['baker'], town) && livesIn(['Mayor'], town) && livesIn(['.pocket'], town) && !livesIn(['Pocket'], town), 'residents and the mayor live in a town, in any case; a dot matters')
+check(changeLevel(['Mayor'], town, entry()) === 'all' && changeLevel(['Mayor'], town, entry({ madeUnder: 'Before' })) === null, 'a mayor changes what was added under them, not before them')
+check(mayTakeAway(['Mayor'], town, entry({ madeUnder: 'Before' })) && !mayTakeAway(['Baker'], town, entry()), 'a mayor may take away anything; a resident only their own')
+check(changeLevel(['Baker'], town, entry({ owner: 'Baker' })) === 'words' && changeLevel(['Gone'], town, entry({ mine: true })) === null && mayTakeAway(['Gone'], town, entry({ mine: true })), 'an owner has the words; who left the town only takes theirs away')
+check(ownerStanding('Baker', town) === 'owner' && ownerStanding('Gone', town) === 'former' && ownerStanding('Baker', null) === 'former' && ownerStanding('Baker', undefined) === 'unknown', 'an owner who left, or whose town fell, is a former one')
+check(!mayAddPhotos({ role: 'player' }) && mayAddPhotos({ role: 'player', photographer: true }) && mayAddPhotos({ role: 'resident' }) && !mayAddPhotos({ role: 'player', photographer: true, mapBarred: true }), 'photos need an admin’s word from those who signed themselves up')
+
+const payload = await getPayload({ config })
+const stamp = Date.now().toString(36)
+const undo: (() => Promise<unknown>)[] = []
+const PASSWORD = `test-${stamp}-password`
+
+try {
+  const world = (await worldReading())?.value
+  if (!world) throw new Error('No reading of the world: is the map answering?')
+  const { docs: ours } = await payload.find({ collection: 'towns', where: { azanian: { equals: true } }, limit: 0, pagination: false, depth: 0 })
+  const ourKeys = new Set(ours.map(({ townyId }) => townyId))
+  const roomy = (candidate: WorldTown) => candidate.kind === 'town' && candidate.id && candidate.home && candidate.ruler && candidate.people.length > 4 && candidate.claims.some((claim) => claim.x.length > 3)
+  const java = (candidate: WorldTown) => candidate.people.filter((name) => name !== candidate.ruler && !name.startsWith('.'))
+  const [abroad, other] = world.towns.filter((candidate) => roomy(candidate) && !ourKeys.has(candidate.id!) && candidate.nation && java(candidate).length > 2)
+  const home = world.towns.find((candidate) => roomy(candidate) && ourKeys.has(candidate.id!) && java(candidate).length > 1)
+  if (!abroad || !other || !home) throw new Error('The world has no fitting towns to test with.')
+
+  const make = async (username: string, data: Partial<User>) => {
+    const doc = await payload.create({
+      collection: 'users',
+      data: { username: `${username}-${stamp}`, password: PASSWORD, name: username, role: 'player', ...data } as never,
+      depth: 0,
+    })
+    undo.unshift(() => payload.delete({ collection: 'users', id: doc.id }))
+    return { ...doc, collection: 'users' as const }
+  }
+  type Asker = Awaited<ReturnType<typeof make>>
+  const named = (name: string) => (name.startsWith('.') ? { bedrockName: name } : { minecraftName: name })
+  const mayor = await make('mayor', named(abroad.ruler!))
+  const baker = await make('baker', named(java(abroad)[0]))
+  const neighbour = await make('neighbour', named(java(abroad)[1]))
+  const stranger = await make('stranger', named(java(other)[0]))
+  const nobody = await make('nobody', {})
+  const barred = await make('barred', { ...named(java(abroad)[2]), mapBarred: true })
+  const citizen = await make('citizen', named(java(home)[0]))
+  const admin = await make('admin', { role: 'admin' })
+
+  // ── Members ────────────────────────────────────────────────────────────────
+  const member = async (user: Asker) => isMemberFor(await createLocalReq({ user }, payload))
+  check(await member(citizen), 'a player who lives in one of Azania’s towns is a member')
+  check(!(await member(baker)) && !(await member(nobody)), 'a player from abroad, or of no name, isn’t')
+
+  // ── Adding ─────────────────────────────────────────────────────────────────
+  const at = (home: Point) => ({ x: home[0], z: home[1] })
+  const add = async (user: Asker, where: Point, more: object = {}) => {
+    const doc = await payload.create({
+      collection: 'places',
+      data: { name: `Test ${stamp}`, category: 'shop', point: at(where), ...more } as never,
+      user,
+      overrideAccess: false,
+      depth: 0,
+    })
+    undo.unshift(() => payload.delete({ collection: 'places', id: doc.id, trash: true }))
+    return doc
+  }
+  const change = (user: Asker, id: number, data: object, trash = false) =>
+    payload.update({ collection: 'places', id, data: data as never, user, overrideAccess: false, depth: 0, trash })
+  const raw = (id: number) => payload.findByID({ collection: 'places', id, depth: 0, trash: true })
+
+  const bakery = await add(baker, abroad.home!, { owner: 'Somebody', photos: [], addedBy: 'Somebody', createdAt: '2020-01-01T00:00:00.000Z' })
+  const kept = await raw(bakery.id)
+  check(kept.townKey === abroad.id && kept.town == null && kept.addedBy === java(abroad)[0] && kept.madeUnder === abroad.ruler, 'a resident adds in their town abroad: its town, its mayor and their name go with it')
+  check(kept.createdAt > '2026' && (await change(baker, bakery.id, { createdAt: '2020-01-01T00:00:00.000Z' })).createdAt === kept.createdAt, 'nor when it was made')
+  check(!kept.owner, 'nobody makes themselves the owner by saying so')
+  check(await refused(add(baker, other.home!), 403), 'not in someone else’s town')
+  check(await refused(add(nobody, abroad.home!), 403), 'not without a player’s name')
+  check(await refused(add(barred, abroad.home!), 403), 'not when kept from the map')
+  const ourShop = await add(citizen, home.home!)
+  check((await raw(ourShop.id)).town != null, 'a resident of one of Azania’s towns adds there, without a rank')
+
+  // ── Changing ───────────────────────────────────────────────────────────────
+  check((await change(baker, bakery.id, { name: 'Bakery' })).name === 'Bakery', 'whoever added it changes it')
+  check(await refused(change(neighbour, bakery.id, { name: 'Mine' }), 403), 'a neighbour doesn’t')
+  check(await refused(change(stranger, bakery.id, { name: 'Mine' }), 403), 'nor a stranger')
+  check((await change(mayor, bakery.id, { name: 'Town bakery' })).name === 'Town bakery', 'the mayor does')
+  check(await refused(change(baker, bakery.id, { point: at(other.home!) }), 403), 'it can’t be moved into another town')
+  await payload.db.updateOne({ collection: 'places', id: bakery.id, data: { madeUnder: 'SomeoneBefore' } })
+  check(await refused(change(mayor, bakery.id, { name: 'Conquered' }), 403), 'a mayor who came after doesn’t rewrite it')
+
+  // ── Owning ─────────────────────────────────────────────────────────────────
+  const own = async (user: Asker, act: string, player?: string) => changeOwnership(await createLocalReq({ user }, payload), bakery.id, { act, player } as never)
+  check(await refused(own(stranger, 'ask'), 403), 'a stranger can’t say it’s theirs')
+  check((await own(neighbour, 'ask')).ownerAsked === java(abroad)[1], 'a resident can')
+  check(await refused(own(neighbour, 'grant'), 403), 'but not confirm it')
+  check((await own(mayor, 'grant')).owner === java(abroad)[1], 'the mayor confirms it')
+  const worded = await change(neighbour, bakery.id, { name: 'Neighbour’s', hours: 'Evenings', category: 'bank', point: at(other.home!) })
+  check(worded.name === 'Neighbour’s' && worded.hours === 'Evenings' && worded.category === 'shop' && worded.point.x === abroad.home![0], 'the owner writes its words and nothing else')
+  check(await refused(change(neighbour, bakery.id, { deletedAt: new Date().toISOString() }), 403), 'and can’t take it away')
+  check(await refused(own(mayor, 'grant', java(other)[0]), 400), 'a place goes to nobody from elsewhere')
+  check((await own(neighbour, 'release')).owner === null, 'the owner can give it up')
+
+  // ── Taking away, and back ──────────────────────────────────────────────────
+  const away = () => ({ deletedAt: new Date().toISOString() })
+  const visible = async (user: Asker | null, trash = true) =>
+    (await payload.find({ collection: 'places', where: { id: { equals: bakery.id } }, trash, ...(user ? { user } : {}), overrideAccess: false, depth: 0 })).docs.length === 1
+  check(await refused(change(stranger, bakery.id, away()), 403), 'a stranger takes nothing away')
+  check(await refused(payload.delete({ collection: 'places', id: bakery.id, user: baker, overrideAccess: false })), 'nobody but staff deletes for good')
+  await change(mayor, bakery.id, { ...away(), name: 'Slipped in' })
+  const gone = await raw(bakery.id)
+  check(Boolean(gone.deletedAt) && gone.name === 'Neighbour’s' && gone.keepInTrash === true, 'the mayor takes it away as it was, and it’s kept for good')
+  check(!(await visible(null)) && !(await visible(stranger)) && (await visible(baker)) && (await visible(mayor)) && !(await visible(baker, false)), 'the trash is seen by whoever added it and took it away alone')
+  check(await refused(change(baker, bakery.id, { deletedAt: null }, true), 403), 'what a mayor hid isn’t put back over their head')
+  await change(mayor, bakery.id, { deletedAt: null }, true)
+  check((await visible(null)) && (await raw(bakery.id)).keepInTrash === false, 'the mayor puts it back')
+  await change(baker, bakery.id, away())
+  check((await raw(bakery.id)).keepInTrash === false, 'whoever added it takes it away')
+  await change(baker, bakery.id, { deletedAt: null }, true)
+  check(await visible(null), 'and puts it back')
+
+  // ── A day's most ───────────────────────────────────────────────────────────
+  let added = 0
+  for (; added < 40; added++) if (await add(neighbour, abroad.home!).then(() => false, (error: { status?: number }) => error.status === 429)) break
+  check(added === 30, `someone without a rank adds thirty a day (${added})`)
+
+  // ── Undoing someone's work ─────────────────────────────────────────────────
+  await payload.db.updateOne({ collection: 'places', id: bakery.id, data: { madeUnder: abroad.ruler } })
+  const since = new Date()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const junk = await add(mayor, abroad.home!)
+  await change(mayor, bakery.id, { name: 'Rubbish' })
+  const undone = await undoWork(payload, mayor.id, since, admin.id)
+  check(undone.removed === 1 && undone.reverted === 1 && Boolean((await raw(junk.id)).deletedAt) && (await raw(bakery.id)).name === 'Neighbour’s', 'an account’s work is undone, and nobody else’s')
+
+  // ── The walk ───────────────────────────────────────────────────────────────
+  const invite = await payload.create({ collection: 'invites', data: { note: `Test ${stamp}`, most: 1, expiresAt: new Date(Date.now() + 60_000).toISOString() } })
+  undo.unshift(() => payload.delete({ collection: 'invites', id: invite.id }))
+  const player = `T_${stamp}`.slice(0, 16)
+  undo.unshift(() => payload.delete({ collection: 'walks', where: { key: { equals: player.toLowerCase() } } }))
+  let where: Point = [100, 200]
+  let clock = Date.now()
+  let online = true
+  const tools: Tools = {
+    read: async () => ({ at: ++clock, online: 1, players: online ? [{ name: player, x: where[0], y: 64, z: where[1], health: 20, armor: 0 }] : [] }),
+    wait: async () => {},
+  }
+  const walk = async (purpose: 'join' | 'link' | 'reset', more: object = {}) => {
+    const begun = await beginWalk(payload, { purpose, player: player.toLowerCase(), code: invite.code!, ...more }, tools)
+    if (!begun.ok) return begun
+    let now = begun.walk
+    while (now.spot) {
+      where = now.spot
+      const step = await arrive(payload, now.token, tools)
+      if (!step.ok) return step
+      now = step.walk
+    }
+    return { ok: true as const, walk: now }
+  }
+  check(!(await beginWalk(payload, { purpose: 'join', player, code: 'nonsense-code' }, tools)).ok, 'no walk to join without an invitation')
+  online = false
+  check(!(await beginWalk(payload, { purpose: 'join', player, code: invite.code! }, tools)).ok, 'nor for a player who isn’t online')
+  online = true
+  const begun = await beginWalk(payload, { purpose: 'join', player, code: invite.code! }, tools)
+  if (!begun.ok) throw new Error(begun.message)
+  check(!(await arrive(payload, begun.walk.token, tools)).ok, 'standing still proves nothing')
+  const form = { username: `walker-${stamp}`, password: PASSWORD, confirm: PASSWORD }
+  check(!(await finishJoin(payload, { token: begun.walk.token, ...form })).ok, 'no account before the walk is done')
+  const walked = await walk('join')
+  if (!walked.ok) throw new Error(walked.message)
+  const named2 = await finishJoin(payload, { token: walked.walk.token, ...form, username: player })
+  check(!named2.ok && Boolean(named2.errors?.username), 'the sign-in name isn’t the player’s')
+  const joined = await finishJoin(payload, { token: walked.walk.token, ...form })
+  check(joined.ok, 'the walk done, an account is made')
+  const found = (await payload.find({ collection: 'users', where: { username: { equals: form.username } }, depth: 0 })).docs[0]
+  undo.unshift(() => payload.delete({ collection: 'users', id: found.id }))
+  check(found.role === 'player' && found.minecraftName === player, 'for the player as the server spells them, and nothing more')
+  check(!(await finishJoin(payload, { token: walked.walk.token, ...form, username: `again-${stamp}` })).ok, 'a walk is good once')
+  check(!(await beginWalk(payload, { purpose: 'join', player, code: invite.code! }, tools)).ok, 'an invitation for one is used up by one')
+  for (let i = 0; i < 6; i++) await payload.login({ collection: 'users', data: { username: form.username, password: 'wrong' } }).catch(() => null)
+  const back = await walk('reset')
+  if (!back.ok) throw new Error(back.message)
+  const reset = await finishReset(payload, { token: back.walk.token, password: `${PASSWORD}-2`, confirm: `${PASSWORD}-2` })
+  check(reset.ok && reset.username === form.username, 'the same walk resets a lost password, and says the sign-in name')
+  check(Boolean((await payload.login({ collection: 'users', data: { username: form.username, password: `${PASSWORD}-2` } }).catch(() => null))?.token), 'which signs in, the lock lifted')
+  await payload.update({ collection: 'users', id: found.id, data: { role: 'editor' } })
+  const staff = await walk('reset')
+  check(staff.ok && !(await finishReset(payload, { token: staff.walk.token, password: PASSWORD, confirm: PASSWORD })).ok, 'but never for staff')
+  const link = await walk('link', { user: nobody.id })
+  check(link.ok && !(await finishLink(payload, { token: link.walk.token, user: nobody.id })).ok, 'a player on one account doesn’t go on another')
+  await payload.update({ collection: 'users', id: found.id, data: { minecraftName: null } })
+  check(link.ok && !(await finishLink(payload, { token: link.walk.token, user: stranger.id })).ok && (await finishLink(payload, { token: link.walk.token, user: nobody.id })).ok, 'a name goes on the account that walked for it')
+  let many = true
+  for (let i = 0; i < 5; i++) many = (await beginWalk(payload, { purpose: 'reset', player }, tools)).ok
+  check(!many, 'only so many walks a day')
+
+  // ── What the walk may not be asked through the API ─────────────────────────
+  check(await refused(payload.find({ collection: 'walks', user: baker, overrideAccess: false })), 'nobody reads the walks')
+  check(await refused(payload.find({ collection: 'invites', user: baker, overrideAccess: false })), 'nor a player the invitations')
+  const selfMade = await payload
+    .update({ collection: 'users', id: baker.id, data: { role: 'admin', photographer: true, minecraftName: abroad.ruler, cartography: 'world', mapBarred: false } as never, user: baker, overrideAccess: false, depth: 0 })
+    .catch(() => null)
+  const same = await payload.findByID({ collection: 'users', id: baker.id, depth: 0 })
+  check(same.role === 'player' && !same.photographer && same.minecraftName === java(abroad)[0] && same.cartography !== 'world' && selfMade !== undefined, 'a player raises nothing about their own account')
+} finally {
+  for (const step of undo) await step().catch((error: unknown) => console.log('left behind:', (error as Error).message))
+}
+
+if (!failed) {
+  process.exitCode = 0
+  console.log('\nAll good.')
+}
+process.exit()
