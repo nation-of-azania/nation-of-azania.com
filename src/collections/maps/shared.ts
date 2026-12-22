@@ -280,7 +280,7 @@ export const placeOnMap =
     const rights = user ? await mapRightsFor(req) : null
 
     /** The town the feature is in now, and what the asker may do about it by where they live. */
-    const entry = { mine: Boolean(user) && idOf(before.createdBy) === user?.id, madeUnder: textOf(before.madeUnder), owner: textOf(before.owner) }
+    const entry = { mine: Boolean(user) && idOf(before.createdBy) === user?.id, madeUnder: textOf(before.madeUnder), owner: textOf(before.owner), ownerOutside: before.ownerOutside === true }
     const ranked = operation === 'update' && rights !== null && mayDrawInTown(rights, idOf(before.town))
     const townBefore = async () => {
       const towns = await worldTowns(req)

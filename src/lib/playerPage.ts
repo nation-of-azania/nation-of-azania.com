@@ -440,7 +440,7 @@ export type Owned = {
   town: string | null
   /** Whose it is, or who asks. */
   player: string
-  /** For a place that's theirs: whether they still live in its town (src/maps/standing.ts → ownerStanding). */
+  /** For a place that's theirs: whether it still is (src/maps/standing.ts → ownerStanding). */
   standing: 'owner' | 'former' | 'unknown'
 }
 
@@ -465,7 +465,7 @@ export async function getHoldings(payload: Payload, player: Player): Promise<Hol
       payload.find({
         collection: 'places',
         where,
-        select: { name: true, category: true, townKey: true, owner: true, ownerAsked: true },
+        select: { name: true, category: true, townKey: true, owner: true, ownerOutside: true, ownerAsked: true },
         sort: 'name',
         limit: OWNED_MOST,
         depth: 0,
@@ -496,10 +496,10 @@ export async function getHoldings(payload: Payload, player: Player): Promise<Hol
     const ruled = [...towns].filter(([, town]) => rulesIn(acting, town)).map(([key]) => key)
     const asks = ruled.length ? (await read({ and: [{ townKey: { in: ruled } }, { ownerAsked: { exists: true } }] })).docs : []
 
-    const entry = (place: (typeof mine)[number], name: string): Owned => {
+    const entry = (place: (typeof mine)[number], name: string, outside = false): Owned => {
       const town = place.townKey ? towns.get(place.townKey) : null
       const category = isPlaceCategory(place.category) ? place.category : 'other'
-      const standing = ownerStanding(name, town ?? (known ? null : undefined))
+      const standing = ownerStanding(name, town ?? (known ? null : undefined), outside)
       return {
         id: place.id,
         name: place.name,
@@ -512,7 +512,7 @@ export async function getHoldings(payload: Payload, player: Player): Promise<Hol
       }
     }
     return {
-      owned: theirs.flatMap((place) => (isTheirs(place.owner) ? [entry(place, place.owner)] : [])),
+      owned: theirs.flatMap((place) => (isTheirs(place.owner) ? [entry(place, place.owner, place.ownerOutside === true)] : [])),
       asked: theirs.flatMap((place) => (isTheirs(place.ownerAsked) ? [entry(place, place.ownerAsked)] : [])),
       // Someone who has moved away since can't be given it, but the ask can still be turned down.
       answers: asks.flatMap((place) => (place.ownerAsked && !isTheirs(place.ownerAsked) ? [entry(place, place.ownerAsked)] : [])),

@@ -741,6 +741,10 @@ export interface Place {
    */
   owner?: string | null;
   /**
+   * An embassy, say: it stays theirs though they don’t live in the town. Without it, an owner who doesn’t is shown as the former one.
+   */
+  ownerOutside?: boolean | null;
+  /**
    * A resident who says it’s theirs, until the mayor answers.
    */
   ownerAsked?: string | null;
@@ -1776,6 +1780,7 @@ export interface PlacesSelect<T extends boolean = true> {
   photos?: T;
   hours?: T;
   owner?: T;
+  ownerOutside?: T;
   ownerAsked?: T;
   point?:
     | T

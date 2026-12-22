@@ -1017,7 +1017,7 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
           />
         </Field>
       </div>
-      <p className="mt-4 text-[13px] leading-snug text-ink-500">To move it, or change what kind of place it is, ask your mayor.</p>
+      <p className="mt-4 text-[13px] leading-snug text-ink-500">To move it, or change what kind of place it is, ask the town’s mayor.</p>
       {error ? (
         <Notice className="mt-4" tone="warning">
           {error}

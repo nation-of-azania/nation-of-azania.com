@@ -6,7 +6,7 @@ import { remakeFeature } from '@/lib/remake'
 
 /**
  * POST { place, act, player? }: whose place it is (src/lib/ownership.ts).
- * Answers { owner, ownerAsked }, or { message } when refused.
+ * Answers { owner, ownerOutside, ownerAsked }, or { message } when refused.
  */
 
 export const runtime = 'nodejs'

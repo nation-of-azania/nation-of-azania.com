@@ -79,12 +79,20 @@ export const Places: CollectionConfig = {
       admin: { description: 'When it’s open, in a few words: “Most evenings”, “When the flag is up”.' },
     },
     {
-      // Whose it is: a player who lives in the town, as its mayor confirmed (src/app/(frontend)/maps/ownership). It says nothing of the plot in the game.
+      // Whose it is: a player who lives in the town, or one from elsewhere, by its mayor's word (src/lib/ownership.ts). It says nothing of the plot in the game.
       name: 'owner',
       type: 'text',
       maxLength: 17,
       access: { create: isEditorOrAdminField, update: isEditorOrAdminField },
       admin: { position: 'sidebar', description: 'The player who runs it. They may write its name, description and hours.' },
+    },
+    {
+      name: 'ownerOutside',
+      type: 'checkbox',
+      label: 'The owner lives elsewhere',
+      defaultValue: false,
+      access: { create: isEditorOrAdminField, update: isEditorOrAdminField },
+      admin: { position: 'sidebar', description: 'An embassy, say: it stays theirs though they don’t live in the town. Without it, an owner who doesn’t is shown as the former one.' },
     },
     {
       name: 'ownerAsked',

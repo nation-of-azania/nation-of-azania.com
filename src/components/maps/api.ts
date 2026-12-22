@@ -291,7 +291,7 @@ export const api = {
     write<unknown>('PATCH', `/api/${collection}/${id}?depth=0&trash=true`, { deletedAt: null }),
   /** Whose place it is (src/lib/ownership.ts); resolves to how it now stands. */
   ownership: (place: number, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', player?: string) =>
-    request<{ owner: string | null; ownerAsked: string | null }>('/maps/ownership', { method: 'POST', body: JSON.stringify({ place, act, player }) }),
+    request<{ owner: string | null; ownerOutside: boolean; ownerAsked: string | null }>('/maps/ownership', { method: 'POST', body: JSON.stringify({ place, act, player }) }),
   view: async (id: number): Promise<MapViewData | null> => {
     const doc = await request<MapView>(`/api/map-views/${id}?depth=0`)
     return mapView(doc)

@@ -1,17 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { mayDescribe } from '@/maps/cartography'
 import type { Added, MapPlace, MapTown } from '@/maps/data'
 import { isMayorOf, refOfOurs, startIn, townOf, type TownRef } from '@/maps/homes'
+import { findOwners, knownPlayers, playerNamed, type Player } from '@/maps/owners'
 import { isOneOf, livesIn, ownerStanding } from '@/maps/standing'
 import { placeHref } from '@/maps/url'
 
 import { messageOf } from '../api'
 import { useMaps } from '../context'
+import { useStore } from '../hooks'
 import { emptyEvent, emptyPlace, emptyRoad } from '../state'
 import { EYEBROW, FIELD, Notice, TextButton } from '../ui/chrome'
 import { Head } from '../ui/Head'
@@ -68,9 +70,15 @@ function useAsking() {
     setBusy(true)
     setError(null)
     work()
-      .then(then)
-      .catch((caught: unknown) => setError(messageOf(caught)))
-      .finally(() => setBusy(false))
+      // Both at once, so that a button `then` brings back can take the keyboard.
+      .then(() => {
+        setBusy(false)
+        then?.()
+      })
+      .catch((caught: unknown) => {
+        setBusy(false)
+        setError(messageOf(caught))
+      })
   }
   const refusal = error ? (
     // Said under the buttons, which on a phone may be the sheet's last line.
@@ -87,21 +95,37 @@ function useAsking() {
 const intoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'nearest' })
 
 const OWNER_HINT =
-  'Whose place it is, as the town’s mayor says. The owner writes its name, description and opening times here. It’s a note on this map and changes nothing in the game.'
+  'Whose place it is, as the town’s mayor says: someone who lives here, or somebody from elsewhere, as with an embassy. The owner writes its name, description and opening times here. It’s a note on this map and changes nothing in the game.'
 
 /**
  * Whose place it is. Everyone sees the owner; someone who lives in the town
- * can say it's theirs, and take that back; the mayor answers, or names a
- * resident outright.
+ * can say it's theirs, and take that back; the mayor answers, or names
+ * someone outright, from the town or from anywhere.
  */
 export function Ownership({ place }: { place: MapPlace }) {
   const { data, world, rights, mayEdit, over, own } = useMaps()
   const { busy, ask, refusal } = useAsking()
   const [naming, setNaming] = useState(false)
+  /** The picker has been open: the button it closes to takes the keyboard back. */
+  const [named, setNamed] = useState(false)
+  const close = () => {
+    setNaming(false)
+    setNamed(true)
+  }
+  // The answer is above the button that has the keyboard: on a phone, both are to be seen.
+  const section = useRef<HTMLElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!named || naming) return
+    opener.current?.focus({ preventScroll: true })
+    intoView(section.current)
+  }, [named, naming])
   const town = townOf(place, data, world)
   const names = rights.actsAs
   const { owner, ownerAsked } = place
-  const standing = ownerStanding(owner, town)
+  const standing = ownerStanding(owner, town, place.ownerOutside)
+  // An owner from elsewhere, and where that is; nothing for one the map doesn't know.
+  const from = owner && standing === 'owner' && town && !livesIn([owner], town) ? playerNamed(owner, data, world) : null
   const mine = isOneOf(owner, names)
   const asked = isOneOf(ownerAsked, names)
   const answers = Boolean(town && (isMayorOf(rights, town) || mayEdit(town.id)))
@@ -111,7 +135,7 @@ export function Ownership({ place }: { place: MapPlace }) {
   if (!owner && !asked && !answers && !offers) return null
 
   return (
-    <section aria-label="Whose place it is" className="mt-4 border-y border-sand-300 px-4 py-3">
+    <section aria-label="Whose place it is" className="mt-4 border-y border-sand-300 px-4 py-3" ref={section}>
       {owner ? (
         <div className="flex items-center gap-3">
           <Head className={standing === 'former' ? 'opacity-60 grayscale' : undefined} name={owner} px={32} />
@@ -124,6 +148,22 @@ export function Ownership({ place }: { place: MapPlace }) {
               {standing === 'former' ? <span className="min-w-0 break-words">{owner}’s</span> : <PlayerName className="min-w-0" name={owner} />}
               {mine && standing !== 'former' ? <span className="font-normal text-ink-500">you</span> : null}
             </p>
+            {from?.town ? (
+              <p className="text-[13px] leading-snug text-ink-500">
+                of{' '}
+                <Link className={LINK} href={from.town.href}>
+                  {from.town.name}
+                </Link>
+                {from.nation ? (
+                  <>
+                    ,{' '}
+                    <Link className={LINK} href={from.nation.href}>
+                      {from.nation.name}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </div>
           {mine ? (
             <TextButton className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'release'))}>
@@ -161,15 +201,16 @@ export function Ownership({ place }: { place: MapPlace }) {
           {ownerAsked ? <Ask className={owner ? 'mt-3' : undefined} place={place} town={town} /> : null}
           {naming ? (
             <NameOwner
+              busy={busy}
               className={owner || ownerAsked ? 'mt-3' : undefined}
-              onClose={() => setNaming(false)}
-              onName={(player) => ask(() => own(place, 'grant', player), () => setNaming(false))}
+              onClose={close}
+              onName={(player) => ask(() => own(place, 'grant', player), close)}
               town={town}
             />
           ) : (
             <div className={cn('flex flex-wrap items-center gap-2', (owner || ownerAsked) && 'mt-3')}>
               {owner || ownerAsked ? null : <p className="min-w-0 flex-1 basis-40 text-[14px] text-ink-500">Nobody’s place yet.</p>}
-              <TextButton className={PRESS} disabled={busy} onClick={() => setNaming(true)}>
+              <TextButton className={PRESS} disabled={busy} onClick={() => setNaming(true)} ref={opener}>
                 <Icon className="h-3.5 w-3.5" name="user" /> {owner ? 'Change the owner' : 'Name its owner'}
               </TextButton>
               {owner && !mine ? (
@@ -227,33 +268,123 @@ function Ask({ place, town, link = false, className }: { place: MapPlace; town: 
   )
 }
 
-/** How many residents are offered before the mayor has typed: a screenful; the rest are found by name. */
-const OFFERED = 30
+/** What's said of a player in the list: whose town, whose nation, or that they're in none. */
+function whereabouts({ town, nation, mayor, leads }: Player): string {
+  if (!town) return 'In no town · online now'
+  if (leads && nation) return `Leads ${nation.name}, from ${town.name}`
+  return [`${mayor ? 'Mayor of ' : ''}${town.name}`, nation?.name].filter(Boolean).join(', ')
+}
 
-/** The town's residents, to name one as a place's owner: found by name, chosen with a press. */
-function NameOwner({ town, onName, onClose, className }: { town: TownRef; onName: (player: string) => void; onClose: () => void; className?: string }) {
+/** The heading over some of the list, which stays in sight while they pass under it. */
+const GROUP = 'sticky top-0 z-10 border-b border-sand-300 bg-sand-100 px-3 py-1.5'
+const MORE = 'px-3 py-2 text-[13px] text-ink-500'
+
+/**
+ * Names a place's owner: the town's residents, offered at once, and players
+ * from anywhere as the mayor types, by their own name or by their town's or
+ * nation's (src/maps/owners.ts). A name nobody has can be used too, since
+ * someone in no town is on no list, but it's said that the map doesn't know
+ * it. The arrows walk the list; Enter takes only what's lit, and nothing is
+ * lit of itself but the very name that was typed.
+ */
+function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; busy: boolean; onName: (player: string) => void; onClose: () => void; className?: string }) {
+  const { data, world, worldStatus, liveStore } = useMaps()
+  const live = useStore(liveStore)
+  // The players move every few seconds; who they are seldom changes.
+  const online = live.status === 'live' ? live.players.map(({ name }) => name).join(' ') : ''
   const [query, setQuery] = useState('')
+  /** What the arrows have lit, in lower case; null while they haven't been used on what's typed. */
+  const [walked, setWalked] = useState<string | null>(null)
   const id = useId()
-  const everyone = [...new Set([...(town.ruler ? [town.ruler] : []), ...town.people])]
-  const found = everyone.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()))
+  const found = useMemo(() => findOwners(query, town, knownPlayers(data, world), online ? online.split(' ') : []), [query, town, data, world, online])
+
+  const options = [...found.residents, ...found.elsewhere, ...found.groups.flatMap(({ people }) => people)].map(({ name }) => name)
+  if (found.unheard) options.push(found.unheard)
+  const lit = options.find((name) => name.toLowerCase() === walked) ?? found.exact?.name ?? null
+  const optionId = (name: string) => `${id}-${options.indexOf(name)}`
+  const walk = (step: 1 | -1) => {
+    if (options.length === 0) return
+    const at = lit === null ? (step === 1 ? -1 : options.length) : options.indexOf(lit)
+    const next = options[Math.min(options.length - 1, Math.max(0, at + step))]
+    setWalked(next.toLowerCase())
+    document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' })
+  }
+  const pick = (name: string) => {
+    if (!busy) onName(name)
+  }
+  const option = (name: string, children: ReactNode) => (
+    <div
+      aria-selected={name === lit}
+      // Clear of the heading that stays at the top, when the arrows come back up to it.
+      className={cn('flex min-h-11 scroll-mt-8 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-[15px]', name === lit ? 'bg-sea-100/70' : 'hover:bg-sand-100')}
+      id={optionId(name)}
+      key={name}
+      onClick={() => pick(name)}
+      // The field keeps the keyboard.
+      onMouseDown={(event) => event.preventDefault()}
+      role="option"
+    >
+      {children}
+    </div>
+  )
+  const person = (player: Player, here = false) =>
+    option(
+      player.name,
+      <>
+        <Head name={player.name} px={24} />
+        <span className="min-w-0 flex-1">
+          <PlayerName className="min-w-0" name={player.name} />
+          {here ? null : <span className="block truncate text-[13px] leading-snug text-ink-500">{whereabouts(player)}</span>}
+        </span>
+        {here && player.name === town.ruler ? <span className={EYEBROW}>Mayor</span> : null}
+      </>,
+    )
+  const group = (title: string, children: ReactNode) => (
+    <div aria-label={title} className="border-b border-sand-300 last:border-b-0" key={title} role="group">
+      <p aria-hidden className={cn(GROUP, EYEBROW)}>
+        {title}
+      </p>
+      <div className="divide-y divide-sand-300/70">{children}</div>
+    </div>
+  )
+
+  const typed = query.trim() !== ''
+  const unasked = worldStatus === 'down' ? 'The list of players everywhere isn’t here just now.' : 'The list of players everywhere is still on its way.'
   return (
     <div className={className} ref={intoView}>
       <div className="flex items-end gap-2">
         <label className="min-w-0 flex-1" htmlFor={id}>
           <span className="text-[14px] font-semibold text-ink-900">Whose is it?</span>
           <input
+            aria-activedescendant={lit ? optionId(lit) : undefined}
+            aria-autocomplete="list"
+            aria-controls={`${id}-list`}
+            aria-describedby={`${id}-help`}
+            aria-expanded={options.length > 0}
+            autoCapitalize="none"
+            autoComplete="off"
+            autoCorrect="off"
             // Opened by a press that asked for it: the keyboard goes where the answer is typed.
             autoFocus
             className={cn(FIELD, 'mt-1')}
             id={id}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault()
-                onClose()
-              } else if (event.key === 'Enter' && found.length === 1) onName(found[0])
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setWalked(null)
             }}
-            placeholder={`Find someone in ${town.name}`}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onClose()
+              else if (event.key === 'ArrowDown') walk(1)
+              else if (event.key === 'ArrowUp') walk(-1)
+              else if (event.key === 'Enter') {
+                if (lit) pick(lit)
+              } else return
+              event.preventDefault()
+            }}
+            placeholder="A player, town or nation"
+            role="combobox"
+            spellCheck={false}
+            type="text"
             value={query}
           />
         </label>
@@ -261,23 +392,62 @@ function NameOwner({ town, onName, onClose, className }: { town: TownRef; onName
           Cancel
         </TextButton>
       </div>
-      <ul className="mt-2 max-h-60 divide-y divide-sand-300/70 overflow-y-auto border border-sand-300">
-        {found.slice(0, OFFERED).map((name) => (
-          <li key={name}>
-            <button
-              className="flex min-h-11 w-full items-center gap-2.5 px-3 text-left text-[15px] hover:bg-sand-100 focus-visible:outline-saffron-500"
-              onClick={() => onName(name)}
-              type="button"
-            >
-              <Head name={name} px={24} />
-              <PlayerName className="min-w-0 flex-1" name={name} />
-              {name === town.ruler ? <span className={EYEBROW}>Mayor</span> : null}
-            </button>
-          </li>
-        ))}
-        {found.length === 0 ? <li className="px-3 py-2.5 text-[14px] text-ink-500">Nobody in town has a name like that.</li> : null}
-        {found.length > OFFERED ? <li className="px-3 py-2.5 text-[13px] text-ink-500">and {found.length - OFFERED} more: type a name.</li> : null}
-      </ul>
+      <p className="mt-1.5 text-[13px] leading-snug text-ink-500" id={`${id}-help`}>
+        They can live anywhere. For an embassy, try its nation’s name.
+      </p>
+      <div aria-label="Players" className="mt-2 max-h-72 overflow-y-auto border border-sand-300" id={`${id}-list`} role="listbox">
+        {found.residents.length
+          ? group(
+              `In ${town.name}`,
+              <>
+                {found.residents.map((player) => person(player, true))}
+                {found.more.residents ? <p className={MORE}>and {found.more.residents} more: type a name.</p> : null}
+              </>,
+            )
+          : null}
+        {found.elsewhere.length
+          ? group(
+              'From elsewhere',
+              <>
+                {found.elsewhere.map((player) => person(player))}
+                {found.more.elsewhere ? <p className={MORE}>and {found.more.elsewhere} more: type a little further.</p> : null}
+              </>,
+            )
+          : null}
+        {found.groups.map(({ name, people, more }) =>
+          group(
+            `People of ${name}`,
+            <>
+              {people.map((player) => person(player))}
+              {more ? <p className={MORE}>and {more} more: type their name.</p> : null}
+            </>,
+          ),
+        )}
+        {found.unheard
+          ? option(
+              found.unheard,
+              <>
+                <Icon className="mx-1 h-4 w-4 shrink-0 text-ink-400" name="user" />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words">
+                    Use “<span className="font-semibold">{found.unheard}</span>”
+                  </span>
+                  <span className="block text-[13px] leading-snug text-ink-500">
+                    {world ? 'The map doesn’t know this player. Check the spelling.' : `${unasked} Check the spelling.`}
+                  </span>
+                </span>
+              </>,
+            )
+          : null}
+        {options.length === 0 ? (
+          <p className="px-3 py-2.5 text-[14px] text-ink-500">
+            {typed ? 'Nobody is called that. A player’s name has only letters, numbers and _, and a Bedrock one starts with a dot.' : 'Type the player’s name.'}
+          </p>
+        ) : null}
+      </div>
+      <p aria-live="polite" className="sr-only">
+        {typed ? `${options.length} to choose from` : ''}
+      </p>
     </div>
   )
 }

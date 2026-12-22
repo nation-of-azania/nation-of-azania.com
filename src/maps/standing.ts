@@ -13,7 +13,10 @@ import { livesAmong, playerNames, type CartographyAccount } from './cartography'
  *   can only take away: a town that changes hands keeps its record, and
  *   the staff can put it back;
  * - a place's owner, as the mayor confirmed them, writes its name, its
- *   description and its hours, for as long as they live in the town.
+ *   description and its hours, for as long as they live in the town. The
+ *   mayor may also name someone from outside it, of any nation or none (an
+ *   embassy's ambassador): theirs until the mayor says otherwise, wherever
+ *   they live.
  *
  * Nothing taken away is gone at once (see TRASH_DAYS). Pure, for the server
  * (src/access/standing.ts) and the map in the browser alike. Tested by
@@ -40,6 +43,8 @@ export type Entry = {
   madeUnder: string | null
   /** The player whose place it is; null for none, and for roads and events. */
   owner: string | null
+  /** The mayor named an owner who lives elsewhere. */
+  ownerOutside: boolean
 }
 
 type PlayerAccount = (CartographyAccount & { mapBarred?: boolean | null; photographer?: boolean | null }) | null
@@ -58,10 +63,10 @@ export const mayAddIn = livesIn
 
 /** How much of an entry in this town they may change: all of it, its words alone, or nothing. */
 export function changeLevel(names: readonly string[], town: TownPeople | null, entry: Entry): 'all' | 'words' | null {
-  if (!livesIn(names, town)) return null
-  if (entry.mine) return 'all'
-  if (rulesIn(names, town) && isOneOf(entry.madeUnder, names)) return 'all'
-  return isOneOf(entry.owner, names) ? 'words' : null
+  if (!town) return null
+  const lives = livesIn(names, town)
+  if (lives && (entry.mine || (rulesIn(names, town) && isOneOf(entry.madeUnder, names)))) return 'all'
+  return isOneOf(entry.owner, names) && (lives || entry.ownerOutside) ? 'words' : null
 }
 
 /** Whether they may take it away: what they added, wherever they live now, and anything in a town they rule. */
@@ -82,12 +87,16 @@ export function mayAddPhotos(account: PlayerAccount): boolean {
 }
 
 /**
- * How a place's owner stands: `owner` while they live in its town;
- * `former` once they don't, or once the town is gone. `unknown` when the
+ * How a place's owner stands: `owner` while they live in its town, or
+ * wherever they live when the mayor named them from outside it; `former`
+ * once they've left, or once the town is gone. `unknown` when the
  * town's residents aren't known just now, and then it's shown as it was.
  */
-export function ownerStanding(owner: string | null, town: TownPeople | null | undefined): 'none' | 'owner' | 'former' | 'unknown' {
+export function ownerStanding(owner: string | null, town: TownPeople | null | undefined, outside: boolean): 'none' | 'owner' | 'former' | 'unknown' {
   if (!owner) return 'none'
   if (town === undefined) return 'unknown'
-  return livesIn([owner], town) ? 'owner' : 'former'
+  return town && (outside || livesIn([owner], town)) ? 'owner' : 'former'
 }
+
+/** A name as someone plays under it: Java's, or Bedrock's behind its dot. */
+export const isPlayerName = (name: string): boolean => /^(\.[A-Za-z0-9_]{1,16}|[A-Za-z0-9_]{2,16})$/.test(name)
