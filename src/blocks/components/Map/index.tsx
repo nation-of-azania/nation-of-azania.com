@@ -4,12 +4,14 @@ import type { Subject } from '@/components/maps/layers/SubjectLayer'
 import { MapsMark } from '@/components/maps/Mark'
 import { MapStill, type Frame } from '@/components/maps/still/Still'
 import { COLOR, STYLE_THEME } from '@/components/og/tokens'
+import { BedrockMark } from '@/components/site/BedrockMark'
 import { BylineAvatar, type AvatarTone } from '@/components/site/BylineAvatar'
-import { formatDate, minecraftHeadUrl } from '@/components/site/format'
+import { formatDate, playerAvatar } from '@/components/site/format'
 import { dress } from '@/components/styles'
 import { getMapData, getMapView, getTownByName } from '@/lib/maps'
 import { worldSlug } from '@/maps/abroad'
 import { around, mapView, type MapData, type MapViewData } from '@/maps/data'
+import { isBedrockName } from '@/maps/players'
 import { incomeWords, siteTerms, siteTitle, type SiteFacts } from '@/maps/sites'
 import { routeFrom, spawnRoute, type SpawnRoute } from '@/maps/spawn'
 import { abroadHref, ALL_LAYERS, mapsHref, townHref } from '@/maps/url'
@@ -66,6 +68,8 @@ const VOICES: Record<
     frame: string
     label: string
     link: string
+    /** A monogram's own ground, where the paper's would vanish into the plate. */
+    monogram?: string
     name: string
     note: string
     /** The small plate in a still's corner while the Rulercraft map is down. */
@@ -100,6 +104,7 @@ const VOICES: Record<
     frame: 'overflow-hidden bg-(--accent-wash)',
     label: 'font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-(--accent-ink)',
     link: 'text-(--accent-ink) underline decoration-lagoon-500 underline-offset-2 hover:text-(--accent)',
+    monogram: '[&>span]:bg-(--accent-faint) [&>span]:text-(--accent)',
     name: 'font-news text-lg leading-tight font-bold text-news-900',
     note: 'bg-news-100 text-news-500',
     offline: 'border border-news-300 bg-news-50/95 text-news-700',
@@ -193,6 +198,16 @@ function residentsOf(town: Town): string {
   return `${names.length} · ${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`
 }
 
+/** A player's name in one piece, a Bedrock player's with the phone after it. */
+function Player({ name }: { name: string }) {
+  return (
+    <span className="whitespace-nowrap">
+      {name}
+      {isBedrockName(name) ? <BedrockMark /> : null}
+    </span>
+  )
+}
+
 function Fact({
   label,
   value,
@@ -201,7 +216,7 @@ function Fact({
 }: {
   className?: string
   label: string
-  value: string
+  value: React.ReactNode
   voice: (typeof VOICES)[Tone]
 }) {
   return (
@@ -442,15 +457,17 @@ export async function MapBlock({
               <BylineAvatar
                 byline={{
                   name: ruler ?? town.name,
-                  avatar: ruler ? { url: minecraftHeadUrl(ruler), alt: '', pixelated: true } : undefined,
+                  avatar: ruler ? playerAvatar(ruler) : undefined,
                 }}
+                className={voice.monogram}
                 size={40}
                 tone={voice.avatar}
               />
               <div className="min-w-0 flex-1">
                 <p className={voice.name}>{spoken(town.name)}</p>
-                <dl className="mt-1.5 grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-5">
-                  <Fact label="Ruler" value={ruler ?? 'None recorded'} voice={voice} />
+                {/* The ruler's column gives a long name the room it needs, rather than break it. */}
+                <dl className="mt-1.5 grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-[minmax(max-content,1fr)_repeat(4,minmax(0,1fr))]">
+                  <Fact className="col-span-2 sm:col-span-1" label="Ruler" value={ruler ? <Player name={ruler} /> : 'None recorded'} voice={voice} />
                   <Fact
                     className="col-span-2"
                     label={town.residents.length === 1 ? 'Resident' : 'Residents'}

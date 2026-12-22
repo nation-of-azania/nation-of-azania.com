@@ -3,7 +3,8 @@
  * database: players named outright, a town's and a nation's residents, the
  * towns and players an entry leaves out, names in any case, a reading that
  * can't say who lives where; and the changelog's sums: who came onto a
- * list, who left it, who keeps the date they came, what an edit did. And
+ * list, who left it, who keeps the date they came, what an edit did. How
+ * the names are ordered, found and pasted, a Bedrock player's dot kept. And
  * who may read which: staff every list, Azania's accounts the members'
  * too, a guest (a writer from abroad) and a visitor the public ones.
  *
@@ -18,6 +19,8 @@ import {
   type TownResidents,
 } from '../src/lists/resolve'
 import { listVisibility } from '../src/access/lists'
+import { byPlayerName, matchesPlayer } from '../src/lists/names'
+import { outlawCommand } from '../src/maps/outlaw'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -110,6 +113,20 @@ const avalonia: ListEntry = {
   check(said === 'changed:Its_Pandaz,added:Pesimkos,removed:hutmore', `an edit: one changed, one added, one removed, an exception's case ignored (${said})`)
   check(changeSummary(changes, []) === '1 entry added, 1 removed, 1 changed', `summed up (${changeSummary(changes, [])})`)
   check(diffEntries(before, before).length === 0, 'saving without changes changes nothing')
+}
+
+// Bedrock players' names, dot and all (src/lists/names.ts).
+{
+  const roll = ['Pesimkos', '.xRyuuCH', 'IPaaat', '.ipaaat', '.EmperorJosh6817', 'autumnwawa', 'Ferdinatorine']
+  const sorted = [...roll].sort(byPlayerName).join(',')
+  check(sorted === 'autumnwawa,.EmperorJosh6817,Ferdinatorine,IPaaat,.ipaaat,Pesimkos,.xRyuuCH', `by name, the dot aside (${sorted})`)
+  const found = (query: string) => roll.filter((name) => matchesPlayer(name, query)).join(',')
+  check(found('.EmperorJosh6817') === '.EmperorJosh6817' && found('emperorjosh') === '.EmperorJosh6817', 'found typed with the dot or without')
+  check(found(' .emp ') === '.EmperorJosh6817', 'found from a dot and the first letters, spaces around ignored')
+  check(found('ipaaat') === 'IPaaat,.ipaaat' && found('.ipaaat') === '.ipaaat', 'a dot typed asks for the Bedrock player alone')
+  check(outlawCommand('.EmperorJosh6817') === '/t outlaw add .EmperorJosh6817', 'the outlaw command keeps the dot')
+  const both = resolveEntries(['IPaaat', '.IPaaat'].map((name, index) => ({ id: `b${index}`, kind: 'player', name, classes: [] })), [])
+  check(names(both.members.keys()) === '.ipaaat,ipaaat', 'the dotted name and the plain one are two players')
 }
 
 // Who reads which lists (src/access/lists.ts).

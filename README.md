@@ -912,8 +912,10 @@ carries what's already drawn into place until the fresh render lands.
   player (a name starting with "."), a face still on its way and one that
   won't load all read as a person, never an empty square. A small phone
   follows a Bedrock player's name here and wherever the map shows a name on
-  its own (`ui/PlayerName.tsx`, `src/components/site/BedrockMark.tsx`), and
-  in the desk's list of users; the name keeps its dot, which commands need.
+  its own (`ui/PlayerName.tsx`, `src/components/site/BedrockMark.tsx`), on
+  the sanction lists, under a map in an article, on a town's link preview
+  and in the desk's list of users; all of them show the initial for a face,
+  and the name keeps its dot, which commands need.
   Names stand
   beside the heads at every zoom, unless the viewer turns that off in the
   layers menu (*Names beside the heads*): a setting of their own, not a

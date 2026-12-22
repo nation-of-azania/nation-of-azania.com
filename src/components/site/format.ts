@@ -1,4 +1,5 @@
 import { TYPE_LABELS } from '@/contexts/designs'
+import { isBedrockName } from '@/maps/players'
 import type { Article, Context, Media } from '@/payload-types'
 
 /** The article's context, when populated (depth ≥ 1). */
@@ -125,6 +126,10 @@ export function minecraftHeadUrl(minecraftName: string, size = 64): string {
   return `https://mc-heads.net/avatar/${encodeURIComponent(minecraftName)}/${size}`
 }
 
+/** A player's head as their avatar, or none for a Bedrock player: the skin service has no head for them and answers with Steve's, so their initial stands in. */
+export const playerAvatar = (minecraftName: string): ResolvedByline['avatar'] =>
+  isBedrockName(minecraftName) ? undefined : { url: minecraftHeadUrl(minecraftName), alt: '', pixelated: true }
+
 /**
  * The monogram shown in place of a missing avatar: the initials of the first
  * and last significant words, so "Ione Harrow" gives "IH", "The Editors" "E"
@@ -166,7 +171,7 @@ export function resolveByline(article: Pick<Article, 'author' | 'byline'>): Reso
   const avatar = upload
     ? { url: upload.url, alt: upload.alt, pixelated: false }
     : minecraftName
-      ? { url: minecraftHeadUrl(minecraftName), alt: '', pixelated: true }
+      ? playerAvatar(minecraftName)
       : undefined
 
   return { name, title: profile?.title ?? undefined, avatar }

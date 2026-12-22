@@ -1,6 +1,6 @@
 import type { CardByline, MapCard, MapFact, MapPicture, MapSubject } from '@/components/og/model'
 import { MAP_PICTURE } from '@/components/og/tokens'
-import { formatDate, minecraftHeadUrl } from '@/components/site/format'
+import { formatDate, playerAvatar } from '@/components/site/format'
 import {
   heartland,
   townFit,
@@ -398,10 +398,10 @@ async function townCard(data: MapData, town: MapTown, pictures: Pictures): Promi
   }
 }
 
-/** The ruler as a byline, with their head from the skin service. */
+/** The ruler as a byline, with their head from the skin service, or a Bedrock player's initial, which there is nothing to fetch for. */
 const rulerOf = (town: MapTown, pictures: Pictures): Promise<CardByline | null> =>
   town.ruler
-    ? pictures.byline({ name: town.ruler, title: 'Ruler', avatar: { url: minecraftHeadUrl(town.ruler), alt: '', pixelated: true } })
+    ? pictures.byline({ name: town.ruler, title: 'Ruler', avatar: playerAvatar(town.ruler) })
     : Promise.resolve(null)
 
 /** A place: its pin, large, with the building's outline if it has one, and its category and lines. */

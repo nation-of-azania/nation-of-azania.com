@@ -2,10 +2,11 @@
 
 import { useId, useMemo, useState } from 'react'
 
-import { minecraftHeadUrl } from '@/components/site/format'
+import { matchesPlayer } from '@/lists/names'
 import { outlawCommand } from '@/maps/outlaw'
 
 import { cn } from '../shared'
+import { PlayerFace, PlayerName } from './Player'
 
 /**
  * Everyone on a sanction list, the list rendered down to players: the thing
@@ -63,9 +64,9 @@ export function PlayerRoll({
   const id = useId()
   const [query, setQuery] = useState('')
   const [copied, copy] = useCopy()
-  const wanted = query.trim().toLowerCase()
+  const wanted = query.trim()
   const shown = useMemo(
-    () => (wanted ? players.filter((player) => player.key.includes(wanted)) : players),
+    () => (wanted ? players.filter((player) => matchesPlayer(player.name, wanted)) : players),
     [players, wanted],
   )
   const names = shown.map((player) => player.name)
@@ -125,17 +126,11 @@ export function PlayerRoll({
             )}
             key={player.key}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- a 28px head from mc-heads.net, pixelated. */}
-            <img
-              alt=""
-              className="mt-0.5 h-7 w-7 bg-(--design-ink)/10 [image-rendering:pixelated] sm:mt-0"
-              height={28}
-              loading="lazy"
-              src={minecraftHeadUrl(player.name, 32)}
-              width={28}
-            />
+            <PlayerFace className="mt-0.5 sm:mt-0" name={player.name} size={28} />
             <div className="min-w-0">
-              <p className="truncate font-mono text-[15px] font-medium text-(--design-ink)">{player.name}</p>
+              <p className="font-mono text-[15px] font-medium text-(--design-ink)">
+                <PlayerName name={player.name} />
+              </p>
               {compact ? <p className="text-[13px] leading-snug text-(--design-muted)">{player.why}</p> : null}
             </div>
             {compact ? null : (

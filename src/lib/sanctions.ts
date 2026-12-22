@@ -1,6 +1,7 @@
 import config from '@payload-config'
 import { getPayload, type Where } from 'payload'
 
+import { byPlayerName } from '../lists/names'
 import type { EntryChange, ListEntry, MemberState, PlayerChange } from '../lists/resolve'
 import type { List, ListChange } from '../payload-types'
 import { entriesOf, rosterOf } from './lists'
@@ -22,7 +23,7 @@ export type SanctionList = {
   description: string | null
   classes: { name: string; description: string | null }[]
   entries: ListEntry[]
-  /** Everyone on it, by name. */
+  /** Everyone on it, by name (byPlayerName). */
   players: SanctionPlayer[]
   /** When the roster was last brought up to date. */
   rosterAt: string | null
@@ -37,7 +38,7 @@ const idOf = (value: unknown): number | null =>
 export function sanctionListOf(list: List): SanctionList {
   const players = Object.entries(rosterOf(list.roster))
     .map(([key, member]) => ({ ...member, key }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+    .sort((a, b) => byPlayerName(a.name, b.name))
   return {
     id: list.id,
     name: list.name,

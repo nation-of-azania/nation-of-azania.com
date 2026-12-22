@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+import { PHONE, PHONE_BOX } from '@/components/site/BedrockMark'
 import { GROUND } from '@/maps/palette'
+import { isBedrockName } from '@/maps/players'
 
 import type { MapCard, MapPicture, MapSubject } from './model'
 import { Avatar, type AvatarTone, Canvas, Caps, CrestMark, Dot, FlagTick, col, fitSize, row } from './shared'
@@ -12,7 +14,7 @@ import { COLOR, FACE, HEAD_PX, MAP_PICTURE } from './tokens'
  * in it. The picture is the clipping renderClip drew, with the thing on it
  * the way the map draws it; the towns' names are set over it here, in the
  * small capitals the map uses. The panel names the thing, shows what the
- * map's own panel would (the ruler's head, a place's glyph, a held site's
+ * map's own panel would (the ruler's head or initial, a place's glyph, a held site's
  * gem and what it pays, an event's calendar leaf), and closes with the
  * double rule, a few facts and the survey reference in mono.
  */
@@ -264,6 +266,15 @@ function Panel({ card }: { card: MapCard }) {
   )
 }
 
+/** The phone after a Bedrock player's name, as the map's panels set it (src/components/site/BedrockMark.tsx). */
+function Phone() {
+  return (
+    <svg width="14" height="22" viewBox={PHONE_BOX} xmlns="http://www.w3.org/2000/svg">
+      <path d={PHONE} fill="none" stroke={COLOR.ink500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 /** What the map's own panel shows under the name, by kind. */
 function Particulars({ subject }: { subject: MapSubject }) {
   switch (subject.what) {
@@ -283,8 +294,9 @@ function Particulars({ subject }: { subject: MapSubject }) {
                 <Caps font={FACE.sourceSans} size={12} tracking={0.18} color={COLOR.ink500}>
                   Ruler
                 </Caps>
-                <div style={{ fontFamily: FACE.alegreya, fontSize: 28, lineHeight: 1, color: COLOR.sea950 }}>
-                  {subject.ruler.name}
+                <div style={{ ...row, gap: 9, fontFamily: FACE.alegreya, fontSize: 28, lineHeight: 1, color: COLOR.sea950 }}>
+                  <div>{subject.ruler.name}</div>
+                  {isBedrockName(subject.ruler.name) ? <Phone /> : null}
                 </div>
               </div>
             </div>

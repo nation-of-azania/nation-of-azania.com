@@ -1,9 +1,11 @@
-import { formatDate, minecraftHeadUrl } from '@/components/site/format'
+import { formatDate } from '@/components/site/format'
 import type { ListChangeView, SanctionList } from '@/lib/sanctions'
+import { byPlayerName } from '@/lists/names'
 import type { EntryChange, ListEntry, PlayerChange, Via } from '@/lists/resolve'
 import { spoken } from '@/maps/data'
 
 import { cn } from '../shared'
+import { PlayerFace, PlayerName } from './Player'
 import { ClassMarks, type RollPlayer } from './Roll'
 
 /**
@@ -88,25 +90,17 @@ function PlayerTag({ change, mark }: { change: PlayerChange; mark: '+' | '−' }
       )}
       title={where?.town ? `${mark === '+' ? 'Resident' : 'Was resident'} of ${spoken(where.town)}` : undefined}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- an 18px head from mc-heads.net, pixelated. */}
-      <img
-        alt=""
-        className={cn('h-[18px] w-[18px] [image-rendering:pixelated]', mark === '−' && 'opacity-60 grayscale')}
-        height={18}
-        loading="lazy"
-        src={minecraftHeadUrl(change.name, 32)}
-        width={18}
-      />
+      <PlayerFace className={mark === '−' ? 'opacity-60 grayscale' : undefined} name={change.name} size={18} />
       <span aria-hidden="true" className={cn('font-mono text-[11px]', mark === '+' ? 'text-(--seal-ink)' : 'text-(--design-muted)')}>
         {mark}
       </span>
-      <span className={cn('font-mono', mark === '−' && 'line-through decoration-(--design-muted)/60')}>{change.name}</span>
+      <PlayerName className="font-mono" name={change.name} struck={mark === '−'} />
     </li>
   )
 }
 
 function PlayerTags({ changes, action, label }: { changes: PlayerChange[]; action: PlayerChange['action']; label: string }) {
-  const these = changes.filter((change) => change.action === action)
+  const these = changes.filter((change) => change.action === action).sort((a, b) => byPlayerName(a.name, b.name))
   if (these.length === 0) return null
   return (
     <div className="mt-3">
@@ -156,10 +150,10 @@ function EntryChanges({ entries, list }: { entries: EntryChange[]; list: Pick<Sa
               className={cn(
                 'text-[15px] text-(--design-ink)',
                 entry.kind === 'player' ? 'font-mono' : 'font-semibold',
-                entry.action === 'removed' && 'line-through decoration-(--design-muted)/60',
+                entry.action === 'removed' && entry.kind !== 'player' && 'line-through decoration-(--design-muted)/60',
               )}
             >
-              {entry.kind === 'player' ? entry.name : spoken(entry.name)}
+              {entry.kind === 'player' ? <PlayerName name={entry.name} struck={entry.action === 'removed'} /> : spoken(entry.name)}
             </p>
             {entry.reason ? <p className="text-[13px] leading-snug text-(--design-muted)">{entry.reason}</p> : null}
             {entry.exceptTowns.length || entry.exceptPlayers.length ? (
@@ -230,19 +224,19 @@ export function ChangeLog({
   return (
     <ol className={cn('relative border-l border-(--design-ink)/15 pl-5', className)}>
       {changes.map((change) => {
-        const people = [...beyondEntries(change)].sort((a, b) => a.action.localeCompare(b.action) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+        const people = [...beyondEntries(change)].sort((a, b) => a.action.localeCompare(b.action) || byPlayerName(a.name, b.name))
         const row = (person: PlayerChange) => (
           <li className="flex flex-wrap items-baseline gap-x-2 text-[13px]" key={`${person.action}-${person.name}`}>
             <span
               className={cn(
-                'font-mono text-[14px]',
-                person.action === 'added' ? 'text-(--design-ink)' : 'text-(--design-muted) line-through decoration-(--design-muted)/60',
+                'inline-flex min-w-0 items-baseline gap-[1ch] font-mono text-[14px]',
+                person.action === 'added' ? 'text-(--design-ink)' : 'text-(--design-muted)',
               )}
             >
               <span aria-hidden="true" className={person.action === 'added' ? 'text-(--seal-ink)' : ''}>
-                {person.action === 'added' ? '+ ' : '− '}
+                {person.action === 'added' ? '+' : '−'}
               </span>
-              {person.name}
+              <PlayerName name={person.name} struck={person.action === 'removed'} />
             </span>
             <span className="text-(--design-muted)">
               {person.action === 'added' ? 'placed on the list' : 'taken off the list'} · {movement(person)}
@@ -327,7 +321,9 @@ export function ListEntries({ list, className }: { list: SanctionList; className
           <ul className="mt-3 space-y-2">
             {named.map((entry) => (
               <li key={entry.id}>
-                <p className="font-mono text-[15px] text-(--design-ink)">{entry.name}</p>
+                <p className="font-mono text-[15px] text-(--design-ink)">
+                  <PlayerName name={entry.name} />
+                </p>
                 {entry.reason ? <p className="text-[13px] leading-snug text-(--design-muted)">{entry.reason}</p> : null}
               </li>
             ))}
