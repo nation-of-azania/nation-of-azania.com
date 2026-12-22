@@ -7,6 +7,7 @@ import { cn } from '@/blocks/components/shared'
 import { homeNationOf, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import { spoken } from '@/maps/data'
+import { isAzanias } from '@/maps/homes'
 import { settlements } from '@/maps/sites'
 import { eventPhase } from '@/maps/time'
 import { nationHref, WORLD_PATH } from '@/maps/url'
@@ -197,20 +198,22 @@ export function LargestNations({ count = 6, mine }: { count?: number; mine?: str
 
 /**
  * Azania, on a map that isn't an Azanian's: one card, since the map's
- * makers live there and it alone has its places, roads and events drawn,
+ * makers live there and it has the most drawn on it,
  * then what's coming up, which anybody may turn up to.
  */
 export function AzaniaCard() {
   const { data, now } = useMaps()
   const home = homeNationOf(data.towns) ?? 'Azania'
-  const coming = data.events.filter((event) => eventPhase(event, now) !== 'past')
+  const coming = data.events.filter((event) => isAzanias(event) && eventPhase(event, now) !== 'past')
+  const places = data.places.filter(isAzanias).length
+  const roads = data.roads.filter(isAzanias).length
   const drawn = [
     plural(settlements(data.towns).length, 'town'),
-    ...(data.places.length ? [plural(data.places.length, 'place')] : []),
-    ...(data.roads.length ? [plural(data.roads.length, 'road')] : []),
+    ...(places ? [plural(places, 'place')] : []),
+    ...(roads ? [plural(roads, 'road')] : []),
   ]
   return (
-    <PanelSection flush hint="Azeegle is an Azanian firm, so Azania is the nation drawn in full: its places, roads and events, by the people who live there." title={`From ${spoken(home)}`}>
+    <PanelSection flush hint="Azeegle is an Azanian firm. Azania’s places, roads and events are drawn by the people who live there, as any town’s can be." title={`From ${spoken(home)}`}>
       <Link
         className="group mx-4 flex items-center gap-3 border border-sand-300 bg-sand-50 px-3 py-2.5 transition-colors hover:border-sea-700 hover:bg-sand-100"
         href={nationHref(worldSlug(home))}
@@ -235,7 +238,7 @@ export function AzaniaCard() {
 export function Colophon() {
   return (
     <p className="mt-6 px-4 text-[13px] leading-relaxed text-ink-500">
-      Pictures from the Rulercraft map, towns from Towny. Everything else is Azeegle’s, including the mistakes, which we call features.
+      Pictures from the Rulercraft map, towns from Towny, places by the players who live there. Everything else is Azeegle’s, including the mistakes, which we call features.
     </p>
   )
 }

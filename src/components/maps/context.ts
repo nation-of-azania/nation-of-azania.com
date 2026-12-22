@@ -3,8 +3,9 @@
 import { createContext, useContext } from 'react'
 
 import type { Abroad } from '@/maps/abroad'
-import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapTown, MapViewData, Relation } from '@/maps/data'
-import type { Bounds } from '@/maps/geo'
+import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapTown, MapViewData, Relation, rightsOver } from '@/maps/data'
+import type { Bounds, Outline } from '@/maps/geo'
+import type { TownRef } from '@/maps/homes'
 import type { AbroadOwner } from '@/maps/photos'
 import type { LivePlayer } from '@/maps/players'
 import type { MapLayer } from '@/maps/registry'
@@ -66,8 +67,20 @@ export type MapsActions = {
   editAbout: (town: MapTown, text: string) => void
   /** Rejects with the Registry's reason, or the plain line for an unreachable one. */
   remove: (kind: 'place' | 'road' | 'event', id: number) => Promise<void>
-  /** Whether the visitor may change a feature in this town (null: between towns). */
+  /** Whether their rank lets them draw in this town of Azania's (null: between towns). */
   mayEdit: (town: number | null) => boolean
+  /** Whether they may add something in this town, by their rank or by living there. */
+  mayAdd: (town: TownRef) => boolean
+  /** What they may do with something on the map (src/maps/data.ts → rightsOver). */
+  over: (entry: MapPlace | MapRoad | MapEvent) => ReturnType<typeof rightsOver>
+  /** Says whose place it is (src/lib/ownership.ts). Rejects with the server's reason. */
+  own: (place: MapPlace, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', player?: string) => Promise<void>
+  /** The towns they live in, in any nation; none until the world has come, abroad. */
+  homes: readonly TownRef[]
+  /** The ground they may draw on; null for anywhere (src/maps/homes.ts → groundsOf). */
+  grounds: Outline[][] | null
+  /** What a place's owner writes of it: its name, its description, its hours. */
+  editWords: (place: MapPlace) => void
   /** After a save: have the cached pages regenerated, then fetch the fresh one; after photos abroad, that page alone. */
   refresh: (abroad?: AbroadOwner) => void
   /** A step back, or forward again, through what's been drawn this session. */

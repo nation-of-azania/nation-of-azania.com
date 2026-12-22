@@ -1,16 +1,17 @@
 import { awayOf } from '@/maps/abroad'
-import { spoken, townFit, type MapData, type MapTown } from '@/maps/data'
+import { spoken, townFit, type MapTown } from '@/maps/data'
 import { incomeWords, resourceWords, siteTerms, siteTitle, type SiteFacts } from '@/maps/sites'
 import type { Article } from '@/payload-types'
 
 import { SiteBadge } from '../layers/SiteMark'
 import { Icon } from '../ui/icons'
 import { ComingClippings, ComingText, type Coming } from './coming'
-import { AboutActions, AddHere, EmptyNote, EventsList, Survey } from './islands'
+import { AboutActions, Survey } from './islands'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
-import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow } from './shared'
+import { ArticleLinks, Facts, PanelHead, PanelSection } from './shared'
 import { TownSiege } from './sieges'
+import { EmptyNote, PlacesHere } from './standing'
 
 /**
  * A held site's page: its photos at the head, as a town's (./Photos.tsx);
@@ -26,20 +27,14 @@ import { TownSiege } from './sieges'
 export function SitePanel({
   town,
   facts,
-  data,
   record,
   articles,
 }: {
   town: MapTown
   facts: SiteFacts
-  data: MapData
   record: Coming<{ about: string | null } | null>
   articles: Coming<Article[]>
 }) {
-  const places = data.places
-    .filter((place) => place.town === town.id)
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const events = data.events.filter((event) => event.town === town.id)
   const away = awayOf(town.parts)
   const main = townFit(town)
   const title = siteTitle(facts)
@@ -50,8 +45,6 @@ export function SitePanel({
   // What the page has nothing of yet, once it's known: one quiet line at the foot.
   const missing = [
     ...(record !== undefined && !record?.about ? (['about'] as const) : []),
-    ...(places.length ? [] : (['places'] as const)),
-    ...(events.length ? [] : (['events'] as const)),
     ...(articles !== undefined && articles.length === 0 ? (['papers'] as const) : []),
   ]
   const empty = (what: (typeof missing)[number]) => missing.includes(what)
@@ -158,23 +151,7 @@ export function SitePanel({
         </PanelSection>
       )}
 
-      {places.length ? (
-        <PanelSection action={<AddHere town={town} />} flush title={`Places · ${places.length}`}>
-          <ul className="divide-y divide-sand-300/70">
-            {places.map((place) => (
-              <li key={place.id}>
-                <PlaceRow place={place} />
-              </li>
-            ))}
-          </ul>
-        </PanelSection>
-      ) : null}
-
-      {events.length ? (
-        <PanelSection flush title="Events">
-          <EventsList emptyNote="Nothing on at the site just now." ids={events.map((event) => event.id)} />
-        </PanelSection>
-      ) : null}
+      <PlacesHere town={{ id: town.id, key: town.townyId }} />
 
       {empty('papers') ? null : (
         <PanelSection title="In the papers">

@@ -38,13 +38,13 @@ const AZANIA: Viewer = { kind: 'azania' }
 /**
  * Who an account is to the map: staff, and whoever draws in or speaks for
  * Azania, first, wherever they play; then wherever their player lives; then,
- * naming no player at all, a member of the site is Azanian and a guest
- * writer isn't. Null while the world that would say hasn't come.
+ * naming no player at all, a member of the site is Azanian, and a guest
+ * writer or a player who signed themselves up isn't. Null while the world that would say hasn't come.
  */
 export function viewerOf(account: unknown, rights: MapRights, towns: MapTown[], home: string | null, world: Abroad | null): Viewer | null {
   if (!rights.user) return VISITOR
   if (rights.staff || rights.nation || rights.towns.length || rights.diplomacy) return AZANIA
-  if (!rights.playsAs.length) return (account as { role?: string } | null)?.role === 'guest' ? VISITOR : AZANIA
+  if (!rights.playsAs.length) return ['guest', 'player'].includes((account as { role?: string } | null)?.role ?? '') ? VISITOR : AZANIA
   if (towns.some((town) => anyLivesAmong(rights.playsAs, town.names))) return AZANIA
   if (!world) return null
   const town = world.reading.towns.find((candidate) => anyLivesAmong(rights.playsAs, candidate.people))

@@ -1,36 +1,43 @@
+'use client'
+
 import Link from 'next/link'
+import { useMemo, type ReactNode } from 'react'
 
-import { articleHref } from '@/components/site/format'
-import type { MapData, MapEvent } from '@/maps/data'
-import type { Article } from '@/payload-types'
+import type { MapEvent } from '@/maps/data'
+import { townOf, wayAbroad } from '@/maps/homes'
 
+import { useMaps } from '../context'
 import { HintMark } from '../ui/Hint'
 import { ComingClippings, ComingWords, type Coming } from './coming'
 import { EventActions, LocalTime, RelativeDay, Survey } from './islands'
-import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow, TownLink } from './shared'
+import { Facts, PanelHead, PanelSection, PlaceRow } from './shared'
+import { AddedBy, TownOf } from './standing'
 
 /**
  * An event's page: when, in the reader's own time, where, who's holding
  * it, and the article announcing it. While the shell shows it before the
  * page arrives, the announcement and the papers are still to come; the
- * event says whether it has an announcement, so its place is kept.
+ * event says whether it has an announcement, so its place is kept. The
+ * event is the browser's own copy where it has one, as a place's page is.
  */
 export function EventPanel({
-  event,
-  data,
+  event: served,
   article,
-  articles,
+  papers,
 }: {
   event: MapEvent
-  data: MapData
-  article: Coming<Article | null>
-  articles: Coming<Article[]>
+  /** The article announcing it, by its title and its address. */
+  article: Coming<{ title: string; href: string } | null>
+  /** The papers' coverage, drawn. */
+  papers: Coming<ReactNode>
 }) {
+  const { data, world } = useMaps()
+  const event = data.events.find((candidate) => candidate.id === served.id) ?? served
+  const route = useMemo(() => wayAbroad(event, event.point, world), [event, world])
   const place =
     event.place != null
       ? (data.places.find((candidate) => candidate.id === event.place) ?? null)
       : null
-  const town = data.towns.find((candidate) => candidate.id === event.town) ?? null
   const sameDay = event.endsAt ? event.endsAt.slice(0, 10) === event.startsAt.slice(0, 10) : true
   return (
     <article className="pb-6">
@@ -61,15 +68,15 @@ export function EventPanel({
             {event.description}
           </p>
         ) : null}
-        <Survey className="mt-3" point={event.point} />
+        <Survey className="mt-3" point={event.point} route={route} />
       </PanelHead>
 
       <div className="mt-4 px-4">
         {/* Where it is: the place's own row below says it, with its pin and kind; here only when there's no place. */}
         <Facts
           items={[
-            ...(place ? [] : [{ label: 'Where', value: town ? <TownLink town={town} /> : 'A point on the map' }]),
-            { label: 'Host', value: event.host ?? 'Not named' },
+            ...(place ? [] : [{ label: 'Where', value: <TownOf entry={event} none="A point on the map" /> }]),
+            { label: 'Host', value: event.host || 'Not named' },
           ]}
         />
         {article === undefined && event.article != null ? (
@@ -88,7 +95,7 @@ export function EventPanel({
             </span>
             <Link
               className="mt-0.5 block font-display text-base leading-snug text-sea-900 hover:text-sea-700"
-              href={articleHref(article)}
+              href={article.href}
             >
               {article.title}
             </Link>
@@ -101,19 +108,15 @@ export function EventPanel({
 
       {place ? (
         <PanelSection flush title="The place">
-          <PlaceRow place={place} town={town} />
+          <PlaceRow place={place} town={townOf(place, data, world)?.name} />
         </PanelSection>
       ) : null}
 
       <PanelSection title="In the papers">
-        {articles === undefined ? (
-          <ComingClippings />
-        ) : (
-          <div className="az-arrive">
-            <ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />
-          </div>
-        )}
+        {papers === undefined ? <ComingClippings /> : <div className="az-arrive">{papers}</div>}
       </PanelSection>
+
+      <AddedBy className="mt-6 px-4" entry={event} />
     </article>
   )
 }

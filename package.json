@@ -22,6 +22,7 @@
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/index.ts",
     "test:statements": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-statements.ts",
     "test:standing": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-standing.ts",
+    "test:homes": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-homes.ts",
     "test:access": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-access.ts",
     "test:litematic": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-litematic.ts",
     "test:discord": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-discord-markdown.tsx",

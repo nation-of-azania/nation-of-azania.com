@@ -46,6 +46,8 @@ export type PlaceDraft = {
   name: string
   category: PlaceCategory
   description: string
+  /** When it's open, in a few words. */
+  hours: string
   y: string
   point: Point | null
   outline: Point[]
@@ -141,6 +143,8 @@ export type Editor =
       createdBy: number | null
     }
   | { kind: 'views'; everyone: boolean }
+  /** A place's words alone, for its owner. */
+  | { kind: 'words'; id: number; name: string; description: string; hours: string }
   | { kind: 'about'; town: number; text: string }
   /** A town's photos, the nation's, or a town's or a nation's abroad, at the head of its page: `name` is whose, as the editor's title says it. */
   | { kind: 'photos'; of: PhotoOwner; name: string; photos: DraftPhoto[] }
@@ -149,6 +153,7 @@ export const emptyPlace = (): PlaceDraft => ({
   name: '',
   category: 'landmark',
   description: '',
+  hours: '',
   y: '',
   point: null,
   outline: [],

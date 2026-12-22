@@ -6,8 +6,9 @@ import { cn } from '@/blocks/components/shared'
 import { homeNationOf, worldSlug, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import type { ClaimPart } from '@/maps/claims'
-import { spoken, type MapData } from '@/maps/data'
+import { spoken, type MapData, type MapPlace, type MapRoad } from '@/maps/data'
 import type { Bounds } from '@/maps/geo'
+import { townOf } from '@/maps/homes'
 import { PlaceIcon } from '@/maps/icons'
 import { nationInk, NO_NATION } from '@/maps/palette'
 import { PLACE_CATEGORIES, ROAD_KINDS } from '@/maps/registry'
@@ -106,10 +107,7 @@ export function Search({
   const live = useStore(liveStore)
   const players = live.status === 'live' ? live.players : NOBODY
   const results = useMemo<Result[]>(() => {
-    const townName = (id: number | null) => {
-      const town = data.towns.find((candidate) => candidate.id === id)
-      return town ? spoken(town.name) : 'Between towns'
-    }
+    const townName = (entry: MapPlace | MapRoad, none: string) => townOf(entry, data, world)?.name ?? (entry.townKey === null ? none : 'Abroad')
     const needle = normalise(query.trim())
     if (needle.length < 1) return []
     const hit = (text: string | null | undefined) =>
@@ -153,7 +151,7 @@ export function Search({
           rank: rank(place.name) + 1 + own,
           selection: { kind: 'place', id: place.id },
           title: place.name,
-          subtitle: `${PLACE_CATEGORIES[place.category].label} · ${townName(place.town)}`,
+          subtitle: `${PLACE_CATEGORIES[place.category].label} · ${townName(place, 'Between towns')}`,
           icon: (
             <span
               className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50"
@@ -171,7 +169,7 @@ export function Search({
           rank: rank(road.name ?? '') + 2 + own,
           selection: { kind: 'road', id: road.id },
           title: road.name ?? 'Unnamed road',
-          subtitle: `${ROAD_KINDS[road.kind].label} · ${road.town ? townName(road.town) : 'National'}`,
+          subtitle: `${ROAD_KINDS[road.kind].label} · ${townName(road, 'National')}`,
           icon: <Icon className="h-4 w-4 text-saffron-600" name="road" />,
         })
       }

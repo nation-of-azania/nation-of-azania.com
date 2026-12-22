@@ -121,7 +121,7 @@ export function RulerHead({ ruler, town }: { ruler: string | null; town: string 
 }
 
 /** A place as a row: its pin, name and category, and its lead photo, small, where it has one. */
-export function PlaceRow({ place, town }: { place: MapPlace; town?: MapTown | null }) {
+export function PlaceRow({ place, town }: { place: MapPlace; /** Its town, by name, where the row should say it. */ town?: string }) {
   return (
     <Link
       className="group flex items-center gap-3 px-4 py-2 transition-colors hover:bg-sand-100"
@@ -139,7 +139,7 @@ export function PlaceRow({ place, town }: { place: MapPlace; town?: MapTown | nu
         </span>
         <span className="block truncate text-[13px] text-ink-500">
           {PLACE_CATEGORIES[place.category].label}
-          {town ? ` · ${spoken(town.name)}` : ''}
+          {town ? ` · ${town}` : ''}
         </span>
       </span>
       {place.photos[0] ? (

@@ -23,7 +23,9 @@ import {
   townFit,
   isSite,
   mapRightsOf,
+  mayAddHere,
   mayEditIn,
+  rightsOver,
   roadPoints,
   spoken,
   type MapData,
@@ -37,6 +39,7 @@ import {
 } from '@/maps/data'
 import { boundsOf, type Bounds, type Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
+import { groundsOf, homesOf, isAzanias, isMayorOf, startIn, townOf, type TownRef } from '@/maps/homes'
 import type { AbroadOwner } from '@/maps/photos'
 import type { LivePlayer } from '@/maps/players'
 import { PLACE_CATEGORIES, ROAD_KINDS, type MapLayer } from '@/maps/registry'
@@ -66,6 +69,7 @@ import {
 import { GovSecButton, GovSecKey, useGovSec } from '../govsec/gate'
 import { alliancesKnown } from './alliances'
 import { api, ApiError, messageOf } from './api'
+import { CHANGE_MS, COLLECTIONS, withChange, withChanges, type Change, type Feature, type FeatureKind } from './changes'
 import { MapsContext, type EditorUpdate, type MapsActions, type RightsStatus } from './context'
 import { useFighters } from './fighters'
 import { EditorPanel } from './editor/EditorPanel'
@@ -80,6 +84,7 @@ import type { LookTarget, SceneApi, SceneProps } from './MapScene'
 import { Preview } from './panels/Preview'
 import { playerPoint, WarHandle, WarPanel } from './panels/WarPanel'
 import {
+  editorWantsClicks,
   emptyEvent,
   emptyPlace,
   emptyRoad,
@@ -96,6 +101,7 @@ import { DiplomacyButton, DrawMenu, LayerMenu, Legend, WarButton, ZoomButtons, t
 import { DiplomacyKey } from './ui/DiplomacyKey'
 import { Hint } from './ui/Hint'
 import { Icon } from './ui/icons'
+import { RemovedNote } from './ui/Removing'
 import { PlayersButton, PlayersDock } from './ui/PlayersList'
 import { StatusNote, type MapStatus } from './ui/Readouts'
 import { Search } from './ui/Search'
@@ -137,10 +143,6 @@ function describe(
   selection: MapSelection | null,
 ): { title: string; kind: string } | null {
   if (!selection) return null
-  const town = (id: number | null) => {
-    const found = data.towns.find((candidate) => candidate.id === id)
-    return found ? spoken(found.name) : null
-  }
   switch (selection.kind) {
     case 'town': {
       const found = data.towns.find((candidate) => candidate.slug === selection.slug)
@@ -150,12 +152,9 @@ function describe(
     }
     case 'place': {
       const found = data.places.find((candidate) => candidate.id === selection.id)
-      return found
-        ? {
-            title: found.name,
-            kind: `${PLACE_CATEGORIES[found.category].label}${town(found.town) ? ` · ${town(found.town)}` : ''}`,
-          }
-        : null
+      if (!found) return null
+      const town = townOf(found, data, world)
+      return { title: found.name, kind: `${PLACE_CATEGORIES[found.category].label}${town ? ` · ${town.name}` : ''}` }
     }
     case 'road': {
       const found = data.roads.find((candidate) => candidate.id === selection.id)
@@ -224,10 +223,11 @@ const sameRelations = (a: Relation[], b: Relation[]): boolean =>
  * name, so nobody has to guess their rights: "draws anywhere" for staff and
  * the world rank, "draws in Azania's towns" for the nation rank, "Mayor of
  * GirlieTown" or "draws in Luixville" (a town they live in) below that,
- * "map views only" for a writer. Nobody is mayor of a held site, so someone
+ * "map views only" for a writer; and for anyone else who lives in a town,
+ * in any nation, "adds to Varna". Nobody is mayor of a held site, so someone
  * given one to draw in "draws in Africa Quarry".
  */
-function standingOf(rights: MapRights, towns: MapTown[]): string {
+function standingOf(rights: MapRights, towns: MapTown[], homes: readonly TownRef[]): string {
   if (rights.anywhere) return 'draws anywhere'
   if (rights.nation) return 'draws in Azania’s towns'
   if (rights.towns.length) {
@@ -244,6 +244,7 @@ function standingOf(rights: MapRights, towns: MapTown[]): string {
     ]
     return words.length ? words.join(' · ') : 'draws in their towns'
   }
+  if (homes.length) return homes.map((town) => (isMayorOf(rights, town) ? `Mayor of ${town.name}` : `adds to ${town.name}`)).join(' · ')
   if (rights.views) return 'map views only'
   return 'reader'
 }
@@ -276,8 +277,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
   const wide = useMediaQuery('(min-width: 1024px)', true)
   const [, startTransition] = useTransition()
 
-  // The nation as served, with the visitor's own edits until the server catches up.
-  const [edited, setData] = useState(served)
+  // The nation as served, with the visitor's own changes over it until the server catches up (./changes.ts).
+  const [changes, setChanges] = useState<Change[]>([])
+  const edited = useMemo(() => withChanges(served, changes), [served, changes])
   const [lastServed, setLastServed] = useState(served)
   // The diplomacy as a diplomat has just set it (panels/Stance.tsx), ahead of the cached pages: it wins over
   // what the server sends until the server sends the same (two saves close together each ask for the pages
@@ -285,9 +287,13 @@ export function MapsShell({ data: served, children }: ShellProps) {
   const [local, setLocal] = useState<{ relations: Relation[]; at: number } | null>(null)
   if (served !== lastServed) {
     setLastServed(served)
-    setData(served)
     if (local && sameRelations(local.relations, served.relations)) setLocal(null)
   }
+  const keepChange = useCallback((change: Change) => {
+    setChanges((current) => withChange(current, change))
+    // By then no page can be from before it.
+    window.setTimeout(() => setChanges((current) => current.filter((other) => other !== change)), CHANGE_MS)
+  }, [])
   const data = useMemo(() => (local ? { ...edited, relations: local.relations } : edited), [edited, local])
 
   // Who the visitor is on the map: asked of the server once the page is here,
@@ -425,6 +431,10 @@ export function MapsShell({ data: served, children }: ShellProps) {
     () => (worldState.world ? abroadOf(worldState.world, data.towns) : null),
     [worldState.world, data.towns],
   )
+  // The towns they live in, in any nation, and the ground that and their rank let them draw on: known here from the
+  // same reading, with nothing asked of the server.
+  const homes = useMemo(() => homesOf(rights, data, world), [rights, data, world])
+  const grounds = useMemo(() => groundsOf(rights, data, homes), [rights, data, homes])
   // Whose map it is (./viewer.ts): the account's names against the residents of the world just fetched, all in the browser.
   const homeNation = useMemo(() => homeNationOf(data.towns), [data.towns])
   const { viewer, settled: viewerSettled } = useViewer({
@@ -877,10 +887,12 @@ export function MapsShell({ data: served, children }: ShellProps) {
     if (selection) setSheet('half')
   }
   const page = selectionHref(selection)
+  // A form opens at its top too, and so does the page it's closed to.
+  const tool = editor?.kind ?? ''
   // And so does the war sidebar for whatever it's turned to.
   useEffect(() => {
     panelRef.current?.scrollTo({ top: 0 })
-  }, [page, warFocus, govsecPick])
+  }, [page, warFocus, govsecPick, tool])
   // The map looks at it once its page has arrived, as it always has. Flown
   // the moment it's opened, the map's new tiles would share a slow
   // connection with the page and the code it needs, and keep the panel's
@@ -1101,6 +1113,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
   }
 
   const mayEdit = useCallback((town: number | null) => mayEditIn(rights, town), [rights])
+  const mayAdd = useCallback((town: TownRef) => town.settled ? mayAddHere(rights, town.id, town) : mayEditIn(rights, town.id), [rights])
+  const over = useCallback<MapsActions['over']>((entry) => rightsOver(rights, entry, townOf(entry, data, world) ?? null), [rights, data, world])
 
   // The pages are cached for everyone: have them regenerated now, then fetch the fresh one. Photos abroad name their page.
   const refresh = useCallback((abroad?: AbroadOwner) => {
@@ -1108,6 +1122,18 @@ export function MapsShell({ data: served, children }: ShellProps) {
       .catch(() => {})
       .finally(() => startTransition(() => router.refresh()))
   }, [router])
+  // After a change to something on the map: every page of it for those a rank lets draw there, and for everyone else
+  // only the few that show it (/maps/revalidate says which), since all of them for every player's every change would
+  // be most of the site's compute.
+  const refreshFor = useCallback(
+    (kind: FeatureKind, item: Feature) => {
+      if (mayEditIn(rights, item.town)) return refresh()
+      fetch('/maps/revalidate', { method: 'POST', credentials: 'include', body: JSON.stringify({ feature: { collection: COLLECTIONS[kind], id: item.id } }) })
+        .catch(() => {})
+        .finally(() => startTransition(() => router.refresh()))
+    },
+    [rights, refresh, router],
+  )
 
   const openEditor = useCallback(
     (next: Editor) => {
@@ -1124,6 +1150,14 @@ export function MapsShell({ data: served, children }: ShellProps) {
   )
 
   const choose = (choice: DrawChoice) => {
+    // Someone who draws only where they live starts there, wherever they'd got to on the map.
+    const ranked = rights.nation || rights.towns.length > 0
+    const at = centreStore.get()
+    const start = homes[0] ? startIn(homes[0]) : null
+    if (!ranked && start && choice !== 'view' && choice !== 'views') {
+      const near = at && at.zoom >= -1 && homes.some((town) => town.home && Math.hypot(town.home[0] - at.centre[0], town.home[1] - at.centre[1]) < 400)
+      if (!near) look(start)
+    }
     switch (choice) {
       case 'place':
         return openEditor({
@@ -1172,21 +1206,40 @@ export function MapsShell({ data: served, children }: ShellProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawOnArrival, rightsKnown, rights.views, viewParam, viewing, openEditor])
 
+  // Something just taken off the map, for as long as the note at the map's foot offers it back.
+  const [removed, setRemoved] = useState<{ kind: FeatureKind; item: Feature } | null>(null)
+  const forgetRemoved = useCallback(() => setRemoved(null), [])
   const remove = useCallback(
-    async (kind: 'place' | 'road' | 'event', id: number) => {
-      const collection = kind === 'place' ? 'places' : kind === 'road' ? 'roads' : 'events'
-      await api.remove(collection, id)
-      setData((current) => ({
-        ...current,
-        places: kind === 'place' ? current.places.filter((item) => item.id !== id) : current.places,
-        roads: kind === 'road' ? current.roads.filter((item) => item.id !== id) : current.roads,
-        events: kind === 'event' ? current.events.filter((item) => item.id !== id) : current.events,
-      }))
+    async (kind: FeatureKind, id: number) => {
+      const item = (data[COLLECTIONS[kind]] as Feature[]).find((candidate) => candidate.id === id)
+      await api.remove(COLLECTIONS[kind], id)
       setEditor(null)
       go(null)
-      refresh()
+      if (!item) return refresh()
+      keepChange({ kind, id, item: null, known: item.updatedAt ?? '' })
+      setRemoved({ kind, item })
+      refreshFor(kind, item)
     },
-    [go, refresh, setEditor],
+    [data, go, keepChange, refresh, refreshFor, setEditor],
+  )
+  const putBack = useCallback(async () => {
+    if (!removed) return
+    const { kind, item } = removed
+    await api.restore(COLLECTIONS[kind], item.id)
+    keepChange({ kind, id: item.id, item, known: item.updatedAt ?? '' })
+    setRemoved(null)
+    go({ kind, id: item.id })
+    refreshFor(kind, item)
+  }, [removed, go, keepChange, refreshFor])
+
+  /** Whose place it is: asked, answered or given up, and shown at once as the server now has it. */
+  const own = useCallback<MapsActions['own']>(
+    async (place, act, player) => {
+      const now = await api.ownership(place.id, act, player)
+      // The place's own page is made again by the route itself; the rest say it within their quarter of an hour.
+      keepChange({ kind: 'place', id: place.id, item: { ...place, ...now }, known: place.updatedAt ?? '' })
+    },
+    [keepChange],
   )
 
   const editPlace = useCallback(
@@ -1198,6 +1251,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
           name: place.name,
           category: place.category,
           description: place.description ?? '',
+          hours: place.hours ?? '',
           y: place.y != null ? String(place.y) : '',
           point: place.point,
           outline: place.outline ?? [],
@@ -1208,6 +1262,11 @@ export function MapsShell({ data: served, children }: ShellProps) {
         tracing: false,
         vertex: null,
       }),
+    [openEditor],
+  )
+  const editWords = useCallback(
+    (place: MapPlace) =>
+      openEditor({ kind: 'words', id: place.id, name: place.name, description: place.description ?? '', hours: place.hours ?? '' }),
     [openEditor],
   )
   const editRoad = useCallback(
@@ -1242,7 +1301,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
           host: event.host ?? '',
           place: event.place,
           point: event.place == null ? event.point : null,
-          article: null,
+          // Kept as it is unless it's changed: the map knows the article by its number, not its title.
+          article: event.article == null ? null : { id: event.article, title: 'The article linked now' },
         },
         picking: false,
       }),
@@ -1375,6 +1435,12 @@ export function MapsShell({ data: served, children }: ShellProps) {
       closeEditor,
       showView,
       mayEdit,
+      mayAdd,
+      over,
+      own,
+      homes,
+      grounds,
+      editWords,
       editPlace,
       editRoad,
       editEvent,
@@ -1425,6 +1491,12 @@ export function MapsShell({ data: served, children }: ShellProps) {
       closeEditor,
       showView,
       mayEdit,
+      mayAdd,
+      over,
+      own,
+      homes,
+      grounds,
+      editWords,
       editPlace,
       editRoad,
       editEvent,
@@ -1438,22 +1510,11 @@ export function MapsShell({ data: served, children }: ShellProps) {
   )
 
   /** After a save: keep the visitor's copy current, then let the server confirm. */
-  const saved = (kind: 'place' | 'road' | 'event', item: MapPlace | MapRoad | MapEvent) => {
-    setData((current) => {
-      const replace = <T extends { id: number }>(list: T[], next: T) =>
-        list.some((candidate) => candidate.id === next.id)
-          ? list.map((candidate) => (candidate.id === next.id ? next : candidate))
-          : [...list, next]
-      return {
-        ...current,
-        places: kind === 'place' ? replace(current.places, item as MapPlace) : current.places,
-        roads: kind === 'road' ? replace(current.roads, item as MapRoad) : current.roads,
-        events: kind === 'event' ? replace(current.events, item as MapEvent) : current.events,
-      }
-    })
+  const saved = (kind: FeatureKind, item: Feature) => {
+    keepChange({ kind, id: item.id, item, known: item.updatedAt ?? '' })
     setEditor(null)
     go({ kind, id: item.id })
-    refresh()
+    refreshFor(kind, item)
   }
 
   // Escape steps out of the editor, then out of the selection. ⌘Z and ⌃Z
@@ -1500,9 +1561,10 @@ export function MapsShell({ data: served, children }: ShellProps) {
     [viewer, world],
   )
   const described = describe(data, world, selection)
-  const canDraw = rights.nation || rights.towns.length > 0
-  const liveEvents = data.events.filter((event) => eventPhase(event, now) === 'now').length
-  const upcoming = data.events.filter((event) => eventPhase(event, now) === 'upcoming').length
+  const canDraw = rights.nation || rights.towns.length > 0 || homes.length > 0
+  const ownEvents = data.events.filter(isAzanias)
+  const liveEvents = ownEvents.filter((event) => eventPhase(event, now) === 'now').length
+  const upcoming = ownEvents.filter((event) => eventPhase(event, now) === 'upcoming').length
   // While a view is drawn, the map shows the view's own layers.
   const sceneLayers = editor?.kind === 'view' ? editor.draft.layers : layers
 
@@ -1624,6 +1686,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
           active={Boolean(editor)}
           canDraw={canDraw}
           canViews={rights.views}
+          // Whose ground it is, for someone who draws only where they live.
+          home={!rights.nation && !rights.towns.length ? (homes[0]?.name ?? null) : null}
           onChoose={choose}
         />
       ) : null}
@@ -1651,7 +1715,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       <Link
         className="inline-flex min-w-0 items-center gap-1.5 text-[12px] uppercase tracking-[0.16em] text-ink-700 hover:text-sea-900 focus-visible:outline-saffron-500"
         href="/account"
-        title={`Your account · ${standingOf(rights, data.towns)}`}
+        title={`Your account · ${standingOf(rights, data.towns, homes)}`}
       >
         <Icon className="h-3.5 w-3.5 shrink-0" name="user" />
         <span className="truncate">{rights.user.name}</span>
@@ -1734,6 +1798,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
         className="az-maps fixed inset-0 flex bg-sea-900 text-ink-900"
         data-theme={hydrated ? theme : undefined}
         data-tool={editor ? editor.kind : undefined}
+        data-waits={editorWantsClicks(editor) ? '' : undefined}
         data-war={warOn ? '' : undefined}
         onClickCapture={followLink}
       >
@@ -1818,6 +1883,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 onClear={
                   editor || warOn ? undefined : govsecPick ? () => dropGovsecPick?.(null) : selection ? () => select(null) : frontOpen ? () => setFrontOpen(false) : undefined
                 }
+                grounds={grounds}
+                homes={homes}
                 rights={rights}
                 selection={selection}
                 showPast={showPast}
@@ -2034,13 +2101,15 @@ export function MapsShell({ data: served, children }: ShellProps) {
           </div>
         </div>
 
+        <RemovedNote item={removed} key={removed ? `${removed.kind}:${removed.item.id}` : 'none'} onClose={forgetRemoved} onUndo={putBack} />
+
         {/* Phone: the panel as a sheet. */}
         {!wide ? (
           <Sheet
             className={warOn ? 'az-war' : undefined}
             handle={handle}
             onState={setSheet}
-            page={warOn ? `war:${warFocus ? `${warFocus.kind}:${'townId' in warFocus ? warFocus.townId : warFocus.name}` : ''}` : govsecPick ? `govsec:${JSON.stringify(govsecPick)}` : page}
+            page={warOn ? `war:${warFocus ? `${warFocus.kind}:${'townId' in warFocus ? warFocus.townId : warFocus.name}` : ''}` : govsecPick ? `govsec:${JSON.stringify(govsecPick)}` : `${page}${tool && `#${tool}`}`}
             state={sheet}
           >
             {/* One line over the page: the account (a tap on the map closes what's open). The war sidebar has its own head. */}

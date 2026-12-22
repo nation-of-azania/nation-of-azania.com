@@ -6,7 +6,7 @@ import { isPoint, roadCourse, samplePath, type Point } from '../../maps/geo'
 import { followMoves, sharedInto, snapToRoads, type JunctionRoad } from '../../maps/junctions'
 import { followLaneEnds, HAS_LANES, lanesProblem, parseLanes } from '../../maps/lanes'
 import { options, ROAD_KINDS, ROAD_SHAPES, type RoadKind } from '../../maps/registry'
-import { authorshipFields, emptyOldTrash, JUNCTIONS, pathField, SERVERS_OWN, placeOnMap, standingFields, townField } from './shared'
+import { authorshipFields, emptyOldTrash, JUNCTIONS, pathField, SERVERS_OWN, placeOnMap, standingFields, townField, wholePaths } from './shared'
 
 /** A curved road's sharp corners: indices of its inner points. */
 const cornersOf = (value: unknown): number[] =>
@@ -126,6 +126,7 @@ export const Roads: CollectionConfig = {
   trash: true,
   versions: { maxPerDoc: 25 },
   hooks: {
+    beforeValidate: [wholePaths('line')],
     beforeChange: [
       snapPoints,
       // Judged along the course as drawn, curves included, so a bend can't leave the claims.
@@ -133,6 +134,7 @@ export const Roads: CollectionConfig = {
         const line = Array.isArray(doc.line) && doc.line.every(isPoint) ? (doc.line as Point[]) : []
         return samplePath(roadCourse(line, doc.shape === 'curved' ? 'curved' : 'straight', cornersOf(doc.corners)))
       }),
+      wholePaths('line'),
     ],
     afterChange: [shareNodes, emptyOldTrash],
   },

@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 
 import { EventPanel } from '@/components/maps/panels/EventPanel'
+import { ArticleLinks } from '@/components/maps/panels/shared'
+import { articleHref } from '@/components/site/format'
 import { eventHref } from '@/maps/url'
 import { findEvent, getArticlesAbout, getMapData } from '@/lib/maps'
 import type { Article } from '@/payload-types'
@@ -61,5 +63,11 @@ export default async function EventPage({ params }: Props) {
     announcement(event.article),
     getArticlesAbout('events', event.id),
   ])
-  return <EventPanel article={article} articles={articles} data={data} event={event} />
+  return (
+    <EventPanel
+      article={article && { title: article.title, href: articleHref(article) }}
+      event={event}
+      papers={<ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />}
+    />
+  )
 }

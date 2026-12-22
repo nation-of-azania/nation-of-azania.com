@@ -35,6 +35,7 @@ import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
 import { NationSieges, TownSiege } from './sieges'
 import { StanceNote } from './Stance'
+import { PlacesHere, WaitingAsks } from './standing'
 import { TradingPanel } from './TradingPanel'
 
 /**
@@ -42,10 +43,9 @@ import { TradingPanel } from './TradingPanel'
  * and another nation, each light — what Towny says of it, the way there,
  * its people (for Azania's outlaw lists: ./people.tsx), where Azania
  * stands with it (./Stance.tsx, set right there by its diplomats), and
- * its place in the world — since Azania Maps keeps nothing of other
- * nations' towns: no census, no mayors, no places drawn; only photos at
- * the head, as Azania's own towns have (./Photos.tsx), set by their
- * residents. The server's own places, its trading outposts and
+ * its place in the world — with what its own residents have put on the
+ * map: photos at the head, as Azania's own towns have (./Photos.tsx), and
+ * its places and events (./standing.tsx). No census is kept of it. The server's own places, its trading outposts and
  * landmarks, have a panel of their own (./TradingPanel.tsx), since they
  * are no towns. Server-rendered
  * from the world's reading (src/lib/abroad.ts), so a link unfurls and a
@@ -130,6 +130,7 @@ export function AbroadTownPanel({
   capital,
   trading,
   photos,
+  articles,
 }: {
   town: AbroadFacts
   nation: NationSummary | null
@@ -142,6 +143,8 @@ export function AbroadTownPanel({
   trading: TradingAround | null
   /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
   photos: Coming<MapPhoto[]>
+  /** What Azania's papers have written about it; undefined while the page is on its way. */
+  articles: Coming<Article[]>
 }) {
   if (isServerKind(town.kind)) return <TradingPanel kind={town.kind} place={town} route={route} trading={trading} />
   const fromCapital = capital && town.home ? blocksBetween(capital.home, town.home) : null
@@ -232,6 +235,7 @@ export function AbroadTownPanel({
       </div>
 
       <TownSiege townyId={town.id} />
+      {town.id ? <WaitingAsks town={{ id: null, key: town.id }} /> : null}
 
       <div className="mt-4 px-4">
         <Facts
@@ -262,6 +266,9 @@ export function AbroadTownPanel({
       {nation ? <StanceNote className="mx-4 mt-4" nation={nation.name} quietWhenNeutral relation={relation} /> : null}
 
       {site ? null : <GovSecSlot className="mx-4 mt-5" subject={{ kind: 'town', name: town.name }} />}
+
+      {/* What its own people have put on the map, and the way for them to add more; first, since its people come for it. */}
+      {town.id ? <PlacesHere town={{ id: null, key: town.id }} whenEmpty /> : null}
 
       <Residents town={town} />
 
@@ -304,6 +311,12 @@ export function AbroadTownPanel({
               </>
             ) : town.capital ? ' This is its capital.' : null}
           </p>
+        </PanelSection>
+      ) : null}
+
+      {articles?.length ? (
+        <PanelSection hint="Articles in Azania’s papers that name it." title="In the papers">
+          <ArticleLinks articles={articles} emptyNote="" />
         </PanelSection>
       ) : null}
     </article>

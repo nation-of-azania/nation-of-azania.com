@@ -79,6 +79,24 @@ export const pathField = ({
   },
 })
 
+/**
+ * When a save leaves a path out, Payload fills it in from a copy of the
+ * document whose arrays within arrays have become objects, [x, z] as
+ * { 0: x, 1: z }: refused as no path, or kept so. Made points again, before
+ * a save is checked and once more before it's kept.
+ */
+export const wholePaths =
+  (...names: string[]) =>
+  <T extends { data?: Record<string, unknown> }>({ data }: T): Record<string, unknown> | undefined => {
+    for (const name of names) {
+      const path = data?.[name]
+      if (data && Array.isArray(path)) {
+        data[name] = path.map((point: unknown) => (point && typeof point === 'object' && !Array.isArray(point) ? Object.values(point) : point))
+      }
+    }
+    return data
+  }
+
 /** Who drew it and who changed it last; set on save, visible to staff only. */
 export const authorshipFields: Field[] = [
   {

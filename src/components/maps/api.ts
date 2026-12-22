@@ -192,6 +192,9 @@ export const api = {
       : write<Place>('POST', '/api/places?depth=1', data))
     return mapPlace(doc)!
   },
+  /** A place's name, description and hours alone: what its owner may write. */
+  savePlaceWords: async (id: number, data: { name: string; description: string; hours: string | null }): Promise<MapPlace> =>
+    mapPlace(await write<Place>('PATCH', `/api/places/${id}?depth=1`, data))!,
   /**
    * Uploads a photo for a place, with its alt text, and gives it back as the
    * map shows it. Send it small: a function takes at most 4.5 MB, so the
