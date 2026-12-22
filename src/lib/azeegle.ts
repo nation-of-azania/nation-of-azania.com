@@ -46,6 +46,16 @@ export async function getPapers(each = 3): Promise<Paper[]> {
   )
 }
 
+/**
+ * The first of the rebel papers, listed or not, for the one window on the
+ * page that isn't watching. From the tree the papers are read from, so it
+ * asks the database nothing more.
+ */
+export async function getRebels(): Promise<Context | null> {
+  const { roots } = await getSiteTree()
+  return roots.find((root) => designOf(root) === 'underground') ?? null
+}
+
 async function latestIn(contextIds: number[], limit: number): Promise<Headline[]> {
   try {
     const payload = await getClient()

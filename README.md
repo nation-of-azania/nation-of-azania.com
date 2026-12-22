@@ -652,6 +652,10 @@ map.
 - **The stand** carries the papers whose design has a dress in
   `Newsstand.tsx`. A paper Azeegle wouldn't sell is left out by leaving its
   design out.
+- **One window isn't watching.** While a top-level context with the
+  Underground design exists, listed or not, a window in the picture
+  (`Nobody.tsx`) has nobody at it and is a link to the first of them; the
+  page says nothing about it, and without one every window watches.
 - **What the front page never does:** ask for a password or anything about
   the visitor, look like another company's page, or joke about a player. The
   sign-in page isn't dressed as Azeegle's, on purpose: a made-up company's

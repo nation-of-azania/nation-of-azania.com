@@ -3,12 +3,14 @@ import Link from 'next/link'
 import { FeedLink } from '@/components/site/FeedLink'
 import type { FrontTown, Paper } from '@/lib/azeegle'
 import { SITE_FEED_HREF } from '@/lib/site'
+import type { Context } from '@/payload-types'
 
 import './azeegle.css'
 import { Coast } from './Coast'
 import { Coverage } from './Coverage'
 import { Gov } from './Gov'
 import { carried, Newsstand } from './Newsstand'
+import { Nobody } from './Nobody'
 import { Watched } from './Watched'
 import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
 
@@ -28,8 +30,17 @@ import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
 const PILL =
   'inline-flex h-12 items-center rounded-full px-5 font-azeegle text-[1.0625rem] sm:px-6 sm:text-lg font-medium transition-colors focus-visible:outline-azeegle-ink'
 const H2 = 'font-azeegle text-[2.5rem] font-medium leading-[1.05] tracking-[-0.01em] text-azeegle-ink md:text-5xl'
+/** The coast's place at the foot of the sky: cropped to the point on a phone, the whole of it from there up. */
+const COAST = 'absolute -bottom-px left-[-19rem] w-[49rem] max-w-none md:left-0 md:w-full'
 
-export function Front({ papers, towns }: { papers: Paper[]; towns: FrontTown[] }) {
+type FrontProps = {
+  papers: Paper[]
+  towns: FrontTown[]
+  /** Where the window that isn't watching leads (./Nobody.tsx). Without one, every window watches. */
+  rebels: Context | null
+}
+
+export function Front({ papers, towns, rebels }: FrontProps) {
   const stand = carried(papers)
   const gazette = stand.find((paper) => paper.design === 'gazette')
   const press = stand.filter((paper) => paper !== gazette)
@@ -61,7 +72,7 @@ export function Front({ papers, towns }: { papers: Paper[]; towns: FrontTown[] }
 
       <main>
         <Watched className="relative overflow-clip bg-azeegle-sky">
-          <Coast className="absolute -bottom-px left-[-19rem] w-[49rem] max-w-none md:left-0 md:w-full" />
+          <Coast className={COAST} spare={rebels != null} />
           <div className="relative mx-auto max-w-6xl px-6 pb-[19rem] pt-40 md:min-h-[min(54vw+10rem,62rem)] md:pb-[24vw] md:pt-[clamp(8.5rem,13vw,12rem)]">
             <h1 className="max-w-[36rem] font-azeegle text-[3.5rem] font-semibold leading-[0.98] tracking-[-0.02em] md:text-[clamp(4rem,7.4vw,6.5rem)]">
               We keep Azania.
@@ -78,6 +89,7 @@ export function Front({ papers, towns }: { papers: Paper[]; towns: FrontTown[] }
               </a>
             </div>
           </div>
+          {rebels ? <Nobody className={COAST} context={rebels} /> : null}
         </Watched>
 
         <Coverage towns={towns} />
