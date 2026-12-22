@@ -6,50 +6,50 @@ import { DESIGN_VIEWS } from '@/components/designs'
 import { cardImageFor, themeColorOf } from '@/components/og'
 import { articleHref, kickerOf, resolveByline, typeLabel } from '@/components/site/format'
 import { gistOf } from '@/components/underground/words'
-import { frontLength, isDesign, typesOf, type ArticleType } from '@/contexts/designs'
+import { frontLength, isDesign } from '@/contexts/designs'
 import {
   getArticleBySlug,
-  getArticlesPage,
   getLatestArticles,
   getPageBySlug,
   getPinnedArticles,
   getPublishedSlugs,
-  getTypesInUse,
   getViewer,
 } from '@/lib/queries'
 import { getSanctionLists } from '@/lib/sanctions'
 import {
-  archiveHref,
   articleStyle,
   contextHref,
   contextStyle,
   designOf,
-  feedHref,
-  feedTitle,
   getPageLinks,
   getSiteTree,
   idsBelow,
   resolveRoute,
-  SITE_FEED_HREF,
-  SITE_FEED_TITLE,
   type Route,
 } from '@/lib/site'
-import type { Context } from '@/payload-types'
+
+import { feedsOf, website } from '../metadata'
 
 /**
  * Every public page below a top-level context, at any depth: its front page,
- * its archive, its articles, its sub-contexts and their standing pages (see
- * resolveRoute in src/lib/site.ts). The context's design renders it.
+ * its articles, its sub-contexts and their standing pages (see resolveRoute
+ * in src/lib/site.ts). The context's design renders it.
+ *
+ * All of them are kept in the cache, the ones made since the last deploy
+ * too, from their first visit on: an article costs one rendering, not one
+ * per reader, and has a copy to fall back on when the database fails. That
+ * holds only while nothing here reads the request (its query, its headers,
+ * its cookies): one address that does takes the whole route out of the
+ * cache, at the build and without a word. So the archive, whose filters are
+ * in the query, is a page of its own (../articles/page.tsx). An address with
+ * nothing at it is kept as well, as a 404, until something is published
+ * (src/hooks/refreshSite.ts) or half an hour is up.
  */
 
 export const revalidate = 1800
 
 type Params = { top: string; rest?: string[] }
-type Props = {
-  // Next 16: params and searchParams are Promises and must be awaited.
-  params: Promise<Params>
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
-}
+type Props = { params: Promise<Params> }
 
 export async function generateStaticParams(): Promise<Params[]> {
   const tree = await getSiteTree()
@@ -58,7 +58,6 @@ export async function generateStaticParams(): Promise<Params[]> {
   for (const context of tree.byId.values()) {
     const [top, ...rest] = segmentsOf(context.id)
     params.push({ top, rest })
-    if (rest.length === 0) params.push({ top, rest: ['articles'] })
   }
   const { articles, pages } = await getPublishedSlugs()
   for (const { context, slug } of articles) {
@@ -161,53 +160,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-/**
- * The feeds a page is covered by, most specific first (a reader or a
- * browser extension offers them in this order): the context the page is
- * in, the paper above it when that is a different one, and the nation's
- * own (src/lib/feed.ts).
- */
-function feedsOf(chain: Context[]): Metadata['alternates'] {
-  const top = chain[0]
-  const context = chain[chain.length - 1]
-  const feeds = [
-    ...(context && top ? [{ url: feedHref(context), title: feedTitle(context, top) }] : []),
-    ...(context && top && context.id !== top.id ? [{ url: feedHref(top), title: top.name }] : []),
-    { url: SITE_FEED_HREF, title: SITE_FEED_TITLE },
-  ]
-  return { types: { 'application/rss+xml': feeds } }
-}
-
-/**
- * `website` metadata for a place in a publication: the document title (with
- * the site's template unless `absolute`), the name an embed shows under
- * the publication's (`name`, which defaults to the title), the summary,
- * the canonical path and its card.
- */
-function website({
-  title,
-  name = typeof title === 'string' ? title : title.absolute,
-  description,
-  path,
-  updatedAt,
-  siteName,
-}: {
-  title: string | { absolute: string }
-  name?: string
-  description: string | undefined
-  path: string
-  updatedAt: string | null | undefined
-  siteName: string
-}): Metadata {
-  const image = { ...cardImageFor(path, updatedAt), alt: name === siteName ? name : `${name} · ${siteName}` }
-  return {
-    title,
-    description,
-    openGraph: { type: 'website', siteName, title: name, description, url: path, images: [image] },
-    twitter: { card: 'summary_large_image', title: name, description, images: [image.url] },
-  }
-}
-
 function titleOf(route: Route): Metadata {
   const siteName = route.top.name
   switch (route.kind) {
@@ -216,15 +168,6 @@ function titleOf(route: Route): Metadata {
         title: { absolute: route.top.name },
         description: route.top.tagline ?? undefined,
         path: contextHref(route.top),
-        updatedAt: route.top.updatedAt,
-        siteName,
-      })
-    case 'archive':
-      return website({
-        title: `Archive · ${route.top.name}`,
-        name: 'Archive',
-        description: undefined,
-        path: archiveHref(route.top),
         updatedAt: route.top.updatedAt,
         siteName,
       })
@@ -258,9 +201,7 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
   return { themeColor: themeColorOf(designOf(route.top), style) }
 }
 
-const firstOf = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
-
-export default async function ContextRoute({ params, searchParams }: Props) {
+export default async function ContextRoute({ params }: Props) {
   const { top, rest } = await params
   const loaded = await load(top, pathOf(rest))
   if (!loaded) notFound()
@@ -328,20 +269,6 @@ export default async function ContextRoute({ params, searchParams }: Props) {
           latest={latest}
         />
       )
-    }
-    case 'archive': {
-      const query = await searchParams
-      const page = Math.max(1, Number.parseInt(firstOf(query.page) ?? '', 10) || 1)
-      const requested = firstOf(query.type)
-      const designTypes = isDesign(design) ? typesOf(design) : []
-      const type = designTypes.includes(requested as ArticleType) ? (requested as ArticleType) : null
-      const ids = idsBelow(tree, route.top)
-      const [result, inUse] = await Promise.all([
-        getArticlesPage(ids, page, { type }),
-        getTypesInUse(ids),
-      ])
-      const types = designTypes.filter((candidate) => inUse.has(candidate))
-      return <views.Archive top={route.top} result={result} page={page} type={type} types={types} />
     }
     default:
       notFound()
