@@ -3,12 +3,14 @@ import type {
   CollectionBeforeChangeHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
+  FieldAccess,
 } from 'payload'
 
 import { ValidationError } from 'payload'
 
 import { hasRole, isAuthenticated, isEditorOrAdminField } from '../access'
 import { can, contextIdsWith, getScope } from '../access/scope'
+import { isUnsignedDesign } from '../contexts/designs'
 import { minecraftNameField } from '../fields/minecraftName'
 
 const idOf = (value: unknown): number | undefined =>
@@ -21,10 +23,20 @@ const canManage: Access = ({ req }) => {
   return false
 }
 
+/** Field access: whose profile it is. A pen name's owner is for the owner and staff; nobody else needs anyone's. */
+const canSeeOwner: FieldAccess = ({ req, doc }) => {
+  if (hasRole(req.user, 'editor', 'admin')) return true
+  if (!req.user) return false
+  // Without a profile, it is asked of the field in general: a filter (the byline menu's), a new profile's form.
+  return !doc || idOf(doc.owner) === req.user.id
+}
+
 /**
  * Members always own the profiles they create, and make them only for contexts
  * they can write in. Name and Java name default to the owner's, so a
- * profile usually needs only a role and a context.
+ * profile usually needs only a role and a context. Not in an underground
+ * paper: a profile there is a pen name, and filling in the owner's name and
+ * head would give them away.
  */
 const fillDefaults: CollectionBeforeValidateHook = async ({
   data,
@@ -33,9 +45,9 @@ const fillDefaults: CollectionBeforeValidateHook = async ({
   req,
 }) => {
   if (!data) return data
+  const scope = await getScope(req)
   if (req.user && !hasRole(req.user, 'editor', 'admin')) {
     if (operation === 'create') data.owner = req.user.id
-    const scope = await getScope(req)
     const contexts: unknown[] = Array.isArray(data.contexts) ? data.contexts : []
     if (contexts.some((context) => !can(scope, idOf(context), 'write'))) {
       throw new ValidationError({
@@ -45,6 +57,8 @@ const fillDefaults: CollectionBeforeValidateHook = async ({
       })
     }
   }
+  const signs: unknown[] = data.contexts ?? originalDoc?.contexts ?? []
+  if (signs.some((context) => isUnsignedDesign(scope.tree.designOf(idOf(context) ?? -1)))) return data
   const ownerId = idOf(data.owner ?? originalDoc?.owner)
   if (ownerId && (!data.name || !data.minecraftName)) {
     const owner = await req.payload
@@ -104,7 +118,7 @@ export const Profiles: CollectionConfig = {
       name: 'name',
       type: 'text',
       required: true,
-      admin: { description: 'Shown in the byline. Defaults to the owner’s Java name, or their display name.' },
+      admin: { description: 'Shown in the byline. Defaults to the owner’s Java name, or their display name; in an underground paper, choose a pen name.' },
     },
     {
       name: 'title',
@@ -132,7 +146,7 @@ export const Profiles: CollectionConfig = {
       },
     },
     minecraftNameField(
-      'Their head is the avatar unless one is uploaded below. Defaults to the owner’s.',
+      'Their head is the avatar unless one is uploaded below. Defaults to the owner’s, except in an underground paper.',
       'A Bedrock name has no head to show. Leave this empty, or upload an avatar below.',
     ),
     {
@@ -153,6 +167,7 @@ export const Profiles: CollectionConfig = {
           'The account that writes as this profile. Leave empty for a shared byline such as "The Editors".',
       },
       access: {
+        read: canSeeOwner,
         // Members always own their profiles (see fillDefaults).
         create: isEditorOrAdminField,
         update: isEditorOrAdminField,

@@ -46,7 +46,7 @@ check(editStamp() !== editStamp(Date.now() + 1), 'two edits a millisecond apart 
 
 // The hook, called as Payload calls it in an update.
 {
-  const hook = Media.hooks?.beforeChange?.[0] as CollectionBeforeChangeHook
+  const hook = Media.hooks?.beforeChange?.find(({ name }) => name === 'renameEditedImage') as CollectionBeforeChangeHook
   const blob = { slug: 'media', upload: { disableLocalStorage: true } }
   const disk = { slug: 'media', upload: { disableLocalStorage: false } }
   const original = {

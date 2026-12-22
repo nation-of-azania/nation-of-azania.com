@@ -232,7 +232,7 @@ export interface Article {
   announcedAt?: string | null;
   author?: (number | null) | User;
   /**
-   * How the author is credited, e.g. "IPaaat, Co-Leader". Defaults to their first profile for this context; manage profiles under Content → Profiles.
+   * How the author is credited, e.g. "IPaaat, Co-Leader". Defaults to their first profile for this context, except in an underground paper, where an empty byline is an unsigned article. Manage profiles under Content → Profiles.
    */
   byline?: (number | null) | Profile;
   /**
@@ -562,7 +562,7 @@ export interface Town {
 export interface Profile {
   id: number;
   /**
-   * Shown in the byline. Defaults to the owner’s Java name, or their display name.
+   * Shown in the byline. Defaults to the owner’s Java name, or their display name; in an underground paper, choose a pen name.
    */
   name: string;
   /**
@@ -574,7 +574,7 @@ export interface Profile {
    */
   contexts: (number | Context)[];
   /**
-   * Their head is the avatar unless one is uploaded below. Defaults to the owner’s.
+   * Their head is the avatar unless one is uploaded below. Defaults to the owner’s, except in an underground paper.
    */
   minecraftName?: string | null;
   /**

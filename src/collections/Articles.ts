@@ -12,10 +12,10 @@ import {
 } from 'payload'
 import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
-import { isEditorOrAdminField } from '../access'
+import { hasRole, isEditorOrAdminField } from '../access'
 import { can, contextIdsWith, getScope, type Scope } from '../access/scope'
 import { contentBlocks } from '../blocks/config'
-import { DESIGNS, defaultTypeOf, isDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
+import { DESIGNS, defaultTypeOf, isDesign, isUnsignedDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
 import { isStyle, STYLES, styleOptions, styleSupports } from '../contexts/styles'
 import { slugField } from '../fields/slug'
 import { announceArticle } from '../lib/discord'
@@ -192,7 +192,8 @@ const bylineChoices = (
  * only by filterOptions, which Payload skips on draft saves). Otherwise the
  * author's first matching profile fills an empty byline, and replaces a saved
  * one that no longer fits because the author or context changed; a saved
- * byline whose profile was merely switched off stays.
+ * byline whose profile was merely switched off stays. An underground paper's
+ * writers sign only when they say so: there, an empty byline stays empty.
  */
 const applyDefaultByline: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
   if (!data) return data
@@ -220,7 +221,7 @@ const applyDefaultByline: CollectionBeforeValidateHook = async ({ data, original
   }
   if (bylineId && (await fits([]))) return data
 
-  if (!authorId || !contextId) {
+  if (!authorId || !contextId || isUnsignedDesign(scope.tree.designOf(contextId))) {
     data.byline = null
     return data
   }
@@ -241,6 +242,21 @@ const applyDefaultByline: CollectionBeforeValidateHook = async ({ data, original
 /** Field access: those who can publish in the article's context. */
 const canPublishHere: FieldAccess = async ({ req, data, doc }) =>
   can(await getScope(req), idOf(data?.context ?? doc?.context), 'publish')
+
+/**
+ * Field access: which account wrote an article. The site credits the byline,
+ * and an underground paper's may be nobody, so there the account is for the
+ * writer, those who run the paper and staff. A request that leaves the design
+ * out is refused as well, or leaving it out would be the way around this.
+ */
+const canSeeAuthor: FieldAccess = async ({ req, doc }) => {
+  if (hasRole(req.user, 'editor', 'admin')) return true
+  // Asked of the field in general (a filter, a new article's form): members only.
+  if (!doc) return Boolean(req.user)
+  if (isDesign(doc.design) && !isUnsignedDesign(doc.design)) return true
+  if (!req.user) return false
+  return idOf(doc.author) === req.user.id || can(await getScope(req), idOf(doc.context), 'publish')
+}
 
 export const Articles: CollectionConfig = {
   slug: 'articles',
@@ -412,6 +428,7 @@ export const Articles: CollectionConfig = {
       defaultValue: ({ user }) => user?.id,
       admin: { position: 'sidebar' },
       access: {
+        read: canSeeAuthor,
         // Members always write as themselves.
         update: isEditorOrAdminField,
       },
@@ -423,7 +440,7 @@ export const Articles: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description:
-          'How the author is credited, e.g. "IPaaat, Co-Leader". Defaults to their first profile for this context; manage profiles under Content → Profiles.',
+          'How the author is credited, e.g. "IPaaat, Co-Leader". Defaults to their first profile for this context, except in an underground paper, where an empty byline is an unsigned article. Manage profiles under Content → Profiles.',
       },
       // Also enforced on save: Payload validates the value against these options.
       filterOptions: async ({ id, data, user, req }) => {

@@ -244,6 +244,13 @@ in `src/components/designs/` (`types.ts` lists what a design renders).
 printed at night on the back of Azeegle's forms. It carries any paper's
 name, emblem and tagline, and has none of its own.
 
+Its writers are anonymous unless they sign. An empty byline stays empty (the
+desk fills it in everywhere else), a profile made for such a paper is a pen
+name and takes nothing from its owner, and the account behind an article or a
+profile is shown only to its owner, those who publish the paper (articles) and
+staff: `canSeeAuthor` in `src/collections/Articles.ts`, `canSeeOwner` in
+`src/collections/Profiles.ts`.
+
 - **What a paper lists is a cork board, what is opened is a sheet.** Its
   front, sections and back issues are the board. A leaflet, a leak or a
   manifesto is taken down and read as a page on its own coloured paper; a
