@@ -425,8 +425,8 @@
 .az-player-head[data-loaded] {
   opacity: 1;
 }
-.az-player-azanian .az-player-mark,
-.az-player-portrait[data-azanian] .az-player-mark {
+.az-player-mine .az-player-mark,
+.az-player-portrait[data-mine] .az-player-mark {
   box-shadow:
     0 0 0 2px #d8962c,
     0 0 0 3px rgba(251, 248, 241, 0.7),
@@ -494,7 +494,7 @@
   stroke-linejoin: round;
   opacity: 0.8;
 }
-.az-player-azanian .az-player-tag {
+.az-player-mine .az-player-tag {
   --az-tag-edge: #d8962c;
 }
 .az-player-selected .az-player-tag,
@@ -504,8 +504,8 @@
 .az-player:hover .az-player-tag,
 .az-player-selected .az-player-tag,
 .az-players-near .az-player-tag,
-/* And at every zoom while the viewer has it so (the layers menu; warView.ts), and always in the war view. */
-.az-players-named .az-player-tag,
+/* And while the viewer has it so (the layers menu), at every zoom but the whole world's; and always in the war view. */
+.az-players-named:not(.az-players-afar) .az-player-tag,
 .az-players-war .az-player-tag {
   visibility: visible;
 }
@@ -640,12 +640,12 @@
  * nothing of home: an Azanian who isn't in that fight wears the plain
  * ring and edge anyone else does, not Azania's saffron.
  */
-.az-players-war .az-player-azanian:not([data-side='attackers'], [data-side='defenders']) .az-player-mark {
+.az-players-war .az-player-mine:not([data-side='attackers'], [data-side='defenders']) .az-player-mark {
   box-shadow:
     0 0 0 2px rgba(251, 248, 241, 0.92),
     0 1px 3px rgba(22, 25, 31, 0.45);
 }
-.az-players-war .az-player-azanian:not([data-side='attackers'], [data-side='defenders'], .az-player-watched) .az-player-tag {
+.az-players-war .az-player-mine:not([data-side='attackers'], [data-side='defenders'], .az-player-watched) .az-player-tag {
   --az-tag-edge: rgba(251, 248, 241, 0.92);
 }
 .az-player-watched .az-player-mark {

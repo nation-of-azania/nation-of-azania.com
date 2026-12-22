@@ -1,21 +1,24 @@
 import type { Metadata } from 'next'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { AbroadOffline, GoneNationPanel, NationPanel } from '@/components/maps/panels/AbroadPanel'
+import { HomePanel } from '@/components/maps/panels/HomePanel'
 import { getAbroadNation } from '@/lib/abroad'
-import { getAbroadPhotos, getArticlesAboutNation, getMapData } from '@/lib/maps'
+import { getAbroadPhotos, getArticlesAboutNation, getMapData, getNationCensus } from '@/lib/maps'
 import { homeNationOf, relationWith, worldSlug } from '@/maps/abroad'
 import { spoken, type Relation } from '@/maps/data'
 import { abroadPhotoRow } from '@/maps/photos'
 import { settlements } from '@/maps/sites'
-import { MAPS_PATH, nationHref } from '@/maps/url'
+import { nationHref } from '@/maps/url'
 
 import { mapsMetadata } from '../../metadata'
 
 /**
  * Another nation: /maps/nation/<slug>, its slug from its Towny name. Cached
  * for everyone alike, a quarter of an hour at a time (see ../../layout.tsx), each
- * rendered when first asked for. Azania's own nation is the map's front.
+ * rendered when first asked for. Azania's own is the nation at a glance, from
+ * its own records rather than the world's reading, and is what an Azanian's
+ * map opens on as well (panels/Front.tsx).
  * Its photos are read as it renders, kept with it, and regenerated on
  * their own when they're set (../../revalidate). A nation gone from the
  * map that Azania still holds a stance toward keeps a page of its own,
@@ -34,6 +37,16 @@ const goneNation = (slug: string, relations: Relation[]): Relation | null =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const data = await getMapData()
+  const home = homeNationOf(data.towns)
+  if (home && worldSlug(home) === slug) {
+    const towns = settlements(data.towns)
+    return mapsMetadata({
+      title: spoken(home),
+      description: `${spoken(home)} on Azeegle Maps: its ${towns.length} towns, their people, places, roads and events, and where it stands with other nations.`,
+      path: nationHref(slug),
+      updatedAt: data.towns.map((town) => town.updatedAt).sort().at(-1),
+    })
+  }
   const page = await getAbroadNation(slug, data)
   if (page?.kind !== 'nation') {
     const gone = page ? null : goneNation(slug, data.relations)
@@ -49,7 +62,7 @@ export default async function NationPage({ params }: Props) {
   const { slug } = await params
   const data = await getMapData()
   const home = homeNationOf(data.towns)
-  if (home && worldSlug(home) === slug) redirect(MAPS_PATH)
+  if (home && worldSlug(home) === slug) return <HomePanel census={await getNationCensus()} data={data} />
   const page = await getAbroadNation(slug, data)
   if (!page) {
     const gone = goneNation(slug, data.relations)

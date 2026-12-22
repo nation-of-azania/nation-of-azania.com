@@ -623,9 +623,25 @@ Azeegle Maps (`/maps`), Azania Maps until December 2026, is the site's own map, 
 pictures: a full-screen map in the Gazette's hand, with a panel beside it (a
 sheet drawn up over it on a phone) that holds whatever is open.
 
+**Whose map it is.** It's for any player of the server, so it opens on
+whoever's looking (`viewer.ts`, `panels/Front.tsx`): a visitor on the whole
+world, with *The world at a glance* (who's on, the sieges, the largest
+nations, Azania one of them); a signed-in player of another nation on that
+nation, softly lit in its colour, with its sieges, people, allies and towns
+first; an Azanian, or staff, on Azania's heartland and *Azania at a glance*.
+The pages are cached and the same for everyone, so this is worked out in the
+browser from what it has fetched anyway: the player names on the account
+(`/session`) against the residents in `/maps/world.json`. The browser
+remembers the answer (`az-maps-home` in its storage), so the next visit opens
+there at once; the first flies there, once, and only if the map hasn't been
+touched. An address that names a spot or a page always wins.
+`/maps/nation/azania` is Azania's own front for everyone. For anyone but an
+Azanian, Azania's towns are named from the same zoom as other nations', and
+its diplomacy is called Azania's and stays off until it's opened.
+
 On a wide screen it's laid out as a guide's map is. While nothing is open
-the panel is folded to a strip down the left, Azania's name set along it, so
-the world has the room; a press on the strip unfolds Azania's front, and a
+the panel is folded to a strip down the left, the name of whose front it is set
+along it, so the world has the room; a press on the strip unfolds that front, and a
 click on the map folds it again. Opening anything unfolds the panel (the war
 view, the diplomacy layer, drawing and an article's highlights keep it
 open), and as it folds and unfolds the world stays where it is on the screen
@@ -943,14 +959,14 @@ carries what's already drawn into place until the fresh render lands.
   entry a sample and a label of a few words, in two columns; what a sample
   can't say on its own is its entry's hint); the
   **players online** as a list (the heads button among the controls: everyone
-  on the server by nation, Azania's first, searched by typing, with the total
+  on the server by nation, the viewer's first, searched by typing, with the total
   in its head; a click flies to the player and opens their card, or in the
   war view hands them to its sidebar, and there every row carries health and
   armour); a **spot asked about** with a right click, or a long press on a
   phone (`layers/SpotMenu.tsx`): a small card there with the block's
   coordinates to copy, the nearest town's `/t spawn` and the walk from it,
   in the war view the distance to the banner and the sprint, and a way to
-  centre the map there; the nation at a glance on the map's own front — its
+  centre the map there; Azania at a glance (its front, and `/maps/nation/azania`) — its
   photos at the head, then any siege
   Azania is in, first of all; the players' towns, residents and chunks
   with the census's trend; a small ledger of **Holdings**: the sites the

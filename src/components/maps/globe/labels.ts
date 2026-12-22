@@ -66,7 +66,14 @@ import { lessMotion, mix, smoothstep } from './motion'
 const SVG = 'http://www.w3.org/2000/svg'
 
 /** Azania's name, and where it's set: the middle of its heartland, across its width in blocks. */
-export type HomeName = { name: string; heart: Point; across: number }
+export type HomeName = {
+  name: string
+  heart: Point
+  across: number
+  chunks: number
+  /** Whether the globe is an Azanian's, and its name set apart; on any other it's one of the nations. */
+  led: boolean
+}
 
 /**
  * What the names keep off, as boxes on the page: the sieges' marks, which
@@ -260,7 +267,7 @@ export function createNames(svg: SVGSVGElement): Names {
     label.setAttribute('text-anchor', 'middle')
     label.setAttribute('font-weight', entry.home ? '700' : '500')
     label.setAttribute('stroke-width', entry.home ? '3.5' : '2.5')
-    if (entry.home) label.setAttribute('fill', GROUND.sea800)
+    if (entry.slug === null) label.setAttribute('fill', GROUND.sea800)
     label.textContent = entry.text
     group.appendChild(label)
     let underline: SVGPathElement | null = null
@@ -365,7 +372,7 @@ export function createNames(svg: SVGSVGElement): Names {
       const next: Name[] = []
       if (home)
         next.push(
-          take({ slug: null, text: spoken(home.name).toUpperCase(), heart: toLonLat(home.heart), across: home.across, chunks: 0, home: true }),
+          take({ slug: null, text: spoken(home.name).toUpperCase(), heart: toLonLat(home.heart), across: home.across, chunks: home.chunks, home: home.led }),
         )
       // Every nation that might be named at the globe's zooms, the greatest first.
       const least = namedFrom(-5)

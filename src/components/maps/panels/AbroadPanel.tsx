@@ -384,8 +384,6 @@ export function NationPanel({
         />
       </div>
 
-      <StanceNote className="mx-4 mt-4" nation={nation.name} relation={relation} />
-
       <div className="mt-4 px-4">
         <Facts
           items={[
@@ -419,6 +417,9 @@ export function NationPanel({
         />
       </div>
 
+      {/* The nation's own facts first; then where Azania stands with it, which is Azania's to say, not the map's. */}
+      <StanceNote className="mx-4 mt-4" nation={nation.name} relation={relation} />
+
       <NationSieges nation={nation.name} />
 
       {/* Its allies, as far as they're known (./Allies.tsx): who may turn up for it, or for whom it may. */}
@@ -427,7 +428,7 @@ export function NationPanel({
       <BeliefsSection beliefs={nation.beliefs} towns={towns.length} />
 
       {nation.capital && capital ? (
-        <PanelSection hint={REACH_HINT} title="Nation reach">
+        <PanelSection hint={REACH_HINT} title="Its reach and Azania’s">
           {/* The capitals' distance against the reach, then each side's towns within the other's, as pips with the names. */}
           {(() => {
             const between = blocksBetween(nation.capital.home, capital.home)
@@ -556,7 +557,7 @@ export function NationPanel({
       </PanelSection>
 
       {articles?.length ? (
-        <PanelSection flush title="In the papers">
+        <PanelSection hint="Articles in Azania’s papers that name it." title="In the papers">
           <ArticleLinks articles={articles} emptyNote="" />
         </PanelSection>
       ) : null}

@@ -18,6 +18,7 @@ import { useMaps } from '../context'
 import { AbroadTownPanel, NationPanel } from './AbroadPanel'
 import { ComingText, ComingWords } from './coming'
 import { EventPanel } from './EventPanel'
+import { Front } from './Front'
 import { HomePanel } from './HomePanel'
 import { PlacePanel } from './PlacePanel'
 import { RoadPanel } from './RoadPanel'
@@ -44,7 +45,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
   // Worked out once per opening, not on each of the shell's renders: the way there searches every spawn on the server.
   const abroad = useMemo(() => abroadPage(world, selection, home), [world, selection, home])
 
-  if (!selection) return <HomePanel census={undefined} data={data} />
+  if (!selection) return <Front census={undefined} data={data} />
   switch (selection.kind) {
     case 'town': {
       const town = data.towns.find((candidate) => candidate.slug === selection.slug)
@@ -85,7 +86,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
       return own ? <OurTown data={data} town={own} /> : <Unknown kind="A town abroad" />
     }
     case 'nation': {
-      // Azania's own nation is the map's front.
+      // Azania's own page is the nation at a glance.
       if (home && worldSlug(home) === selection.slug) return <HomePanel census={undefined} data={data} />
       if (abroad?.kind === 'nation') {
         return (

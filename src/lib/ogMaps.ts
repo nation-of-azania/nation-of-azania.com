@@ -367,7 +367,7 @@ async function worldCard(data: MapData, pictures: Pictures): Promise<Loaded> {
       { what: 'world' },
       shown,
       [
-        { label: 'Nations', value: world.nations.length.toLocaleString('en-GB') },
+        { label: 'Nations', value: new Set(towns.map((town) => town.nation?.trim()).filter(Boolean)).size.toLocaleString('en-GB') },
         { label: 'Towns', value: towns.length.toLocaleString('en-GB') },
         { label: 'Residents', value: residents.toLocaleString('en-GB') },
         ...(nations[0] ? [{ label: 'Most ground', value: spoken(nations[0].name) }] : []),

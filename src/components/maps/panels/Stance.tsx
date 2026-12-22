@@ -16,11 +16,13 @@ import { HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 import { LayerToggle } from './islands'
 import { EYEBROW, PanelSection } from './shared'
+import { StatementLink, StatementPicker, type Picked } from './Statement'
 
 /**
  * Where Azania stands with a nation, on the nation's page and on its
  * towns': the stance in a sentence, in its colour, with the admins' line
- * about it, a way to show the diplomacy layer, and, for Azania's admins
+ * about it and the Government's statement on it (./Statement.tsx), a way
+ * to show the diplomacy layer, and, for Azania's admins
  * and diplomats, the stance set right here. The pages are cached for
  * everyone, so the panel takes the stance from the shell, which holds
  * what a diplomat has just set ahead of the pages, and falls back on the
@@ -69,13 +71,16 @@ export function StanceNote({
         <div className="flex items-start gap-2.5">
           <StanceSwatch className="mt-1" stance={stance} />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold leading-snug" style={{ color: colour.text }}>
+            {/* Whose word it is, first: this is Azania's view, and the map is everybody's. */}
+            <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">Azania’s diplomacy</p>
+            <p className="mt-0.5 text-[15px] font-semibold leading-snug" style={{ color: colour.text }}>
               {STANCE_WORDS[stance](spoken(nation))}
             </p>
             {relation?.note ? <p className="mt-0.5 text-[14px] leading-snug text-ink-700">{relation.note}</p> : null}
+            {relation?.statement ? <StatementLink className="mt-2" statement={relation.statement} /> : null}
             {maps ? (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-                {gone ? null : <LayerToggle className={LINK} layer="diplomacy" off="Hide the diplomacy layer" on="Show on the map" />}
+                {gone ? null : <LayerToggle className={LINK} layer="diplomacy" off="Hide Azania’s diplomacy" on="Show Azania’s diplomacy on the map" />}
                 {mayEdit ? (
                   <button className={cn('inline-flex items-center gap-1', LINK)} onClick={() => setEditing(true)} type="button">
                     <Icon className="h-3 w-3" name="pencil" /> Set the stance
@@ -92,7 +97,7 @@ export function StanceNote({
 
 /**
  * The stance set, in place: the six stances to choose from, a line for
- * readers, and Save. Saved through the Registry as the signed-in person,
+ * readers, the Gazette's statement on it, and Save. Saved through the Registry as the signed-in person,
  * whose refusal is shown as it came; a save that never got there leaves
  * the choice where it is, to try again. Neutral takes the nation off the
  * list, since every nation not named is neutral; for a nation gone from
@@ -114,9 +119,12 @@ function StanceForm({
   const was: Stance | 'neutral' = relation?.stance ?? 'neutral'
   const [stance, setStance] = useState<Stance | 'neutral'>(was)
   const [note, setNote] = useState(relation?.note ?? '')
+  const attached = relation?.statement ?? null
+  const [statement, setStatement] = useState<Picked | null>(attached)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const changed = stance !== was || note.trim() !== (relation?.note ?? '')
+  const restated = (statement?.id ?? null) !== (attached?.id ?? null)
+  const changed = stance !== was || note.trim() !== (relation?.note ?? '') || restated
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -124,7 +132,7 @@ function StanceForm({
     setBusy(true)
     setError(null)
     try {
-      const relations = await api.saveStance(nation, stance, note.trim())
+      const relations = await api.saveStance(nation, stance, note.trim(), restated ? (statement?.id ?? null) : undefined)
       setRelations(relations)
       refresh()
       onDone()
@@ -141,7 +149,7 @@ function StanceForm({
         Azania’s stance toward {spoken(nation)}
         <HintMark
           label="About the stance"
-          text="Shown to everyone: on the map’s diplomacy layer, on the front and on the nation’s page. Neutral takes the nation off the list, since every nation not named is neutral."
+          text="Shown to everyone: on the map’s diplomacy layer, on Azania’s page and on the nation’s. Neutral takes the nation off the list, since every nation not named is neutral."
         />
       </p>
       <div aria-label="Stance" className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-3" role="radiogroup">
@@ -187,6 +195,8 @@ function StanceForm({
           value={note}
         />
       </label>
+      {/* A nation off the list has nothing for a statement to stand beside. */}
+      {stance === 'neutral' ? null : <StatementPicker disabled={busy} onChange={setStatement} value={statement} />}
       {/* Neutral is a removal, which is worth saying before Save. */}
       {stance === 'neutral' && was !== 'neutral' ? (
         <p className="mt-1.5 text-[13px] leading-snug text-ink-700">Neutral takes {spoken(nation)} off the list.</p>

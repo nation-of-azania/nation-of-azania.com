@@ -22,7 +22,7 @@ import { Vitals } from './Vitals'
 /**
  * Everyone online, as the Rulercraft map lists them: a button among the
  * map's controls that opens a compact list, searched by typing, with the
- * total in its head. Azania's own come first, then each other nation by
+ * total in its head. The viewer's own nation comes first, then each other nation by
  * how many of it are on, then those of no town the map knows; a click
  * flies the map to the player and picks them (in the war view, the
  * sidebar takes them; otherwise their card opens). In the war view every
@@ -51,7 +51,7 @@ export function PlayersButton({
 }: {
   store: Store<LiveState>
   towns: NamedTown[]
-  /** Azania's Towny nation, whose people lead the list. */
+  /** The viewer's own nation, whose people lead the list; null for a visitor, whose list is led by whoever has most on. */
   home: string | null
   war: WarList | null
   onPick: (player: LivePlayer) => void
@@ -151,7 +151,7 @@ export function PlayersList({
   const live = useStore(store)
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
-  // By nation: Azania first, then the rest by how many are on, then those of no town the map knows.
+  // By nation: the viewer's own first, then the rest by how many are on, then those of no town the map knows.
   const groups = useMemo(() => {
     const byNation = new Map<string, LivePlayer[]>()
     for (const player of live.players) {
@@ -181,9 +181,11 @@ export function PlayersList({
                 ? 'The map isn’t answering'
                 : live.status === 'asking'
                   ? 'Asking who’s on…'
-                  : 'The players layer is off'}
+                  : live.status === 'resting'
+                    ? 'Paused while you were away'
+                    : 'The players layer is off'}
           </span>
-          {ours ? <span className="text-[13px] font-semibold text-saffron-600">{ours} of Azania</span> : null}
+          {ours && home ? <span className="text-[13px] font-semibold text-saffron-600">{ours} of {spoken(home)}</span> : null}
         </p>
         {war && live.players.length ? (
           <p className="mt-0.5 text-[12px] leading-snug text-ink-500">
@@ -209,7 +211,9 @@ export function PlayersList({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {shown.length === 0 ? (
-          <p className="px-1 pb-2 text-[14px] text-ink-500">{q ? 'Nobody by that name is on.' : 'Nobody is on the map just now.'}</p>
+          <p className="px-1 pb-2 text-[14px] text-ink-500">
+            {q ? 'Nobody by that name is on.' : live.status === 'live' ? 'Nobody is on the map just now.' : live.status === 'resting' ? 'Touch the map and everyone’s back.' : live.status === 'off' ? 'Turn the players on under Layers.' : ''}
+          </p>
         ) : null}
         {shown.map((group) => (
           <section key={group.key}>

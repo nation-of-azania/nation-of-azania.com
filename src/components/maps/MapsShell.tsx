@@ -40,7 +40,7 @@ import type { Insets } from '@/maps/globe'
 import type { AbroadOwner } from '@/maps/photos'
 import type { LivePlayer } from '@/maps/players'
 import { PLACE_CATEGORIES, ROAD_KINDS, type MapLayer } from '@/maps/registry'
-import { azaniaSide, bySiegeWeight, siegeHeadline, siegeTitle } from '@/maps/sieges'
+import { azaniaSide, bySiegeWeight, siegeHeadline, siegeTitle, type HomeSide } from '@/maps/sieges'
 import { settlements, siteFacts, siteTitle } from '@/maps/sites'
 import { FLAT_MIN_ZOOM, WORLD_EAST, WORLD_NORTH, WORLD_SOUTH, WORLD_WEST, wrapPoint } from '@/maps/source'
 import { eventPhase, toLocalInput } from '@/maps/time'
@@ -101,8 +101,12 @@ import { Search } from './ui/Search'
 import { Sheet, type SheetState } from './ui/Sheet'
 import { WhatsOnStrip } from './ui/WhatsOn'
 import { Wordmark } from './ui/Wordmark'
+import { AzeegleSymbol } from '@/components/azeegle/Wordmark'
 import { Crest } from '@/components/site/Crest'
+import { Swatch } from './ui/Swatch'
+import { nationsByPeople, totalsOf } from './panels/world'
 import { SiegeBadge } from './ui/Siege'
+import { nationOf, useRemembered, useViewer, type Viewer } from './viewer'
 import { useWar } from './war'
 import { useMotionTracking } from './motion'
 import { allegiancesFor, sidesFor, useCaptures, type WarFocus } from './warView'
@@ -168,6 +172,8 @@ function describe(
       return { title: spoken(found.name), kind: found.nation ? `Town · ${spoken(found.nation)}` : 'Town · no nation' }
     }
     case 'nation': {
+      const home = homeNationOf(data.towns)
+      if (home && worldSlug(home) === selection.slug) return { title: `${spoken(home)} at a glance`, kind: 'Nation' }
       const found = world?.nationBySlug.get(selection.slug)
       if (found) return { title: spoken(found.name), kind: 'Nation' }
       // Gone from the map, but still on Azania's list: its page says so.
@@ -418,18 +424,32 @@ export function MapsShell({ data: served, children }: ShellProps) {
     () => (worldState.world ? abroadOf(worldState.world, data.towns) : null),
     [worldState.world, data.towns],
   )
+  // Whose map it is (./viewer.ts): the account's names against the residents of the world just fetched, all in the browser.
+  const homeNation = useMemo(() => homeNationOf(data.towns), [data.towns])
+  const { viewer, settled: viewerSettled } = useViewer({
+    account: session,
+    rights,
+    rightsStatus,
+    towns: data.towns,
+    home: homeNation,
+    world,
+    worldStatus: worldState.status,
+  })
+  const mine = nationOf(viewer, homeNation)
+  // The viewer's own nation as a side in a siege: Azania with its towns, which SiegeWar may name instead of it.
+  const sides = useMemo<HomeSide>(
+    () => (viewer.kind === 'azania' ? { nation: homeNation, towns: data.towns } : { nation: mine, towns: [] }),
+    [viewer.kind, homeNation, mine, data.towns],
+  )
   // The war: asked for at once and every few minutes while the tab is seen, every half minute in the war view during a battle; a siege is always shown.
   // The sieges come with the players too, every fifteen seconds, from the map's live feed (./live.ts): the war store takes them up.
   const war = useWar({ live: warOn, feed: liveStore })
   const [chosenSiege, setSiegeOpen] = useState<string | null>(null)
   // A siege that has ended takes its card with it.
   const siegeOpen = chosenSiege && war.sieges.some((siege) => siege.townId === chosenSiege) ? chosenSiege : null
-  // The sieges in the order they matter: Azania's own first, its towns besieged before those it presses, battles before quiet ones.
-  const rankedSieges = useMemo(() => {
-    const home = { nation: homeNationOf(data.towns), towns: data.towns }
-    return bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, home) })))
-  }, [war.sieges, data.towns])
-  // Azania's own: what the map's alert and the front say.
+  // The sieges in the order they matter: the viewer's own nation's first, its towns besieged before those it presses, battles before quiet ones.
+  const rankedSieges = useMemo(() => bySiegeWeight(war.sieges.map((siege) => ({ siege, side: azaniaSide(siege, sides) }))), [war.sieges, sides])
+  // Theirs alone: what the map's alert and the sheet's line say. A visitor has none; the front lists the server's.
   const ourSieges = useMemo(() => rankedSieges.filter((entry) => entry.side !== null), [rankedSieges])
   // What the war sidebar is looking at, and the siege the view is on: the one last looked at, else the battle that matters most.
   const [warFocus, setWarFocus] = useState<WarFocus | null>(null)
@@ -664,7 +684,6 @@ export function MapsShell({ data: served, children }: ShellProps) {
     () => world?.reading.towns ?? data.towns.map((town) => ({ name: town.name, nation: town.nation, people: town.names, home: town.home })),
     [world, data.towns],
   )
-  const homeNation = useMemo(() => homeNationOf(data.towns), [data.towns])
   const viewSiegeObject = useMemo(() => war.sieges.find((siege) => siege.townId === viewSiege) ?? null, [war.sieges, viewSiege])
   // Who is allied with whom (./alliances.ts): Azania's own diplomacy at once, the rest with the records, asked for as the view opens,
   // since SiegeWar counts a mutual ally's soldiers for either side and the map would otherwise call them nobody's.
@@ -742,18 +761,24 @@ export function MapsShell({ data: served, children }: ShellProps) {
     return () => window.clearTimeout(handle)
   }, [hydrated, foreign])
 
-  /** Where the map opens: the address's spot, else the selected thing, else the nation's heartland. Fixed once the page is in the browser. */
+  /** Where the map opens: the address's spot, else the selected thing, else the viewer's own nation or, for a visitor, the world. Fixed once the page is in the browser. */
   const [opening, setOpening] = useState<SceneProps['initial'] | null>(null)
+  const remembered = useRemembered()
+  /** Whose view it opened on, when nothing in the address said where; null when something did. */
+  const [openedFor, setOpenedFor] = useState<Viewer | null>(null)
   const awaiting = foreign && !arrival && !world && !waited && !decodeAt(query.get('at'))
   if (hydrated && !opening && !awaiting) {
     const at = decodeAt(query.get('at'))
     const target = selection ? (lookFor(data, world, selection) ?? arrival) : null
     const heart = heartland(data.towns)
-    setOpening(
-      at ??
-        (target ? initialOf(target) : null) ??
-        (heart ? { bounds: heart, padding: 64 } : { centre: [4300, 5600], zoom: -3 }),
-    )
+    // Nothing named: home, for whoever this browser last knew, so a player who comes back sees no flight; else the world.
+    const own = remembered ? homeOf(remembered, data) : null
+    // Azania's own page, on a phone: its towns in the half of the map the sheet leaves clear.
+    const south = !wide && isHomeNation(data, selection) && heart ? heart.maxZ - heart.minZ : 0
+    setOpening(at ?? (south && heart ? { bounds: { ...heart, maxZ: heart.maxZ + south }, padding: 24 } : target ? initialOf(target) : null) ?? (own ? { bounds: own, padding: 64 } : worldView(wide)))
+    // The spot was ours to choose, and may be bettered once it's known who's looking (below).
+    if (!at && !selection && !query.get('view') && !query.get('siege') && !query.get('draw') && !decodeExtras(query.get('layers'))?.war && !decodeGlobe(query.get('globe')))
+      setOpenedFor(remembered ?? { kind: 'visitor' })
   }
 
   // On arrival at a spot the address named, the selection is left where it is.
@@ -900,6 +925,21 @@ export function MapsShell({ data: served, children }: ShellProps) {
     if (target) look(target, { stay: true })
   }, [world, landed, data, look])
 
+  // A player signed in on a browser that didn't know them: the map opened on the world, and once it's known where they
+  // live it goes there, the once, and only while the map is as it opened: nothing opened, nothing asked of it, not moved.
+  const homeSought = useRef(false)
+  const frontOpened = useRef(false)
+  useEffect(() => {
+    if (!openedFor || !viewerSettled || !mapReady || homeSought.current) return
+    homeSought.current = true
+    if (sameHome(openedFor, viewer) || selection || editor || warOn || globe || frontOpened.current || siegeOpen || movesNow() > 0) return
+    const own = homeOf(viewer, data)
+    // Only the search and the sheet's edge are over the map as it opens, not the half a page opened covers.
+    if (own) flatLook({ bounds: own }, wide ? undefined : { top: 112, bottom: 96 })
+    // Signed out since: whoever's nation it opened on is nobody's here now.
+    else flatLook({ bounds: WORLD_BOUNDS }, wide ? undefined : { top: 112, bottom: 96 })
+  }, [openedFor, viewerSettled, viewer, mapReady, selection, editor, warOn, globe, siegeOpen, data, flatLook, wide])
+
   const askedRef = useLatest(asked)
   const pathRef = useLatest(pathname)
   const askings = useRef(0)
@@ -935,9 +975,13 @@ export function MapsShell({ data: served, children }: ShellProps) {
   )
 
   // A click on part of a town: where to look once its page lands (focusFor), or, for the town already open, at once.
-  // The panel, on a wide screen, folded to a strip while nothing is open (see `folded`); unfolded by hand to Azania's
+  // The panel, on a wide screen, folded to a strip while nothing is open (see `folded`); unfolded by hand to the
   // front, until the map is clicked or something is opened and closed again.
   const [frontOpen, setFrontOpen] = useState(false)
+  // Opened once, the front is being read, and the map doesn't go anywhere of its own accord.
+  useEffect(() => {
+    if (frontOpen) frontOpened.current = true
+  }, [frontOpen])
 
   const select = useCallback(
     (next: MapSelection | null, focus?: Bounds) => {
@@ -1299,6 +1343,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
       data,
       rights,
       rightsStatus,
+      viewer,
+      mine,
+      sides,
       retryRights,
       selection,
       editor,
@@ -1326,6 +1373,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       setExtra,
       war,
       openSiege,
+      pickOnline,
       setRelations,
       liveStore,
     }),
@@ -1337,6 +1385,10 @@ export function MapsShell({ data: served, children }: ShellProps) {
       setExtra,
       war,
       openSiege,
+      pickOnline,
+      viewer,
+      mine,
+      sides,
       setRelations,
       liveStore,
       data,
@@ -1421,6 +1473,11 @@ export function MapsShell({ data: served, children }: ShellProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [editor, selection, viewing, select, undo, redo, leaveGlobe, warOn, warFocus, focusWar, frontOpen])
 
+  const totals = useMemo(() => (world ? totalsOf(world) : null), [world])
+  const ownFigures = useMemo(
+    () => (viewer.kind === 'nation' && world ? (nationsByPeople(world).find((nation) => sameNation(nation.name, viewer.name)) ?? null) : null),
+    [viewer, world],
+  )
   const described = describe(data, world, selection)
   const canDraw = rights.nation || rights.towns.length > 0
   const liveEvents = data.events.filter((event) => eventPhase(event, now) === 'now').length
@@ -1505,6 +1562,16 @@ export function MapsShell({ data: served, children }: ShellProps) {
     </>
   )
 
+  // What the front is called, folded away or on its way, by whose it is (panels/Front.tsx), and a line of what's in it.
+  const us = mine ? spoken(mine) : undefined
+  const front = frontWords({
+    viewer,
+    us,
+    totals,
+    own: ownFigures,
+    events: liveEvents ? `${liveEvents} on now` : upcoming ? `${upcoming} coming up` : null,
+    azanianTowns: settlements(data.towns).length,
+  })
   const drawShown = canDraw || rights.views
   const controls = (
     <>
@@ -1523,7 +1590,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
         worldStatus={worldState.status}
       />
       {/* On a wide war view the list is docked at the map's edge instead (below). */}
-      {warOn && wide ? null : <PlayersButton home={homeNation} onPick={pickOnline} store={liveStore} towns={sideTowns} war={warOn ? { allegiance: allegianceOfName, siege: markSiege } : null} />}
+      {warOn && wide ? null : <PlayersButton home={mine} onPick={pickOnline} store={liveStore} towns={sideTowns} war={warOn ? { allegiance: allegianceOfName, siege: markSiege } : null} />}
       <DiplomacyButton on={extras.diplomacy} onToggle={() => setExtra('diplomacy', !extras.diplomacy)} />
       <WarButton on={warOn} onToggle={() => (warOn ? leaveWar() : enterWar())} />
       <Legend globe={globeSupport} />
@@ -1602,31 +1669,24 @@ export function MapsShell({ data: served, children }: ShellProps) {
     ) : editor ? (
       <span className="min-w-0 flex-1 truncate font-semibold text-sea-900">Drawing on the map</span>
     ) : ourSieges.length ? (
-      // A siege Azania is in leads the front, even folded away.
+      // A siege the viewer's nation is in leads the front, even folded away.
       <span className="min-w-0 flex-1">
         <span className="block font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-coral-700">
-          Siege{ourSieges.length > 1 ? ` · ${ourSieges.length} of Azania’s` : ''}
+          Siege{ourSieges.length > 1 ? ` · ${ourSieges.length} of ${spoken(mine ?? '')}’s` : ''}
         </span>
         <span className="block truncate font-display text-lg leading-tight text-coral-700">
-          {siegeHeadline(ourSieges[0].siege, ourSieges[0].side)}
+          {siegeHeadline(ourSieges[0].siege, ourSieges[0].side, us)}
         </span>
       </span>
     ) : (
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="font-display text-lg leading-tight text-sea-950">Azania at a glance</span>
-        <span className="truncate text-[13px] text-ink-500">
-          {settlements(data.towns).length} towns
-          {liveEvents
-            ? ` · ${liveEvents} on now`
-            : upcoming
-              ? ` · ${upcoming} coming up`
-              : ''}
-        </span>
+        <span className="shrink-0 font-display text-lg leading-tight text-sea-950">{front.title}</span>
+        <span className="truncate text-[13px] text-ink-500">{front.line}</span>
       </span>
     )
 
   // Said to a screen reader as a page is opened, while the panel is busy with it.
-  const askedName = asked ? (described?.title ?? (asked.selection ? 'the page' : 'Azania at a glance')) : null
+  const askedName = asked ? (described?.title ?? (asked.selection ? 'the page' : front.title)) : null
   const announcement = !asked
     ? ''
     : !asked.sent
@@ -1636,10 +1696,12 @@ export function MapsShell({ data: served, children }: ShellProps) {
         : `Loading ${askedName}…`
 
   // On a wide screen in the regular view, the panel folds to a strip while nothing is open, so the world has the
-  // room; a press on the strip unfolds Azania's front. The war view, the diplomacy layer, drawing and an article's
+  // room; a press on the strip unfolds the front. The war view, the diplomacy layer, drawing and an article's
   // highlights keep it open: there the panel is what they're about.
   const folded =
     wide && !warOn && !editor && !selection && !asked && !viewing && !viewProblem && !extras.diplomacy && !frontOpen
+  // Another nation's front opens on its sieges: while it's open, the map needn't say them again beside it.
+  const toldInFront = viewer.kind === 'nation' && !selection && !editor && (wide ? !folded : sheet !== 'peek')
 
   return (
     <MapsContext.Provider value={actions}>
@@ -1664,18 +1726,24 @@ export function MapsShell({ data: served, children }: ShellProps) {
             data-float={warOn || folded ? undefined : ''}
           >
             {folded ? (
-              // Folded: a strip down the map's left, Azania's name set along it, unfolding the front.
-              <Hint text="Azania at a glance: its towns, people and holdings.">
+              // Folded: a strip down the map's left, whose front it is set along it, unfolding it.
+              <Hint text={front.hint}>
                 <button
                   aria-expanded={false}
-                  aria-label="Open the panel: Azania at a glance"
+                  aria-label={`Open the panel: ${front.title}`}
                   className="group flex h-full w-full flex-col items-center gap-5 pt-5 text-sea-900 hover:bg-sand-100 focus-visible:outline-saffron-500"
                   onClick={() => setFrontOpen(true)}
                   type="button"
                 >
-                  <Crest className="h-7 w-auto shrink-0 text-sea-800 transition-colors group-hover:text-sea-600" />
-                  <span className="rotate-180 font-mark text-[15px] uppercase tracking-[0.4em] [writing-mode:vertical-rl]">
-                    Azania
+                  {viewer.kind === 'azania' ? (
+                    <Crest className="h-7 w-auto shrink-0 text-sea-800 transition-colors group-hover:text-sea-600" />
+                  ) : viewer.kind === 'nation' ? (
+                    <Swatch className="mt-1 h-5 w-5 border-2" colour={world?.nationBySlug.get(viewer.slug)?.colour} />
+                  ) : (
+                    <AzeegleSymbol className="h-7 w-7 shrink-0 text-azeegle-sea" />
+                  )}
+                  <span className="max-h-[60vh] rotate-180 truncate font-mark text-[15px] uppercase tracking-[0.4em] [writing-mode:vertical-rl]">
+                    {viewer.kind === 'visitor' ? 'The world' : us}
                   </span>
                   <Icon className="mb-6 mt-auto h-4 w-4 rotate-180 text-ink-400 group-hover:text-sea-900" name="back" />
                 </button>
@@ -1695,7 +1763,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
         */}
         {wide && !warOn ? (
           <div className={cn('absolute top-3 z-40 w-[24.5rem]', folded ? 'left-[4.25rem]' : 'left-3')}>
-            <Search data={data} floating onPick={select} world={world} />
+            <Search azanian={viewer.kind === 'azania'} data={data} floating liveStore={liveStore} onPick={select} onPlayer={pickOnline} world={world} />
           </div>
         ) : null}
 
@@ -1712,7 +1780,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 layers={sceneLayers}
                 live={live && !globeCover}
                 liveStore={liveStore}
+                mine={mine}
                 named={named}
+                people={sideTowns}
                 now={now}
                 onApi={onSceneApi}
                 onEditor={setEditor}
@@ -1727,6 +1797,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 selection={selection}
                 showPast={showPast}
                 showWorld={extras.world}
+                sides={sides}
                 siegeOpen={siegeOpen}
                 sieges={war.sieges}
                 onSiege={onSiegeMark}
@@ -1765,17 +1836,17 @@ export function MapsShell({ data: served, children }: ShellProps) {
             <div className="absolute left-3 right-3 top-3 z-20 flex items-center gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 border border-sand-300 bg-sand-50 py-1 pl-2.5 pr-1 shadow-[0_1px_2px_rgba(22,25,31,0.08)]">
                 <Wordmark />
-                <Search className="min-w-0 flex-1" data={data} onPick={select} world={world} />
+                <Search azanian={viewer.kind === 'azania'} className="min-w-0 flex-1" data={data} liveStore={liveStore} onPick={select} onPlayer={pickOnline} world={world} />
               </div>
             </div>
           ) : null}
 
           {/*
-            The map's own notes, top left, clear of the controls: a siege Azania is in, which
+            The map's own notes, top left, clear of the controls: a siege the viewer's nation is in, which
             nobody should miss (the war sidebar says it instead while the view is on), and the
             diplomacy layer's key.
           */}
-          {(ourSieges.length && !warOn) || extras.diplomacy ? (
+          {(ourSieges.length && !warOn && !toldInFront) || extras.diplomacy ? (
             <div
               className={cn(
                 'pointer-events-none absolute z-10 flex flex-col items-start gap-2',
@@ -1786,7 +1857,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                   : 'left-3 top-[7.25rem] max-w-[calc(100%-4.75rem)]',
               )}
             >
-              {(warOn ? [] : ourSieges.slice(0, wide ? 2 : 1)).map(({ siege, side }) => (
+              {(warOn || toldInFront ? [] : ourSieges.slice(0, wide ? 2 : 1)).map(({ siege, side }) => (
                 <div
                   className="az-siege-alert pointer-events-auto flex w-[22rem] max-w-full items-center gap-2.5 border border-l-4 border-coral-600/50 border-l-coral-600 bg-sand-50/95 py-2 pl-2.5 pr-2 shadow-[0_2px_8px_rgba(22,25,31,0.18)]"
                   key={siege.townId}
@@ -1795,7 +1866,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                   <SiegeBadge className="h-7 w-7" side={side} siege={siege} />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 font-display text-[15px] font-semibold leading-tight text-coral-700">
-                      {siegeHeadline(siege, side)}
+                      {siegeHeadline(siege, side, us)}
                     </p>
                     <p className="truncate text-[13px] text-ink-500">
                       {siegeTitle(siege)}
@@ -1808,9 +1879,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
                   </TextButton>
                 </div>
               ))}
-              {!warOn && ourSieges.length > (wide ? 2 : 1) ? (
+              {!warOn && !toldInFront && ourSieges.length > (wide ? 2 : 1) ? (
                 <p className="pointer-events-auto border border-sand-300 bg-sand-50/95 px-2.5 py-1 text-[13px] text-coral-700">
-                  and {ourSieges.length - (wide ? 2 : 1)} more of Azania’s sieges: see the front
+                  and {ourSieges.length - (wide ? 2 : 1)} more of {us}’s sieges: see the front
                 </p>
               ) : null}
               {extras.diplomacy ? (
@@ -1879,7 +1950,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                   {warOn ? (
                     <PlayersDock
                       className="pointer-events-auto"
-                      home={homeNation}
+                      home={mine}
                       onOpen={setDockOpen}
                       onPick={pickOnline}
                       open={dockOpen}
@@ -1921,6 +1992,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 {/* What's on steps aside for the war view: nothing a fighter needs on the map's foot. */}
                 {!warOn ? (
                   <WhatsOnStrip
+                    // Azania's calendar: open for an Azanian, a line on anybody else's map.
+                    key={viewer.kind === 'azania' ? 'home' : 'away'}
+                    home={viewer.kind === 'azania'}
                     className="pointer-events-auto w-full max-w-2xl @4xl:w-[45%] @4xl:shrink-0"
                     data={data}
                     now={now}
@@ -1980,23 +2054,71 @@ function initialOf(target: LookTarget): SceneProps['initial'] | null {
 
 /**
  * Where a selection's page really is, when the browser can tell: a town
- * named abroad that is Azania's own has a page of its own, and Azania's
- * own nation, like the server's old spawn town, is the map's front. The
+ * named abroad that is Azania's own has a page of its own, and the
+ * server's old spawn town is the map's front. The
  * server would send the reader on from the other, after a round trip and a
  * blank panel between.
  */
 function settle(selection: MapSelection | null, data: MapData, world: Abroad | null): MapSelection | null {
   if (selection?.kind === 'abroad' && isOldSpawnTown(selection.slug)) return null
-  if (selection?.kind === 'nation') {
-    const home = homeNationOf(data.towns)
-    return home && worldSlug(home) === selection.slug ? null : selection
-  }
   if (selection?.kind === 'abroad' && world && !world.townBySlug.has(selection.slug)) {
     const page = abroadTownPage(world, selection.slug, null)
     const own = page?.kind === 'own' ? data.towns.find((town) => town.townyId === page.townyId) : null
     if (own) return { kind: 'town', slug: own.slug }
   }
   return selection
+}
+
+/** The whole of the world, once over. */
+const WORLD_BOUNDS: Bounds = { minX: WORLD_WEST, maxX: WORLD_EAST, minZ: WORLD_NORTH, maxZ: WORLD_SOUTH }
+
+/** The world as the map opens on it: all of it on a wide screen; on a phone, held upright, as much as still reads. */
+const worldView = (wide: boolean): SceneProps['initial'] =>
+  wide ? { bounds: WORLD_BOUNDS, padding: 0 } : { centre: [0, -3000], zoom: -6.6 }
+
+/** Where a viewer's map is at home: Azania's heartland, their nation's, nowhere in particular for a visitor. */
+const homeOf = (viewer: Viewer, data: MapData): Bounds | null =>
+  viewer.kind === 'azania' ? heartland(data.towns) : viewer.kind === 'nation' ? viewer.fit : null
+
+/** Whether what's open is Azania's own page. */
+const isHomeNation = (data: MapData, selection: MapSelection | null): boolean => {
+  const home = homeNationOf(data.towns)
+  return selection?.kind === 'nation' && home !== null && worldSlug(home) === selection.slug
+}
+
+const sameHome = (a: Viewer, b: Viewer): boolean => a.kind === b.kind && (a.kind !== 'nation' || a.slug === (b as typeof a).slug)
+
+/** The front by name, for the strip, the sheet's line and the screen reader: whose it is, what's in it, and a few figures. */
+function frontWords({
+  viewer,
+  us,
+  totals,
+  own,
+  events,
+  azanianTowns,
+}: {
+  viewer: Viewer
+  us: string | undefined
+  totals: ReturnType<typeof totalsOf> | null
+  own: { towns: number; residents: number } | null
+  events: string | null
+  azanianTowns: number
+}): { title: string; line: string; hint: string } {
+  if (viewer.kind === 'azania') {
+    return { title: `${us} at a glance`, line: `${azanianTowns} towns${events ? ` · ${events}` : ''}`, hint: `${us} at a glance: its towns, people and holdings.` }
+  }
+  if (viewer.kind === 'nation') {
+    return {
+      title: `${us} at a glance`,
+      line: own ? `${own.towns} town${own.towns === 1 ? '' : 's'} · ${own.residents} people` : '',
+      hint: `${us} at a glance: its sieges, who’s on, its allies and towns.`,
+    }
+  }
+  return {
+    title: 'The world at a glance',
+    line: totals ? `${totals.nations} nations · ${totals.towns} towns` : '',
+    hint: 'The world at a glance: who’s on, the sieges and the largest nations.',
+  }
 }
 
 /** Where to look for a selection: a town's main claim, a road's course, a point up close, a nation's heartland. */
@@ -2007,8 +2129,10 @@ function lookFor(data: MapData, world: Abroad | null, selection: MapSelection): 
       return town ? abroadTownTarget(town) : null
     }
     case 'nation': {
+      const home = homeNationOf(data.towns)
       const nation = world?.nationBySlug.get(selection.slug)
-      const bounds = nation ? nationFit(nation) : null
+      // Azania is its heartland, known before the world has come.
+      const bounds = home && worldSlug(home) === selection.slug ? heartland(data.towns) : nation ? nationFit(nation) : null
       return bounds ? { bounds } : null
     }
     case 'town': {
@@ -2031,7 +2155,7 @@ function lookFor(data: MapData, world: Abroad | null, selection: MapSelection): 
     }
     case 'world':
       // The world in numbers: the map pulls out to the whole of it.
-      return { bounds: { minX: WORLD_WEST, maxX: WORLD_EAST, minZ: WORLD_NORTH, maxZ: WORLD_SOUTH } }
+      return { bounds: WORLD_BOUNDS }
   }
 }
 

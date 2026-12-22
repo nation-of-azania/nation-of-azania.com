@@ -35,10 +35,10 @@ export type SiegeOnMap = { siege: Siege; side: SiegeSide; town: { claims: Outlin
 /** "Cape Agulhas", or "a town" when SiegeWar didn't say. */
 const townWords = (siege: Siege) => (siege.town ? spoken(siege.town) : 'a town')
 
-/** The siege in a line, as the front and the alert say it. */
-export function siegeHeadline(siege: Siege, side: SiegeSide): string {
+/** The siege in a line, as the front and the alert say it; `us`, whose side `side` is: Azania's, unless the map is another nation's player's. */
+export function siegeHeadline(siege: Siege, side: SiegeSide, us = 'Azania'): string {
   if (side === 'defending') return `${townWords(siege)} is under siege`
-  if (side === 'attacking') return `Azania is besieging ${townWords(siege)}`
+  if (side === 'attacking') return `${us} is besieging ${townWords(siege)}`
   return `${spoken(siege.attacker)} is besieging ${townWords(siege)}`
 }
 
