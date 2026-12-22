@@ -16,6 +16,9 @@ import { getArticlesAboutNation, relationsOf, statementsOf } from '../src/lib/ma
 
 if (process.env.DATABASE_ADAPTER === 'postgres' || process.env.VERCEL) throw new Error('Only on the development database.')
 
+// Until it has run to its end: one cut short is no pass.
+process.exitCode = 1
+
 let failed = false
 function check(ok: boolean, what: string): void {
   console.log(`${ok ? 'ok  ' : 'FAIL'} — ${what}`)
