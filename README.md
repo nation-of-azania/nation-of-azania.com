@@ -959,7 +959,8 @@ carries what's already drawn into place until the fresh render lands.
   view) while the layer is on, in sight or for half an hour out of it
   (less and less often while the map is down), and the
   positions live in that browser alone — never in the address, never in
-  storage. Each player is a small Minecraft head (`layers/PlayersLayer.tsx`,
+  its storage (what the watch keeps of its own readings, for those cleared,
+  is under *Azeegle GovSec* below). Each player is a small Minecraft head (`layers/PlayersLayer.tsx`,
   plain Leaflet markers in a pane of their own, moved by one animation
   frame loop, so nothing else on the map is redrawn for a poll) that
   **glides** from one reading to the next rather than jumping: at a
@@ -1733,6 +1734,46 @@ something was being fetched.
   - The site's own tile route, `/maps/tiles/<map>/<level>/<column>/<row>.jpg`, is still there for what the browser can't take from the map: a tile reaching past a pole, whose void it clears, and the level-5 tiles the browser draws the sheet from when `/maps/sheet.webp` is slow (a canvas can read only its own site's pictures, and the Rulercraft map sends no CORS headers). The CDN keeps those an hour (levels 4 and 5 six hours, in the browser too) and goes on serving the last good one for a month while the map errors.
   - `/maps/status` says whether the map is answering.
 - **Articles:** an article can name the towns, places and events it's about (*On Azeegle Maps* in the sidebar). The article shows them as chips, in its paper's own hand, that open them on the map, and the town, place or event lists the article in return.
+
+### Azeegle GovSec
+
+Azeegle Gov's intelligence service, for Azania's leaders: where players
+abroad usually are and when, who they're seen with, how many of a nation are
+on in each battle session, who visits a town, and what changed. All of it is
+counted from the Rulercraft map's public feed, and all of it is about
+in-game characters: never link a player to a person, a Discord account or a
+place outside the game, and infer nothing about whoever is playing.
+
+**The code is public; what it knows is not.** Reading it takes a clearance:
+admins have one, and an admin gives it to an editor or resident under Users →
+*Azeegle GovSec*, for every nation or only those named. Guests never have
+one. `clearanceOf` (`src/access/govsec.ts`) decides, on the server, from the
+account as the database has it at that request, so a clearance taken away is
+gone at once. Every page and route gets the report through `govsecFor`
+(`src/lib/govsecReader.ts`), which cuts it down to the nations the reader is
+cleared for; anyone else gets a 404, and without a session cookie before
+Payload (and so the database) starts. Answers are `private, no-store`. The
+collections (`govsec-days`, and the global `govsec`) have no REST or GraphQL
+at all, for admins either.
+
+**The record** (`src/govsec/record.ts`, `src/lib/govsec.ts`). The watch reads
+the live feed for who is online anyway; from that same reading it notes the
+chunk each player stood in, six bytes a sighting, in Vercel's runtime cache,
+and a run that has the database awake moves it there, as presence does. So
+there's no schedule and no request of its own. Positions are kept 30 days;
+after that only how often each player was seen that day, for 180. Outside the
+battle sessions there's a reading every quarter of an hour, so a short trip
+is missed, and a player the map hides isn't seen at all.
+
+**The report** (`src/govsec/report.ts`) is worked out on such a run, at most
+every three hours, and saved whole, so a reader costs one query. Each finding
+says how many readings and days it rests on, and so how sure it is
+(`sureOf`). Azania's own residents are recorded with everyone else but have
+no file in it. `pnpm test:govsec` checks the record, the findings and the
+clearances.
+
+What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
+positions and at most 1 MB of towns by day in the database.
 
 ## Database adapters and migrations
 

@@ -7,6 +7,7 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import sharp from 'sharp'
 
+import { guardClearance } from './access/govsec'
 import { Articles } from './collections/Articles'
 import { Contexts } from './collections/Contexts'
 import { DraftLinks } from './collections/DraftLinks'
@@ -139,6 +140,7 @@ export default buildConfig({
   db,
   sharp,
   plugins: [
+    guardClearance,
     // File storage: Vercel Blob in production, local ./media directory in dev.
     // The plugin is ALWAYS in the array and merely `enabled`-gated on the token
     // (no token -> disabled -> falls back to local storage). It must never be
