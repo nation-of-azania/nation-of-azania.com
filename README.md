@@ -15,7 +15,8 @@ nested as deep as needed, and each top-level context has its own look:
 - **International** (`/intl`): initiatives among nations, hosted by Azania,
   where delegates from other nations publish too
 - **Your account** (`/login`, `/account`): the page of whoever is signed in:
-  who they are on Rulercraft, what they drew on the map, and their settings
+  who they are on Rulercraft, what they drew on the map, and their settings;
+  made by invitation (`/join/<code>`), for players of any nation
 
 Built with **Payload CMS 3** inside **Next.js 16** (App Router), React 19 and
 Tailwind CSS v4. Local development runs on SQLite. Production runs on Postgres
@@ -168,11 +169,16 @@ account never write a word. In order:
 1. **You in the game**: a card for each name they play under, with its head,
    the town it lives in (or rules) and its nation, linked to their pages on
    Azeegle Maps, under a picture of the town's own ground; and what they may
-   do on the map, in plain words.
-2. **What you've drawn**: their places, roads and events, newest first.
-3. **Your writing**: only for those who may write, or once did: articles,
+   do on the map, in plain words; and **Your players**, where they add or
+   change a name by walking (below).
+2. **What you've drawn**: their places, roads and events, newest first, with
+   the town, in any nation; and what's been taken off the map, of theirs or
+   by them, to put back while it's kept.
+3. **Places you own**: theirs, and the ones they've asked for; and for a
+   mayor, the residents' questions of whose place is whose, to answer there.
+4. **Your writing**: only for those who may write, or once did: articles,
    grants, bylines and the way to the Publishing Desk.
-4. **Settings**: display name and password.
+5. **Settings**: display name and password.
 
 Everything about the player is read in `src/lib/playerPage.ts`, for their own
 id and names alone. Azania's towns come from the database. Only a name that
@@ -185,9 +191,10 @@ a few small queries, and an account without a player name never reads the
 world.
 
 Everyone manages their own account there, not in the admin panel. The names
-they play under are shown but set by admins alone (Users → *Java name* and *Bedrock name*), since on
-Azeegle Maps they decide which towns someone lives in, and so may draw in or
-picture: nobody may claim another player's name. The Java name (`minecraftName` in the
+they play under are added by walking in the game (*Sign-up*, below), or typed
+in by an admin (Users → *Java name* and *Bedrock name*), since on Azeegle Maps
+they decide which towns someone lives in, and so may draw in: nobody may claim
+another player's name. The Java name (`minecraftName` in the
 code) is also their head on bylines (byline profiles follow a change). The
 Bedrock name is the one they play under on a phone, tablet or console, which
 Rulercraft writes with a dot in front (`.Name`; the dot is added if left out).
@@ -197,8 +204,10 @@ towns count as theirs; either name may be left empty
 Changing the password asks for the current one and
 signs every other device out (`src/app/(frontend)/account/actions.ts`). The
 actions run as the signed-in user with access control on, so nobody can
-change their own access level. Forgotten passwords are reset by an admin
-(Users → edit), since accounts have no email.
+change their own access level. A forgotten password, or sign-in name, is got
+back at `/login/reset` by the same walk; the accounts that run the site
+(admins, editors, diplomats, GovSec's and those who may publish), and any
+without a player name, are reset by an admin under **Administration → Users**.
 
 Being signed in means nothing by itself: a guest is signed in too. Payload's
 own defaults say otherwise, so what they leave open is closed in the
@@ -218,6 +227,36 @@ only admins can grant access). **Hooks** on the collections reject writing
 outside one's contexts, publishing without the *Publish* level, slipping an
 exhibit block into the content, or signing with someone else's profile,
 however the request arrives.
+
+### Sign-up
+
+Accounts are for players of any nation, by invitation. An admin makes one
+under **Administration → Invitations** (how many accounts it's good for, and
+until when) and sends its link, `/join/<code>`. Whoever opens it picks their
+player from those online, walks to a spot near them in the game and then to a
+second, and chooses a sign-in name and a password. No email is asked for, and
+nothing about the real person.
+
+**What the walk proves**: that whoever is at the page can move that player,
+now. The spots are random, 24 to 44 blocks apart and told one at a time, and
+the server reads the live map itself, twice, before it counts one as reached
+(`src/lib/walk.ts`). **What it can't**: tell that a Java name was given up and
+taken by someone else, or that a player was talked into walking for another,
+which is why the pages warn of it. It needs the player in the main world and
+visible on the Rulercraft map.
+
+**Limits**: 7 minutes for the walk, then 20 to fill in the form; for each
+player, 8 walks a day to join, 8 to add a name and 4 for a password; 400 a
+day for everyone together. One account a player. Someone who signed
+themselves up needs an admin's word before adding photos (Users → *May add
+photos*).
+
+The walk is one component (`src/components/members/walk/Walk.tsx`) for a new
+account, a name added and a forgotten password. The page follows the player
+in the live feed through the `/maps/feed` rewrite, which runs no function:
+every 4 seconds while choosing, every 2 while walking, never in a hidden tab
+or once it's done. A whole sign-up is some 60 to 150 CDN requests and about
+half a dozen function calls, two of which wait some 3 seconds on the map.
 
 ## Content model
 

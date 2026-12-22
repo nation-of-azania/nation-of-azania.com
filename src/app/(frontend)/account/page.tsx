@@ -2,20 +2,24 @@ import type { Metadata } from 'next'
 import { headers as nextHeaders } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getPayload, type Payload } from 'payload'
+import { Suspense } from 'react'
 import config from '@payload-config'
 
 import { canUseAdmin } from '@/access/scope'
 import { DetailsForm } from '@/components/members/DetailsForm'
 import { DrawnPlaces } from '@/components/members/DrawnPlaces'
+import { Holdings } from '@/components/members/Holdings'
 import { MapRights } from '@/components/members/MapRights'
 import { MemberHeader } from '@/components/members/MemberHeader'
 import { PasswordForm } from '@/components/members/PasswordForm'
 import { NoPlayer, PlayerCards } from '@/components/members/PlayerCards'
+import { PlayerNames } from '@/components/members/PlayerNames'
+import { TakenAway } from '@/components/members/TakenAway'
 import { Writing, type WritingGrant } from '@/components/members/Writing'
 import { playerAvatar, resolveByline } from '@/components/site/format'
 import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
-import { findAbroad, getDrawn, getPlayer, unplaced } from '@/lib/playerPage'
+import { findAbroad, getDrawn, getHoldings, getPlayer, getTrashed, townNames, unplaced, type Holdings as HoldingsOf } from '@/lib/playerPage'
 import { getSiteTree } from '@/lib/site'
 import { mayDraw } from '@/maps/cartography'
 import type { Article, Profile, User } from '@/payload-types'
@@ -73,6 +77,10 @@ async function getProfiles(payload: Payload, user: User): Promise<Profile[]> {
   }
 }
 
+async function TheirPlaces({ holdings, both }: { holdings: Promise<HoldingsOf>; both: boolean }) {
+  return <Holdings both={both} holdings={await holdings} />
+}
+
 export default async function AccountPage() {
   const payload = await getPayload({ config })
   const { user } = await payload
@@ -81,17 +89,22 @@ export default async function AccountPage() {
   if (!user) redirect('/login?next=/account')
 
   const hasDesk = canUseAdmin(user)
-  // The names they play under are admins' alone to set (src/collections/Users.ts).
+  // Admins type names in; everyone else proves theirs by walking (PlayerNames).
   const maySetNames = user.role === 'admin'
   const displayName = user.name ?? user.username ?? 'player'
 
-  const [player, drawn, articles] = await Promise.all([
-    getPlayer(payload, user),
+  const asked = getPlayer(payload, user)
+  const [player, drawn, articles, trashed] = await Promise.all([
+    asked,
     getDrawn(payload, user.id),
     getArticles(payload, user),
+    asked.then(({ rights }) => getTrashed(payload, user, rights)),
   ])
   // Not waited for: the names that live abroad arrive after the page (PlayerCards, MapRights).
   const abroad = findAbroad(payload, unplaced(player), player.ours)
+  const holdings = getHoldings(payload, player)
+  const towns = townNames(drawn?.items ?? [])
+  const { rank, towns: own, actsAs } = player.rights
 
   // Someone who lost their grants keeps the list of what they wrote.
   const writes = hasDesk || articles.totalDocs > 0
@@ -122,11 +135,11 @@ export default async function AccountPage() {
             {player.names.length > 0 ? (
               <PlayerCards abroad={abroad} className="lg:col-span-2" homes={player.homes} names={player.names} />
             ) : (
-              <NoPlayer className="lg:col-span-2" mayAdd={maySetNames} />
+              <NoPlayer className="lg:col-span-2" />
             )}
             <MapRights abroad={abroad} player={player} />
           </div>
-          {/* Proving a player name by walking to a spot in the game belongs here, under the players it adds to. */}
+          <PlayerNames names={{ java: user.minecraftName ?? null, bedrock: user.bedrockName ?? null }} />
         </section>
 
         <section aria-labelledby="your-places" className="mt-16">
@@ -140,10 +153,18 @@ export default async function AccountPage() {
             id="your-places"
             title="What you’ve drawn"
           />
-          <DrawnPlaces drawn={drawn} mayDraw={mayDraw(player.rights.rank, player.rights.towns)} />
+          <DrawnPlaces drawn={drawn} mayDraw={mayDraw(rank, own) || actsAs.length > 0} towns={towns} />
+          <TakenAway trashed={trashed ?? []} />
         </section>
 
-        {/* Later sections about the player on the map (places they own) stand here, as sections like the one above. */}
+        {player.names.length > 0 ? (
+          <section aria-labelledby="places-you-own" className="mt-16">
+            <SectionHeading eyebrow="In your town" id="places-you-own" title="Places you own" />
+            <Suspense fallback={<p className="mt-6 text-sm text-ink-500">Looking up whose place is whose…</p>}>
+              <TheirPlaces both={player.names.length > 1} holdings={holdings} />
+            </Suspense>
+          </section>
+        ) : null}
 
         {writes ? (
           <section aria-labelledby="your-writing" className="mt-16">
@@ -176,12 +197,21 @@ export default async function AccountPage() {
           <SectionHeading eyebrow="Your account" id="your-account" title="Settings" />
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-500">
             You sign in as <span className="font-semibold text-ink-900 [overflow-wrap:anywhere]">{user.username}</span>.
-            {maySetNames
-              ? null
-              : ' Your player names are set by the site’s admins, so nobody can pretend to be you. Ask one to add or change yours.'}
+            {maySetNames ? null : (
+              <>
+                {' '}
+                Your player names are{' '}
+                <a className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="#your-players">
+                  added by walking in the game
+                </a>
+                . If you can’t, an admin can set them for you.
+              </>
+            )}
           </p>
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[repeat(2,minmax(0,1fr))]">
+            {/* A name proved by walking is set beside this form: then it starts again from what's saved. */}
             <DetailsForm
+              key={`${user.minecraftName ?? ''}|${user.bedrockName ?? ''}`}
               bedrockName={user.bedrockName ?? ''}
               minecraftName={user.minecraftName ?? ''}
               name={user.name}

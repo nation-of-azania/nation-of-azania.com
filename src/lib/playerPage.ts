@@ -1,13 +1,15 @@
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 
+import { worldTowns, type StandingTown } from '@/access/standing'
 import { abroadOf, homeNationOf, worldSlug } from '@/maps/abroad'
-import { livesAmong, playerNames, type CartographyAccount } from '@/maps/cartography'
+import { livesAmong, mayDrawIn, playerNames, type CartographyAccount } from '@/maps/cartography'
 import { claimParts, mainBounds, spawnsFrom, type OutpostSpawn } from '@/maps/claims'
 import { mapRightsOf, spoken, type MapRights } from '@/maps/data'
 import { blockToPixel, isPoint, pixelToBlock, TILE_SIZE, type Outline, type Point } from '@/maps/geo'
 import { isPlaceCategory } from '@/maps/icons'
 import { PLACE_CATEGORIES, ROAD_KINDS, type PlaceCategory, type RoadKind } from '@/maps/registry'
 import { dynmapTileUrl, MAPS, voidRows } from '@/maps/source'
+import { ownerStanding, rulesIn, TRASH_DAYS, type TownPeople } from '@/maps/standing'
 import { abroadHref, eventHref, nationHref, placeHref, roadHref, townHref } from '@/maps/url'
 import { unpackWorld, type PackedWorld, type WorldTown } from '@/maps/world'
 import type { Town, User } from '@/payload-types'
@@ -278,6 +280,8 @@ export type Drawn = {
   name: string
   href: string
   town: string | null
+  /** Towny's id of its town, when that's none of Azania's: its name comes with the world (townNames). */
+  townKey: string | null
   createdAt: string
 }
 
@@ -304,9 +308,9 @@ export async function getDrawn(payload: Payload, userId: number): Promise<DrawnL
   const townOf = (town: number | Town | null | undefined) => (town && typeof town === 'object' && town.name ? spoken(town.name) : null)
   try {
     const [places, roads, events] = await Promise.all([
-      payload.find({ collection: 'places', ...mine, select: { name: true, category: true, town: true, createdAt: true } }),
-      payload.find({ collection: 'roads', ...mine, select: { name: true, kind: true, town: true, createdAt: true } }),
-      payload.find({ collection: 'events', ...mine, select: { title: true, town: true, createdAt: true } }),
+      payload.find({ collection: 'places', ...mine, select: { name: true, category: true, town: true, createdAt: true, townKey: true } }),
+      payload.find({ collection: 'roads', ...mine, select: { name: true, kind: true, town: true, createdAt: true, townKey: true } }),
+      payload.find({ collection: 'events', ...mine, select: { title: true, town: true, createdAt: true, townKey: true } }),
     ])
     const items: Drawn[] = [
       ...places.docs.map((place): Drawn => {
@@ -319,6 +323,7 @@ export async function getDrawn(payload: Payload, userId: number): Promise<DrawnL
           name: place.name,
           href: placeHref(place.id),
           town: townOf(place.town),
+          townKey: place.townKey ?? null,
           createdAt: place.createdAt,
         }
       }),
@@ -330,6 +335,7 @@ export async function getDrawn(payload: Payload, userId: number): Promise<DrawnL
         name: road.name?.trim() || 'Unnamed road',
         href: roadHref(road.id),
         town: townOf(road.town),
+        townKey: road.townKey ?? null,
         createdAt: road.createdAt,
       })),
       ...events.docs.map((event): Drawn => ({
@@ -340,6 +346,7 @@ export async function getDrawn(payload: Payload, userId: number): Promise<DrawnL
         name: event.title,
         href: eventHref(event.id),
         town: townOf(event.town),
+        townKey: event.townKey ?? null,
         createdAt: event.createdAt,
       })),
     ]
@@ -349,5 +356,170 @@ export async function getDrawn(payload: Payload, userId: number): Promise<DrawnL
     }
   } catch {
     return null
+  }
+}
+
+/** The names of towns abroad, by Towny id, for what they drew there. Reads the world only when there's such a thing. */
+export async function townNames(drawn: Drawn[]): Promise<Map<string, string>> {
+  if (!drawn.some((item) => !item.town && item.townKey)) return new Map()
+  const towns = await worldTowns({ context: {} }).catch(() => null)
+  return new Map((towns ?? []).map((town) => [town.key, spoken(town.name)]))
+}
+
+/** Something of theirs, or that they took away, that can still be put back on the map. */
+export type Trashed = {
+  key: string
+  collection: 'places' | 'roads' | 'events'
+  id: number
+  name: string
+  what: string
+  /** They took it away themselves. */
+  byThem: boolean
+  /** The server will let them put it back (src/collections/maps/shared.ts → placeOnMap). */
+  mayRestore: boolean
+  deletedAt: string
+  /** When it's gone for good; null for what's kept. */
+  goneAt: string | null
+}
+
+const TRASH_MOST = 24
+
+/** What's been taken off the map of theirs, or by them, newest first. Null when the database couldn't say. */
+export async function getTrashed(payload: Payload, user: User, rights: MapRights): Promise<Trashed[] | null> {
+  const where: Where = { and: [{ deletedAt: { exists: true } }, { or: [{ createdBy: { equals: user.id } }, { deletedBy: { equals: user.id } }] }] }
+  const theirs = {
+    trash: true,
+    where,
+    sort: '-deletedAt',
+    limit: TRASH_MOST,
+    depth: 0,
+  }
+  const more = { town: true, createdBy: true, deletedBy: true, deletedAt: true, keepInTrash: true } as const
+  const idOf = (value: unknown) => (typeof value === 'object' && value ? (value as { id?: unknown }).id : value)
+  type Row = { id: number; town?: unknown; createdBy?: unknown; deletedBy?: unknown; deletedAt?: string | null; keepInTrash?: boolean | null }
+  const trashed = (collection: Trashed['collection'], row: Row, name: string, what: string): Trashed => {
+    const byThem = idOf(row.deletedBy) === user.id
+    const town = idOf(row.town)
+    const ranked = mayDrawIn(rights.rank, rights.towns, typeof town === 'number' ? town : null)
+    const deletedAt = row.deletedAt ?? new Date().toISOString()
+    return {
+      key: `${collection}-${row.id}`,
+      collection,
+      id: row.id,
+      name,
+      what,
+      byThem,
+      mayRestore: ranked || byThem || (idOf(row.createdBy) === user.id && !row.keepInTrash),
+      deletedAt,
+      goneAt: row.keepInTrash ? null : new Date(Date.parse(deletedAt) + TRASH_DAYS * 86_400_000).toISOString(),
+    }
+  }
+  try {
+    const [places, roads, events] = await Promise.all([
+      payload.find({ collection: 'places', ...theirs, select: { name: true, category: true, ...more } }),
+      payload.find({ collection: 'roads', ...theirs, select: { name: true, kind: true, ...more } }),
+      payload.find({ collection: 'events', ...theirs, select: { title: true, ...more } }),
+    ])
+    return [
+      ...places.docs.map((row) => trashed('places', row, row.name, PLACE_CATEGORIES[isPlaceCategory(row.category) ? row.category : 'other'].label)),
+      ...roads.docs.map((row) => trashed('roads', row, row.name?.trim() || 'Unnamed road', ROAD_KINDS[row.kind as RoadKind]?.label ?? 'Road')),
+      ...events.docs.map((row) => trashed('events', row, row.title, 'Event')),
+    ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
+  } catch {
+    return null
+  }
+}
+
+/** A place of theirs, or one somebody says is. */
+export type Owned = {
+  id: number
+  name: string
+  what: string
+  category: PlaceCategory
+  href: string
+  town: string | null
+  /** Whose it is, or who asks. */
+  player: string
+  /** For a place that's theirs: whether they still live in its town (src/maps/standing.ts → ownerStanding). */
+  standing: 'owner' | 'former' | 'unknown'
+}
+
+/** Places they own, ones they've said are theirs, and, for a mayor, what residents ask of them. */
+export type Holdings = { owned: Owned[]; asked: Owned[]; answers: Owned[]; mayor: boolean; known: boolean }
+
+const OWNED_MOST = 60
+
+/**
+ * Whose places are whose, as far as it concerns them (src/lib/ownership.ts).
+ * Everyone may see on the map who owns a place and who has asked; this only
+ * gathers theirs. Azania's towns are read from the database, and the world
+ * only for a name, or a place, that isn't in one of them.
+ */
+export async function getHoldings(payload: Payload, player: Player): Promise<Holdings> {
+  const none: Holdings = { owned: [], asked: [], answers: [], mayor: false, known: true }
+  const { names } = player
+  if (names.length === 0) return none
+  try {
+    const isTheirs = (name: string | null | undefined): name is string => Boolean(name) && livesAmong(name!, names)
+    const read = (where: Where) =>
+      payload.find({
+        collection: 'places',
+        where,
+        select: { name: true, category: true, townKey: true, owner: true, ownerAsked: true },
+        sort: 'name',
+        limit: OWNED_MOST,
+        depth: 0,
+      })
+    const [{ docs: mine }, { docs: ours }] = await Promise.all([
+      // `like` finds a name in any case, and in longer ones too, which are left out below.
+      read({ or: names.flatMap((name): Where[] => [{ owner: { like: name } }, { ownerAsked: { like: name } }]) }),
+      payload.find({
+        collection: 'towns',
+        where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }] },
+        select: { name: true, townyId: true, ruler: true, residents: true },
+        limit: 0,
+        pagination: false,
+        depth: 0,
+      }),
+    ])
+    const towns = new Map<string, Pick<StandingTown, 'name'> & TownPeople>()
+    for (const town of ours) if (town.townyId) towns.set(town.townyId, { name: town.name, ruler: town.ruler ?? null, people: strings(town.residents) })
+    const theirs = mine.filter((place) => isTheirs(place.owner) || isTheirs(place.ownerAsked))
+    let known = true
+    if (unplaced(player).length > 0 || theirs.some(({ townKey }) => townKey && !towns.has(townKey))) {
+      const world = await worldTowns({ context: {} }).catch(() => null)
+      known = world !== null
+      for (const town of world ?? []) if (!towns.has(town.key)) towns.set(town.key, town)
+    }
+
+    const acting = player.rights.actsAs
+    const ruled = [...towns].filter(([, town]) => rulesIn(acting, town)).map(([key]) => key)
+    const asks = ruled.length ? (await read({ and: [{ townKey: { in: ruled } }, { ownerAsked: { exists: true } }] })).docs : []
+
+    const entry = (place: (typeof mine)[number], name: string): Owned => {
+      const town = place.townKey ? towns.get(place.townKey) : null
+      const category = isPlaceCategory(place.category) ? place.category : 'other'
+      const standing = ownerStanding(name, town ?? (known ? null : undefined))
+      return {
+        id: place.id,
+        name: place.name,
+        what: PLACE_CATEGORIES[category].label,
+        category,
+        href: placeHref(place.id),
+        town: town ? spoken(town.name) : null,
+        player: name,
+        standing: standing === 'none' ? 'unknown' : standing,
+      }
+    }
+    return {
+      owned: theirs.flatMap((place) => (isTheirs(place.owner) ? [entry(place, place.owner)] : [])),
+      asked: theirs.flatMap((place) => (isTheirs(place.ownerAsked) ? [entry(place, place.ownerAsked)] : [])),
+      // Someone who has moved away since can't be given it, but the ask can still be turned down.
+      answers: asks.flatMap((place) => (place.ownerAsked && !isTheirs(place.ownerAsked) ? [entry(place, place.ownerAsked)] : [])),
+      mayor: ruled.length > 0,
+      known,
+    }
+  } catch {
+    return { ...none, known: false }
   }
 }

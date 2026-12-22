@@ -6,7 +6,7 @@ import { isPoint, type Point } from '../../maps/geo'
 import { AREA_COLOURS } from '../../maps/palette'
 import { options, PLACE_CATEGORIES } from '../../maps/registry'
 import { PHOTOS_MAX } from '../../maps/data'
-import { authorshipFields, emptyOldTrash, pathField, pathPoints, placeOnMap, pointField, pointOf, standingFields, townField } from './shared'
+import { authorshipFields, emptyOldTrash, pathField, pathPoints, placeOnMap, pointField, pointOf, standingFields, townField, wholePaths } from './shared'
 
 /**
  * Named places on Azania Maps: a pin with a category (café, town hall, port…)
@@ -34,6 +34,7 @@ export const Places: CollectionConfig = {
   trash: true,
   versions: { maxPerDoc: 25 },
   hooks: {
+    beforeValidate: [wholePaths('outline')],
     beforeChange: [
       placeOnMap((doc) => {
         const pin = pointOf(doc.point)
@@ -41,6 +42,7 @@ export const Places: CollectionConfig = {
         // The outline closes on itself; sample the closing edge too.
         return [...(pin ? [pin] : []), ...pathPoints(outline.length > 2 ? [...outline, outline[0]] : outline)]
       }),
+      wholePaths('outline'),
     ],
     afterChange: [emptyOldTrash],
   },

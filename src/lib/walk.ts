@@ -30,7 +30,7 @@ import { feed } from './livePlayers'
  */
 
 /** Walks begun for one player in a day; fewer for a password, as someone else may be asking. */
-const A_DAY: Record<WalkPurpose, number> = { join: 8, link: 8, reset: 4 }
+const A_DAY: Record<WalkPurpose, number> = { join: 8, link: 8, reset: 6 }
 /** Walks begun in a day by everyone together, past which something is wrong. */
 const A_DAY_ALL = 400
 const DAY_MS = 86_400_000
@@ -81,14 +81,18 @@ export async function openInvite(payload: Payload, code: string): Promise<{ id: 
   return { id: invite.id }
 }
 
-const walkOf = (row: { token: string; player: string; purpose: WalkPurpose; spots: unknown; reached: number; expiresAt: string }): Walk => ({
-  token: row.token,
-  player: row.player,
-  purpose: row.purpose,
-  spot: (row.spots as Point[])[row.reached] ?? null,
-  reached: row.reached,
-  until: Date.parse(row.expiresAt),
-})
+function walkOf(row: { token: string; player: string; purpose: WalkPurpose; spots: unknown; reached: number; expiresAt: string }): Walk {
+  // Payload's update keeps an array within an array as { 0: x, 1: z }: made a pair again for the browser.
+  const spot = (row.spots as Point[])[row.reached]
+  return {
+    token: row.token,
+    player: row.player,
+    purpose: row.purpose,
+    spot: spot ? [spot[0], spot[1]] : null,
+    reached: row.reached,
+    until: Date.parse(row.expiresAt),
+  }
+}
 
 const NOT_SEEN = (player: string) =>
   `The map can’t see ${player} right now. Be online in the main world (not the Nether or the End), not invisible or hidden from the map, and try again.`
@@ -138,6 +142,13 @@ export async function beginWalk(
 
 const rowOf = async (payload: Payload, token: string) =>
   /^[\w-]{20,40}$/.test(token) ? ((await payload.find({ collection: 'walks', where: { token: { equals: token } }, limit: 1, depth: 0 })).docs[0] ?? null) : null
+
+/** How a walk stands: for a page that was reloaded, or never heard the answer to its last question. */
+export async function standOf(payload: Payload, token: string): Promise<WalkAnswer> {
+  const row = await rowOf(payload, token)
+  if (!row || Date.parse(row.expiresAt) <= Date.now()) return no('Time’s up for this walk. Start a new one.', true)
+  return { ok: true, walk: walkOf(row) }
+}
 
 /** The browser says the player is on the spot: looks for itself, twice. */
 export async function arrive(payload: Payload, token: string, tools: Tools = LIVE): Promise<WalkAnswer> {

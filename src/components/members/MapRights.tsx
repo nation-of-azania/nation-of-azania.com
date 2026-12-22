@@ -11,8 +11,8 @@ import { CheckMark } from './FormControls'
 /**
  * What someone may do on Azeegle Maps, in plain words: one line for each
  * thing, from the map's own rules (src/maps/data.ts → mapRightsOf), and a
- * way to it. The photos of a town abroad are theirs to set by living there,
- * so that line comes with the world, after the page.
+ * way to it. What a town abroad gives them by living there comes with the
+ * world, after the page.
  */
 
 const link = 'font-semibold text-saffron-200 underline decoration-saffron-200/40 underline-offset-[3px] transition-colors hover:text-saffron-100 hover:decoration-saffron-100'
@@ -50,21 +50,48 @@ function Names({ of }: { of: Named[] }) {
 
 const once = (all: Named[]): Named[] => [...new Map(all.map((each) => [each.href ?? each.name, each])).values()]
 
-async function PhotosAbroad({ homes }: { homes: Promise<Homes> }) {
-  const towns = [...(await homes).homes.values()].flatMap((home): HomeTown[] => (home.kind === 'town' ? [home.town] : []))
-  if (towns.length === 0) return null
+/**
+ * What living somewhere lets a player do there, whichever nation it's in
+ * (src/maps/standing.ts): for the names Azania's towns have, with the page;
+ * for the rest, with the world.
+ */
+async function AtHome({ player, homes }: { player: Player; homes: Homes | Promise<Homes> }) {
+  const abroad = [...(await homes).homes.values()]
+  const all = [...player.homes.values(), ...abroad]
+  const towns = all.flatMap((home): HomeTown[] => (home.kind === 'town' ? [home.town] : []))
+  const { rights, drawsIn } = player
+  const ruled = towns.filter((town) => town.rules)
+  const away = towns.filter((town) => !town.azanian)
+  const lives = once([...towns, ...drawsIn])
   return (
-    <Line>
-      Set the photos of <Names of={once([...towns, ...towns.flatMap((town) => (town.nation ? [town.nation] : []))])} />
-    </Line>
+    <>
+      {rights.nation ? null : lives.length > 0 ? (
+        <Line>
+          Add places, roads and events in <Names of={lives} />, and change what you added
+        </Line>
+      ) : all.some(({ kind }) => kind === 'unknown') ? (
+        <Line not>We can’t tell where you live just now, so we can’t say where you can draw. Try again in a while</Line>
+      ) : (
+        <Line not>Once you live in a town, in any nation, you can draw there</Line>
+      )}
+      {ruled.length > 0 ? (
+        <Line>
+          Look after <Names of={once(ruled)} /> as mayor: change what’s been added while you’ve ruled, take things off the map, and say which place is whose
+        </Line>
+      ) : null}
+      {rights.photos && !rights.anywhere && away.length > 0 ? (
+        <Line>
+          Set the photos of <Names of={once([...away, ...away.flatMap((town) => (town.nation ? [town.nation] : []))])} />
+        </Line>
+      ) : null}
+    </>
   )
 }
 
 export function MapRights({ player, abroad, className }: { player: Player; abroad: Promise<Homes>; className?: string }) {
   const { rights, drawsIn, mayorOf, names, homes, known } = player
-  const its = drawsIn.length === 1 ? 'its photos' : 'their photos'
-  // Someone of the town rank who lives in none of Azania's towns as yet.
-  const waiting = rights.rank === 'town' && drawsIn.length === 0 && known
+  const acts = rights.actsAs.length > 0
+  const kept = names.length > 0 && !acts
   return (
     <section aria-labelledby="on-the-map" className={cn('flex min-w-0 flex-col bg-sea-900 p-6', className)}>
       <h3 className="font-display text-xl text-sand-50" id="on-the-map">
@@ -79,9 +106,23 @@ export function MapRights({ player, abroad, className }: { player: Player; abroa
           </>
         ) : rights.nation ? (
           <Line>Draw places, roads and events in any of Azania’s towns, and set the photos there</Line>
-        ) : drawsIn.length > 0 ? (
+        ) : null}
+        {acts && known ? (
+          names.some((name) => !homes.has(name)) ? (
+            <Suspense>
+              <AtHome homes={abroad} player={player} />
+            </Suspense>
+          ) : (
+            <AtHome homes={{ homes: new Map(), asOf: null }} player={player} />
+          )
+        ) : !rights.nation && drawsIn.length > 0 ? (
           <Line>
-            Draw places, roads and events in <Names of={drawsIn} />, and set {its}
+            Draw places, roads and events in <Names of={drawsIn} />
+          </Line>
+        ) : null}
+        {!rights.nation && drawsIn.length > 0 ? (
+          <Line>
+            Set the photos of <Names of={drawsIn} />
           </Line>
         ) : null}
         {rights.staff ? (
@@ -92,18 +133,19 @@ export function MapRights({ player, abroad, className }: { player: Player; abroa
           </Line>
         ) : null}
         {rights.diplomacy ? <Line>Set where Azania stands with other nations</Line> : null}
-        {!rights.anywhere && names.some((name) => !homes.has(name)) ? (
-          <Suspense>
-            <PhotosAbroad homes={abroad} />
-          </Suspense>
-        ) : null}
         {!known ? (
           <Line not>We couldn’t check everything just now. Try again in a moment</Line>
-        ) : waiting ? (
-          <Line not>You can draw in the town you live in once it’s one of Azania’s</Line>
-        ) : !rights.nation && drawsIn.length === 0 ? (
-          <Line not>Drawing on the map isn’t switched on for you. If you’d like to, ask one of the site’s admins</Line>
+        ) : kept && !rights.nation && drawsIn.length === 0 ? (
+          <Line not>An admin has switched off drawing for your account. If you think that’s a mistake, ask one</Line>
+        ) : names.length === 0 && !rights.nation && drawsIn.length === 0 ? (
+          <Line not>
+            <a className={link} href="#your-players">
+              Add your player
+            </a>{' '}
+            and you can draw in the town you live in, in any nation
+          </Line>
         ) : null}
+        {acts && !rights.photos ? <Line not>Adding photos needs an admin’s word first. Ask one if you have some to share</Line> : null}
       </ul>
       <div className="mt-auto pt-6">
         <LinkButton className="w-full sm:max-lg:w-auto" href={MAPS_PATH} prefetch={false} variant="gold">

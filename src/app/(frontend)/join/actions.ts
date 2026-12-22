@@ -4,7 +4,7 @@ import config from '@payload-config'
 import { headers as nextHeaders } from 'next/headers'
 import { getPayload } from 'payload'
 
-import { arrive, beginWalk, finishJoin, finishLink, finishReset, type FinishAnswer } from '@/lib/walk'
+import { arrive, beginWalk, finishJoin, finishLink, finishReset, standOf, type FinishAnswer } from '@/lib/walk'
 import type { WalkAnswer, WalkPurpose } from '@/maps/walk'
 
 /** What the walk in the game asks of the server (src/lib/walk.ts); the page watches the live feed itself in between. */
@@ -22,6 +22,11 @@ export async function startWalk(asked: { purpose: WalkPurpose; player: string; c
   if (!PURPOSES.includes(asked?.purpose)) return { ok: false, message: 'Something went wrong. Reload the page.' }
   const { payload, user } = asked.purpose === 'link' ? await signedIn() : { payload: await getPayload({ config }), user: null }
   return beginWalk(payload, { purpose: asked.purpose, player: text(asked.player, 20), code: text(asked.code, 40), user: user?.id })
+}
+
+/** After a reload, or an answer lost on the way: which spot it is now. */
+export async function walkNow(token: string): Promise<WalkAnswer> {
+  return standOf(await getPayload({ config }), text(token, 40))
 }
 
 /** Asked once the page sees the player on the spot. Takes some three seconds: the server looks twice. */

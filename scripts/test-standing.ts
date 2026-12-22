@@ -148,6 +148,26 @@ try {
   await change(baker, bakery.id, { deletedAt: null }, true)
   check(await visible(null), 'and puts it back')
 
+  // ── Lines and outlines ─────────────────────────────────────────────────────
+  const [hx, hz] = abroad.home!
+  const outline: Point[] = [[hx, hz], [hx + 2, hz], [hx + 2, hz + 2]]
+  const shed = await add(baker, abroad.home!, { outline })
+  const path = await payload.create({ collection: 'roads', data: { kind: 'path', line: [[hx, hz], [hx + 3, hz]] } as never, user: baker, overrideAccess: false, depth: 0 })
+  undo.unshift(() => payload.delete({ collection: 'roads', id: path.id, trash: true }))
+  const lines = async () => {
+    const [place, road] = await Promise.all([raw(shed.id), payload.findByID({ collection: 'roads', id: path.id, depth: 0, trash: true })])
+    return JSON.stringify([place.outline, road.line]) === JSON.stringify([outline, path.line])
+  }
+  await change(baker, shed.id, { name: 'Shed' })
+  check(await lines(), 'a new name alone leaves an outline as it was')
+  const road = (data: object, trash = false) => payload.update({ collection: 'roads', id: path.id, data: data as never, user: baker, overrideAccess: false, depth: 0, trash })
+  await change(baker, shed.id, away())
+  await road(away())
+  check(await lines(), 'so does taking it away')
+  await change(baker, shed.id, { deletedAt: null }, true)
+  await road({ deletedAt: null }, true)
+  check(await lines(), 'and putting it back')
+
   // ── A day's most ───────────────────────────────────────────────────────────
   let added = 0
   for (; added < 40; added++) if (await add(neighbour, abroad.home!).then(() => false, (error: { status?: number }) => error.status === 429)) break
@@ -157,10 +177,11 @@ try {
   await payload.db.updateOne({ collection: 'places', id: bakery.id, data: { madeUnder: abroad.ruler } })
   const since = new Date()
   await new Promise((resolve) => setTimeout(resolve, 20))
+  await change(mayor, shed.id, { name: 'Rubbish' })
   const junk = await add(mayor, abroad.home!)
   await change(mayor, bakery.id, { name: 'Rubbish' })
   const undone = await undoWork(payload, mayor.id, since, admin.id)
-  check(undone.removed === 1 && undone.reverted === 1 && Boolean((await raw(junk.id)).deletedAt) && (await raw(bakery.id)).name === 'Neighbour’s', 'an account’s work is undone, and nobody else’s')
+  check(undone.removed === 1 && undone.reverted === 2 && (await lines()) && Boolean((await raw(junk.id)).deletedAt) && (await raw(bakery.id)).name === 'Neighbour’s', 'an account’s work is undone, and nobody else’s')
 
   // ── The walk ───────────────────────────────────────────────────────────────
   const invite = await payload.create({ collection: 'invites', data: { note: `Test ${stamp}`, most: 1, expiresAt: new Date(Date.now() + 60_000).toISOString() } })
@@ -220,7 +241,7 @@ try {
   await payload.update({ collection: 'users', id: found.id, data: { minecraftName: null } })
   check(link.ok && !(await finishLink(payload, { token: link.walk.token, user: stranger.id })).ok && (await finishLink(payload, { token: link.walk.token, user: nobody.id })).ok, 'a name goes on the account that walked for it')
   let many = true
-  for (let i = 0; i < 5; i++) many = (await beginWalk(payload, { purpose: 'reset', player }, tools)).ok
+  for (let i = 0; i < 7; i++) many = (await beginWalk(payload, { purpose: 'reset', player }, tools)).ok
   check(!many, 'only so many walks a day')
 
   // ── What the walk may not be asked through the API ─────────────────────────

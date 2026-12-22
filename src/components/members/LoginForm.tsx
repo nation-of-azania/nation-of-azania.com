@@ -7,13 +7,12 @@ import { cn } from '@/blocks/components/shared'
 
 import { fieldClass as FIELD, labelClass as LABEL } from './FormControls'
 import { safeNextPath } from './safeNext'
+import { signIn } from './signIn'
 
 /**
- * The resident sign-in form. Username-only auth (the nation issues no email),
- * so we POST straight to Payload's REST login endpoint, which sets the
- * httpOnly `payload-token` cookie for us — the front end never handles the
- * token itself. On success we move into the resident area and refresh the
- * server components so they see the new session.
+ * The sign-in form, by name and password alone: no account has an email
+ * address (./signIn.ts). On success it moves on and refreshes the server
+ * components, so they see the new session.
  */
 
 /** Only follow a `?next=` that is a path on this site (no open redirects). */
@@ -34,25 +33,18 @@ export function LoginForm() {
     if (pending) return
     setPending(true)
     setError(null)
-    try {
-      const res = await fetch('/api/users/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ username: username.trim(), password }),
-      })
-      if (!res.ok) {
-        setError('That username and password did not match our records.')
-        setPending(false)
-        return
-      }
-      // Payload has set the session cookie; enter the register.
-      router.push(safeNext())
-      router.refresh()
-    } catch {
-      setError('Could not reach the register. Please try again in a moment.')
+    const answer = await signIn(username, password)
+    if (answer !== 'in') {
+      setError(
+        answer === 'refused'
+          ? 'That sign-in name and password don’t go together. Check both and try again.'
+          : 'We couldn’t reach the site. Try again in a moment.',
+      )
       setPending(false)
+      return
     }
+    router.push(safeNext())
+    router.refresh()
   }
 
   return (
@@ -64,7 +56,7 @@ export function LoginForm() {
       ) : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="username" className={LABEL}>
-          Username
+          Sign-in name
         </label>
         <input
           id="username"
