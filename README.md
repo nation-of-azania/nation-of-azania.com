@@ -327,6 +327,10 @@ name, emblem and tagline, and has none of its own.
 - **It mocks the company, never a person.** No players, no accusations, and
   nothing that passes for a real warning, form or sign-in. The footer says
   that it is fiction; keep that line.
+- **The first one is The Off Switch** (`/the-off-switch`), opened by a
+  migration with two demo pieces: a pinned leaflet that explains to writers
+  how the board is used, and an unsigned worry. All of it is ordinary
+  content, to be renamed, edited or deleted in the desk.
 
 ### Styles
 
@@ -670,6 +674,10 @@ map.
 - **The stand** carries the papers whose design has a dress in
   `Newsstand.tsx`. A paper Azeegle wouldn't sell is left out by leaving its
   design out.
+- **One window isn't watching.** While a top-level context with the
+  Underground design exists, listed or not, a window in the picture
+  (`Nobody.tsx`) has nobody at it and is a link to the first of them; the
+  page says nothing about it, and without one every window watches.
 - **What the front page never does:** ask for a password or anything about
   the visitor, look like another company's page, or joke about a player. The
   sign-in page isn't dressed as Azeegle's, on purpose: a made-up company's

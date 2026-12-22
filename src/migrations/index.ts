@@ -49,6 +49,7 @@ import * as migration_20261222_150000_bedrock_names_moved from './20261222_15000
 import * as migration_20261222_180246_underground_design from './20261222_180246_underground_design';
 import * as migration_20261222_194513_govsec from './20261222_194513_govsec';
 import * as migration_20261222_204320_neutral_maps from './20261222_204320_neutral_maps';
+import * as migration_20261222_213000_off_switch from './20261222_213000_off_switch';
 
 export const migrations = [
   {
@@ -304,6 +305,11 @@ export const migrations = [
   {
     up: migration_20261222_204320_neutral_maps.up,
     down: migration_20261222_204320_neutral_maps.down,
-    name: '20261222_204320_neutral_maps'
+    name: '20261222_204320_neutral_maps',
+  },
+  {
+    up: migration_20261222_213000_off_switch.up,
+    down: migration_20261222_213000_off_switch.down,
+    name: '20261222_213000_off_switch',
   },
 ];
