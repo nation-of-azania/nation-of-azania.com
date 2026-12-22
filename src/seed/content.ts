@@ -593,13 +593,13 @@ export const aboutContent = (): LexicalEditorState =>
     ),
     heading('How the nation is led'),
     paragraph(
-      'Azania is led by Chancellor Luixtiter, together with IPaaat as Co-Leader. Decisions ',
+      'Azania is led by Emperor Ravellen, together with IPaaat as Co-Leader. Decisions ',
       'of the government are published in the Gazette.',
     ),
     heading('How to join'),
     paragraph(
       'Visit Azania on the Rulercraft server (play.rulercraft.com) and speak with any ',
-      'resident, or ask the Chancellor or the Co-Leader in game.',
+      'resident, or ask the Emperor or the Co-Leader in game.',
     ),
     block(
       'callout',

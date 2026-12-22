@@ -36,7 +36,7 @@ export function Home({ top, sections, pages, pinned, latest, sanctions = [] }: H
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-700">
             Azania was founded on the Rulercraft realm by sailors and builders who raised a
             lighthouse on Founders’ Point and a city around the harbour beneath it. Governed by
-            the Chancellor and the Council and bound by the Charter, the nation publishes its
+            the Emperor and the Council and bound by the Charter, the nation publishes its
             decrees, dispatches and works openly in this Gazette. Builders and traders of good
             standing are always welcome.
           </p>
