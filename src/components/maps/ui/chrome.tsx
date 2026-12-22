@@ -48,7 +48,7 @@ export function TextButton({
   className,
   tone = 'quiet',
   ...props
-}: { tone?: 'quiet' | 'primary' | 'danger' } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { tone?: 'quiet' | 'primary' | 'danger' } & React.ComponentProps<'button'>) {
   const tones = {
     quiet: 'border border-sand-300 bg-sand-50 text-sea-900 hover:border-sea-700 hover:bg-sand-100',
     primary: 'bg-sea-800 text-sand-50 hover:bg-sea-700 disabled:hover:bg-sea-800',

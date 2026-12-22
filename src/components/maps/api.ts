@@ -117,6 +117,7 @@ export type PlaceInput = {
   areaColour?: AreaColour | null
   /** Media ids, in order (api.uploadPhoto). */
   photos?: number[]
+  hours?: string | null
 }
 
 export type RoadInput = {
@@ -191,6 +192,9 @@ export const api = {
       : write<Place>('POST', '/api/places?depth=1', data))
     return mapPlace(doc)!
   },
+  /** A place's name, description and hours alone: what its owner may write. */
+  savePlaceWords: async (id: number, data: { name: string; description: string; hours: string | null }): Promise<MapPlace> =>
+    mapPlace(await write<Place>('PATCH', `/api/places/${id}?depth=1`, data))!,
   /**
    * Uploads a photo for a place, with its alt text, and gives it back as the
    * map shows it. Send it small: a function takes at most 4.5 MB, so the
@@ -278,8 +282,16 @@ export const api = {
     })
     return photosOf(body.result)
   },
+  /** A place, a road or an event goes in the trash, from which `restore` brings it back; a view is gone. */
   remove: (collection: 'places' | 'roads' | 'events' | 'map-views', id: number) =>
-    request<unknown>(`/api/${collection}/${id}`, { method: 'DELETE' }),
+    collection === 'map-views'
+      ? request<unknown>(`/api/${collection}/${id}`, { method: 'DELETE' })
+      : write<unknown>('PATCH', `/api/${collection}/${id}?depth=0`, { deletedAt: new Date().toISOString() }),
+  restore: (collection: 'places' | 'roads' | 'events', id: number) =>
+    write<unknown>('PATCH', `/api/${collection}/${id}?depth=0&trash=true`, { deletedAt: null }),
+  /** Whose place it is (src/lib/ownership.ts); resolves to how it now stands. */
+  ownership: (place: number, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', player?: string) =>
+    request<{ owner: string | null; ownerAsked: string | null }>('/maps/ownership', { method: 'POST', body: JSON.stringify({ place, act, player }) }),
   view: async (id: number): Promise<MapViewData | null> => {
     const doc = await request<MapView>(`/api/map-views/${id}?depth=0`)
     return mapView(doc)

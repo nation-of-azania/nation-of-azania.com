@@ -50,6 +50,8 @@ import * as migration_20261222_180246_underground_design from './20261222_180246
 import * as migration_20261222_194513_govsec from './20261222_194513_govsec';
 import * as migration_20261222_204320_neutral_maps from './20261222_204320_neutral_maps';
 import * as migration_20261222_213000_off_switch from './20261222_213000_off_switch';
+import * as migration_20261222_214453_govsec_director from './20261222_214453_govsec_director';
+import * as migration_20261222_220739_accounts_for_all from './20261222_220739_accounts_for_all';
 
 export const migrations = [
   {
@@ -311,5 +313,15 @@ export const migrations = [
     up: migration_20261222_213000_off_switch.up,
     down: migration_20261222_213000_off_switch.down,
     name: '20261222_213000_off_switch',
+  },
+  {
+    up: migration_20261222_214453_govsec_director.up,
+    down: migration_20261222_214453_govsec_director.down,
+    name: '20261222_214453_govsec_director',
+  },
+  {
+    up: migration_20261222_220739_accounts_for_all.up,
+    down: migration_20261222_220739_accounts_for_all.down,
+    name: '20261222_220739_accounts_for_all'
   },
 ];

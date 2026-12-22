@@ -14,8 +14,9 @@ nested as deep as needed, and each top-level context has its own look:
   owned by Azeegle
 - **International** (`/intl`): initiatives among nations, hosted by Azania,
   where delegates from other nations publish too
-- **The resident area** (`/login`, `/account`): everyone's own account,
-  access and articles
+- **Your account** (`/login`, `/account`): the page of whoever is signed in:
+  who they are on Rulercraft, what they drew on the map, and their settings;
+  made by invitation (`/join/<code>`), for players of any nation
 
 Built with **Payload CMS 3** inside **Next.js 16** (App Router), React 19 and
 Tailwind CSS v4. Local development runs on SQLite. Production runs on Postgres
@@ -161,11 +162,39 @@ Residents without grants are kept out of `/admin` and sent to `/account`.
 
 ### Your account
 
-Everyone manages their own account on `/account`, not in the admin panel:
-display name and password. The names they play under are shown there but
-set by admins alone (Users → *Java name* and *Bedrock name*), since on
-Azeegle Maps they decide which towns someone lives in, and so may draw in or
-picture: nobody may claim another player's name. The Java name (`minecraftName` in the
+`/account` is the page of whoever is signed in, and only they see it. It's
+about the player, from Azania or any other nation, since most people with an
+account never write a word. In order:
+
+1. **You in the game**: a card for each name they play under, with its head,
+   the town it lives in (or rules) and its nation, linked to their pages on
+   Azeegle Maps, under a picture of the town's own ground; and what they may
+   do on the map, in plain words; and **Your players**, where they add or
+   change a name by walking (below).
+2. **What you've drawn**: their places, roads and events, newest first, with
+   the town, in any nation; and what's been taken off the map, of theirs or
+   by them, to put back while it's kept.
+3. **Places you own**: theirs, and the ones they've asked for; and for a
+   mayor, the residents' questions of whose place is whose, to answer there.
+4. **Your writing**: only for those who may write, or once did: articles,
+   grants, bylines and the way to the Publishing Desk.
+5. **Settings**: display name and password.
+
+Everything about the player is read in `src/lib/playerPage.ts`, for their own
+id and names alone. Azania's towns come from the database. Only a name that
+isn't in one of them is looked for in the world, in the one parse of the
+marker file the server shares (`getWorld`), or as last saved while the
+Rulercraft map is down, and that part is streamed in after the page; the page
+says so when a town can't be known. The pictures' tiles go from the Rulercraft
+map straight to the browser. The page is made on each visit, so it's kept to
+a few small queries, and an account without a player name never reads the
+world.
+
+Everyone manages their own account there, not in the admin panel. The names
+they play under are added by walking in the game (*Sign-up*, below), or typed
+in by an admin (Users → *Java name* and *Bedrock name*), since on Azeegle Maps
+they decide which towns someone lives in, and so may draw in: nobody may claim
+another player's name. The Java name (`minecraftName` in the
 code) is also their head on bylines (byline profiles follow a change). The
 Bedrock name is the one they play under on a phone, tablet or console, which
 Rulercraft writes with a dot in front (`.Name`; the dot is added if left out).
@@ -175,8 +204,10 @@ towns count as theirs; either name may be left empty
 Changing the password asks for the current one and
 signs every other device out (`src/app/(frontend)/account/actions.ts`). The
 actions run as the signed-in user with access control on, so nobody can
-change their own access level. Forgotten passwords are reset by an admin
-(Users → edit), since accounts have no email.
+change their own access level. A forgotten password, or sign-in name, is got
+back at `/login/reset` by the same walk; the accounts that run the site
+(admins, editors, diplomats, GovSec's and those who may publish), and any
+without a player name, are reset by an admin under **Administration → Users**.
 
 Being signed in means nothing by itself: a guest is signed in too. Payload's
 own defaults say otherwise, so what they leave open is closed in the
@@ -196,6 +227,36 @@ only admins can grant access). **Hooks** on the collections reject writing
 outside one's contexts, publishing without the *Publish* level, slipping an
 exhibit block into the content, or signing with someone else's profile,
 however the request arrives.
+
+### Sign-up
+
+Accounts are for players of any nation, by invitation. An admin makes one
+under **Administration → Invitations** (how many accounts it's good for, and
+until when) and sends its link, `/join/<code>`. Whoever opens it picks their
+player from those online, walks to a spot near them in the game and then to a
+second, and chooses a sign-in name and a password. No email is asked for, and
+nothing about the real person.
+
+**What the walk proves**: that whoever is at the page can move that player,
+now. The spots are random, 24 to 44 blocks apart and told one at a time, and
+the server reads the live map itself, twice, before it counts one as reached
+(`src/lib/walk.ts`). **What it can't**: tell that a Java name was given up and
+taken by someone else, or that a player was talked into walking for another,
+which is why the pages warn of it. It needs the player in the main world and
+visible on the Rulercraft map.
+
+**Limits**: 7 minutes for the walk, then 20 to fill in the form; for each
+player, 8 walks a day to join, 8 to add a name and 6 for a password; 400 a
+day for everyone together. One account a player. Someone who signed
+themselves up needs an admin's word before adding photos (Users → *May add
+photos*).
+
+The walk is one component (`src/components/members/walk/Walk.tsx`) for a new
+account, a name added and a forgotten password. The page follows the player
+in the live feed through the `/maps/feed` rewrite, which runs no function:
+every 4 seconds while choosing, every 2 while walking, never in a hidden tab
+or once it's done. A whole sign-up is some 60 to 150 CDN requests and about
+half a dozen function calls, two of which wait some 3 seconds on the map.
 
 ## Content model
 
@@ -705,7 +766,8 @@ while the pointer is over what scrolls (`maps.css`).
 
 - Azania's **towns**, read from Towny: their claims, names and facts; and the **sites** the server runs and the nation holds (see *Server sites* below).
 - **Places** with a category and icon (cafés, town halls, ports, …), optionally with a building outline. The outline is drawn in its category's colour, or in one chosen for it in the place's editor (*Area colour*: white, yellow, orange, red, pink, purple, blue, teal, green or black; `AREA_COLOURS` in `src/maps/palette.ts`), for a building that doesn't show where it stands, over a pale casing that keeps any of them clear of the ground.
-- **Photos** of a place, up to six, the first its lead (`photos` on the place: media, images only). Whoever may draw the place adds them in its editor (`src/components/maps/editor/PhotosField.tsx`), from the file picker (a phone offers its camera roll and its camera) or dropped onto the field. Each is scaled down in the browser as it's picked (`editor/scale.ts`): drawn once on a canvas 1,920 pixels on its long side at most and saved as a JPEG at 0.85, so a phone's photo of seven megabytes is sent as some four hundred kilobytes, well inside a function's 4.5 MB a request and the server's own 4 MB for a photo from the map (`src/collections/Media.ts`), and without whatever the camera wrote into the file. Each needs its description (the media's alt text) before the place can be saved. Nothing is sent until then: on saving, the new photos go up one at a time with their descriptions, and then the place is saved with them all in their order, so a photo picked and taken off again, or a form abandoned, leaves nothing in Media. A photo that fails says why on its own row and stops the save; those sent before it stay sent, so trying again sends only the rest (only a form abandoned at that point leaves a photo in Media that no place shows, for staff to tidy). A photo taken off a place is unlinked, not deleted; a saved photo's description is changed in the admin. The rows move earlier and later, and come off, with buttons that keep the keyboard on the row. The place's page (`panels/Photos.tsx`) shows the lead alone, edge to edge, as a guide's card does: above the name in the sidebar, under it on a phone (so the half-open sheet still says what the place is), with how many there are in a corner, and nothing at all for a place without. It is a plain `<img>` of the copies Media makes on upload, the 480- or 960-pixel one as the screen asks (`srcset`), never through Next's image optimiser, whose allowance on the free plan is small. Pressed, it opens all of them as a slideshow over the whole map, each the original: arrow keys and a swipe go through them, Escape, the cross or a press beside the photo closes it, the keyboard stays inside while it's open and goes back to the photo that opened it, and the description is its caption. A place's row in a town's list carries its lead photo, small. `pnpm test:photos`.
+- A place also has its **hours** (*Open*: a line in its own words, "Most evenings"), and may have an **owner**, whoever's place it is by the word of the town's mayor (see *Who draws* below).
+- **Photos** of a place, up to six, the first its lead (`photos` on the place: media, images only). Whoever may change the place, and may add photos (see *Who draws* below), adds them in its editor (`src/components/maps/editor/PhotosField.tsx`), from the file picker (a phone offers its camera roll and its camera) or dropped onto the field. Each is scaled down in the browser as it's picked (`editor/scale.ts`): drawn once on a canvas 1,920 pixels on its long side at most and saved as a JPEG at 0.85, so a phone's photo of seven megabytes is sent as some four hundred kilobytes, well inside a function's 4.5 MB a request and the server's own 4 MB for a photo from the map (`src/collections/Media.ts`), and without whatever the camera wrote into the file. Each needs its description (the media's alt text) before the place can be saved. Nothing is sent until then: on saving, the new photos go up one at a time with their descriptions, and then the place is saved with them all in their order, so a photo picked and taken off again, or a form abandoned, leaves nothing in Media. A photo that fails says why on its own row and stops the save; those sent before it stay sent, so trying again sends only the rest (only a form abandoned at that point leaves a photo in Media that no place shows, for staff to tidy). A photo taken off a place is unlinked, not deleted; a saved photo's description is changed in the admin. The rows move earlier and later, and come off, with buttons that keep the keyboard on the row. The place's page (`panels/Photos.tsx`) shows the lead alone, edge to edge, as a guide's card does: above the name in the sidebar, under it on a phone (so the half-open sheet still says what the place is), with how many there are in a corner, and nothing at all for a place without. It is a plain `<img>` of the copies Media makes on upload, the 480- or 960-pixel one as the screen asks (`srcset`), never through Next's image optimiser, whose allowance on the free plan is small. Pressed, it opens all of them as a slideshow over the whole map, each the original: arrow keys and a swipe go through them, Escape, the cross or a press beside the photo closes it, the keyboard stays inside while it's open and goes back to the photo that opened it, and the description is its caption. A place's row in a town's list carries its lead photo, small. `pnpm test:photos`.
 - **Photos** of a town, a held site and the nation itself, the same way: up to six, the first heading the page (`photos` on the town; for the nation, on Settings → Azeegle Maps, shown at the head of the map's front, "Azania at a glance"). The page shows them as a place's: the lead alone, edge to edge, above the name in the sidebar and under it on a phone, with the slideshow behind it (`panels/Photos.tsx` → `HeaderPhotos`). They are changed from the page itself, by those who may: *Edit photos* in the lead's bottom corner (its top runs under the search), or, while there are none, *Add photos* where the lead would be. Either opens a small editor in the panel (`editor/PhotosForm.tsx`) with the place's own photo field, which sends the new photos on saving and then sets the town's or the nation's, in their order; the page shows them at once, ahead of its cached copy, which is regenerated meanwhile. A town's photos are for whoever may draw in it: its mayors, its residents of the town rank, the nation rank and up, and staff. Its description stays its mayors' and staff's. The nation's are for staff and the nation rank and up, and the rest of its settings stay the admins'. The server says so itself (see *Who draws* below), and the sync from Towny never touches either. They come with the rest of the nation, in the one read of the media `getMapData` makes for the places' photos, so no visitor's page does more work. The war view's sidebar is its own and has none; the diplomacy layer changes only the map, and the pages beside it keep theirs.
 - **Photos abroad**: a town of another nation (or of none, or a site another nation holds) and another nation have photos at the head of their pages too, the same header, slideshow and editor (`owner` `abroad-town`, by Towny id, and `abroad-nation`, by name, in `src/maps/photos.ts`). They aren't in the database otherwise, so the photos are kept on their own (**Abroad photos**, `abroad-photos`, `src/collections/maps/AbroadPhotos.ts`): one row for each town or nation that has any, made with its first photos and deleted with its last, unique on its `kind` (`town` or `nation`) and `key`. A town's key is its Towny id, which survives renames; a nation's is its name as the map spells it, matched in any case and with spaces or underscores alike, as the diplomacy matches nations (`abroadPhotoKey` → `nationKey`). Nothing in a row is read from the world, and the sync never touches it. The photos are for **the town's residents, or for a nation the residents of any of its towns**, as the Rulercraft map lists them, by their account's Java or Bedrock name in any case, whatever their rank; and for the world rank and staff, anywhere abroad (`mayPictureAbroad`; see *Who draws* below). A town the map gives no Towny id has none, nor do the server's trading outposts and landmarks. The pages read their photos as they render (`getAbroadPhotos` in `src/lib/maps.ts`: one small query, finding no row for most), so they're cached with the page and cost a visitor nothing; `getMapData`, which every page carries, doesn't grow. The page drawn in the browser before the page itself arrives has no header yet (`photos` undefined); it lands with the page. After a save only that page is regenerated: the map names it to `/maps/revalidate` (`{ abroad: owner }`), which checks the same rule and regenerates that one path. `pnpm test:photos`.
 - Named **roads**, railways and waterways, straight from point to point or curved smoothly through them, drawn like a road map: casings under translucent fills (a wash the build shows through, thinner the closer you come), widths by zoom, the name along the line once it fits.
@@ -1793,11 +1855,17 @@ something was being fetched.
   - A held site is part of Azania on the map, but it isn't a town: it has no census, isn't counted in the nation's growth, and is nobody's `/t spawn`. The front's figures count players' towns alone.
   - On the map a site reads as ground the nation holds rather than a town it built: its claims are hatched in the treasury's gold with a dashed edge, and at its home block, where a town has its lozenge, it wears a mark — a whitewash disc rimmed in gold with the kind's glyph inside: a gem tinted by what the quarry produces (diamond, emerald, iron, gold, coal), a ship, a bare tree for a wasteland, a banner for any other site. Its name is set in gold ink with a line beneath saying what it gives and pays ("diamonds · $333 a day"), placed by the label plan after the towns' names. The words, tints, glyphs and the terms said kindly are in `src/maps/sites.ts`; the mark in `src/components/maps/layers/SiteMark.tsx`.
   - Nobody is mayor of a site. Someone given one to draw in is said to "draw at" it beside their name, and a place there names the site, not a mayor.
-- **Who draws:**
-  - Admins make a member **mayor** of towns (Users → Azeegle Maps). A mayor draws and edits places, roads and events inside those towns' claims, and writes the town's description. The claims are checked on every save.
+- **Who draws:** places, roads and events, in any town of any nation, by where a player lives, and more widely by rank.
+  - **Residents.** Anyone signed in whose account has a Minecraft name the Rulercraft map lists among a town's residents adds places, roads and events inside that town's claims, up to thirty a day, and changes or removes what they added while they live there. The town's **mayor**, as the game says, also changes what was added under them and may take anything in the town off the map. The rules are in `src/maps/standing.ts` (`pnpm test:standing`) and the server holds to them on every save. The browser works out the same from the world it has already loaded (`src/maps/homes.ts`, `pnpm test:homes`; `rightsOver` in `src/maps/data.ts`), so the buttons show only where they'd work and the pages stay cached and the same for everyone. The map says so on its front (*You live in …*), on the town's page (*Places here*, on a town abroad's too) and under the pencil; while something is drawn, the town's claims are gold and nothing is saved outside them. An account with no player's name is pointed to `/account`.
+  - **Owners.** A resident says a place is theirs (*This is mine*); the mayor finds it waiting on their town's page and on the map's front, and answers, or names a resident themselves. The owner writes the place's name, description and hours, in a small form, and nothing else. Someone who has left the town is shown as its former owner. It's a note on the map alone and says nothing about the plot in the game (`src/lib/ownership.ts`, `/maps/ownership`).
+  - **Removing** takes something off the map and keeps it for thirty days in the trash (for good, if a mayor hid someone else's); *Undo* is offered at once, and staff bring back anything later from the admin panel.
+  - Who added a place, a road, an event or a photo is told quietly at the foot of its page, by their name in the game.
+  - A **photo** on a place needs an admin's word for those who signed themselves up (Users → Azeegle Maps); everybody else may add them where they draw.
+  - What someone saves, changes or removes shows in their own browser at once (`src/components/maps/changes.ts`, laid over the cached page until it catches up). Without a rank, a save refreshes the pages that show it (its own, its town's, its nation's and the front) and the rest of the map follows within its quarter of an hour; with one, the whole map is made again as before (`/maps/revalidate`).
+  - Beyond their own town, admins make a member **mayor** of towns (Users → Azeegle Maps). A mayor draws and edits places, roads and events inside those towns' claims, and writes the town's description. The claims are checked on every save.
   - A town's **photos** are for whoever may draw in it (below: its mayors, its residents of the town rank, the nation rank and up, staff); its **description** for its mayors and staff alone. The Towns collection lets anyone who may draw in a town update it, and says field by field what each may change: the photos (`photographTown`), the description (`describeTown`), and nothing Towny says (`src/access/maps.ts`). The **nation's photos**, on the map's front, are for staff and the nation rank and up: they may update Settings → Azeegle Maps through the API, which refuses them anything but the photos (`src/globals/AzaniaMaps.ts` → `onlyAdminsSetMore`); reading the settings, and the rest of them, stay the admins'.
   - The **photos of a town or a nation abroad** (see *Photos abroad* above) are for its residents, whatever their rank: a town's for those whose account's Java or Bedrock name the Rulercraft map lists among its residents, in any case; a nation's for the residents of any of its towns. Azania's own towns are no town abroad, so living in one counts for nothing here. The world rank and staff set any. The server says so on every change: **Abroad photos** lets in only accounts of the world rank or with a Java or Bedrock name (`tryPictureAbroad`, which reads nothing, since Payload asks it of every signed-in visit to `/session`), and its hooks check the row itself on every create, change and delete, bulk deletes included (bulk changes are off; a row's town or nation is set once). Where someone lives is read from the world the server already holds, the shared keeper (`getWorld` in `src/lib/world.ts`: the one parse of the 5 MB marker file the world's routes and pages share, rebuilt only when the file is new), or the saved snapshot while the map is down, and Azania's towns from the database to leave them out (`src/access/abroad.ts`). It's read only for an actual change, by someone neither staff nor of the world rank, once per request: on a warm server a few milliseconds, on a cold one the marker file's read (a second or two), a handful of times a month. **Media** uploads are widened to the same people, an image of 4 MB at most, the world asked only of an upload itself.
-  - Each account also has a **cartography** rank (Users → Azeegle Maps → Cartography; `src/maps/cartography.ts`, `pnpm test:cartography`), each taking in the one before: *None*; *Their own towns*, the towns they are mayor of and the towns they live in under their Java name or their Bedrock one (as the Rulercraft map lists the residents); *All of Azania's towns*, inside any town's claims; *International and outside bounds*, anywhere, national roads between towns and drawing abroad included. A mayor always draws in their own towns, whatever their rank; editors and admins draw anywhere. Beside their name on the map it reads "draws anywhere", "draws in Azania's towns", "Mayor of GirlieTown" or "draws in Luixville".
+  - Each account also has a **cartography** rank (Users → Azeegle Maps → Cartography; `src/maps/cartography.ts`, `pnpm test:cartography`), each taking in the one before: *None*; *Their own towns*, the towns they are mayor of and the towns they live in under their Java name or their Bedrock one (as the Rulercraft map lists the residents); *All of Azania's towns*, inside any town's claims; *International and outside bounds*, anywhere, national roads between towns and drawing abroad included. A rank is on top of what a resident may do anyway. A mayor always draws in their own towns, whatever their rank; editors and admins draw anywhere. Beside their name on the map it reads "draws anywhere", "draws in Azania's towns", "Mayor of GirlieTown" or "draws in Luixville".
   - **Diplomats** (Users → Azeegle Maps) and admins set Azania's stance toward other nations from their panels (see *Diplomacy* above).
   - Map views belong to whoever drew them and are for anyone who writes articles.
   - Every edit to a place, road or event keeps a version, so vandalism is one restore away.
@@ -1811,20 +1879,21 @@ something was being fetched.
 ### Azeegle GovSec
 
 Azeegle Gov's intelligence service, for Azania's leaders: where players
-abroad usually are and when, who they're seen with, how many of a nation are
+usually are and when, who they're seen with, how many of a nation are
 on in each battle session, who visits a town, and what changed. All of it is
 counted from the Rulercraft map's public feed, and all of it is about
 in-game characters: never link a player to a person, a Discord account or a
 place outside the game, and infer nothing about whoever is playing.
 
 **The code is public; what it knows is not.** Reading it takes a clearance:
-admins have one, and an admin gives it to an editor or resident under Users →
-*Azeegle GovSec*, for every nation or only those named. Guests never have
-one. `clearanceOf` (`src/access/govsec.ts`) decides, on the server, from the
+an admin gives one to an editor or resident under Users → *Azeegle GovSec*,
+and nobody else can. An **analyst** reads about players, towns and nations
+abroad, all of them or only the nations named; a **director** about Azania's
+own residents and towns, too. Admins read everything; guests never anything. `clearanceOf` (`src/access/govsec.ts`) decides, on the server, from the
 account as the database has it at that request, so a clearance taken away is
 gone at once. Every page and route gets the report through `govsecFor`
-(`src/lib/govsecReader.ts`), which cuts it down to the nations the reader is
-cleared for; anyone else gets a 404, and without a session cookie before
+(`src/lib/govsecReader.ts`), which cuts it down to what the reader is cleared
+for (`reportFor`); anyone else gets a 404, and without a session cookie before
 Payload (and so the database) starts. Answers are `private, no-store`. The
 collections (`govsec-days`, and the global `govsec`) have no REST or GraphQL
 at all, for admins either.
@@ -1841,21 +1910,36 @@ is missed, and a player the map hides isn't seen at all.
 **The report** (`src/govsec/report.ts`) is worked out on such a run, at most
 every three hours, and saved whole, so a reader costs one query. Each finding
 says how many readings and days it rests on, and so how sure it is
-(`sureOf`). Azania's own residents are recorded with everyone else but have
-no file in it. `pnpm test:govsec` checks the record, the findings and the
+(`sureOf`). When players are on, how many of a nation turn up at a battle
+session and who has stopped coming are counted from the last 42 days of
+[who was online](src/lib/presence.ts), which Azeegle Maps keeps for the war
+view: it goes back further than the positions, and has those the map hides.
+Whatever is of Azania's own is marked `ours` in the saved report, and only a
+director gets to see it. A report of another shape than the code expects
+(`REPORT_VERSION`) counts as none until the next is made. `pnpm test:govsec` checks the record, the findings and the
 clearances.
 
 **Reading it** (`src/components/govsec/`). `/govsec` is the briefing, who
 usually turns up at each battle session, and a file for every player, town and
 nation. It's rendered at each request with the reader's whole report in it, so
 a file (`/govsec#player/…`, `#town/…`, `#nation/…`) opens without another
-request; to anyone not cleared it's an unknown address, status and title
-included. On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a
-cleared account gets a button, and only when they first press it do the rest
+request but one: the battle record in a player's file is the one Azeegle Maps
+shows everyone, from `/maps/fighters`, asked for when the first file opens and
+served by the CDN. When and where are always said apart, each with its own
+evidence, since someone hidden from the map has hours and no place. A director
+has Azania's own on a page beside the briefing (`#azania`) and as a choice of
+its own on the map, never in the lists of those abroad. To anyone not cleared
+`/govsec` is an unknown address, status and title included; an account that is
+gets a link to it before its name in the government's masthead
+(`src/components/site/AccountLink.tsx`), from the answer that brings the name.
+
+On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a cleared
+account gets a button, and only when they first press it do the rest
 (`map.tsx`) and `/govsec/report` come, once, kept in the page's memory and
 never polled. While the layer is open the address leaves out where the map
-stands. The report has no places by the hour, so an hour chosen on the layer
-lights the usual places of whoever is usually on then.
+stands. An hour chosen on the layer marks where the map had each player at that
+hour, weighed by how often they're online then; whoever it hasn't shown is
+counted and listed, without a mark.
 
 What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
 positions and at most 1 MB of towns by day in the database.

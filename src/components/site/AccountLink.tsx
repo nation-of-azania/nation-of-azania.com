@@ -3,6 +3,10 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import { clearanceOf } from '@/access/govsec'
+
+import { AzeegleSymbol } from '../azeegle/Wordmark'
+
 /**
  * Auth-aware entry point to the resident area, for the site navs. Shows a
  * "Sign in" link (→ /login) for visitors and the resident's name (→ /account)
@@ -20,13 +24,38 @@ export function AccountLink({ className }: { className?: string }) {
 }
 
 /**
+ * The same for the government's masthead, with the way to Azeegle GovSec
+ * before the name of an account cleared to read it (src/access/govsec.ts).
+ * It comes with the name, from the same answer, so the bar moves once; for
+ * anyone else there's nothing, and nothing in the page as served. A plain
+ * link: the router would fetch the page ahead and keep a copy.
+ */
+export function GovernmentAccountLink({ className }: { className: string }) {
+  const { name, cleared } = useAccount()
+  return (
+    <>
+      {cleared ? (
+        // eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so nothing of the page is ever prefetched
+        <a aria-label="Azeegle GovSec" className={`-my-3.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 ${className}`} href="/govsec">
+          <AzeegleSymbol className="h-4 w-4 shrink-0" />
+          GovSec
+        </a>
+      ) : null}
+      <AccountLinkFor name={name} className={`${className} ${cleared ? 'max-w-[10rem] truncate sm:max-w-[16rem]' : ''}`} />
+    </>
+  )
+}
+
+/**
  * The name of whoever is signed in, once /session has said; null for a
  * visitor. It asks once, when the component that uses it mounts: a design
  * whose masthead changes from page to page asks above both and hands the
  * name down (src/components/times/Chrome.tsx), so turning a page asks nothing.
  */
-export function useAccountName(): null | string {
-  const [name, setName] = useState<null | string>(null)
+export const useAccountName = (): null | string => useAccount().name
+
+function useAccount(): { name: null | string; cleared: boolean } {
+  const [account, setAccount] = useState<{ name: null | string; cleared: boolean }>({ name: null, cleared: false })
 
   useEffect(() => {
     let cancelled = false
@@ -35,7 +64,7 @@ export function useAccountName(): null | string {
       .then((data) => {
         if (cancelled) return
         const user = data?.user as { name?: string; username?: string } | null | undefined
-        if (user) setName(user.name ?? user.username ?? 'My Register')
+        if (user) setAccount({ name: user.name ?? user.username ?? 'My Register', cleared: clearanceOf(user) !== null })
       })
       .catch(() => {
         // Stay on the signed-out affordance if the check fails.
@@ -45,7 +74,7 @@ export function useAccountName(): null | string {
     }
   }, [])
 
-  return name
+  return account
 }
 
 /** The link itself, for a name already known. */

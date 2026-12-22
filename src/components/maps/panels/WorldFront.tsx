@@ -9,6 +9,7 @@ import { useMaps } from '../context'
 import { ComingWords } from './coming'
 import { EYEBROW } from './shared'
 import { WorldSieges } from './sieges'
+import { YourTown } from './standing'
 import { AzaniaCard, Colophon, LargestNations, LINK, OnlineNow, plural, totalsOf } from './world'
 
 /**
@@ -43,9 +44,7 @@ export function WorldFront() {
             {rights.user ? (
               rights.playsAs.length ? (
                 'Your player is in no nation yet. Once they join one, the map opens there.'
-              ) : (
-                'Your account names no player, so the map opens on the world.'
-              )
+              ) : null
             ) : (
               <>
                 Have an account?{' '}
@@ -58,6 +57,7 @@ export function WorldFront() {
           </p>
         ) : null}
       </header>
+      <YourTown />
       <OnlineNow />
       <WorldSieges />
       <LargestNations />

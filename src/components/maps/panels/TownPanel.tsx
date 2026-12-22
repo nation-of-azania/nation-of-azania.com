@@ -2,17 +2,18 @@ import { GovSecSlot } from '@/components/govsec/gate'
 import { formatDate } from '@/components/site/format'
 import type { CensusPoint } from '@/lib/maps'
 import { awayOf } from '@/maps/abroad'
-import { spoken, townFit, type MapData, type MapTown } from '@/maps/data'
+import { spoken, townFit, type MapTown } from '@/maps/data'
 import type { Article } from '@/payload-types'
 
 import { PlayerName } from '../ui/PlayerName'
 import { ComingClippings, ComingText, type Coming } from './coming'
 import { GrowthChart, GrowthChartComing, Spark } from './GrowthChart'
-import { AboutActions, AddHere, EmptyNote, EventsList, RulerPurse, Survey, TownBank } from './islands'
+import { AboutActions, RulerPurse, Survey, TownBank } from './islands'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
-import { ArticleLinks, Facts, PanelHead, PanelSection, PlaceRow, RulerHead } from './shared'
+import { ArticleLinks, Facts, PanelHead, PanelSection, RulerHead } from './shared'
 import { TownSiege } from './sieges'
+import { EmptyNote, PlacesHere, WaitingAsks } from './standing'
 
 /** "Oct 10 2026", as Towny writes it, in the site's own date form; the raw text if it won't parse. */
 function foundedOn(raw: string | null): string | null {
@@ -32,21 +33,15 @@ function foundedOn(raw: string | null): string | null {
  */
 export function TownPanel({
   town,
-  data,
   record,
   census,
   articles,
 }: {
   town: MapTown
-  data: MapData
   record: Coming<{ about: string | null; residents: string[] } | null>
   census: Coming<CensusPoint[]>
   articles: Coming<Article[]>
 }) {
-  const places = data.places
-    .filter((place) => place.town === town.id)
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const events = data.events.filter((event) => event.town === town.id)
   // The record's names; while it's on its way, the same list the map was given with the town.
   const residents = record === undefined ? town.names : (record?.residents ?? [])
   const shown = residents.slice(0, 6)
@@ -56,8 +51,6 @@ export function TownPanel({
   // What the page has nothing of yet, once it's known: one quiet line at the foot, in place of a sentence under each empty section.
   const missing = [
     ...(record !== undefined && !record?.about ? (['about'] as const) : []),
-    ...(places.length ? [] : (['places'] as const)),
-    ...(events.length ? [] : (['events'] as const)),
     ...(articles !== undefined && articles.length === 0 ? (['papers'] as const) : []),
   ]
   const empty = (what: (typeof missing)[number]) => missing.includes(what)
@@ -96,6 +89,7 @@ export function TownPanel({
       </div>
 
       <TownSiege townyId={town.townyId} />
+      <WaitingAsks town={{ id: town.id, key: town.townyId }} />
 
       <div className="mt-4 px-4">
         <Facts
@@ -158,23 +152,7 @@ export function TownPanel({
         )}
       </PanelSection>
 
-      {places.length ? (
-        <PanelSection action={<AddHere town={town} />} flush title={`Places · ${places.length}`}>
-          <ul className="divide-y divide-sand-300/70">
-            {places.map((place) => (
-              <li key={place.id}>
-                <PlaceRow place={place} />
-              </li>
-            ))}
-          </ul>
-        </PanelSection>
-      ) : null}
-
-      {events.length ? (
-        <PanelSection flush title="Events">
-          <EventsList emptyNote="Nothing on in town just now." ids={events.map((event) => event.id)} />
-        </PanelSection>
-      ) : null}
+      <PlacesHere town={{ id: town.id, key: town.townyId }} />
 
       {empty('papers') ? null : (
         <PanelSection title="In the papers">

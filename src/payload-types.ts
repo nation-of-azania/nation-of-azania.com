@@ -86,6 +86,8 @@ export interface Config {
     'draft-links': DraftLink;
     lists: List;
     'list-changes': ListChange;
+    invites: Invite;
+    walks: Walk;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -117,6 +119,8 @@ export interface Config {
     'draft-links': DraftLinksSelect<false> | DraftLinksSelect<true>;
     lists: ListsSelect<false> | ListsSelect<true>;
     'list-changes': ListChangesSelect<false> | ListChangesSelect<true>;
+    invites: InvitesSelect<false> | InvitesSelect<true>;
+    walks: WalksSelect<false> | WalksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -272,6 +276,15 @@ export interface Article {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Other nations’ towns this article is about. Their pages on Azeegle Maps list it. A town renamed in game has to be picked again.
+   */
+  townsAbroad?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -362,6 +375,11 @@ export interface Media {
    * Describe the image for screen readers, or the model for its caption.
    */
   alt: string;
+  /**
+   * The player who added it, as readers of the map see them.
+   */
+  addedBy?: string | null;
+  uploadedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -421,7 +439,7 @@ export interface User {
   /**
    * Residents have the resident area, plus the contexts granted under Context access. Guests are the same, for writers from outside Azania, but see nothing meant for members (lists shown to members). Editors and admins act in every context. Roles within Azania ("Co-Leader") are set on Profiles.
    */
-  role: 'resident' | 'guest' | 'editor' | 'admin';
+  role: 'resident' | 'guest' | 'player' | 'editor' | 'admin';
   /**
    * For members: each grant covers a context and everything below it. Write drafts, publish, or manage (publish, and create and edit the contexts below). Editors and admins don’t need grants.
    */
@@ -441,15 +459,28 @@ export interface User {
    */
   cartography?: ('none' | 'town' | 'nation' | 'world') | null;
   /**
+   * Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it.
+   */
+  mapBarred?: boolean | null;
+  /**
+   * Someone who signed themselves up adds no photos until this is ticked.
+   */
+  photographer?: boolean | null;
+  /**
    * Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.
    */
   diplomat?: boolean | null;
   /**
-   * Whether they may read what GovSec knows of players, towns and nations abroad. Admins always may; guests never. Taken away, it’s gone at once.
+   * The invitation they signed up with.
    */
-  clearance?: ('none' | 'analyst') | null;
+  invite?: (number | null) | Invite;
+  walkedAt?: string | null;
   /**
-   * The nations they may read about, by name. Left empty, all of them.
+   * What they may read of what GovSec knows. An analyst reads about players, towns and nations abroad; a director about Azania’s own residents, too. Admins read all of it; guests never any. Taken away, it’s gone at once.
+   */
+  clearance?: ('none' | 'analyst' | 'director') | null;
+  /**
+   * The nations abroad they may read about, by name. Left empty, all of them. Azania takes a director’s clearance; naming it here doesn’t give it.
    */
   clearedNations?: string[] | null;
   updatedAt: string;
@@ -575,6 +606,33 @@ export interface Town {
   createdAt: string;
 }
 /**
+ * Links that let a player of Rulercraft, from any nation, make an account. Save one, then copy its link.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invites".
+ */
+export interface Invite {
+  id: number;
+  /**
+   * Who it’s for, to know which is which (“Brasil’s mayors”). Only admins see it.
+   */
+  note: string;
+  most: number;
+  expiresAt: string;
+  /**
+   * Nobody else can use it.
+   */
+  closed?: boolean | null;
+  code?: string | null;
+  /**
+   * Accounts made with it.
+   */
+  used?: number | null;
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * How people are credited on articles: a name and a role in a context. Create one for each role you write in; switch it off when the role ends.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -675,6 +733,18 @@ export interface Place {
    */
   photos?: (number | Media)[] | null;
   /**
+   * When it’s open, in a few words: “Most evenings”, “When the flag is up”.
+   */
+  hours?: string | null;
+  /**
+   * The player who runs it. They may write its name, description and hours.
+   */
+  owner?: string | null;
+  /**
+   * A resident who says it’s theirs, until the mayor answers.
+   */
+  ownerAsked?: string | null;
+  /**
    * Where the pin stands, in blocks.
    */
   point: {
@@ -707,8 +777,26 @@ export interface Place {
   town?: (number | null) | Town;
   createdBy?: (number | null) | User;
   updatedBy?: (number | null) | User;
+  /**
+   * The player who added it, as readers see them.
+   */
+  addedBy?: string | null;
+  /**
+   * The town whose claims hold it, in any nation. Set from where it is.
+   */
+  townKey?: string | null;
+  /**
+   * Who ruled the town when it was added: a mayor after them may take it away, but not rewrite it.
+   */
+  madeUnder?: string | null;
+  deletedBy?: (number | null) | User;
+  /**
+   * Taken away by a mayor who couldn’t have rewritten it: never cleared out.
+   */
+  keepInTrash?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Shown on Azeegle Maps (/maps) while upcoming, and kept afterwards.
@@ -750,8 +838,26 @@ export interface Event {
   town?: (number | null) | Town;
   createdBy?: (number | null) | User;
   updatedBy?: (number | null) | User;
+  /**
+   * The player who added it, as readers see them.
+   */
+  addedBy?: string | null;
+  /**
+   * The town whose claims hold it, in any nation. Set from where it is.
+   */
+  townKey?: string | null;
+  /**
+   * Who ruled the town when it was added: a mayor after them may take it away, but not rewrite it.
+   */
+  madeUnder?: string | null;
+  deletedBy?: (number | null) | User;
+  /**
+   * Taken away by a mayor who couldn’t have rewritten it: never cleared out.
+   */
+  keepInTrash?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Standing pages (About, …), each in a context and served at <context path>/<slug>.
@@ -868,8 +974,26 @@ export interface Road {
   town?: (number | null) | Town;
   createdBy?: (number | null) | User;
   updatedBy?: (number | null) | User;
+  /**
+   * The player who added it, as readers see them.
+   */
+  addedBy?: string | null;
+  /**
+   * The town whose claims hold it, in any nation. Set from where it is.
+   */
+  townKey?: string | null;
+  /**
+   * Who ruled the town when it was added: a mayor after them may take it away, but not rewrite it.
+   */
+  madeUnder?: string | null;
+  deletedBy?: (number | null) | User;
+  /**
+   * Taken away by a mayor who couldn’t have rewritten it: never cleared out.
+   */
+  keepInTrash?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Drawn on Azeegle Maps (/maps) and shown in articles through the Map block.
@@ -1234,6 +1358,32 @@ export interface ListChange {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "walks".
+ */
+export interface Walk {
+  id: number;
+  token: string;
+  purpose: 'join' | 'link' | 'reset';
+  key: string;
+  player: string;
+  invite?: (number | null) | Invite;
+  user?: (number | null) | User;
+  spots:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  reached: number;
+  expiresAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1331,6 +1481,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'list-changes';
         value: number | ListChange;
+      } | null)
+    | ({
+        relationTo: 'invites';
+        value: number | Invite;
+      } | null)
+    | ({
+        relationTo: 'walks';
+        value: number | Walk;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1400,6 +1558,12 @@ export interface ArticlesSelect<T extends boolean = true> {
         name?: T;
         id?: T;
       };
+  townsAbroad?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1461,6 +1625,8 @@ export interface ProfilesSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  addedBy?: T;
+  uploadedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1525,7 +1691,11 @@ export interface UsersSelect<T extends boolean = true> {
       };
   mayorOf?: T;
   cartography?: T;
+  mapBarred?: T;
+  photographer?: T;
   diplomat?: T;
+  invite?: T;
+  walkedAt?: T;
   clearance?: T;
   clearedNations?: T;
   updatedAt?: T;
@@ -1604,6 +1774,9 @@ export interface PlacesSelect<T extends boolean = true> {
   category?: T;
   description?: T;
   photos?: T;
+  hours?: T;
+  owner?: T;
+  ownerAsked?: T;
   point?:
     | T
     | {
@@ -1616,8 +1789,14 @@ export interface PlacesSelect<T extends boolean = true> {
   town?: T;
   createdBy?: T;
   updatedBy?: T;
+  addedBy?: T;
+  townKey?: T;
+  madeUnder?: T;
+  deletedBy?: T;
+  keepInTrash?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1633,8 +1812,14 @@ export interface RoadsSelect<T extends boolean = true> {
   town?: T;
   createdBy?: T;
   updatedBy?: T;
+  addedBy?: T;
+  townKey?: T;
+  madeUnder?: T;
+  deletedBy?: T;
+  keepInTrash?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1657,8 +1842,14 @@ export interface EventsSelect<T extends boolean = true> {
   town?: T;
   createdBy?: T;
   updatedBy?: T;
+  addedBy?: T;
+  townKey?: T;
+  madeUnder?: T;
+  deletedBy?: T;
+  keepInTrash?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1805,6 +1996,38 @@ export interface ListChangesSelect<T extends boolean = true> {
   note?: T;
   entries?: T;
   players?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invites_select".
+ */
+export interface InvitesSelect<T extends boolean = true> {
+  note?: T;
+  most?: T;
+  expiresAt?: T;
+  closed?: T;
+  code?: T;
+  used?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "walks_select".
+ */
+export interface WalksSelect<T extends boolean = true> {
+  token?: T;
+  purpose?: T;
+  key?: T;
+  player?: T;
+  invite?: T;
+  user?: T;
+  spots?: T;
+  reached?: T;
+  expiresAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

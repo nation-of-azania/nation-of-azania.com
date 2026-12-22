@@ -1,0 +1,83 @@
+/* The walk that proves who you are (./Walk.tsx). Everything here is decoration: the words say it all without. */
+
+/* Heads move on the server's own beat, about every two seconds; the glide makes steps of it. */
+.walk-head {
+  transition: transform 1.6s linear;
+}
+.walk-ring {
+  animation: walk-ring 2s ease-out infinite;
+  transform-origin: 0 0;
+}
+@keyframes walk-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+.walk-arrow {
+  transition: transform 500ms ease-out;
+}
+/* About as long as the server takes to look twice; it waits near the end if it takes longer. */
+.walk-looking {
+  transform-origin: 0 50%;
+  animation: walk-looking 4s cubic-bezier(0.2, 0.6, 0.4, 1) both;
+}
+@keyframes walk-looking {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.96);
+  }
+}
+.walk-cheer {
+  animation: walk-cheer 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes walk-cheer {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+/* Blocks thrown up from a corner, as when one is broken; each has its own way and turn. */
+.walk-block {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  opacity: 0;
+  animation: walk-block 1.3s cubic-bezier(0.15, 0.7, 0.5, 1) var(--late) both;
+}
+@keyframes walk-block {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--turn));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-head,
+  .walk-arrow {
+    transition: none;
+  }
+  .walk-ring,
+  .walk-cheer {
+    animation: none;
+  }
+  .walk-looking {
+    animation: none;
+    transform: scaleX(0.5);
+  }
+  .walk-block {
+    display: none;
+  }
+}

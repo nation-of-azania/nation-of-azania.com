@@ -21,11 +21,11 @@ import { PanelSection } from '../maps/panels/shared'
 import { TextButton } from '../maps/ui/chrome'
 import { Icon } from '../maps/ui/icons'
 import { WORLD_WIDTH } from '@/maps/source'
-import { NationView, PlayerView, Standing, TownView, usually } from './files'
+import { NationView, placeWords, PlayerView, Standing, TownView, Verdict } from './files'
 import { Findings } from './Finding'
 import type { GovSec, GovSecView } from './gate'
-import { Face, LINK, Named, SureMark, Ways, type Way } from './marks'
-import { agoWords, count, hashOf, hourWords, isAbout, nationIn, playerIn, same, serverHour, sessionNow, townIn, type Subject } from './words'
+import { Face, LINK, Named, OursTag, SureMark, Ways, type Way } from './marks'
+import { agoWords, count, hasHome, hashOf, HOME, hourWords, isAbout, nationIn, playerIn, playersOf, same, serverHour, sessionNow, townIn, type Subject } from './words'
 
 import './govsec.css'
 
@@ -35,10 +35,15 @@ import './govsec.css'
  * key with the hour of the day, the files in the panel, and the sections
  * in the panels of the map's own pages.
  *
- * What the layer may say: at an hour, each player's places by the readings
- * made at that hour, weighed by how usually they're on the map then; where
+ * What the layer may say: at an hour, each player's places by the map's
+ * readings at that hour, weighed by how usually they're online then; where
  * those readings are few, it's drawn as little to go on, however well the
- * player is known otherwise.
+ * player is known otherwise. The hours have players the map hasn't shown,
+ * so the key and its list count those online and say how many have a mark.
+ *
+ * Azania's own, for a director, are never among the others: they're a
+ * choice of their own in the key, and ringed in the saffron the map keeps
+ * for them.
  */
 
 /** Loaded whole rather than through the router, which would keep a copy of the page: so are all the links to it. */
@@ -61,6 +66,7 @@ function useWay(): Way {
         if (subject.kind === 'nation') return nationHref(world?.nationByName.get(subject.name)?.slug ?? worldSlug(subject.name))
         return abroadHref(world?.towns.find((town) => same(town.name, subject.name))?.slug ?? worldSlug(subject.name))
       },
+      has: (subject) => subject.kind !== 'player' || Boolean(govsec?.report && playerIn(govsec.report, subject.name)),
       open: ({ name }) => govsec?.setPick({ kind: 'player', name }),
     }),
     [govsec, world],
@@ -88,8 +94,7 @@ const chanceOf = (player: PlayerFile, hour: number | null) => (hour === null ? 1
 
 function spotsOf(report: Report, { hour, nation }: GovSecView): Spot[] {
   const spots = new Map<string, Spot>()
-  for (const player of report.players) {
-    if (nation && !same(player.nation, nation)) continue
+  for (const player of playersOf(report, nation)) {
     const on = chanceOf(player, hour)
     if (!on) continue
     // At an hour, by where they were in that hour's own readings; so few of them say little, however well they're known otherwise.
@@ -99,7 +104,7 @@ function spotsOf(report: Report, { hour, nation }: GovSecView): Spot[] {
       if (share < LEAST_SHARE && (hour !== null || index)) return
       const key = place.town ?? place.at.map((value) => Math.floor(value / 256)).join()
       const spot = spots.get(key) ?? { at: place.at, name: place.town ? spoken(place.town) : place.near ? `Near ${spoken(place.near)}` : 'Open country', who: [] }
-      spot.who.push({ player, chance: on * share, low: player.sure === 'low' || (hour !== null && then < FEW_AT_HOUR) })
+      spot.who.push({ player, chance: on * share, low: player.sure === 'low' || (hour !== null && (then < FEW_AT_HOUR || player.online.sure === 'low')) })
       spots.set(key, spot)
     })
   }
@@ -109,6 +114,8 @@ function spotsOf(report: Report, { hour, nation }: GovSecView): Spot[] {
 /** Marks nearer than this on the page are drawn as one. */
 const TOUCHING = 30
 const PANE = 'az-govsec'
+/** The ring the map draws round Azanians' heads (maps/maps.css → .az-player-azanian). */
+const OURS_INK = '#d8962c'
 
 type Mark = { key: string; at: Point; spots: Spot[]; label: string; name: string; names: string[]; low: boolean; ink: string; glow: number; own?: boolean }
 
@@ -139,7 +146,7 @@ export function Layer() {
         name: place.town ? spoken(place.town) : place.near ? `Near ${spoken(place.near)}` : 'Open country',
         names: [player.name],
         low: player.sure === 'low',
-        ink: inkOf(player.nation),
+        ink: player.ours ? OURS_INK : inkOf(player.nation),
         glow: 4 + place.share * 14,
         own: true,
       }))
@@ -165,7 +172,7 @@ export function Layer() {
         name: together.length > 1 ? `${together[0].name} and ${count(together.length - 1, 'place')} nearby` : together[0].name,
         names,
         low: who.every((one) => one.low),
-        ink: inkOf(most),
+        ink: who[0].player.ours ? OURS_INK : inkOf(most),
         glow: Math.min(26, 13 * Math.sqrt(who.reduce((sum, one) => sum + one.chance, 0))),
       }
     })
@@ -275,13 +282,16 @@ export function Key({ compact }: { compact: boolean }) {
   const alone = pick?.kind === 'player' ? pick.name : null
   const { hour, nation } = view
   const set = (next: Partial<GovSecView>) => store.set({ ...view, ...next })
-  const nations = useMemo(() => report.nations.filter((one) => one.seen).sort((a, b) => a.name.localeCompare(b.name)), [report])
-  const among = useMemo(() => report.players.filter((player) => !nation || same(player.nation, nation)), [report, nation])
+  const nations = useMemo(() => report.nations.filter((one) => one.seen && !one.ours).sort((a, b) => a.name.localeCompare(b.name)), [report])
+  const among = useMemo(() => playersOf(report, nation), [report, nation])
+  const placed = useMemo(() => new Set(spotsOf(report, view).flatMap((spot) => spot.who.map((one) => one.player.name))).size, [report, view])
+  const home = hasHome(report)
+  const reach = reachOf(among)
   const onAt = useMemo(() => Array.from({ length: 24 }, (_, at) => (among.length && among.every((player) => player.hours[at] === null) ? null : among.reduce((sum, player) => sum + (player.hours[at] ?? 0), 0))), [among])
   const top = Math.max(0.1, ...onAt.map((value) => value ?? 0))
   const here = new Date(now).getUTCHours()
   const session = sessionNow(now)
-  const usual = (value: number | null) => (value === null ? 'nobody looked' : value < 0.5 ? 'hardly anyone usually on' : `about ${Math.round(value)} usually on`)
+  const usual = (value: number | null) => (value === null ? 'no reading' : value < 0.5 ? 'hardly anyone usually on' : `about ${Math.round(value)} usually on`)
   const words = hour === null ? 'Any hour' : `${hourWords(hour)} UTC, ${hourWords(serverHour(hour, now))} server time`
   const shown = hour === null ? among.length : among.filter((player) => player.hours[hour]).length
   const chip = (label: string, at: number | null) => (
@@ -290,7 +300,7 @@ export function Key({ compact }: { compact: boolean }) {
     </button>
   )
   return (
-    <section aria-label="Azeegle GovSec" className={cn('gs pointer-events-auto max-w-full border border-sand-300 bg-sand-50 text-ink-900 shadow-[0_2px_10px_rgba(22,25,31,0.2)]', compact ? 'w-[19.5rem]' : 'w-[22rem]')}>
+    <section aria-label="Azeegle GovSec" className={cn('gs pointer-events-auto max-w-full border border-sand-300 bg-sand-50 text-ink-900 shadow-[0_2px_10px_rgba(22,25,31,0.2)]', nation === HOME && 'gs-ours', compact ? 'w-[19.5rem]' : 'w-[22rem]')}>
       <div className="flex items-center gap-1 py-1 pl-3 pr-1">
         <a aria-label="Azeegle GovSec, the briefing" className="mr-auto text-azeegle-sea focus-visible:outline-saffron-500" href={BRIEFING}>
           <AzeegleWordmark className="h-[17px] w-auto" product="GovSec" productClassName="text-ink-500" />
@@ -318,9 +328,10 @@ export function Key({ compact }: { compact: boolean }) {
             {chip('Now', here)}
             {session.utc === here ? null : chip('Next session', session.utc)}
           </div>
+          {nation === HOME ? <OursTag className="mt-2">Azania’s own, directors only</OursTag> : null}
           <p className="mt-2 text-[15px] leading-snug">
             <span className="font-semibold tabular-nums">{words}</span>
-            {hour === null ? <span className="text-ink-700">, {count(among.length, 'player')} seen</span> : <span className="text-ink-700">, {usual(onAt[hour])}</span>}
+            {hour === null ? <span className="text-ink-700">, {count(among.length, 'player')} on record</span> : <span className="text-ink-700">, {usual(onAt[hour])}</span>}
           </p>
           <div className="gs-day" data-any={hour === null ? '' : undefined}>
             <div aria-hidden="true" className="gs-day-bars">
@@ -348,10 +359,15 @@ export function Key({ compact }: { compact: boolean }) {
             <select className="min-h-9 min-w-0 flex-1 border border-sand-300 bg-sand-50 px-2 text-[15px] text-ink-900 focus-visible:outline-saffron-500" onChange={(event) => {
                 const chosen = event.target.value || null
                 set({ nation: chosen })
-                const reach = reachOf(report.players.filter((player) => !chosen || same(player.nation, chosen)))
+                const reach = reachOf(playersOf(report, chosen))
                 if (reach) look(reach)
               }} value={nation ?? ''}>
-              {nations.length === 1 ? null : <option value="">Everyone</option>}
+              {nations.length === 1 && !home ? null : <option value="">{home ? 'Everyone abroad' : 'Everyone'}</option>}
+              {home ? (
+                <optgroup label="Directors only">
+                  <option value={HOME}>Azania’s own ({playersOf(report, HOME).length})</option>
+                </optgroup>
+              ) : null}
               {nations.map((one) => (
                 <option key={one.name} value={one.name}>
                   {spoken(one.name)} ({one.seen})
@@ -363,18 +379,17 @@ export function Key({ compact }: { compact: boolean }) {
             <TextButton className="flex-1 px-2 py-1.5" onClick={() => setPick({ kind: 'list' })}>
               {shown ? `List ${count(shown, 'player')}` : 'Nobody to list'}
             </TextButton>
-            <TextButton
-              className="flex-1 px-2 py-1.5"
-              onClick={() => {
-                const reach = reachOf(among)
-                if (reach) look(reach)
-              }}
-            >
-              See them all
-            </TextButton>
+            {reach ? (
+              <TextButton className="flex-1 px-2 py-1.5" onClick={() => look(reach)}>
+                See them all
+              </TextButton>
+            ) : null}
           </div>
           <p className="mt-2 text-[13px] leading-snug text-ink-500">
-            {hour === null ? 'Where they’re usually seen, whatever the hour.' : 'Where they’re usually seen at this hour, those on the map then.'} Dashed: little to go on. Worked out {agoWords(report.at, now)}.
+            {placed
+              ? `${placed === shown ? 'Marked' : `${placed} of them marked`} where the map usually has them${hour === null ? '' : ' at this hour'}${placed === shown ? '' : '; it hasn’t shown the others'}. Dashed: little to go on.`
+              : `The map hasn’t shown any of them${hour === null ? ' yet' : ' at this hour'}, so there are no marks.`}{' '}
+            {count(report.online.days, 'day')} of hours, {count(report.days, 'day')} of places, worked out {agoWords(report.at, now)}.
           </p>
         </div>
       )}
@@ -415,7 +430,7 @@ export function Panel() {
   if (pick.kind === 'player')
     return (
       <Ways value={way}>
-        <article className="gs pb-6">
+        <article className={cn('gs pb-6', player?.ours && 'gs-ours')}>
           {from ? (
             <button className={cn(LINK, 'mx-4 mt-3 block text-[14px]')} onClick={() => setPick(from)} type="button">
               Back to {from.kind === 'here' ? from.at : 'the list'}
@@ -426,7 +441,10 @@ export function Panel() {
               {player?.name ?? pick.name}
               {isBedrockName(pick.name) ? <BedrockMark style={{ fontSize: '0.7em' }} /> : null}
             </>,
-            <Standing report={report} subject={{ kind: 'player', name: pick.name }} />,
+            <>
+              <Standing report={report} subject={{ kind: 'player', name: pick.name }} />
+              {player?.ours ? <OursTag>Directors only</OursTag> : null}
+            </>,
             <Face name={pick.name} px={40} />,
           )}
           <div className="mt-3 px-4">
@@ -442,15 +460,15 @@ export function Panel() {
         </article>
       </Ways>
     )
-  const listed: Omit<Seen, 'low'>[] = (pick.kind === 'here' ? pick.names.flatMap((name) => playerIn(report, name) ?? []) : report.players.filter((one) => !nation || same(one.nation, nation)))
-    .map((one) => ({ player: one, chance: hour === null ? one.readings / Math.max(1, report.readings) : chanceOf(one, hour) }))
+  const listed: Omit<Seen, 'low'>[] = (pick.kind === 'here' ? pick.names.flatMap((name) => playerIn(report, name) ?? []) : playersOf(report, nation))
+    .map((one) => ({ player: one, chance: hour === null ? one.online.readings / Math.max(1, report.online.readings) : chanceOf(one, hour) }))
     .filter((one) => pick.kind === 'here' || one.chance > 0)
     .sort((a, b) => b.chance - a.chance)
   const when = hour === null ? 'at any hour' : `from ${hourWords(hour)} to ${hourWords(hour + 1)} UTC`
   return (
     <Ways value={way}>
       <article className="gs pb-6">
-        {head(pick.kind === 'here' ? pick.at : hour === null ? 'Everyone seen' : 'Usually on the map', `${count(listed.length, 'player')}${pick.kind === 'list' && nation ? ` of ${spoken(nation)}` : ''}, and how often they were on the map ${when}.`)}
+        {head(pick.kind === 'here' ? pick.at : hour === null ? 'Everyone on record' : 'Usually online', `${count(listed.length, 'player')}${pick.kind === 'list' && nation ? ` of ${nation === HOME ? 'Azania’s own' : spoken(nation)}` : ''}, and how often they were online ${when}.`)}
         <ul className="mt-3 divide-y divide-sand-300/70 px-4">
           {listed.map(({ player: one, chance }) => (
             <li className="flex items-start gap-3 py-2.5" key={one.name}>
@@ -459,11 +477,17 @@ export function Panel() {
                 <Named className="font-semibold" kind="player" name={one.name} />
                 <p className="text-[14px] text-ink-700">
                   {one.nation ? spoken(one.nation) : one.town ? 'Of no nation' : 'Of no town'}
-                  {one.places[0] && pick.kind === 'list' ? <span className={one.sure === 'low' ? 'italic text-ink-500' : undefined}>, {one.sure === 'low' ? 'perhaps' : 'usually'} {one.places[0].town ? `at ${spoken(one.places[0].town)}` : `near ${one.places[0].near ? spoken(one.places[0].near) : 'nowhere'}`}</span> : null}
+                  {pick.kind !== 'list' ? null : one.places[0] ? (
+                    <span className={one.sure === 'low' ? 'italic text-ink-500' : undefined}>
+                      , {one.sure === 'low' ? 'perhaps' : 'usually'} {one.places[0].town ? 'at' : 'in'} {placeWords(one.places[0])}
+                    </span>
+                  ) : (
+                    <span className="text-ink-500">, not seen on the map yet</span>
+                  )}
                 </p>
-                <SureMark days={one.days} readings={one.readings} sure={one.sure} />
+                <SureMark days={one.online.days} readings={one.online.readings} sure={one.online.sure} was="online" />
               </div>
-              <span className={cn('shrink-0 text-[15px] font-semibold tabular-nums', one.sure === 'low' && 'font-normal italic text-ink-500')}>{chance < 0.01 ? '<1' : Math.round(chance * 100)}%</span>
+              <span className={cn('shrink-0 text-[15px] font-semibold tabular-nums', one.online.sure === 'low' && 'font-normal italic text-ink-500')}>{chance < 0.01 ? '<1' : Math.round(chance * 100)}%</span>
             </li>
           ))}
         </ul>
@@ -484,8 +508,8 @@ export function Slot({ subject, className }: { subject: Subject; className?: str
       <div className={cn('gs gs-card border border-sand-300 bg-sand-50 px-3 py-2 text-[14px] leading-snug text-ink-900', className)}>
         {player ? (
           <>
-            <p className={player.sure === 'low' ? 'italic text-ink-500' : undefined}>{usually(player)}</p>
-            <SureMark days={player.days} readings={player.readings} sure={player.sure} />
+            {player.ours ? <OursTag className="mb-1">Directors only</OursTag> : null}
+            <Verdict player={player} small />
             <button
               className={cn(LINK, 'mt-1 block')}
               onClick={() => {
@@ -505,13 +529,13 @@ export function Slot({ subject, className }: { subject: Subject; className?: str
   }
   const town = subject.kind === 'town' ? townIn(report, subject.name) : null
   const nation = subject.kind === 'nation' ? nationIn(report, subject.name) : null
-  // One of Azania's own towns has no file, but what was seen about it is said on its page.
+  // One of Azania's own towns: what was seen about it is said on its page, over its file where the reader has one.
   const seenAt = subject.kind === 'town' && !town ? report.players.filter((player) => player.places.some((place) => same(place.town, subject.name))) : []
-  const about = subject.kind === 'town' && !town ? report.findings.filter((finding) => isAbout(finding, subject)) : []
+  const about = subject.kind === 'town' && (!town || town.ours) ? report.findings.filter((finding) => isAbout(finding, subject)) : []
   const known = town || nation
   return (
     <Ways value={way}>
-      <div className="gs">
+      <div className={cn('gs', known?.ours && 'gs-ours')}>
         <PanelSection
           action={
             known ? (
@@ -522,21 +546,24 @@ export function Slot({ subject, className }: { subject: Subject; className?: str
           }
           title="From GovSec"
         >
+          {town?.ours && about.length ? <Findings className="-mt-2 mb-3" findings={about} now={now} /> : null}
+          {known?.ours ? <OursTag className="mb-3">Directors only</OursTag> : null}
           {town ? <TownView brief now={now} report={report} town={town} /> : null}
           {nation ? <NationView brief nation={nation} now={now} report={report} /> : null}
-          {nation?.seen ? (
+          {nation && reachOf(playersOf(report, nation.ours ? HOME : nation.name)) ? (
             <TextButton
               className="mt-3 w-full"
               onClick={() => {
-                open({ nation: nation.name, hour: null })
-                const reach = reachOf(report.players.filter((player) => same(player.nation, nation.name)))
+                const of = nation.ours ? HOME : nation.name
+                open({ nation: of, hour: null })
+                const reach = reachOf(playersOf(report, of))
                 if (reach) look(reach)
               }}
             >
               Show its players on the map
             </TextButton>
           ) : null}
-          {about.length ? <Findings className="-mt-2" findings={about} now={now} /> : null}
+          {!town && about.length ? <Findings className="-mt-2" findings={about} now={now} /> : null}
           {seenAt.length ? (
             <>
               <p className="text-[15px] text-ink-700">Often seen in its claims, from abroad:</p>
@@ -557,7 +584,7 @@ export function Slot({ subject, className }: { subject: Subject; className?: str
               </ul>
             </>
           ) : null}
-          {known || about.length || seenAt.length ? null : <p className="text-[15px] text-ink-500">Nothing about it that you’re cleared to read, or nothing yet.</p>}
+          {known || about.length || seenAt.length ? null : <p className="text-[15px] text-ink-500">GovSec has nothing on it.</p>}
         </PanelSection>
       </div>
     </Ways>

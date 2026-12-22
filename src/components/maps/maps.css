@@ -44,6 +44,26 @@
   }
 }
 
+/*
+ * While a tool waits for a spot, the middle is marked for someone at the
+ * keyboard: the arrows move the map under it and Space sets the point there
+ * (editor/Tools.tsx).
+ */
+.az-maps.az-keyed[data-waits] .leaflet-container:focus-visible::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1000;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--color-saffron-500);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fbf8f1;
+  pointer-events: none;
+}
+
 /* The overlay can take focus by accident (see canvas.tsx); it never shows a ring. */
 .az-overlay:focus,
 .az-overlay:focus-visible {

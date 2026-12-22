@@ -3,14 +3,11 @@
 import { useActionState, useEffect, useRef, useState } from 'react'
 
 import { type AccountFormState, updateAccount } from '@/app/(frontend)/account/actions'
-import { BedrockMark } from '@/components/site/BedrockMark'
 import { BylineAvatar } from '@/components/site/BylineAvatar'
 import { minecraftHeadUrl, type ResolvedByline } from '@/components/site/format'
 import { BEDROCK_NAME, bedrockNameOf, JAVA_NAME } from '@/fields/minecraftName'
-import { playerNames } from '@/maps/cartography'
-import { isBedrockName } from '@/maps/players'
 
-import { Field, FormStatus, labelClass, SubmitButton } from './FormControls'
+import { Field, FormStatus, SubmitButton } from './FormControls'
 
 type Props = {
   /** The display name on record. */
@@ -19,8 +16,10 @@ type Props = {
   minecraftName: string
   /** The Bedrock name on record, with its dot, or "" for none. */
   bedrockName: string
-  /** Both player names are set by admins alone: shown here, not edited (anyone but an admin). */
+  /** Both player names are set by admins alone: no fields for them here (anyone but an admin). */
   playerNamesLocked?: boolean
+  /** Whether they write, and so have a byline to preview. */
+  writes?: boolean
 }
 
 /**
@@ -45,17 +44,18 @@ function headNoteFor(javaName: string): string {
 }
 
 /**
- * The resident's display name and the names they play under (Java, Bedrock or
- * both), with the credit any of the publications would print for them drawn
- * live above the fields: the name as typed, and the head for the Java name
- * once it is one. The page is re-rendered by the action on success, so
- * the header and standing follow the saved details.
+ * Someone's display name and, for an admin, the names they play under (Java,
+ * Bedrock or both). For those who write, the credit any of the publications
+ * would print for them is drawn live above the fields: the name as typed, and
+ * the head for the Java name once it is one. The page is re-rendered by the
+ * action on success, so the rest of it follows the saved details.
  */
 export function DetailsForm({
   name: savedName,
   minecraftName: savedMinecraftName,
   bedrockName: savedBedrockName,
   playerNamesLocked = false,
+  writes = false,
 }: Props) {
   const [name, setName] = useState(savedName)
   const [minecraftName, setMinecraftName] = useState(savedMinecraftName)
@@ -114,25 +114,28 @@ export function DetailsForm({
       <h3 id="your-details-heading" className="text-[11px] uppercase tracking-[0.2em] text-saffron-600">
         Your details
       </h3>
-      <p className="mt-2 text-xs leading-relaxed text-ink-500">
-        How the Register and every publication name you. Byline profiles that carry your
-        Java name follow it when it changes.
-      </p>
+      {writes ? (
+        <p className="mt-2 text-xs leading-relaxed text-ink-500">
+          How this page and the papers name you. Bylines that carry your Java name follow it when it changes.
+        </p>
+      ) : null}
 
-      {/* The specimen: the byline, as it would be set on an article — in the Register's own dress, whichever publication prints it. */}
-      <div className="mt-5 border border-sand-300 bg-sand-50 px-4 py-3.5">
-        <p className="text-[10px] uppercase tracking-[0.2em] text-ink-400">Your byline, as it will be credited</p>
-        <div className="mt-3 flex items-center gap-3.5">
-          <BylineAvatar byline={preview} size={48} tone="gazette" />
-          <div className="min-w-0">
-            <p className="truncate font-display text-lg leading-tight text-sea-950">
-              <span className="italic text-ink-500">By </span>
-              {preview.name}
-            </p>
-            <p className="mt-1 text-xs leading-snug text-ink-500">{headNote}</p>
+      {/* The specimen: the byline, as it would be set on an article, in this page's own dress, whichever publication prints it. */}
+      {writes ? (
+        <div className="mt-5 border border-sand-300 bg-sand-50 px-4 py-3.5">
+          <p className="text-[10px] uppercase tracking-[0.2em] text-ink-400">Your byline, as it will be credited</p>
+          <div className="mt-3 flex items-center gap-3.5">
+            <BylineAvatar byline={preview} size={48} tone="gazette" />
+            <div className="min-w-0">
+              <p className="truncate font-display text-lg leading-tight text-sea-950">
+                <span className="italic text-ink-500">By </span>
+                {preview.name}
+              </p>
+              <p className="mt-1 text-xs leading-snug text-ink-500">{headNote}</p>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
 
       <form
         ref={formRef}
@@ -146,7 +149,11 @@ export function DetailsForm({
       >
         <Field
           label="Display name"
-          hint="Shown here, and on anything you write without a byline."
+          hint={
+            writes
+              ? 'Shown here, and on anything you write without a byline. A nickname is best.'
+              : 'What this site calls you. A nickname or your player name is best.'
+          }
           name="name"
           type="text"
           autoComplete="nickname"
@@ -159,9 +166,7 @@ export function DetailsForm({
           }}
           error={errorFor('name')}
         />
-        {playerNamesLocked ? (
-          <LockedPlayerNames names={playerNames({ minecraftName: savedMinecraftName, bedrockName: savedBedrockName })} />
-        ) : (
+        {playerNamesLocked ? null : (
           <>
             <Field
               label="Java name"
@@ -227,44 +232,5 @@ export function DetailsForm({
         </div>
       </form>
     </section>
-  )
-}
-
-/**
- * The names someone plays under, for anyone who may not change them: admins
- * alone do, as they decide the towns someone may draw in on Azania Maps. Both
- * have their place even when empty, so a reader learns there's one to ask
- * for.
- */
-function LockedPlayerNames({ names }: { names: string[] }) {
-  const editions = [
-    { label: 'Java name', names: names.filter((name) => !isBedrockName(name)) },
-    { label: 'Bedrock name', names: names.filter(isBedrockName) },
-  ]
-  return (
-    <div className="flex flex-col gap-2.5">
-      {/* Side by side where the longest name fits (17 characters), one above the other where it doesn't. */}
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-x-5 gap-y-4">
-        {editions.map((edition) => (
-          <div key={edition.label} className="flex flex-col gap-1.5">
-            <dt className={labelClass}>{edition.label}</dt>
-            {edition.names.length > 0 ? (
-              edition.names.map((name) => (
-                <dd key={name} className="font-mono text-[15px] text-ink-700">
-                  {name}
-                  {isBedrockName(name) ? <BedrockMark said /> : null}
-                </dd>
-              ))
-            ) : (
-              <dd className="text-[15px] text-ink-500">None on record</dd>
-            )}
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs leading-relaxed text-ink-500">
-        Set by an administrator, as the towns these names live in decide where you may draw on Azania
-        Maps. Ask one to add or change a name.
-      </p>
-    </div>
   )
 }

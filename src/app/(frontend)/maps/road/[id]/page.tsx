@@ -36,5 +36,5 @@ export default async function RoadPage({ params }: Props) {
   const data = await getMapData()
   const road = idOf(id) != null ? findRoad(data, idOf(id)!) : null
   if (!road) notFound()
-  return <RoadPanel data={data} road={road} />
+  return <RoadPanel road={road} />
 }

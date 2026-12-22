@@ -63,7 +63,7 @@ function useMayChange(maps: MapsActions | null, owner: PhotoOwner | undefined): 
     () => (looking && names && towns ? standingAbroad(names, towns) : NO_STANDING),
     [looking, names, towns],
   )
-  if (!maps || !owner) return false
+  if (!maps || !owner || !maps.rights.photos) return false
   if (abroad) return mayPictureAbroad(maps.rights.rank, standing, abroadPhotoRow(abroad))
   return owner.kind === 'town' ? maps.mayEdit(owner.id) : mayPictureNation(maps.rights.rank)
 }
@@ -429,6 +429,7 @@ function Lightbox({
         className="mx-auto max-w-[44rem] shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center text-[14px] leading-snug"
       >
         {photo.alt}
+        {photo.addedBy ? <span className="mt-0.5 block text-[13px] opacity-75">Added by {photo.addedBy}</span> : null}
       </p>
       <p aria-live="polite" className="sr-only">
         {count > 1 ? `Photo ${index + 1} of ${count}: ${photo.alt}` : null}

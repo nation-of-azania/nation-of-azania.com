@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { PlacePanel } from '@/components/maps/panels/PlacePanel'
+import { ArticleLinks } from '@/components/maps/panels/shared'
 import { spoken } from '@/maps/data'
 import { PLACE_CATEGORIES } from '@/maps/registry'
 import { placeHref } from '@/maps/url'
@@ -39,5 +40,5 @@ export default async function PlacePage({ params }: Props) {
   const place = idOf(id) != null ? findPlace(data, idOf(id)!) : null
   if (!place) notFound()
   const articles = await getArticlesAbout('places', place.id)
-  return <PlacePanel articles={articles} data={data} place={place} />
+  return <PlacePanel papers={<ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />} place={place} />
 }

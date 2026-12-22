@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import type { NationFile, Report, SessionCount, Sure } from '@/govsec/report'
+import type { Basis, NationFile, Report, SessionCount, Sure } from '@/govsec/report'
 import { BedrockMark } from '@/components/site/BedrockMark'
 import { minecraftHeadUrl } from '@/components/site/format'
 import { spoken } from '@/maps/data'
@@ -21,11 +21,11 @@ import { count, hashOf, hourWords, peakOf, spanWords, SURE_WORDS, type Subject }
  * colours on /govsec; so each piece is dressed by where it stands.
  *
  * A finding with little behind it looks it: its bars are hollow and dashed,
- * its words quieter. An hour nobody read is hatched, never an empty bar.
+ * its words quieter. An hour with no reading is hatched, never an empty bar.
  */
 
-/** Where a name leads: on /govsec to its file there; on the map to the town's or nation's page, or the player's file in the panel. */
-export type Way = { href: (subject: Subject) => string; open?: (subject: Subject) => void }
+/** Where a name leads: on /govsec to its file there; on the map to the town's or nation's page, or the player's file in the panel. `has`: whether there's anything there to lead to; a name without is only said. */
+export type Way = { href: (subject: Subject) => string; has?: (subject: Subject) => boolean; open?: (subject: Subject) => void }
 const WayContext = createContext<Way>({ href: (subject) => `/govsec#${hashOf(subject)}` })
 export const Ways = WayContext.Provider
 
@@ -38,6 +38,13 @@ export const nameOf = ({ kind, name }: Subject) => (kind === 'player' ? name : s
 export function Named({ kind, name, className, children }: Subject & { className?: string; children?: ReactNode }) {
   const way = useContext(WayContext)
   const subject = { kind, name }
+  const words = (
+    <>
+      {children ?? nameOf(subject)}
+      {!children && kind === 'player' && isBedrockName(name) ? <BedrockMark /> : null}
+    </>
+  )
+  if (way.has && !way.has(subject)) return <span className={cn('break-words [overflow-wrap:anywhere]', className)}>{words}</span>
   return (
     <a
       className={cn(LINK, 'break-words [overflow-wrap:anywhere]', className)}
@@ -52,8 +59,7 @@ export function Named({ kind, name, className, children }: Subject & { className
           : undefined
       }
     >
-      {children ?? nameOf(subject)}
-      {!children && kind === 'player' && isBedrockName(name) ? <BedrockMark /> : null}
+      {words}
     </a>
   )
 }
@@ -84,8 +90,11 @@ export function StanceTag({ stance }: { stance: Stance | null }) {
   )
 }
 
-/** How sure, and what it rests on: three dots, the word, the count. */
-export function SureMark({ sure, readings, days, className }: { sure: Sure; readings: number; days: number; className?: string }) {
+/** One of Azania's own, among others or at the head of its own part: only a director meets it. */
+export const OursTag = ({ children = 'Azania', className }: { children?: ReactNode; className?: string }) => <span className={cn('gs-ours-tag', className)}>{children}</span>
+
+/** How sure, and what it rests on: three dots, the word, the count. `was`, for a player's own: what they were in so many readings, online or on the map. */
+export function SureMark({ sure, readings, days, was, className }: Basis & { was?: 'online' | 'on the map'; className?: string }) {
   const lit = { low: 1, fair: 2, good: 3 }[sure]
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink-500', className)}>
@@ -96,6 +105,7 @@ export function SureMark({ sure, readings, days, className }: { sure: Sure; read
       </svg>
       <span className={cn('font-semibold', sure === 'low' ? 'italic' : 'text-ink-700')}>{SURE_WORDS[sure]}</span>
       <span>
+        {was ? `${was} in ` : ''}
         {count(readings, 'reading')} over {count(days, 'day')}
       </span>
     </span>
@@ -107,8 +117,8 @@ const topOf = (most: number, share: boolean) => (share ? ([0.1, 0.25, 0.5, 1].fi
 
 /**
  * The day in twenty-four hours, UTC: a player's as the share of readings
- * they were on the map in, a town's or a nation's as how many of its
- * people were. Hovered, an hour says its own figure under the strip.
+ * they were online in, a town's or a nation's as how many of its people
+ * were. Hovered, an hour says its own figure under the strip.
  */
 export function HourStrip({ hours, sure, unit, now, children }: { hours: (number | null)[]; sure: Sure; unit: 'share' | 'people'; now: number; children?: ReactNode }) {
   const [over, setOver] = useState<number | null>(null)
@@ -119,15 +129,15 @@ export function HourStrip({ hours, sure, unit, now, children }: { hours: (number
   const say = (hour: number) => {
     const value = hours[hour]
     const at = `${hourWords(hour)} to ${hourWords(hour + 1)}`
-    if (value === null || value === undefined) return `${at}: nobody looked`
-    return share ? `${at}: on the map in ${figure(value)} of readings` : `${at}: ${figure(value)} on the map, on average`
+    if (value === null || value === undefined) return `${at}: no reading`
+    return share ? `${at}: online in ${figure(value)} of readings` : `${at}: ${figure(value)} online, on average`
   }
   const unread = hours.flatMap((value, hour) => (value === null ? [hour] : []))
   const peak = peakOf(hours)
   const here = new Date(now).getUTCHours()
   const words = [
-    peak ? `Most from ${spanWords(peak)} UTC, up to ${share ? `${figure(most)} of readings` : figure(most)}.` : 'Not seen on the map at any hour.',
-    unread.length ? `Nobody looked at ${listedHours(unread)}.` : null,
+    peak ? `Most from ${spanWords(peak)} UTC, up to ${share ? `${figure(most)} of readings` : figure(most)}.` : 'Not online at any hour.',
+    unread.length ? `No reading at ${listedHours(unread)}.` : null,
   ]
     .filter(Boolean)
     .join(' ')
@@ -162,7 +172,7 @@ export function HourStrip({ hours, sure, unit, now, children }: { hours: (number
               <span className="whitespace-nowrap">
                 {' '}
                 <span aria-hidden="true" className="gs-hatch mr-1 inline-block h-2.5 w-2.5 align-[-1px]" />
-                Nobody looked.
+                No reading.
               </span>
             ) : null}
           </>
@@ -186,7 +196,7 @@ export function SessionBar({ session, top }: { session: SessionCount; top: numbe
 }
 
 export const sessionWords = ({ average, most }: Pick<SessionCount, 'average' | 'most'>) =>
-  most ? `${average ? average.toLocaleString('en-GB', { maximumFractionDigits: 1 }) : 'under 0.1'} usually, ${most} at most` : 'nobody seen'
+  most ? `${average ? average.toLocaleString('en-GB', { maximumFractionDigits: 1 }) : 'under 0.1'} usually, ${most} at most` : 'nobody on'
 
 /** One nation's (or lone town's) three sessions, by the server's clock. */
 export function Sessions({ sessions, next }: { sessions: SessionCount[]; next: number }) {
@@ -215,9 +225,9 @@ export function Sessions({ sessions, next }: { sessions: SessionCount[]; next: n
   )
 }
 
-/** The nations by who turns up at one session, the strongest first; those nobody of was seen at are only counted. */
+/** The nations abroad by who turns up at one session, the strongest first; those nobody of was online at are only counted. */
 export function strengthAt(report: Report, hour: number): { rows: { nation: NationFile; session: SessionCount }[]; absent: number } {
-  const all = report.nations.flatMap((nation) => {
+  const all = report.nations.filter((nation) => !nation.ours).flatMap((nation) => {
     const session = nation.sessions.find((one) => one.hour === hour)
     return session ? [{ nation, session }] : []
   })

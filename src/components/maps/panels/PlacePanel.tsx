@@ -1,27 +1,44 @@
-import type { MapData, MapPlace } from '@/maps/data'
+'use client'
+
+import { useMemo, type ReactNode } from 'react'
+
+import type { MapPlace } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
 import { ringArea } from '@/maps/geo'
 import { PLACE_CATEGORIES, PLACE_GROUPS } from '@/maps/registry'
 import { siteFacts, siteTitle } from '@/maps/sites'
-import type { Article } from '@/payload-types'
+import { townOf, wayAbroad } from '@/maps/homes'
 
+import { useMaps } from '../context'
 import { placeColour } from '../layers/PlacesLayer'
+import { Icon } from '../ui/icons'
 import { PlayerName } from '../ui/PlayerName'
 import { ComingClippings, type Coming } from './coming'
 import { HeaderPhotos } from './Photos'
 import { EventsList, PlaceActions, Survey } from './islands'
-import { ArticleLinks, Facts, PanelHead, PanelSection, TownLink } from './shared'
+import { Facts, PanelHead, PanelSection } from './shared'
+import { AddedBy, Ownership, TownOf } from './standing'
 
-/** A place's page: what it is, where, its photos, the events held there, and the papers' coverage, which is still to come while the shell shows the page before it arrives. */
+/**
+ * A place's page: what it is, where, whose (./standing.tsx), its photos,
+ * the events held there, and the papers' coverage, which is still to come
+ * while the shell shows the page before it arrives. The place is the
+ * browser's own copy where it has one, newer than a page cached before the
+ * reader's last change.
+ */
 export function PlacePanel({
-  place,
-  data,
-  articles,
+  place: served,
+  papers,
 }: {
   place: MapPlace
-  data: MapData
-  articles: Coming<Article[]>
+  /** The papers' coverage, drawn. */
+  papers: Coming<ReactNode>
 }) {
+  const { data, world } = useMaps()
+  const place = data.places.find((candidate) => candidate.id === served.id) ?? served
+  // Worked out once: it looks at every spawn on the server.
+  const route = useMemo(() => wayAbroad(place, place.point, world), [place, world])
+  const ruler = townOf(place, data, world)?.ruler
   const town = data.towns.find((candidate) => candidate.id === place.town) ?? null
   // A place at a held site: the site is named, its bot is no mayor.
   const site = town ? siteFacts(town) : null
@@ -47,10 +64,10 @@ export function PlacePanel({
                 <PlaceIcon category={place.category} className="h-3 w-3" />
               </span>
               {category.label}
-              {town ? (
+              {place.town !== null || place.townKey !== null ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <TownLink className="normal-case tracking-normal" town={town} />
+                  <TownOf className="normal-case tracking-normal" entry={place} none={null} />
                 </>
               ) : null}
             </span>
@@ -60,7 +77,16 @@ export function PlacePanel({
           {place.description ? (
             <p className="mt-3 text-[15px] leading-relaxed text-ink-700">{place.description}</p>
           ) : null}
-          <Survey className="mt-3" point={place.point} y={place.y} />
+          {place.hours ? (
+            <p className="mt-3 flex items-start gap-2 text-[15px] leading-snug text-ink-900">
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-saffron-600" name="clock" />
+              <span className="min-w-0 break-words">
+                <span className="text-ink-500">Open </span>
+                {place.hours}
+              </span>
+            </p>
+          ) : null}
+          <Survey className="mt-3" point={place.point} route={route} y={place.y} />
           {/* For those who may: the way in, right under the name. */}
           <PlaceActions className="mt-3" place={place} />
         </PanelHead>
@@ -71,25 +97,25 @@ export function PlacePanel({
         />
       </div>
 
+      <Ownership key={`${place.owner}/${place.ownerAsked}`} place={place} />
+
       <div className="mt-4 px-4">
         <Facts
           items={[
             { label: 'Kind', value: `${category.label} · ${PLACE_GROUPS[category.group]}` },
             {
               label: site ? 'At' : 'Town',
-              value: town ? (
+              value: (
                 <>
-                  <TownLink town={town} />
+                  <TownOf entry={place} none="Between towns" />
                   {site ? ` · ${siteTitle(site).toLowerCase()}` : ''}
                 </>
-              ) : (
-                'Between towns'
               ),
             },
             ...(footprint
               ? [{ label: 'Footprint', value: `${footprint.toLocaleString('en-GB')} blocks²` }]
               : []),
-            ...(town?.ruler && !site ? [{ label: 'Mayor', value: <PlayerName name={town.ruler} /> }] : []),
+            ...(ruler && !site ? [{ label: 'Mayor', value: <PlayerName name={ruler} /> }] : []),
           ]}
         />
       </div>
@@ -99,14 +125,10 @@ export function PlacePanel({
       </PanelSection>
 
       <PanelSection title="In the papers">
-        {articles === undefined ? (
-          <ComingClippings />
-        ) : (
-          <div className="az-arrive">
-            <ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />
-          </div>
-        )}
+        {papers === undefined ? <ComingClippings /> : <div className="az-arrive">{papers}</div>}
       </PanelSection>
+
+      <AddedBy className="mt-6 px-4" entry={place} />
     </article>
   )
 }

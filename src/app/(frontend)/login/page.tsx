@@ -11,7 +11,7 @@ import { Crest } from '@/components/site/Crest'
 import { FlagTick } from '@/components/site/FlagTick'
 import { DoubleRule } from '@/components/site/SectionHeading'
 
-export const metadata: Metadata = { title: 'Residents’ Entrance' }
+export const metadata: Metadata = { title: 'Sign in' }
 // Reads the session cookie, so it must never be statically cached.
 export const dynamic = 'force-dynamic'
 
@@ -40,10 +40,10 @@ export default async function LoginPage({
             <FlagTick />
             The Nation of Azania
           </p>
-          <h1 className="mt-4 font-display text-3xl text-sea-950 md:text-4xl">Residents’ Entrance</h1>
+          <h1 className="mt-4 font-display text-3xl text-sea-950 md:text-4xl">Sign in</h1>
           <DoubleRule className="mt-5 w-20" />
           <p className="mt-5 text-sm leading-relaxed text-ink-500">
-            Sign in with the resident credentials issued to you by the Registry.
+            For players of Rulercraft, whichever nation you’re from.
           </p>
         </div>
 
@@ -51,10 +51,16 @@ export default async function LoginPage({
           <LoginForm />
         </div>
 
-        <p className="mt-6 text-center text-xs leading-relaxed text-ink-400">
-          Forgotten your password? An administrator can reset it for you.
-        </p>
-        <p className="mt-4 text-center">
+        <div className="mt-6 space-y-2 text-center text-sm leading-relaxed text-ink-500">
+          <p>
+            Forgotten your password or sign-in name?{' '}
+            <Link className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="/login/reset">
+              Get back in
+            </Link>
+          </p>
+          <p>No account yet? They’re by invitation: ask someone from the site for a link.</p>
+        </div>
+        <p className="mt-6 text-center">
           <Link href="/" className="text-xs uppercase tracking-[0.18em] text-sea-700 hover:text-sea-900">
             ← Return to Azania
           </Link>

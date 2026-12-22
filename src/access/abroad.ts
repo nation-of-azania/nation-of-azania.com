@@ -9,6 +9,7 @@ import {
   type AbroadPhotoRow,
   type AbroadStanding,
 } from '../maps/photos'
+import { mayAddPhotos } from '../maps/standing'
 import type { PackedWorld, WorldTown } from '../maps/world'
 import { getWorld } from '../lib/world'
 
@@ -85,6 +86,7 @@ export async function mayPictureAbroadFor(req: PayloadRequest, row: AbroadPhotoR
   if (!req.user) return false
   const rank = cartographyOf(req.user as AbroadUser)
   if (rank === 'world') return true
+  if (!mayAddPhotos(req.user as AbroadUser)) return false
   return mayPictureAbroad(rank, await standingFor(req), row)
 }
 
@@ -93,6 +95,7 @@ export async function mayPictureAnyAbroadFor(req: PayloadRequest): Promise<boole
   if (!req.user) return false
   const rank = cartographyOf(req.user as AbroadUser)
   if (rank === 'world') return true
+  if (!mayAddPhotos(req.user as AbroadUser)) return false
   return mayPictureAnyAbroad(rank, await standingFor(req))
 }
 
@@ -106,5 +109,5 @@ export async function mayPictureAnyAbroadFor(req: PayloadRequest): Promise<boole
 export const tryPictureAbroad: Access = ({ req }) => {
   const user = req.user as AbroadUser
   if (!user) return false
-  return cartographyOf(user) === 'world' || playerNames(user).length > 0
+  return cartographyOf(user) === 'world' || (mayAddPhotos(user) && playerNames(user).length > 0)
 }

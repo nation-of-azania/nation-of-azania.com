@@ -10,7 +10,7 @@ import {
   worldSlug,
   type Abroad,
 } from '@/maps/abroad'
-import type { MapData, MapTown } from '@/maps/data'
+import type { MapTown } from '@/maps/data'
 import { settlements, siteFacts } from '@/maps/sites'
 import type { MapSelection } from '@/maps/url'
 
@@ -49,20 +49,20 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
   switch (selection.kind) {
     case 'town': {
       const town = data.towns.find((candidate) => candidate.slug === selection.slug)
-      return town ? <OurTown data={data} town={town} /> : <Unknown kind="Town" />
+      return town ? <OurTown town={town} /> : <Unknown kind="Town" />
     }
     case 'place': {
       const place = data.places.find((candidate) => candidate.id === selection.id)
-      return place ? <PlacePanel articles={undefined} data={data} place={place} /> : <Unknown kind="Place" />
+      return place ? <PlacePanel papers={undefined} place={place} /> : <Unknown kind="Place" />
     }
     case 'road': {
       const road = data.roads.find((candidate) => candidate.id === selection.id)
-      return road ? <RoadPanel data={data} road={road} /> : <Unknown kind="Road" />
+      return road ? <RoadPanel road={road} /> : <Unknown kind="Road" />
     }
     case 'event': {
       const event = data.events.find((candidate) => candidate.id === selection.id)
       return event ? (
-        <EventPanel article={undefined} articles={undefined} data={data} event={event} />
+        <EventPanel article={undefined} event={event} papers={undefined} />
       ) : (
         <Unknown kind="Event" />
       )
@@ -71,6 +71,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
       if (abroad?.kind === 'town') {
         return (
           <AbroadTownPanel
+            articles={undefined}
             capital={abroad.capital}
             nation={abroad.nation}
             photos={undefined}
@@ -83,7 +84,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
       }
       // One of Azania's own, by its name abroad: the page sends the reader on to its own.
       const own = abroad?.kind === 'own' ? data.towns.find((town) => town.townyId === abroad.townyId) : null
-      return own ? <OurTown data={data} town={own} /> : <Unknown kind="A town abroad" />
+      return own ? <OurTown town={own} /> : <Unknown kind="A town abroad" />
     }
     case 'nation': {
       // Azania's own page is the nation at a glance.
@@ -119,12 +120,12 @@ function abroadPage(world: Abroad | null, selection: MapSelection | null, home: 
 }
 
 /** One of Azania's towns, or a site it holds, as its page will show it, the server's part to come. */
-function OurTown({ town, data }: { town: MapTown; data: MapData }) {
+function OurTown({ town }: { town: MapTown }) {
   const site = siteFacts(town)
   return site ? (
-    <SitePanel articles={undefined} data={data} facts={site} record={undefined} town={town} />
+    <SitePanel articles={undefined} facts={site} record={undefined} town={town} />
   ) : (
-    <TownPanel articles={undefined} census={undefined} data={data} record={undefined} town={town} />
+    <TownPanel articles={undefined} census={undefined} record={undefined} town={town} />
   )
 }
 

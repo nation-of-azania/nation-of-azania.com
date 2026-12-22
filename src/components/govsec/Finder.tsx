@@ -5,12 +5,12 @@ import { useId, useMemo, useRef, useState } from 'react'
 import type { Report } from '@/govsec/report'
 
 import { Icon } from '../maps/ui/icons'
-import { Face, nameOf } from './marks'
+import { Face, nameOf, OursTag } from './marks'
 import { search, type Subject } from './words'
 
 /**
  * Finds a player's, a town's or a nation's file by name; before anything
- * is typed it offers the players last seen. The arrows walk the list,
+ * is typed it offers the players from abroad last online. The arrows walk the list,
  * Enter opens, Escape clears, as on the map's own search.
  */
 export function Finder({ report, onPick }: { report: Report; onPick: (subject: Subject) => void }) {
@@ -66,7 +66,7 @@ export function Finder({ report, onPick }: { report: Report; onPick: (subject: S
         value={query}
       />
       <div className={shown || (open && query.trim()) ? 'absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-sand-300 bg-sand-50 py-1 shadow-[0_12px_32px_rgba(11,42,64,0.22)]' : 'hidden'}>
-        {!query.trim() ? <p className="px-4 pb-1 pt-1.5 text-[13px] text-ink-500">Seen last on the map</p> : null}
+        {!query.trim() ? <p className="px-4 pb-1 pt-1.5 text-[13px] text-ink-500">Last online</p> : null}
         <ul aria-label="Files" className="max-h-[22rem] overflow-y-auto" id={id} role="listbox">
           {hits.map((hit, index) => (
             <li
@@ -86,7 +86,10 @@ export function Finder({ report, onPick }: { report: Report; onPick: (subject: S
                 {hit.kind === 'player' ? <Face name={hit.name} /> : <Icon className="h-5 w-5" name={hit.kind === 'town' ? 'town' : 'flag'} />}
               </span>
               <span className="min-w-0">
-                <span className="block truncate font-semibold text-ink-900">{nameOf(hit)}</span>
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-semibold text-ink-900">{nameOf(hit)}</span>
+                  {hit.ours ? <OursTag className="shrink-0" /> : null}
+                </span>
                 <span className="block truncate text-[13px] text-ink-500">{hit.line}</span>
               </span>
             </li>

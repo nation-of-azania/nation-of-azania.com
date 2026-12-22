@@ -4,8 +4,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 
 import { cn } from '@/blocks/components/shared'
 import { curvePath } from '@/maps/curves'
-import { roadPoints, type MapData, type MapRights } from '@/maps/data'
-import { roundPoint, samplePath, type Point } from '@/maps/geo'
+import { roadPoints, type MapData } from '@/maps/data'
+import { roundPoint, samplePath, type Outline, type Point } from '@/maps/geo'
+import { withinGrounds } from '@/maps/homes'
 import {
   acrossCourse,
   distanceAlong,
@@ -32,11 +33,10 @@ import { pathOf, upright, type Projection } from '../layers/projection'
 import { RoadsLayer } from '../layers/RoadsLayer'
 import { L, toPoint, useLeaflet } from '../leaflet/canvas'
 import { pointIn, worldAt } from '../leaflet/copies'
-import type { Editor, RoadDraft } from '../state'
+import { editorWantsClicks, type Editor, type RoadDraft } from '../state'
 import type { EdgeOf, OnEdge } from './edge'
 import { finished } from './finish'
 import { insertPoint, midpoints, movePoint, nearestOnPath, removePoint } from './points'
-import { withinRights } from './rights'
 import {
   betweenPoints,
   meetingsOf,
@@ -52,7 +52,8 @@ import {
 
 type Props = {
   data: MapData
-  rights: MapRights
+  /** Where the drawer may draw (src/maps/homes.ts → groundsOf). */
+  grounds: Outline[][] | null
   editor: Editor
   onEditor: (update: EditorUpdate, press?: number) => void
   /** The projection of the copy of the world the tools draw in. */
@@ -830,7 +831,7 @@ function partOf(editor: Editor): EdgeOf {
   return editor.tool === 'area' || chosen?.kind === 'area' ? 'area' : 'line'
 }
 
-function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: Props) {
+function Marks({ data, grounds, editor, onEditor, projection, onHold, onEdge }: Props) {
   const { map } = useLeaflet()
   const editorRef = useLatest(editor)
   const [stroke, setStroke] = useState<Point[] | null>(null)
@@ -918,6 +919,13 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
       if (event.metaKey || event.ctrlKey) return
       const current = editorRef.current
+      // On the map itself, Space presses its middle (marked in maps.css), so that nothing needs a pointer; the pen does.
+      if (event.key === ' ' && target === map.getContainer() && editorWantsClicks(current) && !(current.kind === 'view' && current.tool === 'pen')) {
+        event.preventDefault()
+        const latlng = map.getCenter()
+        map.fire('click', { latlng, layerPoint: map.latLngToLayerPoint(latlng), containerPoint: map.latLngToContainerPoint(latlng), originalEvent: event })
+        return
+      }
       const removing = event.key === 'Delete' || event.key === 'Backspace'
       switch (current.kind) {
         case 'road': {
@@ -1019,16 +1027,12 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onEditor, editorRef])
+  }, [map, onEditor, editorRef])
 
   switch (editor.kind) {
     case 'place': {
       const { draft } = editor
-      const ok = withinRights(
-        [...(draft.point ? [draft.point] : []), ...draft.outline],
-        data,
-        rights,
-      )
+      const ok = withinGrounds([...(draft.point ? [draft.point] : []), ...draft.outline], grounds)
       const colour = ok ? GROUND.saffron : GROUND.coral
       const settled = !editor.tracing && !editor.placing && draft.outline.length >= 3
       // Changes to the outline, each as a function of the editor as it stands.
@@ -1118,7 +1122,7 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
     case 'road': {
       const { draft } = editor
       // Judged along the course, as the server does: a bend can't swing outside the claims.
-      const ok = withinRights(samplePath(roadPoints(draft)), data, rights)
+      const ok = withinGrounds(samplePath(roadPoints(draft)), grounds)
       const colour = ok ? GROUND.saffron : GROUND.coral
       const curved = draft.shape === 'curved'
       const road = (
@@ -1163,7 +1167,7 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
           {draft.line.length >= 2 ? (
             <RoadsLayer
               projection={projection}
-              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null }]}
+              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null }]}
             />
           ) : null}
           {/* Junctions the road has already, at its own points: under the handles, which are their nodes. */}
@@ -1243,7 +1247,7 @@ function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: P
         draft.place != null ? data.places.find((candidate) => candidate.id === draft.place) : null
       const point = place?.point ?? draft.point
       if (!point) return null
-      const ok = withinRights([point], data, rights)
+      const ok = withinGrounds([point], grounds)
       const [x, y] = projection.project(point)
       return (
         <g className="az-tools">

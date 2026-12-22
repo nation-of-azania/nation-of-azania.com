@@ -14,7 +14,7 @@ import type { Editor } from '../state'
 import { BUTTON, EYEBROW, FIELD, Field, Notice, TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
-import { EventForm, PlaceForm, RoadForm } from './forms'
+import { EventForm, PlaceForm, RoadForm, WordsForm } from './forms'
 import { PhotosForm } from './PhotosForm'
 import { ViewForm } from './ViewForm'
 
@@ -125,6 +125,8 @@ export function EditorPanel(props: EditorPanelProps) {
       return <ViewForm {...props} editor={editor} />
     case 'views':
       return <ViewsList {...props} editor={editor} />
+    case 'words':
+      return <WordsForm {...props} editor={editor} />
     case 'about':
       return <AboutForm {...props} editor={editor} />
     case 'photos':
