@@ -67,7 +67,7 @@ export function Pagination({
       className={cn('mt-14 flex items-center justify-between gap-6 border-t pt-6', tones.rule)}
     >
       {hasPrevPage ? (
-        <Link rel="prev" href={prevHref} className={linkClasses}>
+        <Link rel="prev" href={prevHref} prefetch={false} className={linkClasses}>
           ← Previous
         </Link>
       ) : (
@@ -79,7 +79,7 @@ export function Pagination({
         Page {page} of {totalPages}
       </span>
       {hasNextPage ? (
-        <Link rel="next" href={nextHref} className={linkClasses}>
+        <Link rel="next" href={nextHref} prefetch={false} className={linkClasses}>
           Next →
         </Link>
       ) : (

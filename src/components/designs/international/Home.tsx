@@ -38,7 +38,7 @@ export function Home({ top, sections, pages, pinned, latest }: HomeProps) {
             </p>
           )}
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link href={archive} className={INTL_ACTION}>
+            <Link href={archive} prefetch={false} className={INTL_ACTION}>
               Open the register →
             </Link>
             {pages.map((page) => (
@@ -104,7 +104,7 @@ export function Home({ top, sections, pages, pinned, latest }: HomeProps) {
           label="Recent entries"
           action={
             <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              <Link href={archive} className={INTL_ACTION}>
+              <Link href={archive} prefetch={false} className={INTL_ACTION}>
                 The full register →
               </Link>
               <FeedLink href={feedHref(top)} className={INTL_ACTION} title={`${top.name} as an RSS feed`}>

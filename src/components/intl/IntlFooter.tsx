@@ -17,7 +17,7 @@ export function IntlFooter({ nav }: { nav: SiteNav }) {
   const initiatives = [
     { href: contextHref(nav.top), label: 'Overview' },
     ...nav.sections,
-    { href: archiveHref(nav.top), label: 'The Register' },
+    { href: archiveHref(nav.top), label: 'The Register', prefetch: false },
     ...nav.pages,
   ]
   return (
@@ -39,7 +39,7 @@ export function IntlFooter({ nav }: { nav: SiteNav }) {
           <ul className="mt-4 space-y-2.5">
             {initiatives.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className={LINK}>
+                <Link href={link.href} prefetch={link.prefetch} className={LINK}>
                   {link.label}
                 </Link>
               </li>

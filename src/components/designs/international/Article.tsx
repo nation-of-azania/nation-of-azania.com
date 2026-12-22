@@ -192,6 +192,7 @@ export function Article({ article, chain, draft }: ArticleProps) {
             ) : null}
             <Link
               href={top ? archiveHref(top) : '/'}
+              prefetch={false}
               className="text-verdigris-700 transition-colors hover:text-verdigris-800"
             >
               The Register

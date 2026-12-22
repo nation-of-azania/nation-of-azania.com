@@ -192,6 +192,7 @@ export function Article({ article, chain, draft }: ArticleProps) {
               </Link>
               <Link
                 href={archiveHref(top)}
+                prefetch={false}
                 className="underline underline-offset-4 hover:decoration-2"
               >
                 Back issues

@@ -59,7 +59,12 @@ export const SITE_FEED_TITLE = 'The Nation of Azania'
 export const feedTitle = (context: Pick<Context, 'id' | 'name'>, top: Pick<Context, 'id' | 'name'>): string =>
   context.id === top.id ? top.name : `${context.name} · ${top.name}`
 
-/** The top-level context's archive, optionally filtered by type; page 1 keeps a clean URL. */
+/**
+ * The top-level context's archive, optionally filtered by type; page 1 keeps
+ * a clean URL. The archive is rendered for every request, a prefetch too, so
+ * links to it carry `prefetch={false}`: it is asked for only when a reader
+ * follows one.
+ */
 export const archiveHref = (
   top: Pick<Context, 'slug'>,
   type?: string | null,
@@ -124,6 +129,7 @@ export const idsBelow = (tree: SiteTree, context: Context): number[] =>
 export type NavLink = {
   href: string
   label: string
+  prefetch?: boolean
 }
 
 /** What a design's chrome needs to link around. */

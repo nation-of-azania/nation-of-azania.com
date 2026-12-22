@@ -19,7 +19,7 @@ export function Colophon({ nav }: { nav: SiteNav }) {
   const paper = [
     { href: contextHref(top), label: 'The board' },
     ...nav.sections,
-    { href: archiveHref(top), label: 'Back issues' },
+    { href: archiveHref(top), label: 'Back issues', prefetch: false },
     ...nav.pages,
   ]
   return (
@@ -52,7 +52,7 @@ export function Colophon({ nav }: { nav: SiteNav }) {
                 <ul className="mt-2 space-y-1.5">
                   {paper.map((link) => (
                     <li key={link.href}>
-                      <Link href={link.href} className={LINK}>
+                      <Link href={link.href} prefetch={link.prefetch} className={LINK}>
                         {link.label}
                       </Link>
                     </li>

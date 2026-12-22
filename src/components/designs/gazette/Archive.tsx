@@ -37,6 +37,7 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
                 <li key={option ?? 'all'}>
                   <Link
                     href={archiveHref(top, option)}
+                    prefetch={false}
                     aria-current={option === type ? 'page' : undefined}
                     className={cn(
                       'inline-flex items-center gap-1.5 border px-3 py-1 text-[12px] uppercase tracking-[0.14em] transition-colors',
@@ -89,7 +90,7 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
             There is no page {page} in the record.
           </p>
           <p className="mt-3 text-sm text-ink-500">
-            <Link href={archiveHref(top, type)} className="font-medium text-sea-700 hover:text-sea-600">
+            <Link href={archiveHref(top, type)} prefetch={false} className="font-medium text-sea-700 hover:text-sea-600">
               Return to the first page →
             </Link>
           </p>

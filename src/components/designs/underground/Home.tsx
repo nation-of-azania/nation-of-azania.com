@@ -82,7 +82,7 @@ export function Home({ top, sections, pages, pinned, latest }: HomeProps) {
             </>
           )}
           <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
-            <Link href={archiveHref(top)} className={ACTION}>
+            <Link href={archiveHref(top)} prefetch={false} className={ACTION}>
               Everything that ever hung here
             </Link>
             {pages.map((page) => (
