@@ -305,6 +305,10 @@ name, emblem and tagline, and has none of its own.
 - **It mocks the company, never a person.** No players, no accusations, and
   nothing that passes for a real warning, form or sign-in. The footer says
   that it is fiction; keep that line.
+- **The first one is The Off Switch** (`/the-off-switch`), opened by a
+  migration with two demo pieces: a pinned leaflet that explains to writers
+  how the board is used, and an unsigned worry. All of it is ordinary
+  content, to be renamed, edited or deleted in the desk.
 
 ### Styles
 
