@@ -20,7 +20,7 @@ type Props = Omit<ComponentProps<typeof Link>, 'href'> & {
  * shells stay server components and every page static.
  */
 export function NavLink({ href, exact, ...props }: Props) {
-  const pathname = usePathname()
+  const pathname = usePathname() ?? '/'
   const path = href.split('?')[0]
   const current =
     pathname === path ? 'page' : !exact && pathname.startsWith(`${path}/`) ? 'true' : undefined

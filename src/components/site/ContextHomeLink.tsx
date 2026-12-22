@@ -13,7 +13,7 @@ type Props = Omit<ComponentProps<typeof Link>, 'href'> & { children: ReactNode }
  * the site root, which forwards to the first listed context.
  */
 export function ContextHomeLink({ children, ...props }: Props) {
-  const pathname = usePathname()
+  const pathname = usePathname() ?? '/'
   const top = pathname.split('/')[1]
   return (
     <Link href={top ? `/${top}` : '/'} {...props}>

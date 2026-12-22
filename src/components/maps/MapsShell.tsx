@@ -263,7 +263,7 @@ const realPosition = (position: MapPosition | null): MapPosition | null =>
  */
 export function MapsShell({ data: served, children }: ShellProps) {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = usePathname() ?? '/'
   const hydrated = useHydrated()
   const search = useSearch()
   // The panel stands beside the map on a wide screen; on a phone it's a sheet. One or the other, never both.

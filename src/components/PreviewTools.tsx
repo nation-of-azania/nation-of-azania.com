@@ -27,7 +27,7 @@ const useFramed = () =>
 
 export function PreviewTools() {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = usePathname() ?? '/'
   const origin = useOrigin()
   const framed = useFramed()
 
