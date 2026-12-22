@@ -6,14 +6,16 @@ import { cn } from '@/blocks/components/shared'
 import type { Point } from '@/maps/geo'
 
 import type { EditorUpdate } from '../context'
-import { useLatest } from '../hooks'
-import { L, toLatLng, useLeaflet } from '../leaflet/canvas'
+import { L, useLeaflet } from '../leaflet/canvas'
+import { latLngIn } from '../leaflet/copies'
 import type { Editor } from '../state'
 import { Hint } from '../ui/Hint'
 import { Icon, type IconName } from '../ui/icons'
-import { roadPoints } from '@/maps/data'
+import { roadPoints, type MapData } from '@/maps/data'
 import { distanceAlong, HAS_LANES, withChangeAt } from '@/maps/lanes'
 
+import { useBeside } from './beside'
+import { worldOfTools } from './edge'
 import { removePoint } from './points'
 import { reversed, withCornerToggled, withoutPointAt } from './road'
 
@@ -170,73 +172,34 @@ function ChipButton({
  * A small chip beside the point just picked on the map, with what can be
  * done to it right there — remove it, make it a sharp corner (a curved
  * road), carry on drawing from it (an end) — rather than buttons away in
- * the panel. Ordinary DOM over the map, kept in place as the map moves
- * and hidden while it zooms, since it would lag the zoom's animation.
+ * the panel. Ordinary DOM over the map, kept beside its point
+ * (./beside.ts).
  */
 export function PointChip({
+  data,
   editor,
+  held,
   onEditor,
 }: {
+  data: MapData
   editor: Editor
+  /** The copy of the world last drawn in. */
+  held: number | null
   onEditor: (update: EditorUpdate) => void
 }) {
   const { map } = useLeaflet()
   const ref = useRef<HTMLDivElement>(null)
   const picked = pickedOf(editor, onEditor)
-  const point = useLatest(picked?.point ?? null)
+  // In the copy of the world the tools draw in (./edge.ts).
+  useBeside(ref, () => picked && latLngIn(map, picked.point, worldOfTools(map, editor, data, held)))
 
-  // Where the chip sits: to the point's right, else its left, else (a phone) below it.
-  const place = () => {
-    const element = ref.current
-    const at = point.current
-    if (!element || !at) return
-    const p = map.latLngToContainerPoint(toLatLng(at))
-    const size = map.getSize()
-    const width = element.offsetWidth
-    const margin = 8
-    const gap = 18
-    if (p.x + gap + width <= size.x - margin) {
-      element.dataset.side = 'right'
-      element.style.transform = `translate(${p.x + gap}px, ${p.y}px) translateY(-50%)`
-    } else if (p.x - gap - width >= margin) {
-      element.dataset.side = 'left'
-      element.style.transform = `translate(${p.x - gap - width}px, ${p.y}px) translateY(-50%)`
-    } else {
-      element.dataset.side = 'below'
-      const x = Math.min(Math.max(p.x - width / 2, margin), size.x - width - margin)
-      element.style.setProperty('--az-nib', `${p.x - x}px`)
-      element.style.transform = `translate(${x}px, ${p.y + gap}px)`
-    }
-  }
-  const placeRef = useLatest(place)
-
+  const shown = Boolean(picked)
   useEffect(() => {
     const element = ref.current
-    if (!element) return
+    if (!shown || !element) return
     L.DomEvent.disableClickPropagation(element)
     L.DomEvent.disableScrollPropagation(element)
-    const follow = () => placeRef.current()
-    const hide = () => {
-      element.style.visibility = 'hidden'
-    }
-    const show = () => {
-      element.style.visibility = ''
-      placeRef.current()
-    }
-    map.on('move zoom', follow)
-    map.on('zoomstart', hide)
-    map.on('zoomend', show)
-    return () => {
-      map.off('move zoom', follow)
-      map.off('zoomstart', hide)
-      map.off('zoomend', show)
-    }
-  }, [map, placeRef])
-
-  // The point moved (dragged), or another was picked.
-  useEffect(() => {
-    place()
-  })
+  }, [shown])
 
   if (!picked) return null
   return (

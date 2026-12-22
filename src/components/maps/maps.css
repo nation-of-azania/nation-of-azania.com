@@ -196,6 +196,13 @@
   left: var(--az-nib, 50%);
   transform: translateX(-50%) rotate(135deg);
 }
+/* Above it, at the foot. */
+.az-chip[data-side='above']::before {
+  top: auto;
+  bottom: -5px;
+  left: var(--az-nib, 50%);
+  transform: translateX(-50%) rotate(-45deg);
+}
 /* A siege's card is kept within the map's height; its nib points at the banner wherever the card sits. */
 .az-siege-card[data-side='right']::before,
 .az-siege-card[data-side='left']::before {

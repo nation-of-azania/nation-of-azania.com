@@ -786,8 +786,9 @@ player clicked, a click on the ground closes what's open, a right click
 asks about the spot, always by its real coordinates; and what's opened is
 looked at, and its card stands, on the side it was clicked
 (`leaflet/copies.ts`), since anything the map goes to it goes to the short
-way, over a seam if that's nearer. Only the editing tools stop at the
-world's edge: nothing is drawn in an echo, and a frame drawn over one is
+way, over a seam if that's nearer. The editing tools draw on either side
+too, and only one thing drawn across a seam is refused, with the reason
+beside the click (*Editing a line*, below); a view's frame over an echo is
 saved over the real world. The address in the query always names the real
 spot. An article's embedded map stays bounded.
 
@@ -1643,6 +1644,14 @@ it asks again of its own accord when the browser comes back online.
     first if it was the start). Clicking a point twice, right-clicking it,
     or *Delete* removes it; a line keeps at least two points, an outline or
     an area three;
+  - **at the world's edge** (`editor/edge.ts`) a pin, or a line's first
+    point, goes down on either side of the seam, at the real spot, and
+    what's drawn stays on the side it was drawn as the map moves. A pin
+    alone can be dragged over; one road, outline or highlight can't lie on
+    both sides, since the game's world ends there and its points would be
+    joined right across the map: a click over the seam adds nothing, a
+    drag stops at it, and a small note beside the spot says so
+    (`editor/EdgeNote.tsx`) while the line stays in hand;
   - **undo and redo** step through the session's drawing (⌘Z/Ctrl+Z,
     ⇧⌘Z/Ctrl+Y, or the two buttons in the editor's head), one step per drag;
     the words typed in the fields are the fields' own to undo.

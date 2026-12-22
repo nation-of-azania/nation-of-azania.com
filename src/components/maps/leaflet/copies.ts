@@ -3,12 +3,12 @@
 import L from 'leaflet'
 
 import type { Point } from '@/maps/geo'
-import { copyNearest, WORLD_WIDTH } from '@/maps/source'
+import { copyNearest, WORLD_WIDTH, worldCopyOf } from '@/maps/source'
 
 /**
- * The copies of the world on the live map, for what stands at a spot
- * without being drawn in the overlay: the players' heads, the cards beside
- * a mark or a spot, the arrows on the map's border. The map repeats the
+ * The copies of the world on the live map, for what stands at a spot in
+ * one of them: the players' heads, the cards beside a mark or a spot, the
+ * arrows on the map's border, and what the editor's tools draw. The map repeats the
  * world east and west, and every copy looks and answers the same, so a
  * thing at a spot stands in the copy the reader has it in, which a click
  * or the page decides.
@@ -33,6 +33,15 @@ export const noteWorld = (map: L.Map, world: number): void => {
 /** Where a spot of the real world lies on the map in one copy of it. */
 export const latLngIn = (map: L.Map, [x, z]: Point, world: number): L.LatLng =>
   L.latLng(z, x + (world - worldOf(map)) * WORLD_WIDTH)
+
+/** Which copy of the world a spot on the map lies in. */
+export const worldAt = (map: L.Map, { lng }: L.LatLng): number => worldOf(map) + worldCopyOf(lng)
+
+/** A spot on the map as one copy of the world has it: past the world's edge, if it lies in another. */
+export const pointIn = (map: L.Map, { lng, lat }: L.LatLng, world: number): Point => [
+  lng + (worldOf(map) - world) * WORLD_WIDTH,
+  lat,
+]
 
 /** The copy in which a spot lies nearest to `near`, an x on the map as Leaflet has it: the middle of the page, unless told. */
 export const worldNearest = (map: L.Map, [x]: Point, near = map.getCenter().lng): number =>

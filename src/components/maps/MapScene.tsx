@@ -10,7 +10,7 @@ import { siegesOnMap } from '@/maps/besieged'
 import { azaniaSide } from '@/maps/sieges'
 import { DIPLOMACY_VEIL, GROUND, nationInk, NO_NATION, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
 import type { MapLayer, Stance, ViewAspect } from '@/maps/registry'
-import { copyNearest, inWorld, WORLD_WIDTH, wrapPoint } from '@/maps/source'
+import { clampToWorld, copyNearest, WORLD_WIDTH, wrapPoint } from '@/maps/source'
 import type { EventPhase } from '@/maps/time'
 import type { MapPosition, MapSelection } from '@/maps/url'
 import { frameInViewport, zoomForSpan } from '@/maps/view'
@@ -18,6 +18,9 @@ import type { Siege, War } from '@/maps/world'
 
 import type { EditorUpdate } from './context'
 
+import { EdgeNote, type EdgeStop } from './editor/EdgeNote'
+import { joinedTo, worldOfTools, type OnEdge } from './editor/edge'
+import { finished } from './editor/finish'
 import { PointChip } from './editor/PointChip'
 import { otherRoads, snappedPoint } from './editor/road'
 import { Tools } from './editor/Tools'
@@ -55,7 +58,7 @@ import {
   useLeaflet,
   useProjection,
 } from './leaflet/canvas'
-import { worldOf } from './leaflet/copies'
+import { worldAt, worldOf } from './leaflet/copies'
 import { editorWantsClicks, type Editor } from './state'
 
 export type LookTarget =
@@ -347,6 +350,25 @@ export function MapScene(props: SceneProps) {
     [keepOpen, onSiege],
   )
 
+  // The copy of the world the tools last drew in, which what's drawn stands in as long as it's on the page
+  // (editor/edge.ts); and where a tool last stopped at the world's edge, for the note beside it.
+  const [held, setHeld] = useState<number | null>(null)
+  const heldRef = useLatest(held)
+  const [stop, setStop] = useState<EdgeStop | null>(null)
+  const onEdge = useCallback<OnEdge>((at, world, what) => setStop({ at, world, what }), [])
+  const onHold = useCallback((world: number) => {
+    setHeld(world)
+    setStop(null)
+  }, [])
+  /** Whether a click there would take what's drawn over the world's edge, and what: to add it to nothing, and say so. */
+  const overEdge = useCallback(
+    (map: L.Map, current: Editor, latlng: L.LatLng) => {
+      const what = joinedTo(current)
+      return what && worldAt(map, latlng) !== worldOfTools(map, current, dataRef.current, heldRef.current) ? what : null
+    },
+    [dataRef, heldRef],
+  )
+
   // A click on the map, while a tool wants one; else, perhaps, to close what's open.
   const onClick = useCallback(
     (point: Point, event: L.LeafletMouseEvent) => {
@@ -360,12 +382,17 @@ export function MapScene(props: SceneProps) {
         }, CLEAR_AFTER_MS)
         return
       }
-      // The tools draw in the real world alone, and stop at its edge.
-      if (!editorWantsClicks(current) || !inWorld(toPoint(event.latlng))) return
-      const at = roundPoint(point)
       const map = mapRef.current
+      if (!map || !editorWantsClicks(current)) return
+      // The pen has the whole press to itself (editor/Tools.tsx); a click only follows it.
+      if (current.kind === 'view' && current.tool === 'pen') return
+      const world = worldAt(map, event.latlng)
+      const stopped = overEdge(map, current, event.latlng)
+      if (stopped) return onEdge(point, world, stopped)
+      onHold(world)
+      const at = clampToWorld(roundPoint(point))
       const nearFirst = (points: Point[]) => {
-        if (!map || points.length < 3) return false
+        if (points.length < 3) return false
         const a = map.latLngToContainerPoint(toLatLng(points[0]))
         const b = map.latLngToContainerPoint(toLatLng(at))
         return a.distanceTo(b) < 12
@@ -442,60 +469,21 @@ export function MapScene(props: SceneProps) {
           return
       }
     },
-    [onEditor, editorRef, dataRef, onClearRef],
+    [onEditor, editorRef, dataRef, onClearRef, overEdge, onEdge, onHold],
   )
 
-  // A double click finishes a line; the two clicks it carries are undone. Or it zooms, and closes nothing.
+  // A double click finishes a line, less the double it leaves. (Its second click mostly lands on the handle the first one
+  // made, which finishes the line itself: editor/Tools.tsx.) Or it zooms, and closes nothing.
   const onDoubleClick = useCallback((_: Point, event: L.LeafletMouseEvent) => {
     keepOpen()
     const current = editorRef.current
-    if (!current || !inWorld(toPoint(event.latlng))) return
-    const dedupe = (points: Point[]) => {
-      const out = [...points]
-      while (
-        out.length > 1 &&
-        out[out.length - 1][0] === out[out.length - 2][0] &&
-        out[out.length - 1][1] === out[out.length - 2][1]
-      )
-        out.pop()
-      return out
-    }
-    if (current.kind === 'road' && current.drawing)
-      onEditor({
-        ...current,
-        drawing: false,
-        draft: { ...current.draft, line: dedupe(current.draft.line) },
-      })
-    if (current.kind === 'place' && current.tracing)
-      onEditor({
-        ...current,
-        tracing: false,
-        draft: { ...current.draft, outline: dedupe(current.draft.outline) },
-      })
-    if (current.kind === 'view' && (current.tool === 'line' || current.tool === 'area')) {
-      const points = dedupe(current.pending)
-      const enough = current.tool === 'line' ? points.length >= 2 : points.length >= 3
-      if (!enough) return onEditor({ ...current, pending: [] })
-      const drawing =
-        current.tool === 'line'
-          ? {
-              kind: 'line' as const,
-              points,
-              ink: current.ink,
-              weight: current.weight,
-              arrow: current.arrow,
-              curve: current.curve,
-            }
-          : { kind: 'area' as const, points, ink: current.ink }
-      onEditor({
-        ...current,
-        pending: [],
-        selected: current.draft.drawings.length,
-        vertex: null,
-        draft: { ...current.draft, drawings: [...current.draft.drawings, drawing] },
-      })
-    }
-  }, [onEditor, editorRef, keepOpen])
+    const map = mapRef.current
+    // Over the world's edge its clicks added nothing, and it finishes nothing: the line is still in hand.
+    if (!current || !map || overEdge(map, current, event.latlng)) return
+    const done = finished(current)
+    if (done) onEditor(done)
+    else if (current.kind === 'view' && current.pending.length) onEditor({ ...current, pending: [] })
+  }, [onEditor, editorRef, keepOpen, overEdge])
 
   // The siege whose card is open, with Azania's side in it and the town besieged, when it's on the map.
   const open = useMemo(() => {
@@ -535,7 +523,8 @@ export function MapScene(props: SceneProps) {
               </span>
             </div>
           ) : null}
-          {editor ? <PointChip editor={editor} onEditor={onEditor} /> : null}
+          {editor ? <PointChip data={data} editor={editor} held={held} onEditor={onEditor} /> : null}
+          {editor ? <EdgeNote onDone={() => setStop(null)} stop={stop} /> : null}
           {open ? (
             <SiegeCard
               key={open.siege.townId}
@@ -568,7 +557,7 @@ export function MapScene(props: SceneProps) {
       onReady={onReady}
       wrap
     >
-      <Layers {...props} hover={hover} onSelect={select} onSiege={siege} />
+      <Layers {...props} held={held} hover={hover} onEdge={onEdge} onHold={onHold} onSelect={select} onSiege={siege} />
       <AbroadHover store={hover} />
     </MapCanvas>
   )
@@ -604,8 +593,17 @@ const Layers = memo(function Layers({
   editor,
   onSelect: open,
   onEditor,
+  held,
+  onHold,
+  onEdge,
   hover,
-}: SceneProps & { hover: Store<string | null> }) {
+}: SceneProps & {
+  hover: Store<string | null>
+  /** The copy of the world the tools last drew in, and drawing in another. */
+  held: number | null
+  onHold: (world: number) => void
+  onEdge: OnEdge
+}) {
   const projection = useProjection('maps')
   const { map, world } = useLeaflet()
   // A drag that began on a pin ends on it too, since the pin moves with the
@@ -684,8 +682,17 @@ const Layers = memo(function Layers({
     .filter((reach): reach is Reach => reach !== null)
   const hoverReach = (nation: string) =>
     nation === homeName || nation === openNation || warReaches.some((reach) => reach.nation === nation) ? null : reachOf(nation)
-  // An article's highlights are drawn in every copy; the ones being drawn are the tools', in the real world alone.
-  const highlights = editor?.kind === 'view' ? [] : drawings
+  // The copy of the world the tools draw in, as it is to the map just now. The highlights being drawn are the tools' own
+  // there; in the other copies they're drawn as an article's are, and picked by a click, which takes the tools there.
+  const toolsCopy = editor ? worldOfTools(map, editor, data, held) - world : 0
+  const viewEditor = editor?.kind === 'view' ? editor : null
+  const pickIn = (copy: number) =>
+    viewEditor?.tool === 'select'
+      ? (index: number) => {
+          onHold(world + copy)
+          onEditor({ ...viewEditor, selected: index, vertex: null })
+        }
+      : undefined
   // One placer for the real world and its echoes, so no name lands on another across a seam; and what lost is
   // kept in reserve, for the names to be placed again as the map moves (leaflet/placing.ts).
   const placer = new LabelPlacer()
@@ -703,7 +710,7 @@ const Layers = memo(function Layers({
         at,
         labels: planLabels(
           at,
-          { drawings: highlights, ...shown, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
+          { drawings, ...shown, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
           placer,
         ),
       }
@@ -850,16 +857,25 @@ const Layers = memo(function Layers({
             {marks(at, plan)}
           </g>
         ))}
-        {highlights.length
-          ? copies.map(({ copy, at }) => <DrawingsLayer drawings={highlights} key={`highlights-${world + copy}`} projection={at} />)
+        {drawings.length
+          ? copies.map(({ copy, at }) =>
+              viewEditor && copy === toolsCopy ? null : (
+                <g className={viewEditor ? 'az-tools' : undefined} key={`highlights-${world + copy}`}>
+                  <DrawingsLayer drawings={drawings} onSelect={pickIn(copy)} projection={at} />
+                </g>
+              ),
+            )
           : null}
         {editor ? (
           <Tools
             data={data}
             editor={editor}
+            onEdge={onEdge}
             onEditor={onEditor}
-            projection={projection}
+            onHold={onHold}
+            projection={toolsCopy ? echoProjection(projection, toolsCopy) : projection}
             rights={rights}
+            world={world + toolsCopy}
           />
         ) : null}
         <Seams projection={projection} />

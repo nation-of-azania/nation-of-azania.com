@@ -6,13 +6,13 @@ import { SPRINT_BLOCKS_PER_S } from '@/maps/battle'
 import { spoken, type MapData } from '@/maps/data'
 import type { Point } from '@/maps/geo'
 import { spawnRoute } from '@/maps/spawn'
-import { worldCopyOf, wrapPoint } from '@/maps/source'
+import { wrapPoint } from '@/maps/source'
 import type { Siege } from '@/maps/world'
 
 import { useMaps } from '../context'
 import { paceFor, useMotion } from '../motion'
 import { L, toPoint, useLeaflet } from '../leaflet/canvas'
-import { latLngIn, worldOf } from '../leaflet/copies'
+import { latLngIn, worldAt } from '../leaflet/copies'
 import { Icon } from '../ui/icons'
 import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { clockOf } from '../warView'
@@ -43,10 +43,9 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
 
   useEffect(() => {
     const open = (event: L.LeafletMouseEvent) => {
-      const point = toPoint(event.latlng)
-      const [x, z] = wrapPoint(point)
+      const [x, z] = wrapPoint(toPoint(event.latlng))
       L.DomEvent.preventDefault(event.originalEvent)
-      setAsked({ spot: [Math.round(x), Math.round(z)], world: worldOf(map) + worldCopyOf(point[0]) })
+      setAsked({ spot: [Math.round(x), Math.round(z)], world: worldAt(map, event.latlng) })
     }
     map.on('contextmenu', open)
     return () => {

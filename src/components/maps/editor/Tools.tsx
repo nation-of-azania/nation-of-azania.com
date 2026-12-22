@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { curvePath } from '@/maps/curves'
@@ -21,7 +21,7 @@ import {
 } from '@/maps/lanes'
 import { GROUND, INK_COLOURS } from '@/maps/palette'
 import { ROAD_KINDS, type Drawing } from '@/maps/registry'
-import { clampToWorld } from '@/maps/source'
+import { clampToWorld, inWorld, wrapPoint } from '@/maps/source'
 
 import type { EditorUpdate } from '../context'
 import { useLatest } from '../hooks'
@@ -31,7 +31,10 @@ import { PlacePin } from '../layers/PlacesLayer'
 import { pathOf, upright, type Projection } from '../layers/projection'
 import { RoadsLayer } from '../layers/RoadsLayer'
 import { L, toPoint, useLeaflet } from '../leaflet/canvas'
+import { pointIn, worldAt } from '../leaflet/copies'
 import type { Editor, RoadDraft } from '../state'
+import type { EdgeOf, OnEdge } from './edge'
+import { finished } from './finish'
 import { insertPoint, midpoints, movePoint, nearestOnPath, removePoint } from './points'
 import { withinRights } from './rights'
 import {
@@ -52,8 +55,17 @@ type Props = {
   rights: MapRights
   editor: Editor
   onEditor: (update: EditorUpdate, press?: number) => void
+  /** The projection of the copy of the world the tools draw in. */
   projection: Projection
+  /** That copy, counted from where the map opened (../leaflet/copies.ts), and drawing in another from now on. */
+  world: number
+  onHold: (world: number) => void
+  /** A drag stopped at the world's edge. */
+  onEdge: OnEdge
 }
+
+/** Where the tools draw, for whatever is pressed on the map: the copy of the world, and what a drag there is a part of (./edge.ts). */
+const Drawn = createContext<Pick<Props, 'world' | 'onHold' | 'onEdge'> & { what: EdgeOf } | null>(null)
 
 /** Points a highlight may have before its handles thin out and the "+" marks are left off. */
 const HANDLED_POINTS = 40
@@ -76,17 +88,39 @@ type PressHandlers = {
  * Pointer handling for something drawn on the overlay: the map holds still
  * while it's pressed, the element keeps the pointer till release, and the
  * map's own click never follows. Native listeners, since the element must
- * stop Leaflet's drag before it starts. A finger's wobble isn't a drag.
+ * stop Leaflet's drag before it starts. A finger's wobble isn't a drag. A
+ * drag past the world's edge stops at the edge, with a note saying why,
+ * unless what's dragged (`part`, if not what the tools have in hand) is a
+ * point alone: that goes over it, to the same spot of the real world, and
+ * is drawn there.
  */
-function usePress<T extends SVGElement>(ref: RefObject<T | null>, handlers: PressHandlers) {
+function usePress<T extends SVGElement>(ref: RefObject<T | null>, handlers: PressHandlers, part?: EdgeOf | 'alone') {
   const { map } = useLeaflet()
   const latest = useLatest(handlers)
+  const tools = useContext(Drawn)
+  const drawn = useLatest(tools && { ...tools, what: part ?? tools.what })
   useEffect(() => {
     const element = ref.current
     if (!element) return
     L.DomEvent.disableClickPropagation(element as unknown as HTMLElement)
-    // A drag past the world's edge stops at the edge: nothing is ever drawn in an echo of the world.
-    const at = (event: PointerEvent) => roundPoint(clampToWorld(toPoint(map.mouseEventToLatLng(event))))
+    // Whether the press has travelled, so is a drag; and whether that's past the edge, and has been told so.
+    let moved = false
+    let past = false
+    const at = (event: PointerEvent): Point => {
+      const latlng = map.mouseEventToLatLng(event)
+      const tools = drawn.current
+      if (!tools || tools.what === 'alone') {
+        if (moved) tools?.onHold(worldAt(map, latlng))
+        return clampToWorld(roundPoint(wrapPoint(toPoint(latlng))))
+      }
+      const point = pointIn(map, latlng, tools.world)
+      const stopped = clampToWorld(roundPoint(point))
+      if (moved && past !== !inWorld(point)) {
+        past = !past
+        if (past) tools.onEdge(stopped, tools.world, tools.what)
+      }
+      return stopped
+    }
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return
       event.stopPropagation()
@@ -94,7 +128,8 @@ function usePress<T extends SVGElement>(ref: RefObject<T | null>, handlers: Pres
       const press = ++presses
       const startX = event.clientX
       const startY = event.clientY
-      let moved = false
+      moved = false
+      past = false
       const wasDragging = map.dragging.enabled()
       map.dragging.disable()
       element.setPointerCapture(event.pointerId)
@@ -117,7 +152,7 @@ function usePress<T extends SVGElement>(ref: RefObject<T | null>, handlers: Pres
     }
     element.addEventListener('pointerdown', onPointerDown)
     return () => element.removeEventListener('pointerdown', onPointerDown)
-  }, [map, ref, latest])
+  }, [map, ref, latest, drawn])
 }
 
 /**
@@ -134,6 +169,7 @@ function Handle({
   picked,
   square,
   plus,
+  part,
   title,
   onDown,
   onDrag,
@@ -146,6 +182,8 @@ function Handle({
   picked?: boolean
   square?: boolean
   plus?: boolean
+  /** What it's a point of, if not what the tools have in hand; alone, it may be dragged over the world's edge. */
+  part?: EdgeOf | 'alone'
   title?: string
   onDown?: (press: number) => void
   onDrag: (point: Point, press: number) => void
@@ -167,7 +205,7 @@ function Handle({
       lastPick.current = again ? 0 : now
       onPick?.(event, again)
     },
-  })
+  }, part)
   useEffect(() => {
     const element = ref.current
     if (!element) return
@@ -246,6 +284,7 @@ function Course({
   onMove: (index: number, point: Point, press: number) => void
 }) {
   const { map } = useLeaflet()
+  const world = useContext(Drawn)?.world
   const ref = useRef<SVGPathElement>(null)
   const inserted = useRef<number | null>(null)
   const pressing = useRef(false)
@@ -267,7 +306,8 @@ function Course({
   })
   const hover = (event: React.PointerEvent) => {
     if (pressing.current || event.pointerType !== 'mouse') return
-    const found = locate(toPoint(map.mouseEventToLatLng(event.nativeEvent)))
+    const latlng = map.mouseEventToLatLng(event.nativeEvent)
+    const found = locate(pointIn(map, latlng, world ?? worldAt(map, latlng)))
     setGhost(found?.point ?? null)
   }
   const g = ghost ? projection.project(ghost) : null
@@ -769,7 +809,26 @@ const least = (kind: 'line' | 'area') => (kind === 'line' ? 2 : 3)
  * point back while drawing, Delete removes what's picked, Escape steps
  * out; the shell holds undo and redo.
  */
-export function Tools({ data, rights, editor, onEditor, projection }: Props) {
+export function Tools(props: Props) {
+  const { editor, world, onHold, onEdge } = props
+  const what = partOf(editor)
+  const drawn = useMemo(() => ({ world, onHold, onEdge, what }), [world, onHold, onEdge, what])
+  return (
+    <Drawn.Provider value={drawn}>
+      <Marks {...props} />
+    </Drawn.Provider>
+  )
+}
+
+/** What a drag on the map is a part of: the road, the place's outline, the highlight in hand. */
+function partOf(editor: Editor): EdgeOf {
+  if (editor.kind === 'road') return 'road'
+  if (editor.kind !== 'view') return 'outline'
+  const chosen = editor.tool === 'select' && editor.selected != null ? editor.draft.drawings[editor.selected] : null
+  return editor.tool === 'area' || chosen?.kind === 'area' ? 'area' : 'line'
+}
+
+function Marks({ data, rights, editor, onEditor, projection, onHold, onEdge }: Props) {
   const { map } = useLeaflet()
   const editorRef = useLatest(editor)
   const [stroke, setStroke] = useState<Point[] | null>(null)
@@ -777,17 +836,29 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
   const meetings = useMeetings(editor, data)
   const { draftRoad, laneEnds } = useLaneEnds(editor, data)
 
-  // The pen: a press on the map starts a stroke, a release keeps it.
+  // The pen: a press on the map starts a stroke, on either side of the world's edge, and a release keeps it.
   useEffect(() => {
     if (!penning) return
     const container = map.getContainer()
     let points: Point[] | null = null
-    const at = (event: PointerEvent) =>
-      roundPoint(clampToWorld(toPoint(map.mouseEventToLatLng(event as unknown as MouseEvent))))
+    let world = 0
+    let past = false
+    const at = (event: PointerEvent): Point => {
+      const point = pointIn(map, map.mouseEventToLatLng(event), world)
+      const stopped = clampToWorld(roundPoint(point))
+      if (past !== !inWorld(point)) {
+        past = !past
+        if (past) onEdge(stopped, world, 'line')
+      }
+      return stopped
+    }
     const onDown = (event: PointerEvent) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return
       event.preventDefault()
       container.setPointerCapture(event.pointerId)
+      world = worldAt(map, map.mouseEventToLatLng(event))
+      past = false
+      onHold(world)
       points = [at(event)]
       setStroke(points)
     }
@@ -836,7 +907,7 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
       container.removeEventListener('pointerup', onUp)
       container.removeEventListener('pointercancel', onUp)
     }
-  }, [map, penning, projection.ppb, onEditor, editorRef])
+  }, [map, penning, projection.ppb, onEditor, onHold, onEdge, editorRef])
 
   // Keys, anywhere but in a field.
   useEffect(() => {
@@ -897,27 +968,9 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
           const { draft, selected, vertex } = current
           const chosen = selected != null ? draft.drawings[selected] : null
           if (event.key === 'Enter' && current.pending.length) {
-            const enough =
-              current.tool === 'line' ? current.pending.length >= 2 : current.pending.length >= 3
-            if (!enough) return
-            const drawing =
-              current.tool === 'line'
-                ? {
-                    kind: 'line' as const,
-                    points: current.pending,
-                    ink: current.ink,
-                    weight: current.weight,
-                    arrow: current.arrow,
-                    curve: current.curve,
-                  }
-                : { kind: 'area' as const, points: current.pending, ink: current.ink }
-            onEditor({
-              ...current,
-              pending: [],
-              selected: draft.drawings.length,
-              vertex: null,
-              draft: { ...draft, drawings: [...draft.drawings, drawing] },
-            })
+            const done = finished(current)
+            if (!done) return
+            onEditor(done)
           } else if (event.key === 'Backspace' && current.pending.length)
             onEditor({ ...current, pending: current.pending.slice(0, -1) })
           else if (
@@ -995,8 +1048,8 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
           outline((points) => insertPoint(points, index, point), { vertex: index }, press),
         remove: (index) => outline((points) => removePoint(points, index), { vertex: null }),
         pick: (index) => {
-          // While tracing, the first point clicked again closes the ring.
-          if (index === 0 && editor.tracing && draft.outline.length >= 3)
+          // While tracing, the first point clicked again closes the ring, and so does the last (a double click).
+          if ((index === 0 || index === draft.outline.length - 1) && editor.tracing && draft.outline.length >= 3)
             onEditor({ ...editor, tracing: false })
           else onEditor({ ...editor, vertex: editor.vertex === index ? null : index })
         },
@@ -1040,6 +1093,7 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
                 />
               </g>
               <Handle
+                part={draft.outline.length ? 'pin' : 'alone'}
                 colour={colour}
                 onDrag={(next, press) =>
                   onEditor(
@@ -1083,11 +1137,13 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
           road((d) => ({ ...d, line: movePoint(d.line, index, snap(point)) }), {}, press),
         insert: (index, point, press) => road((d) => withPointAt(d, index, snap(point)), { vertex: index }, press),
         remove: (index) => road((d) => withoutPointAt(d, index), { vertex: null }),
-        pick: (index, event) =>
+        pick: (index, event) => {
+          // While drawing, the last point clicked again finishes the road: a double click's second click lands on it.
+          if (editor.drawing && index > 0 && index === draft.line.length - 1) onEditor(finished(editor))
           // Alt-click makes a point a sharp corner of a curved road, and back.
-          curved && event.altKey
-            ? onEditor({ ...editor, vertex: index, draft: withCornerToggled(draft, index) })
-            : onEditor({ ...editor, vertex: editor.vertex === index ? null : index }),
+          else if (curved && event.altKey) onEditor({ ...editor, vertex: index, draft: withCornerToggled(draft, index) })
+          else onEditor({ ...editor, vertex: editor.vertex === index ? null : index })
+        },
       }
       const toggle = (meeting: Meeting) => (joined: boolean) =>
         onEditor((current) =>
@@ -1192,6 +1248,7 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
           </g>
           {!place ? (
             <Handle
+              part="alone"
               colour={ok ? GROUND.saffron : GROUND.coral}
               onDrag={(next, press) =>
                 onEditor(
@@ -1252,6 +1309,11 @@ export function Tools({ data, rights, editor, onEditor, projection }: Props) {
                       press,
                     )
                   }
+                  // The last point clicked again finishes it: a double click's second click lands on it.
+                  onPick={() => {
+                    const done = index === editor.pending.length - 1 ? finished(editor) : null
+                    if (done) onEditor(done)
+                  }}
                   point={point}
                   projection={projection}
                   title="Drag to move"
@@ -1319,6 +1381,7 @@ function SelectedHandles({
   if (drawing.kind === 'pin' || drawing.kind === 'text') {
     return (
       <Handle
+        part="alone"
         colour={ink}
         onDrag={(at, press) => change((d) => ({ ...d, at }), {}, press)}
         point={drawing.at}

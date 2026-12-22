@@ -42,7 +42,7 @@ export const inWorld = ([x]: Point): boolean => x >= WORLD_WEST && x < WORLD_EAS
 /** The same spot in the real world, for a point in an echo. */
 export const wrapPoint = ([x, z]: Point): Point => [x - worldCopyOf(x) * WORLD_WIDTH, z]
 
-/** The nearest spot in the real world: an x past its edge is held at the edge, so nothing is ever drawn in an echo. */
+/** The nearest spot in the real world: an x past its edge is held at the edge, so nothing drawn ever runs over it. */
 export const clampToWorld = ([x, z]: Point): Point => [
   Math.min(WORLD_EAST - 1, Math.max(WORLD_WEST, x)),
   z,
