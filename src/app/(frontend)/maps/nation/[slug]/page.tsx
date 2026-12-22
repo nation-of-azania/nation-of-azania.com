@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 
 import { AbroadOffline, GoneNationPanel, NationPanel } from '@/components/maps/panels/AbroadPanel'
 import { getAbroadNation } from '@/lib/abroad'
-import { getAbroadPhotos, getMapData } from '@/lib/maps'
+import { getAbroadPhotos, getArticlesAboutNation, getMapData } from '@/lib/maps'
 import { homeNationOf, relationWith, worldSlug } from '@/maps/abroad'
 import { spoken, type Relation } from '@/maps/data'
 import { abroadPhotoRow } from '@/maps/photos'
@@ -57,9 +57,13 @@ export default async function NationPage({ params }: Props) {
     notFound()
   }
   if (page.kind === 'offline') return <AbroadOffline what="nation" />
-  const photos = await getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-nation', name: page.nation.name, slug: page.nation.slug }))
+  const [photos, articles] = await Promise.all([
+    getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-nation', name: page.nation.name, slug: page.nation.slug })),
+    getArticlesAboutNation(page.nation.name),
+  ])
   return (
     <NationPanel
+      articles={articles}
       capital={page.capital}
       fit={page.fit}
       members={page.members}

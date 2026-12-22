@@ -18,6 +18,7 @@ import type { SpawnRoute, SpawnTown } from '@/maps/spawn'
 import { isServerKind } from '@/maps/trading'
 import { abroadHref, nationHref, townHref } from '@/maps/url'
 import { CAPITAL_WAR_RADIUS } from '@/maps/world'
+import type { Article } from '@/payload-types'
 
 import { SiteBadge } from '../layers/SiteMark'
 import { Pips, ReachBar } from '../ui/Marks'
@@ -28,7 +29,7 @@ import { BeliefsSection } from './BeliefsChart'
 import type { Coming } from './coming'
 import { Arrival, Look, Survey } from './islands'
 import { NationPeople, Residents } from './people'
-import { EYEBROW, Facts, money, PanelHead, PanelSection, RulerHead } from './shared'
+import { ArticleLinks, EYEBROW, Facts, money, PanelHead, PanelSection, RulerHead } from './shared'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
 import { NationSieges, TownSiege } from './sieges'
@@ -315,6 +316,7 @@ export function NationPanel({
   capital,
   ours,
   photos,
+  articles,
 }: {
   nation: NationSummary
   /** Where Azania stands with it; null when neutral. */
@@ -326,6 +328,8 @@ export function NationPanel({
   ours: OurTown[]
   /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
   photos: Coming<MapPhoto[]>
+  /** The papers' articles that name it (Articles → nations); undefined while the page is on its way. */
+  articles: Coming<Article[]>
 }) {
   const towns = members.filter((town) => town.kind === 'town')
   const sites = members
@@ -550,6 +554,12 @@ export function NationPanel({
           ))}
         </ul>
       </PanelSection>
+
+      {articles?.length ? (
+        <PanelSection flush title="In the papers">
+          <ArticleLinks articles={articles} emptyNote="" />
+        </PanelSection>
+      ) : null}
 
       <NationPeople members={members} nation={nation} />
     </article>

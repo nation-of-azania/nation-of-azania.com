@@ -492,6 +492,28 @@ export const Articles: CollectionConfig = {
       },
     },
     {
+      // Nations have no record of their own here, only their Towny name, so they're named as the diplomacy names them.
+      name: 'nations',
+      type: 'array',
+      label: 'Nations',
+      labels: { singular: 'Nation', plural: 'Nations' },
+      maxRows: 12,
+      admin: {
+        position: 'sidebar',
+        initCollapsed: false,
+        description: 'Nations this article is about. Their pages on Azeegle Maps list it. A nation renamed in game has to be picked again.',
+      },
+      fields: [
+        {
+          name: 'name',
+          type: 'text',
+          required: true,
+          index: true,
+          admin: { components: { Field: { path: '/components/admin/WorldNameField#WorldNameField', clientProps: { of: 'nations' } } } },
+        },
+      ],
+    },
+    {
       // "Share the draft": links that show the latest draft to anyone who has
       // one, made and revoked from the sidebar (src/collections/DraftLinks.ts).
       name: 'draftShare',

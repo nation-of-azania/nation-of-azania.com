@@ -2,14 +2,15 @@ import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
 import { Icon } from '@/components/maps/ui/icons'
+import { worldSlug } from '@/maps/abroad'
 import { spoken } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
-import { eventHref, placeHref, townHref } from '@/maps/url'
+import { eventHref, nationHref, placeHref, townHref } from '@/maps/url'
 import type { Article } from '@/payload-types'
 
 /**
  * Where an article happened, as chips that open Azania Maps: the towns,
- * places and events named in its `locations`. Each paper sets the line in
+ * places and events named in its `locations`, and its `nations`. Each paper sets the line in
  * its own hand — the Gazette's saffron eyebrow and sand chips, the Times'
  * cinnabar label, the registry's mono — but the chips are the same, so a
  * reader learns them once.
@@ -43,7 +44,7 @@ const VOICES: Record<Tone, { label: string; chip: string; row: string }> = {
 type Chip = { key: string; href: string; label: string; icon: React.ReactNode }
 
 /** The chips an article's locations make, in order; empty when none are populated. */
-export function locationChips(article: Pick<Article, 'locations'>): Chip[] {
+export function locationChips(article: Pick<Article, 'locations' | 'nations'>): Chip[] {
   const chips: Chip[] = []
   // Only populated relations (depth ≥ 1) can be named; a bare id is skipped.
   for (const location of article.locations ?? []) {
@@ -73,6 +74,14 @@ export function locationChips(article: Pick<Article, 'locations'>): Chip[] {
       })
     }
   }
+  for (const { name } of article.nations ?? []) {
+    chips.push({
+      key: `nation-${name}`,
+      href: nationHref(worldSlug(name)),
+      label: spoken(name),
+      icon: <Icon className="h-3.5 w-3.5 text-sea-700" name="flag" />,
+    })
+  }
   return chips
 }
 
@@ -82,7 +91,7 @@ export function ArticleLocations({
   className,
   bare = false,
 }: {
-  article: Pick<Article, 'locations'>
+  article: Pick<Article, 'locations' | 'nations'>
   tone: Tone
   className?: string
   /** Only the chips, for a registry card that sets its own label. */

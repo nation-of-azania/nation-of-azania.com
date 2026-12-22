@@ -210,7 +210,7 @@ const LOCAL_RELATIONS_MS = 60_000
 /** Whether two readings of the diplomacy say the same, nation for nation. */
 const sameRelations = (a: Relation[], b: Relation[]): boolean =>
   a.length === b.length &&
-  a.every((relation, i) => relation.nation === b[i].nation && relation.stance === b[i].stance && (relation.note ?? null) === (b[i].note ?? null))
+  a.every((relation, i) => relation.nation === b[i].nation && relation.stance === b[i].stance && (relation.note ?? null) === (b[i].note ?? null) && relation.statement?.id === b[i].statement?.id)
 
 /**
  * What a signed-in person may do on the map, in a few words beside their

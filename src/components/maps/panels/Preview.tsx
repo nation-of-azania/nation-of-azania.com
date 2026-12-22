@@ -90,6 +90,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
       if (abroad?.kind === 'nation') {
         return (
           <NationPanel
+            articles={undefined}
             capital={abroad.capital}
             fit={abroad.fit}
             members={abroad.members}

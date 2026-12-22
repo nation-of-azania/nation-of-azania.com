@@ -1,3 +1,4 @@
+import type { Statement } from './statements'
 import type { Event, MapView, Media, Place, Road, Town } from '@/payload-types'
 import { cartographyOf, isStaff, mayDrawIn, mayorTowns, ownTowns, playerNames, type Cartography, type CartographyAccount } from './cartography'
 
@@ -159,7 +160,7 @@ export type MapNation = { photos: MapPhoto[] }
 export const NO_NATION: MapNation = { photos: [] }
 
 /** Azania's stance toward another Towny nation, by its name as the map spells it. */
-export type Relation = { nation: string; stance: Stance; note: string | null }
+export type Relation = { nation: string; stance: Stance; note: string | null; statement: Statement | null }
 
 /** What the signed-in person may do on the map; null fields for a visitor. */
 export type MapRights = {
