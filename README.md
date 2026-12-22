@@ -1876,8 +1876,27 @@ hour. `pnpm test:sieges` covers all of it without Discord.
 
 ### Custom domain, rollbacks and production commands
 
-- **Custom domain:** add it under Settings → Domains. Links pick it up on
-  the next deploy, because the site URL defaults to the production domain.
+- **Moving to another address:** links, previews, feeds and the Discord
+  posts take the project's production domain at build time, so they follow a
+  new domain on the next deploy; `src/lib/address.ts` holds the rest. In this
+  order:
+  1. Add the domain and its `www` under Settings → Domains, `www` redirecting
+     to the bare domain, and set the DNS records shown there. At Cloudflare,
+     set them to *DNS only* (the grey cloud): Vercel advises against
+     Cloudflare's proxy in front of it. Don't deploy until the domain is
+     verified, since links would already name it.
+  2. Set `MOVED_TO` in `src/lib/address.ts` to the domain, then push. The old
+     `vercel.app` address then sends every page on, path and query kept. The
+     API, `/maps/watch`, `/maps/sync` and `/maps/feed` go on answering there,
+     because Vercel's scheduler follows no redirect. Pages already open at
+     the old address go on working too. `pnpm test:address` checks it.
+  3. Point the two cron-job.org jobs and `.github/workflows/watch.yml` at the
+     new address. Nothing breaks if that waits.
+  Everyone signs in once more, and the map's appearance and names settings
+  start afresh, since browsers keep both by address. Keep the Vercel project's
+  name: the old address, and so every old link, hangs on it. Articles keep
+  their old address as their id in the RSS feeds, or Discord's RSS bots would
+  post them all again.
 - **Rollback:** Vercel's *Instant Rollback* swaps the code back, but it
   doesn't undo migrations, so prefer schema changes that only add (new
   collections, new optional fields): older code keeps working on top of them.
@@ -2024,6 +2043,7 @@ import map. Without that handler, the production admin panel renders blank.
 | `pnpm test:uvlock`        | Litematica texture UV-lock tests.                           |
 | `pnpm test:sieges`        | Siege alert tests: what's told, once, and to whom.          |
 | `pnpm test:beliefs`       | Towns' cultures and religions, and a nation's shares.       |
+| `pnpm test:address`       | What follows the site's address: the redirect from its first one, and the feeds' ids. |
 | `pnpm test:lists`         | Lists rendered down to players, and their changelog's sums. |
 | `pnpm test:curves`        | Map views' curved lines and the way their arrowheads point. |
 | `pnpm test:spawn`         | The way to a spot: which town's spawn or outpost, and the walk. |

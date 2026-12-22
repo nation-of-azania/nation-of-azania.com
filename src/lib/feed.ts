@@ -4,6 +4,7 @@ import type { Design } from '@/contexts/designs'
 import type { StyleId } from '@/contexts/styles'
 import type { Article, Context } from '@/payload-types'
 
+import { feedId } from './address'
 import { absoluteUrl, contentHtml, escapeHtml } from './feedHtml'
 import { getLatestArticles } from './queries'
 import {
@@ -165,6 +166,8 @@ function channelOf(scope: FeedScope, tree: SiteTree, origin: string): Channel {
 type Item = {
   title: string
   link: string
+  /** What feed readers know it by, whatever the site's address (feedId). */
+  id: string
   pubDate: string
   creator: string | null
   categories: { label: string; domain?: string }[]
@@ -207,6 +210,7 @@ function itemOf(article: Article, tree: SiteTree, origin: string): Item {
   return {
     title: article.title,
     link,
+    id: feedId(path),
     pubDate: new Date(article.publishedAt ?? article.createdAt).toUTCString(),
     creator: byline?.name ?? null,
     categories: categories.filter((category) => category.label),
@@ -223,7 +227,7 @@ function itemXml(item: Item): string {
     '    <item>',
     `      <title>${text(item.title)}</title>`,
     `      <link>${text(item.link)}</link>`,
-    `      <guid isPermaLink="true">${text(item.link)}</guid>`,
+    `      <guid isPermaLink="false">${text(item.id)}</guid>`,
     `      <pubDate>${item.pubDate}</pubDate>`,
     ...(item.creator ? [`      <dc:creator>${text(item.creator)}</dc:creator>`] : []),
     ...item.categories.map(

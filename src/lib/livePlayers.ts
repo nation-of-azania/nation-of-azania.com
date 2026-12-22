@@ -4,6 +4,7 @@ import { feedReader, siegeUpdatesOf } from '@/maps/feed'
 import type { LivePlayers } from '@/maps/players'
 import { DYNMAP_URL, DYNMAP_WORLD } from '@/maps/source'
 
+import { USER_AGENT } from './address'
 import { demoPlayers, warDemo } from './warDemo'
 
 /**
@@ -31,7 +32,7 @@ const agent = new Agent({ keepAlive: true, maxSockets: 2, timeout: 60_000 })
 /** The map's answer at `url` as JSON, over the kept connection; once more on a new one if the map had just closed it. */
 function readJson(url: string, retried = false): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const request = get(url, { agent, headers: { 'User-Agent': 'AzaniaMaps (+https://nation-of-azania.vercel.app/maps)', Accept: 'application/json' } }, (response) => {
+    const request = get(url, { agent, headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } }, (response) => {
       if (response.statusCode !== 200) {
         response.resume()
         reject(new Error(`The map answered ${response.statusCode}`))

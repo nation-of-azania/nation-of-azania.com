@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache'
 import sharp from 'sharp'
 
+import { USER_AGENT } from '@/lib/address'
 import {
   SHEET_COLUMNS,
   SHEET_HEIGHT,
@@ -81,7 +82,7 @@ async function make(): Promise<Sheet | null> {
         const response = await fetch(dynmapTileUrl('flat', SHEET_LEVEL, column, row), {
           signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           cache: 'no-store',
-          headers: { 'User-Agent': 'AzaniaMaps (+https://nation-of-azania.vercel.app/maps)' },
+          headers: { 'User-Agent': USER_AGENT },
         })
         // Ground the map hasn't drawn: a 404, or Dynmap's tiny placeholder.
         if (response.status === 404) continue

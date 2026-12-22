@@ -3,6 +3,8 @@ import type { Payload } from 'payload'
 
 import { DYNMAP_URL, DYNMAP_WORLD } from '../maps/source'
 
+import { USER_AGENT } from './address'
+
 /**
  * Who is online on the Rulercraft server, recorded by the watch every five
  * minutes, for the fighters' usual hours (src/maps/presence.ts reads it).
@@ -84,7 +86,7 @@ export async function onlineNow(): Promise<string[] | null> {
     const response = await fetch(`${DYNMAP_URL}/up/world/${DYNMAP_WORLD}/${Date.now()}`, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       cache: 'no-store',
-      headers: { 'User-Agent': 'AzaniaMaps (+https://nation-of-azania.vercel.app/maps)' },
+      headers: { 'User-Agent': USER_AGENT },
     })
     if (!response.ok) return null
     // Every player the feed lists, whichever world they're in: online is online. By account, the name as typed (the

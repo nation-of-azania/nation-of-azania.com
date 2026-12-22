@@ -36,6 +36,7 @@
     "test:battle": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-battle.ts",
     "test:live-sieges": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-live-sieges.ts",
     "test:fights": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-fights.ts",
+    "test:address": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-address.ts",
     "test:alliances": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-alliances.ts",
     "test:motion": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-motion.ts",
     "test:cartography": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-cartography.ts",

@@ -3,6 +3,8 @@ import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { movedRedirects } from './src/lib/address'
+
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
@@ -33,6 +35,8 @@ const nextConfig: NextConfig = {
       { source: '/maps/feed/:since(\\d{1,15})', destination: `${RULERCRAFT_MAP}/up/world/${RULERCRAFT_WORLD}/:since` },
     ],
   }),
+  // Once the site has a domain of its own, whoever comes to its first address is sent on there (src/lib/address.ts).
+  redirects: async () => movedRedirects(),
   // Where the browser reads the live feed from: through the rewrite above, or, with the war demo on one's own machine
   // (src/lib/warDemo.ts), from the site's own /maps/players, which makes the demo's battle up.
   env: {
