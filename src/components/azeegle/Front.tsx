@@ -20,8 +20,9 @@ import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
  *
  * The voice: a cheerful company that means well and has never been told
  * no. It says only true things about the site, never explains a joke, and
- * never makes one about a player. The footer's last line steps out of it,
- * and says plainly what this is.
+ * never makes one about a player. Nor beside the papers' latest, which may
+ * be about a war: the words over the stand are plain ones. The footer's
+ * last line steps out of the voice, and says plainly what this is.
  */
 
 const PILL =
@@ -86,10 +87,10 @@ export function Front({ papers, towns }: { papers: Paper[]; towns: FrontTown[] }
         <section aria-labelledby="papers" className="bg-azeegle-haze">
           <div className="mx-auto max-w-6xl px-6 py-20 md:py-28">
             <h2 className={H2} id="papers">
-              Read all about it. We have.
+              In the papers
             </h2>
             <p className="mb-10 mt-5 max-w-xl text-lg leading-relaxed md:mb-12">
-              The latest from everyone else with something to say.
+              The latest from the rest of the press.
             </p>
             <Newsstand papers={press} />
           </div>
