@@ -20,7 +20,8 @@ type PanelProps = Pick<PanelBlockType, 'label'> & {
  * boxes it like a sidebar on the newsprint, the label bold in the desk's
  * ink; inside a style's box (GirlieTea's pink) it rounds its corners and
  * takes the box's own edge and wash, so it isn't a grey square in a pink
- * page. The registry files it behind a paper hairline with a mono label.
+ * page. The registry files it behind a paper hairline with a mono label. An
+ * underground paper rules it off with dashes, like something to cut out.
  * Tints are a breath of colour, never a fill: the article's text still
  * reads as the article's text. Label and plain border read the style slots
  * where the paper has them, so GirlieTown's panels come out in rose.
@@ -79,6 +80,18 @@ const VOICES: Record<
       cool: 'border-verdigris-300/70 bg-verdigris-100/70',
       warm: 'border-[#e2d9bd] bg-[#f5f1e4]',
       alert: 'border-[#e6cbc5] bg-[#f6ebe8]',
+    },
+  },
+  // One ink and whatever paper there is: a tint is another stock pasted in.
+  underground: {
+    label: 'font-stencil text-lg font-extrabold leading-none text-(--accent-ink)',
+    alert: 'text-aniline-900',
+    tints: {
+      plain: 'border-dashed border-aniline-700',
+      neutral: 'border-dashed border-aniline-700 bg-stock-pulp',
+      cool: 'border-dashed border-aniline-700 bg-stock-onionskin',
+      warm: 'border-dashed border-aniline-700 bg-stock-canary',
+      alert: 'border-dashed border-aniline-700 bg-stock-salmon',
     },
   },
 }

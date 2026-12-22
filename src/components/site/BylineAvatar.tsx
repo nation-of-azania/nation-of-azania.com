@@ -23,9 +23,10 @@ const HEAD_SOURCE_PX = 64
  * people without a face, stamps their initials in sea on sand. The Times
  * prints them flat, as a newspaper would, with a cinnabar monogram. The
  * International registry files them like a delegate's badge: a hairline
- * graphite frame and a verdigris monogram in the record serif.
+ * graphite frame and a verdigris monogram in the record serif. An
+ * underground paper has one ink to print them in, so a head comes out violet.
  */
-export type AvatarTone = 'gazette' | 'times' | 'international'
+export type AvatarTone = 'gazette' | 'times' | 'international' | 'underground'
 
 const TONE: Record<AvatarTone, { frame: string; mark: string }> = {
   gazette: {
@@ -39,6 +40,11 @@ const TONE: Record<AvatarTone, { frame: string; mark: string }> = {
   international: {
     frame: 'box-content border border-paper-300 bg-paper-100',
     mark: 'bg-verdigris-100 font-record font-medium text-verdigris-800',
+  },
+  underground: {
+    // The violet shows through wherever the picture is dark, as on the paper's photographs.
+    frame: 'isolate bg-aniline-700 [&_img]:mix-blend-screen [&_img]:contrast-125 [&_img]:grayscale',
+    mark: 'bg-aniline-700 font-stencil font-extrabold text-stock-canary',
   },
 }
 

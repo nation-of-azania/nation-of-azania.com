@@ -28,7 +28,7 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Alegreya:ital@0;1&amp;family=Archivo:wght@700;900&amp;family=Fredoka:wght@500;600&amp;family=IBM+Plex+Mono&amp;family=IBM+Plex+Serif:wght@500&amp;family=Source+Sans+3:wght@400;600&amp;display=swap"
+          href="https://fonts.googleapis.com/css2?family=Alegreya:ital@0;1&amp;family=Archivo:wght@700;900&amp;family=Courier+Prime:wght@400;700&amp;family=Fredoka:wght@500;600&amp;family=IBM+Plex+Mono&amp;family=IBM+Plex+Serif:wght@500&amp;family=Source+Sans+3:wght@400;600&amp;family=Stick+No+Bills:wght@800&amp;display=swap"
         />
         <style>
           :root {
@@ -49,6 +49,12 @@
             --head: #1b1e22; --accent: #4a5566; --rule: #2b5f57; --link: #2b5f57; --bar: #f1f1ed; --bar-text: #5c636d;
             --display: 'IBM Plex Serif', Georgia, serif; --display-weight: 500;
             --label: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+          }
+          .design-underground {
+            --ground: #e7e3da; --panel: #f3e6a1; --line: #5f4694; --ink: #24143f; --muted: #24143f;
+            --head: #4a2a8a; --accent: #4a2a8a; --rule: #ff5a36; --link: #4a2a8a; --bar: #24143f; --bar-text: #f3e6a1;
+            --display: 'Stick No Bills', 'Arial Narrow', Impact, sans-serif; --display-weight: 800;
+            --label: 'Courier Prime', 'Courier New', monospace; --body: 'Courier Prime', 'Courier New', monospace;
           }
           /* Cherry Blossom (GirlieTown): rose in the accent's places, the bubbly face for headlines and labels. */
           .style-blossom {

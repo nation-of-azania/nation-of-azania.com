@@ -1,0 +1,437 @@
+/*
+ * The underground press's paper and ink: what Tailwind's utilities can't say
+ * in a line. Everything is a gradient, a mask or a small inline SVG tile, so
+ * nothing is fetched and nothing moves by itself. Colours come from
+ * globals.css (aniline, stock, drum) and the second ink from `--accent`
+ * (inks.ts).
+ */
+
+/* ── Paper ──────────────────────────────────────────────────────────── */
+
+/*
+ * The page: one sheet, so an article turns the whole of it, masthead
+ * included, to the stock its type is printed on. A browser without :has()
+ * keeps the paper's own pulp.
+ */
+.sheet {
+  --stock: var(--color-stock-pulp);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .35' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .13 0 0 0 0 .25 0 0 0 -.52 .29'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23g)'/%3E%3C/svg%3E");
+  background: var(--grain) var(--stock);
+}
+
+/*
+ * A smaller sheet, on the board or on another sheet. The paper hangs a hair
+ * off straight; the type on it stays square to the screen, so it stays
+ * sharp. Shadows are flat, as if they were printed too.
+ */
+.paper {
+  --stock: var(--color-stock-back);
+  position: relative;
+  isolation: isolate;
+}
+.paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--grain) var(--stock);
+  box-shadow: 3px 4px 0 rgb(36 20 63 / 0.22);
+  transform: rotate(var(--tilt, 0deg));
+}
+.sheet:has([data-sheet='leaflet']),
+.paper[data-stock='leaflet'] {
+  --stock: var(--color-stock-canary);
+}
+.sheet:has([data-sheet='leak']),
+.paper[data-stock='leak'] {
+  --stock: var(--color-stock-flimsy);
+}
+.sheet:has([data-sheet='manifesto']),
+.paper[data-stock='manifesto'] {
+  --stock: var(--color-stock-salmon);
+}
+.sheet:has([data-sheet='story']),
+.paper[data-stock='story'] {
+  --stock: var(--color-stock-squared);
+}
+.sheet:has([data-sheet='worry']),
+.paper[data-stock='worry'] {
+  --stock: var(--color-stock-till);
+}
+.sheet:has([data-sheet='small-ad']),
+.paper[data-stock='small-ad'] {
+  --stock: var(--color-stock-onionskin);
+}
+
+.sheet :focus-visible {
+  outline: 3px solid var(--color-aniline-700);
+  outline-offset: 3px;
+}
+.sheet ::selection {
+  background: var(--accent);
+  color: var(--color-aniline-900);
+}
+
+/* A fold: the ridge across a sheet that has been in a pocket. Rules things off, instead of a line. */
+.fold {
+  height: 22px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(36 20 63 / 0.05) 30%,
+    rgb(36 20 63 / 0.17) 49%,
+    rgb(255 255 255 / 0.75) 51%,
+    rgb(255 255 255 / 0.2) 70%,
+    transparent
+  );
+}
+/* ── The board ──────────────────────────────────────────────────────── */
+
+/*
+ * What an underground paper lists hangs on cork; what is taken down to be
+ * read is a sheet in the hand. So a page with a board on it is cork from edge
+ * to edge, the name sprayed straight onto it, with a batten along the foot
+ * where a sheet has a fold. The cork is drawn, in three flat
+ * tones close enough together to set small type on.
+ */
+.sheet:has([data-board]) {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cpath fill='%23c4a987' d='M50 187l2 5-5 5-5 0-2-3 5-7zM117-3l5-3 5 3-2 4-6 1-3-2zM117 277l5-3 5 3-2 4-6 1-3-2zM138 53l-3 1-3-2 2-1 4 0zM91 45l1-5 2-4 7 5-3 4zM213 66l-9-2 3-4 7-1zM211 107l3-7 5 0 3 7-1 4zM219 130l5 9-11 0-3-6zM20 41l-6 2-4-1-1-4 3-2 5 1zM191 265l3-1 0 4-1 1-3 0zM37 250l-3-8 5-4 7 2-2 7zM203 16l2-3 7-1 3 2 1 5-8 1zM151 265l3-2 2 3-3 3zM106 84l-3 11-11-2 3-9zM147 246l-5 1-1-2 3-2zM178 271l-3 1-2-3 2-2 3 1 2 2zM109 151l-6-2 0-6 10 1zM276 280l-3 0-1-3 3-2 3 1 0 2zM101 264l3-3 5-1 2 2-3 5-2 1zM116 123l-3 3-6-1 4-4zM235 92l-3-5 1-3 6-1 0 5zM12 230l1-5 7-2 1 3 0 7-5 0zM18 13l-4 1-3-4 1-2 6 0 4 2zM171 49l1-3 7-3 4 5-3 4-5 2zM190 98l7-3 7 9-5 6-11-4zM208 251l-5-5 6-3 3 5zM2 206l-2 4-7 2-4-7 6-2zM282 206l-2 4-7 2-4-7 6-2zM126 106l-5 4-4-2 0-5 5-1zM219 246l-3-2-3-2 3-2 4 0 2 3zM240 206l6 3-1 5-4-1-4-4zM32 176l-8 1 1-5 5-4 5 1zM23 212l-6 4-4-4 5-3zM105 125l5-5 8 1-1 4-2 2zM197 89l-6-2-3-4 2-4 8 0 2 5zM64 168l2-3 5 1 0 3-3 2zM19 119l-12-1 0-6 2-5 8 1 1 7zM80 23l5 2-2 2-6 0-1-3zM137 157l-5 2-3-2 1-3 5 0zM215 233l10 3-4 7-8 2-2-9zM195 215l1 5-9-1 0-6zM78 217l2 7-4 4-7-4 0-5zM81 33l5 2 0 3-6 2-1-5zM209 270l0-4 5-5 5 5 0 5zM102 174l4 4-6 2-5 0-1-5zM41 93l-6 3-7-7 7-6 5 3zM79 116l11 2-1 9-7 0zM138 249l5 5-6 4-5-1 1-10zM269 21l5 3-1 4-4 2-5-4 2-4zM205 99l7 1-1 7-6 0zM90 162l5 1-1 5-4 2-6-2 0-5zM72 65l3 9-11 2 0-9zM179 201l-6-2-2-6 12-5 5 5-2 7zM254 16l0 4-7-2-2-3 5-2zM96 149l-9 2-5-6 7-2zM-11 36l8-1 5 4-3 5-6 1-6-3zM269 36l8-1 5 4-3 5-6 1-6-3zM154 217l4 9-5 2-5-6zM129 111l2 3 1 5-4 1-5-2 0-6zM262 216l-1 5-5 1-2-3 5-5zM34 134l6 4-4 6-8-3 0-5zM274 147l-6 0-2-4 4-2 4 1zM89 110l5-4 7 6-5 6-6-2zM105 93l5 1 0 5-4 1-2-2-1-4zM192 71l3 1-1 3-4 1-1-4zM190 221l-1-6 6-1 4 4-3 7zM171 110l6-3 7 3-8 4zM260 177l2 1-5 2-2-1 2-3zM237 100l-5-3 1-4 7 0 3 2zM142 113l5 5-8 5-9-2 6-7zM73 264l-3-2 5-3 4 5zM104 230l-3 3-3 0-1-6 5-1zM0 137l-7-2 2-7 11 2zM280 137l-7-2 2-7 11 2zM53 214l-4 2-6-3 1-3 5-2 2 2zM24 253l-7-1 3-7 6 2zM217 90l-5-5 8-2 2 6zM58 12l6 0 3 2-1 2-5 1-4-3zM237 111l-3-10 4-4 6 3 0 6zM47 128l0-3 6 0 5 5-5 3-3-1zM144 262l-4 1-3-2 2-2 4 0zM190 248l-7 3-8-7 6-4 6 0zM34 64l-2 5-8 2-1-9 7-3zM4 200l1 6-4 3-6-5 1-3 7-5zM284 200l1 6-4 3-6-5 1-3 7-5zM36 268l4-3 4 3-3 5-4 0zM142 272l-4 1-4-4 6-4 2 0 5 4zM38 73l-5-6 8-3 6 1 1 7zM88 257l0-3 4-1 5 3-6 2zM121 234l-10 2 0-7 4-4 5 3zM60 107l0-2 2-3 2 2-1 3zM140 262l-3 2-2-1-1-2 2-2 4 1zM22 161l1 5-5 1-5-3 2-3 4-2zM231 159l-7-1 0-6 9-2 1 6zM85 132l-8-2 3-5 7 1zM240 52l-1-3 2-1 3 2zM57 8l-6 2-6-3 4-2 6-1zM22 38l-1 3-3 2-6-4 0-3 6-1zM95 226l-4 2-4-1 1-3 5 0zM200 130l1-1 5 0-1 4-2 0z'/%3E%3Cpath fill='%23d5bd9b' d='M74 199l5 2-1 5-5-2zM226 274l-8 4-6-4 7-5 7 2zM39 260l-3 4-7-2 1-2 7-1zM48 194l-4-2 0-4 8-4 4 4-2 3zM60 204l-2-5 7 1 2 3zM25 158l-1 7-8-3 1-7zM64 181l-7-4 3-4 5-2 4 4 0 3zM152 194l5-2 5 5-5 3zM204 61l-4-5 2-5 10 4zM25 199l4 2-1 5-4 3-6-5 1-4zM226 251l-5 3-3-2 1-4 5 1zM190 224l4-4 3-2 3 6-2 3-7-1zM164 73l3 2 0 2-6 0 1-2zM210 127l2-2 7 2-2 2-4 2zM142 148l1 5-1 4-7-2-2-4 3-3zM173 230l-5-1-4-4 5-5 9 2 1 4zM56 140l6 2-5 4-6-3zM253 30l-5 2-3-4 5-1zM110 213l-4-2 1-4 7 1zM199 228l1 8-5 2-6-4 5-5zM116 85l4 3-1 6-9 0 1-3-1-4zM245 69l0-5 4 0 0 4zM36 26l-1 2-1 2-4-1 0-2 3-1zM73 114l0 1-5 0 0-1 1-1 2 0zM162 11l-4-5 1-4 4-1 5 5-1 4zM8 166l-6 2-2-5 3-4 3 3zM128 11l-2-2 2-2 5 1 0 3zM148 153l-6 0-3-1 1-5 4-1 4 4zM217 30l-1 6-7-1 0-6zM58 136l5 0 2 3-4 2-2-2zM65 264l8 4-2 7-6 2-6-6zM233 5l-2 0 1-2 2-1 3 2-1 2zM79 216l0 4-2 2-8-3 1-4 6 0zM133 42l4 2-3 5-4 1-2-5zM137 253l10 3-4 7-8-4zM201 197l2-9 11 3-4 7zM147 181l5 1 0 6-8 0-1-4zM37 57l2 3-3 3-4-1 1-5zM97 80l1 0 2 3-2 2-3 0-2-3zM266 14l6-1 0 4-5-1zM24 213l5 1-1 3-4-1zM153 211l7-1 4 3-3 6-9-2zM104 53l0-6 3 0 6 3-4 4zM38 165l4 2 0 3-4 4-3-4zM219 179l-4 2-1-3 2-2zM64 67l-3 0-1-4 3-1 3 2zM44 10l7 1 1 5-7 3-4-5zM119 58l-1 6-3 1-6-2 0-5 4-3zM258 21l6-1 3 3-2 6-7 0-2-4zM117 13l-5-1 2-5 3-1 2 2 1 3zM132 61l-3-1 0-2 2-2 4 1 1 3zM26 103l-9 1-1-3 6-4 3 1 3 2zM130 54l4 2-1 3-6 2-6-2 3-3zM250 216l-7 2-6-1 2-6 10 0zM60-3l2 2-2 7-3 3-8-3 4-10zM60 277l2 2-2 7-3 3-8-3 4-10zM91 237l4 1-3 2-4 1-2-4zM136 65l3 4-3 3-8-2 4-5zM136 214l0-4 5-1 2 4-1 3zM190 59l3-5 8 1-3 4zM159 101l-1-3 7-3 2 4 0 4-6 0zM-1 95l4 0 3 2-2 2-3 0-1-2zM279 95l4 0 3 2-2 2-3 0-1-2zM208 128l-3 5-3 0-2-4 1-4zM195 8l-7 1-2-2 2-8 5 1 5 4zM195 288l-7 1-2-2 2-8 5 1 5 4zM132 227l1-4 5 0 1 3-4 2zM265 43l-2 0-1-3 3-1 3 1 0 2zM69 59l-3-1 0-2 4 0zM204 10l-3-4 0-6 5 1 6 5zM250 24l6-3 3 4-7 3zM218 128l1 4-2 1-2-1-1-3zM4 209l-2-1 2-2 3 1-1 3zM134 99l-3 3-6 2-5-3 5-5zM143 203l-2 1-4 0-1-3 4-3 2 1zM179 154l5-2 4 4-8 2zM106 210l1-3 5-1 3 5-5 3zM168 122l-8 0 1-4 5 0 4 3z'/%3E%3C/svg%3E") var(--color-cork);
+}
+.sheet:has([data-board]) .foldHead {
+  display: none;
+}
+.sheet:has([data-board]) .foldFoot {
+  height: 14px;
+  background: linear-gradient(var(--color-batten) 11px, rgb(36 20 63 / 0.55) 11px);
+}
+
+/*
+ * The pieces, in columns: one on a phone, two, three. They are written in
+ * the order they were pinned up, so that is the order they are read and
+ * tabbed in, down a column and on to the next. Each takes the height it
+ * needs, and some hang a little over the one above (`--over`, lay.ts).
+ */
+.scatter {
+  column-gap: 1.75rem;
+}
+.scatter > * {
+  break-inside: avoid;
+  padding-top: 1.1rem;
+  margin-bottom: var(--over, 0);
+}
+@media (min-width: 40rem) {
+  .scatter {
+    columns: 2;
+  }
+}
+@media (min-width: 64rem) {
+  .scatter {
+    columns: 3;
+  }
+}
+
+/* A drawing pin in the second ink, seen from the front. */
+.pin {
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  left: var(--pin, 50%);
+  width: 17px;
+  height: 17px;
+  margin-left: -8px;
+  border: 2px solid var(--color-aniline-900);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #fff 0 2px, transparent 2.6px) var(--accent);
+  box-shadow: 3px 4px 0 rgb(36 20 63 / 0.3);
+}
+/* A strip of tape, for whoever had no pin. */
+.tape {
+  position: absolute;
+  z-index: 1;
+  top: -11px;
+  left: var(--pin, 50%);
+  width: 84px;
+  height: 24px;
+  margin-left: -42px;
+  background: rgb(255 253 240 / 0.62);
+  border: solid rgb(36 20 63 / 0.16);
+  border-width: 0 1px;
+  transform: rotate(calc(var(--tilt, 0deg) * -3));
+}
+
+/* A leaflet's fold, across the middle. */
+.crease::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 11px) 0 auto;
+  z-index: -1;
+  height: 22px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(36 20 63 / 0.04) 30%,
+    rgb(36 20 63 / 0.12) 49%,
+    rgb(255 255 255 / 0.6) 51%,
+    transparent
+  );
+  transform: rotate(var(--tilt, 0deg));
+}
+
+/* A leak is the copy underneath: there is always another one behind it, and the type has gone soft. */
+.carbon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--color-stock-back);
+  box-shadow: 3px 4px 0 rgb(36 20 63 / 0.22);
+  transform: translate(5px, 5px) rotate(calc(var(--tilt, 0deg) * -1.4));
+}
+.typed {
+  text-shadow: 0.045em 0.03em 0 rgb(74 42 138 / 0.38);
+}
+
+/*
+ * Paper with an edge that isn't straight can't cast a box's shadow, so it
+ * has a second edge like its own, a little lower.
+ */
+.squared::before,
+.till::before {
+  box-shadow: none;
+}
+.squared::after,
+.till::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: rgb(36 20 63 / 0.22);
+  transform: translate(3px, 4px) rotate(var(--tilt, 0deg));
+}
+/* A page of a squared exercise book, torn off along the foot. */
+.squared::before,
+.squared::after {
+  clip-path: polygon(0 0, 100% 0, 100.0% calc(100% - 3px), 96.2% calc(100% - 5px), 92.3% calc(100% - 1px), 88.5% calc(100% - 4px), 84.6% calc(100% - 2px), 80.8% calc(100% - 2px), 76.9% calc(100% - 1px), 73.1% calc(100% - 1px), 69.2% calc(100% - 0px), 65.4% calc(100% - 4px), 61.5% calc(100% - 5px), 57.7% calc(100% - 0px), 53.8% calc(100% - 3px), 50.0% calc(100% - 7px), 46.2% calc(100% - 5px), 42.3% calc(100% - 2px), 38.5% calc(100% - 1px), 34.6% calc(100% - 5px), 30.8% calc(100% - 3px), 26.9% calc(100% - 0px), 23.1% calc(100% - 5px), 19.2% calc(100% - 5px), 15.4% calc(100% - 3px), 11.5% calc(100% - 2px), 7.7% calc(100% - 5px), 3.8% calc(100% - 5px), 0.0% calc(100% - 7px));
+}
+.squared::before,
+.sheet:has([data-sheet='story']) {
+  background:
+    linear-gradient(rgb(63 95 158 / 0.13) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(to right, rgb(63 95 158 / 0.13) 1px, transparent 1px) 0 0 / 12px 12px,
+    var(--stock);
+}
+/* The back of a till receipt, cut by the machine's teeth. */
+.till::before,
+.till::after {
+  mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% / 12px 100%;
+}
+
+/* A small ad's foot, cut into strips to tear off. Some have gone. */
+.tabs {
+  display: flex;
+  margin: 0 0 6px;
+}
+.tabs > span {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  height: 116px;
+  padding-top: 8px;
+  border-left: 1px dashed var(--color-aniline-500);
+  background: var(--grain) var(--color-stock-onionskin);
+  box-shadow: 3px 4px 0 rgb(36 20 63 / 0.22);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform-origin: top;
+}
+.tabs > :nth-child(3n + 1) {
+  transform: rotate(0.9deg);
+}
+.tabs > :nth-child(3n + 2) {
+  transform: rotate(-1.1deg);
+}
+.tabs > .gone {
+  height: 9px;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+}
+
+/* Where something hung for a long time and doesn't any more: the cork has kept its colour. */
+.patch {
+  --hole: radial-gradient(circle, var(--color-aniline-900) 1.6px, transparent 2.1px) no-repeat;
+  background:
+    var(--hole) 8px 8px / 6px 6px,
+    var(--hole) calc(100% - 9px) 7px / 6px 6px,
+    var(--hole) 7px calc(100% - 8px) / 6px 6px,
+    var(--hole) calc(100% - 7px) calc(100% - 9px) / 6px 6px,
+    rgb(255 248 230 / 0.34);
+}
+.corner {
+  position: absolute;
+  top: -4px;
+  left: -5px;
+  width: 58px;
+  height: 46px;
+  background: var(--grain) var(--color-stock-back);
+  clip-path: polygon(0 0, 100% 0, 84% 22%, 71% 27%, 66% 49%, 42% 58%, 38% 77%, 17% 84%, 0 100%);
+}
+
+/* ── Ink ────────────────────────────────────────────────────────────── */
+
+/* A stencilled line pulled twice, the second ink a little off register. */
+.overprint {
+  text-shadow: 0.055em 0.04em 0 var(--accent);
+}
+/* Where the ink didn't take. */
+.worn {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='s' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 7'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23s)'/%3E%3C/svg%3E");
+}
+
+/*
+ * A photograph, in one ink on whatever it is printed on: `screen` over the
+ * violet turns its darks violet, `multiply` lets the paper stand for its
+ * lights. The second ink runs along the foot, under the dots of the screen.
+ */
+.photo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-aniline-700);
+}
+.photo img {
+  display: block;
+  filter: grayscale(1) contrast(1.25) brightness(1.12);
+  mix-blend-mode: screen;
+}
+.photo::before,
+.photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.photo::before {
+  background: var(--stock);
+  mix-blend-mode: multiply;
+}
+.photo::after {
+  background: linear-gradient(to top, var(--accent), transparent 46%);
+  mask-image: radial-gradient(circle, #000 32%, transparent 38%);
+  mask-size: 5px 5px;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+}
+
+/* A name struck out before it went to press: two words' worth of ink. */
+.struck {
+  display: inline-block;
+  width: 9.5em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  background: var(--color-aniline-900);
+  clip-path: polygon(
+    0 14%, 21% 5%, 41% 10%, 41% 92%, 18% 97%, 1% 88%,
+    0 14%, 46% 8%, 46% 95%, 74% 90%, 99% 97%, 100% 9%, 71% 3%, 46% 8%
+  );
+}
+
+/* A rubber stamp, put on last and not quite straight. */
+.stamp {
+  display: inline-block;
+  border: 3px solid var(--color-aniline-700);
+  padding: 0.42em 0.6em 0.3em;
+  color: var(--color-aniline-700);
+  box-shadow: 4px 3px 0 var(--accent);
+  transform: rotate(-3deg);
+}
+
+/* ── The masthead ───────────────────────────────────────────────────── */
+
+/*
+ * The paper's name, whatever it is, set as wide as the sheet allows: `--set`
+ * is how many characters its longest line takes, worked out by nameVars
+ * (Masthead.tsx) for a wide sheet and a narrow one, and a stencilled capital
+ * is a little under 0.48em wide. Large on the front, folded small elsewhere.
+ */
+.plate {
+  container-type: inline-size;
+}
+.name {
+  --set: var(--set-narrow);
+  font-size: min(3rem, calc(100cqw / (var(--set) * 0.48)));
+}
+.sheet:has([data-front]) .name {
+  font-size: min(12rem, calc(100cqw / (var(--set) * 0.48)));
+}
+@container (min-width: 40rem) {
+  .name {
+    --set: var(--set-wide);
+  }
+}
+
+/* An emblem comes in whatever colours it was uploaded in, and leaves in one. */
+.emblem img {
+  filter: grayscale(1) contrast(1.4) sepia(1) hue-rotate(215deg) saturate(3.2) brightness(0.72);
+  mix-blend-mode: multiply;
+}
+
+/* ── Running text ───────────────────────────────────────────────────── */
+
+/* The first letter of a sheet, cut from the same stencil as its headline. */
+.opening > p:first-child::first-letter {
+  float: left;
+  margin: 0.06em 0.09em -0.05em 0;
+  font-family: var(--font-stencil);
+  font-size: 4.6em;
+  font-weight: 800;
+  line-height: 0.78;
+  color: var(--color-aniline-700);
+  text-shadow: 0.055em 0.04em 0 var(--accent);
+}
+
+/*
+ * Blocks that look the same in every paper (a link card, a model, a build)
+ * are drawn in the Gazette's sand and sea; here they come off the same drum
+ * as everything else.
+ */
+.sameInk {
+  --color-sand-50: transparent;
+  --color-sand-100: rgb(255 255 255 / 0.35);
+  --color-sand-200: rgb(255 255 255 / 0.5);
+  --color-sand-300: var(--color-aniline-700);
+  --color-sea-700: var(--color-aniline-700);
+  --color-sea-800: var(--color-aniline-700);
+  --color-sea-900: var(--color-aniline-900);
+  --color-saffron-400: var(--accent);
+  --color-saffron-600: var(--color-aniline-700);
+  --color-ink-400: var(--color-aniline-500);
+  --color-ink-500: var(--color-aniline-900);
+  --color-ink-700: var(--color-aniline-900);
+  --color-ink-900: var(--color-aniline-900);
+}
+
+/* ── The other side ─────────────────────────────────────────────────── */
+
+/* The form on the back, showing through the paper from behind. */
+.through {
+  color: var(--color-aniline-900);
+  opacity: 0.13;
+  transform: scaleX(-1);
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .paper::before {
+    transition: transform 180ms ease-out;
+  }
+}
+/* Picked up, a sheet comes straight. */
+.paper:hover::before {
+  transform: none;
+}

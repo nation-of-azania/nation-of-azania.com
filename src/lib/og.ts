@@ -4,7 +4,7 @@ import sharp from 'sharp'
 
 import { recordRef } from '@/components/intl/IntlRecord'
 import type { ArticleCard, Card, CardByline, CardContext, PlaceCard, PlaceKind } from '@/components/og/model'
-import { HEAD_PX, PICTURE } from '@/components/og/tokens'
+import { COLOR, HEAD_PX, PICTURE, STOCK_COLOR } from '@/components/og/tokens'
 import {
   bylineInitials,
   formatDate,
@@ -15,6 +15,8 @@ import {
   typeLabel,
   type ResolvedByline,
 } from '@/components/site/format'
+import { sheetOf } from '@/components/underground/sheets'
+import { gistOf } from '@/components/underground/words'
 import type { Design } from '@/contexts/designs'
 import type { Context, Media } from '@/payload-types'
 
@@ -71,9 +73,11 @@ export async function loadCard(segments: string[], origin: string): Promise<Load
     const year = new Date(dateTime).getFullYear()
     // A document of state is set as an instrument, without its picture.
     const illustrated = !(design === 'gazette' && isStateDocument(article))
+    // An underground paper prints its photographs in one ink, on the article's own stock.
+    const print = design === 'underground' ? { ink: COLOR.aniline700, paper: STOCK_COLOR[sheetOf(article)] } : undefined
     const [byline, image] = await Promise.all([
       pictures.byline(resolveByline(article)),
-      illustrated ? pictures.featured(article.featuredImage, PICTURE[design]) : null,
+      illustrated ? pictures.featured(article.featuredImage, PICTURE[design], print) : null,
     ])
     const card: ArticleCard = {
       kind: 'article',
@@ -88,7 +92,7 @@ export async function loadCard(segments: string[], origin: string): Promise<Load
       kicker: parts,
       date: formatDate(dateTime),
       year: Number.isNaN(year) ? null : year,
-      excerpt: article.excerpt?.replace(/\s+/g, ' ').trim() || null,
+      excerpt: gistOf(article)?.replace(/\s+/g, ' ').trim() || null,
       byline,
       image,
       number: design === 'international' ? recordRef(article).number : null,
@@ -143,6 +147,7 @@ export async function loadCard(segments: string[], origin: string): Promise<Load
 
 const contextOf = (context: Context): CardContext => ({
   name: context.name,
+  slug: context.slug ?? '',
   tagline: context.tagline ?? null,
 })
 
@@ -180,15 +185,16 @@ export class Pictures {
     }
   }
 
-  /** The featured image cropped, around its focal point, to the panel a design draws it in. */
+  /** The featured image cropped, around its focal point, to the panel a design draws it in; in one ink on a paper, given both. */
   async featured(
     media: Media | number | null | undefined,
     size: { width: number; height: number },
+    print?: Print,
   ): Promise<string | null> {
     const image = resolveImage(media, 'card')
     if (!image || typeof media !== 'object' || !media) return null
     const focal = { x: media.focalX ?? 50, y: media.focalY ?? 50 }
-    return this.attempt(() => this.fetchAs(image.url, (bytes) => sharpJpeg(bytes, size, focal)))
+    return this.attempt(() => this.fetchAs(image.url, (bytes) => sharpJpeg(bytes, size, focal, print)))
   }
 
   /** A context's emblem, fitted inside the card's frame. */
@@ -257,11 +263,15 @@ async function sharpPng(
     .toBuffer()
 }
 
-/** A JPEG cropped to `size` around a focal point given in percent, then scaled to it. */
+/** One ink on one paper, as hex colours: what a picture's darks and lights become. */
+type Print = { ink: string; paper: string }
+
+/** A JPEG cropped to `size` around a focal point given in percent, then scaled to it, and printed in one ink if asked. */
 async function sharpJpeg(
   bytes: Buffer,
   size: { width: number; height: number },
   focal: { x: number; y: number },
+  print?: Print,
 ): Promise<Buffer | null> {
   const image = sharp(bytes)
   const { width: sw, height: sh } = await image.metadata()
@@ -272,11 +282,19 @@ async function sharpJpeg(
   const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
   const left = clamp(Math.round((sw * focal.x) / 100 - cw / 2), sw - cw)
   const top = clamp(Math.round((sh * focal.y) / 100 - ch / 2), sh - ch)
-  return image
-    .extract({ left, top, width: cw, height: ch })
-    .resize(size.width, size.height)
-    .jpeg({ quality: 84, mozjpeg: true })
-    .toBuffer()
+  const cropped = image.extract({ left, top, width: cw, height: ch }).resize(size.width, size.height)
+  if (print) {
+    // Each channel runs from the ink's value at black to the paper's at white.
+    const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16)
+    const ink = [1, 3, 5].map((at) => channel(print.ink, at))
+    const paper = [1, 3, 5].map((at) => channel(print.paper, at))
+    const luma = [0.299, 0.587, 0.114] as [number, number, number]
+    cropped
+      .removeAlpha()
+      .recomb([luma, luma, luma])
+      .linear(ink.map((value, i) => ((paper[i] - value) / 255) * 1.12), ink)
+  }
+  return cropped.jpeg({ quality: 84, mozjpeg: true }).toBuffer()
 }
 
 /** The panel sizes featured images are cropped to, by design: what the cards draw them in. */

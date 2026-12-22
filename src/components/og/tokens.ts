@@ -1,3 +1,5 @@
+import type { Drum } from '@/components/underground/inks'
+import type { Sheet } from '@/components/underground/sheets'
 import type { Design } from '@/contexts/designs'
 import type { StyleId } from '@/contexts/styles'
 
@@ -22,8 +24,10 @@ export const FACE = {
   plexMono: 'IBM Plex Mono',
   /** Cherry Blossom's bubbly face: Medium, SemiBold, Bold. */
   fredoka: 'Fredoka',
-  /** Airmail's typewriter, for the guest column's kickers and tag: Bold. */
+  /** The typewriter: Bold for the guest column's kickers and tag, Regular and Bold for the underground's text. */
   courierPrime: 'Courier Prime',
+  /** The underground press's stencil: ExtraBold. */
+  stickNoBills: 'Stick No Bills',
 } as const
 
 export const COLOR = {
@@ -103,17 +107,42 @@ export const COLOR = {
   azeegleSky: '#cfe6f3',
   // The Times' cinnabar at mid-strength: the paper's half of Airmail's chevrons.
   cinnabar500: '#cb4c2c',
+  // The underground press: the duplicator's violet, and the paper's own pulp.
+  aniline900: '#24143f',
+  aniline700: '#4a2a8a',
+  aniline500: '#5f4694',
+  stockPulp: '#e7e3da',
+  cork: '#cdb390',
+  corkDark: '#c4a987',
+  corkLight: '#d5bd9b',
 } as const
+
+/** The stock each kind of underground sheet is printed on, and the second ink on each drum. */
+export const STOCK_COLOR: Record<Sheet, string> = {
+  leaflet: '#f3e6a1',
+  leak: '#dbe8d2',
+  manifesto: '#f7cfbd',
+  story: '#f1f1ec',
+  worry: '#f7f2e6',
+  'small-ad': '#dce6ee',
+}
+export const DRUM_COLOR: Record<Drum, string> = {
+  blaze: '#ff5a36',
+  fern: '#27a35a',
+  teal: '#12a0b4',
+  cerise: '#ee4a8b',
+}
 
 /**
  * The colour a design is known by: what Discord paints down the side of an
  * embed (`theme-color`). The Gazette's sea, the Times' cinnabar, the
- * registry's verdigris.
+ * registry's verdigris, the underground's violet.
  */
 export const DESIGN_THEME: Record<Design, string> = {
   gazette: COLOR.sea800,
   times: COLOR.cinnabar800,
   international: COLOR.verdigris700,
+  underground: COLOR.aniline700,
 }
 
 /** A style's own colour, taking the design's place on anything it dresses. */
@@ -140,6 +169,7 @@ export const PICTURE: Record<Design, { width: number; height: number }> = {
   gazette: { width: 384, height: 434 },
   times: { width: 420, height: 372 },
   international: { width: 348, height: 418 },
+  underground: { width: 400, height: 404 },
 }
 
 /** The map on an Azeegle Maps card (./maps.tsx): drawn at exactly this size by renderClip, so nothing is scaled. */

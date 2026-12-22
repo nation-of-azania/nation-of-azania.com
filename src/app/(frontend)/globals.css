@@ -201,10 +201,51 @@
   --font-bubbly: var(--font-fredoka), 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
   /* Azeegle's voice: the same rounded face, a cheerful company's (src/components/azeegle). */
   --font-azeegle: var(--font-fredoka), 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
-  /* Airmail's voice: a typewriter face for the guest column's kickers and tags, like a postmark (src/components/styles/airmail). */
+  /* A typewriter face: the underground press's running text (src/components/underground), and Airmail's kickers and tags, like a postmark (src/components/styles/airmail). */
   --font-typewriter: var(--font-courier-prime), 'Courier Prime', 'Courier New', Courier, monospace;
   /* Discord ships "gg sans"; visitors won't have it, so this is its fallback stack. */
   --font-discord: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/*
+ * The underground press (src/components/underground): illegal papers run
+ * off at night on a spirit duplicator. One ink prints everything: aniline
+ * violet, the dye those machines used. 900 is running text and 700
+ * headlines, links and labels (both well past AA on every stock below), 500
+ * the quietest text. The stocks are whatever paper could be had, and say
+ * what kind of sheet it is: canary for a leaflet, flimsy (the carbon copy)
+ * for a leak, salmon for a manifesto, squared for a story, a till roll for a
+ * worry, onionskin for a small ad, pulp for anything else; `back` is the
+ * other side, an Azeegle form. Its lists hang on a board of cork (muted, so
+ * the paper is what one looks at) with a wooden batten along the foot. The
+ * drums are the second ink, one to a paper (inks.ts): fills, shadows and
+ * halftones only, never text. `static`, since some are read only by
+ * press.module.css, where Tailwind doesn't look.
+ */
+@theme static {
+  --color-aniline-900: #24143f;
+  --color-aniline-700: #4a2a8a;
+  --color-aniline-500: #5f4694;
+
+  --color-stock-pulp: #e7e3da;
+  --color-stock-canary: #f3e6a1;
+  --color-stock-flimsy: #dbe8d2;
+  --color-stock-onionskin: #dce6ee;
+  --color-stock-salmon: #f7cfbd;
+  --color-stock-squared: #f1f1ec;
+  --color-stock-till: #f7f2e6;
+  --color-stock-back: #f3f3ee;
+
+  --color-cork: #cdb390;
+  --color-batten: #7d5f45;
+
+  --color-drum-blaze: #ff5a36;
+  --color-drum-fern: #27a35a;
+  --color-drum-teal: #12a0b4;
+  --color-drum-cerise: #ee4a8b;
+
+  /* Paper names and headlines: a stencil. */
+  --font-stencil: var(--font-stick-no-bills), 'Stick No Bills', 'Arial Narrow', Impact, sans-serif;
 }
 
 @layer base {

@@ -65,7 +65,9 @@ export async function resolveFeed(segments: string[]): Promise<FeedScope | null>
 export async function buildFeed(scope: FeedScope, origin: string): Promise<string> {
   const tree = await getSiteTree()
   const ids =
-    scope.kind === 'site' ? [...tree.byId.keys()] : idsBelow(tree, scope.context)
+    scope.kind === 'site'
+      ? [...tree.byId.keys()].filter((id) => isTheNations(tree.designOf(id)))
+      : idsBelow(tree, scope.context)
   const articles = await getLatestArticles(ids, FEED_LIMIT, { includePinned: true })
   const channel = channelOf(scope, tree, origin)
   const items = articles.map((article) => itemOf(article, tree, origin))
@@ -127,11 +129,20 @@ const BLURBS: Record<Design, { top: string; below: (name: string, top: string) =
     top: 'Standards, resolutions and reports among nations, hosted by Azania.',
     below: (name) => `Records entered under ${name}.`,
   },
+  underground: {
+    top: 'An illegal paper, printed at night and passed on by hand.',
+    below: (name, top) => `Sheets from ${name}, off the same machine as ${top}.`,
+  },
 }
+
+/** Whether the nation's own feed carries a paper. An illegal one isn't the nation's, whatever it is about; it has a feed of its own. */
+const isTheNations = (design: Design): boolean => design !== 'underground'
 
 function channelOf(scope: FeedScope, tree: SiteTree, origin: string): Channel {
   if (scope.kind === 'site') {
-    const papers = tree.roots.filter((root) => root.listed !== false).map((root) => root.name)
+    const papers = tree.roots
+      .filter((root) => root.listed !== false && isTheNations(designOf(root)))
+      .map((root) => root.name)
     const listed =
       papers.length > 1 ? `${papers.slice(0, -1).join(', ')} and ${papers[papers.length - 1]}` : papers[0]
     return {

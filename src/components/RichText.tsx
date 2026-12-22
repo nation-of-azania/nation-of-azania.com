@@ -42,6 +42,7 @@ import { QuoteBlock } from '@/blocks/components/Quote'
 import { SanctionsBlock } from '@/blocks/components/Sanctions'
 import { cn, type Tone, type Voice } from '@/blocks/components/shared'
 import { SkinBlock } from '@/blocks/components/Skin'
+import { UNDERGROUND_BLOCKS } from '@/components/underground/blocks'
 
 type ContentBlocks =
   | CalloutBlockType
@@ -76,7 +77,8 @@ function internalDocToHref({ linkNode }: { linkNode: SerializedLinkNode }): stri
 /**
  * The converter map, built for the paper the text is set in: most blocks
  * look the same everywhere, but a figure that follows its paper's voice (the
- * map, the skin) is told which paper, and which style the record wears.
+ * map, the skin) is told which paper, and which style the record wears. The
+ * underground press prints most of them its own way, in its one ink.
  */
 const convertersFor =
   (voice: Voice): JSXConvertersFunction<NodeTypes> =>
@@ -106,6 +108,7 @@ const convertersFor =
       quote: ({ node }) => <QuoteBlock {...node.fields} />,
       sanctions: ({ node }) => <SanctionsBlock {...node.fields} />,
       skin: ({ node }) => <SkinBlock {...node.fields} {...voice} />,
+      ...(voice.tone === 'underground' ? UNDERGROUND_BLOCKS : {}),
     },
     // Nodes/blocks without a converter render nothing instead of crashing or
     // emitting the library's "unknown node" chip.
@@ -219,16 +222,48 @@ const INTERNATIONAL_TONE = cn(
   '[&_img:not([class])]:border-paper-200',
 )
 
+// The underground press: stencilled headings, the second ink under a link and
+// behind a quotation, lists ticked off with a typed plus.
+const UNDERGROUND_TONE = cn(
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:font-stencil',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:font-extrabold!',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:leading-none!',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:tracking-normal!',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:text-aniline-700',
+  '[&_h2:not([class])]:text-4xl!',
+  '[&_p:not([class])]:leading-[inherit]!',
+  '[&_a:not([class])]:text-aniline-700',
+  '[&_a:not([class])]:decoration-(--accent)',
+  '[&_a:not([class])]:decoration-[3px]',
+  '[&_a:not([class]):hover]:bg-(--accent)',
+  '[&_a:not([class]):hover]:text-aniline-900',
+  '[&_blockquote:not([class])]:border-l-[6px]!',
+  '[&_blockquote:not([class])]:border-(--accent)',
+  '[&_ul.list-bullet]:[list-style-type:"+__"]!',
+  '[&_ul.list-bullet]:pl-9!',
+  '[&_ol.list-number]:pl-9!',
+  '[&_ol.list-number>li]:pl-1.5',
+  '[&_ol.list-number>li::marker]:font-stencil',
+  '[&_ol.list-number>li::marker]:text-xl',
+  '[&_li::marker]:text-aniline-700',
+  '[&_hr:not([class])]:border-t-[6px]!',
+  '[&_hr:not([class])]:border-dotted!',
+  '[&_hr:not([class])]:border-aniline-700',
+  '[&_code:not([class])]:bg-white/50',
+  '[&_img:not([class])]:border-aniline-700',
+)
+
 const TONES: Record<Tone, string> = {
   gazette: cn(STRUCTURE, GAZETTE_TONE),
   times: cn(STRUCTURE, TIMES_TONE),
   international: cn(STRUCTURE, INTERNATIONAL_TONE),
+  underground: cn(STRUCTURE, UNDERGROUND_TONE),
 }
 
 type RichTextProps = {
   className?: string
   data: Article['content'] | Page['content'] | null | undefined
-  /** Prose palette: the state Gazette (default), the Azanian Times, or the International registry. */
+  /** Prose palette: the state Gazette (default), the Azanian Times, the International registry or an underground paper. */
   tone?: Tone
   /** The style the record wears, for the blocks that draw in its colour (the map's claims); null or absent for the design's own. */
   style?: StyleId | null

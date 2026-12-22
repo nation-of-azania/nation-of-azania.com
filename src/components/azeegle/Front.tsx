@@ -128,7 +128,7 @@ export function Front({ papers, towns }: { papers: Paper[]; towns: FrontTown[] }
                 <FeedLink
                   className="py-1.5 hover:text-azeegle-sea hover:underline"
                   href={SITE_FEED_HREF}
-                  title="Everything published in Azania, as an RSS feed"
+                  title="Everything the nation publishes, as an RSS feed"
                 >
                   All the papers by RSS
                 </FeedLink>

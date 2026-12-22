@@ -21,6 +21,10 @@ export const DESIGNS = {
     label: 'International: initiatives among nations',
     types: ['announcement', 'standard', 'resolution', 'report', 'case-study'],
   },
+  underground: {
+    label: 'Underground: illegal papers',
+    types: ['leaflet', 'leak', 'manifesto', 'story', 'worry', 'small-ad'],
+  },
 } as const satisfies Record<string, { label: string; types: readonly string[] }>
 
 export type Design = keyof typeof DESIGNS
@@ -41,6 +45,12 @@ export const TYPE_LABELS = {
   resolution: 'Resolution',
   report: 'Report',
   'case-study': 'Case study',
+  leaflet: 'Leaflet',
+  leak: 'Leak',
+  manifesto: 'Manifesto',
+  story: 'Story',
+  worry: 'Worry',
+  'small-ad': 'Small ad',
 } as const satisfies Record<(typeof DESIGNS)[Design]['types'][number], string>
 
 export type ArticleType = keyof typeof TYPE_LABELS
@@ -51,3 +61,18 @@ export const isDesign = (value: unknown): value is Design =>
 export const typesOf = (design: Design): readonly ArticleType[] => DESIGNS[design].types
 
 export const defaultTypeOf = (design: Design): ArticleType => DESIGNS[design].types[0]
+
+/**
+ * Designs whose writers are anonymous unless a byline says otherwise: an
+ * article without one is unsigned there, wherever it is credited (its page,
+ * feeds, link previews, Discord), rather than falling back to the account
+ * that wrote it.
+ */
+export const isUnsignedDesign = (design: unknown): boolean => design === 'underground'
+
+/**
+ * How many of a front page's latest articles a design asks for. A front is
+ * a choice of a few; an underground paper's is a notice board, where most
+ * pieces are a few sentences long and are read where they hang.
+ */
+export const frontLength = (design: Design): number => (design === 'underground' ? 30 : 9)
