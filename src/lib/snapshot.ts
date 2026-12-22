@@ -45,12 +45,12 @@ const isPacked = (value: unknown): value is PackedWorld =>
 const isWar = (value: unknown): value is War =>
   Boolean(value) && Array.isArray((value as War).sieges) && Array.isArray((value as War).capitals)
 
-type Kept = { read: number; world: World | null; war: War | null }
+type Kept = { read: number; world: World | null; war: War | null; failure?: { error: unknown } }
 let saved: Kept | null = null
 let reading: Promise<Kept> | null = null
 
-/** What was last saved, read at most every minute by this server; nothing when none was, or the database can't say. */
-async function lastSaved(): Promise<{ world: World | null; war: War | null }> {
+/** What was last saved, read at most every minute by this server; nothing when none was, or the database can't say (`failure`). */
+async function lastSaved(): Promise<Kept> {
   if (saved && Date.now() - saved.read < READ_EVERY_MS) return saved
   reading ??= (async (): Promise<Kept> => {
     let kept: Kept
@@ -62,8 +62,8 @@ async function lastSaved(): Promise<{ world: World | null; war: War | null }> {
         world: isPacked(doc.world) ? unpackWorld(doc.world) : null,
         war: isWar(doc.war) ? doc.war : null,
       }
-    } catch {
-      kept = { read: Date.now(), world: saved?.world ?? null, war: saved?.war ?? null }
+    } catch (error) {
+      kept = { read: Date.now(), world: saved?.world ?? null, war: saved?.war ?? null, failure: { error } }
     }
     saved = kept
     return kept
@@ -73,11 +73,17 @@ async function lastSaved(): Promise<{ world: World | null; war: War | null }> {
   return reading
 }
 
-/** The world: the map's, else as last saved; null when neither can be had. */
-export async function worldReading(): Promise<Reading<World> | null> {
+/**
+ * The world: the map's, else as last saved; null when neither can be had.
+ * For a cached page, `strict`: null then means that nothing was ever saved,
+ * and it throws when the database couldn't say, so that the page kept from
+ * before stays (./database.ts).
+ */
+export async function worldReading({ strict = false }: { strict?: boolean } = {}): Promise<Reading<World> | null> {
   const world = await getWorld()
   if (world) return { value: world, saved: false }
-  const { world: kept } = await lastSaved()
+  const { world: kept, failure } = await lastSaved()
+  if (!kept && failure && strict) throw failure.error
   return kept ? { value: kept, saved: true } : null
 }
 

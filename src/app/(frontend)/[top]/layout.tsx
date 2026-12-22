@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * Everything under a top-level context (/gov, /times, /intl, …) wears that
  * context's design: its chrome comes from here, its pages from
- * [[...rest]]/page.tsx.
+ * [[...rest]]/page.tsx, its archive's from articles/page.tsx.
  */
 export default async function TopLevelLayout({ children, params }: Props & { children: ReactNode }) {
   const { top: slug } = await params

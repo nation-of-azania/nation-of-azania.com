@@ -1,11 +1,11 @@
-import config from '@payload-config'
-import { getPayload } from 'payload'
 import { cache } from 'react'
 
 import { isDesign, type Design } from '@/contexts/designs'
 import { styleOfArticle, styleOfChain, type StyleId } from '@/contexts/styles'
 import { buildTree, type ContextTree } from '@/contexts/tree'
 import type { Article, Context, Media } from '@/payload-types'
+
+import { fromDatabase } from './database'
 
 /**
  * The site's shape, read from the context tree. Every public URL starts with
@@ -18,15 +18,14 @@ import type { Article, Context, Media } from '@/payload-types'
  *   /<context path>/<slug>        a standing page in that context
  *
  * Contexts are few, so the whole tree is loaded once per render (React
- * `cache`) and walked in memory. Database errors give an empty tree, so
- * `next build` succeeds before the database exists.
+ * `cache`) and walked in memory. When it can't be read, the page fails
+ * rather than take the site for empty (./database.ts).
  */
 
 export type SiteTree = ContextTree<Context>
 
 export const getSiteTree = cache(async (): Promise<SiteTree> => {
-  try {
-    const payload = await getPayload({ config })
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'contexts',
       pagination: false,
@@ -35,9 +34,7 @@ export const getSiteTree = cache(async (): Promise<SiteTree> => {
       sort: 'order',
     })
     return buildTree(docs)
-  } catch {
-    return buildTree<Context>([])
-  }
+  }, buildTree<Context>([]))
 })
 
 /** The design a context is dressed in: its top-level context's. */
@@ -162,8 +159,7 @@ export const getSiteNav = cache(async (top: Context): Promise<SiteNav> => {
 
 /** Published standing pages directly in a context, as links. */
 export async function getPageLinks(context: Context): Promise<NavLink[]> {
-  try {
-    const payload = await getPayload({ config })
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'pages',
       where: {
@@ -175,9 +171,7 @@ export async function getPageLinks(context: Context): Promise<NavLink[]> {
       depth: 0,
     })
     return docs.map((page) => ({ href: `${contextHref(context)}/${page.slug}`, label: page.title }))
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 /** What a URL under a top-level context points to, before anything is fetched. */

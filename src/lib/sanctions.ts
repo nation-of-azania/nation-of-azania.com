@@ -1,9 +1,9 @@
-import config from '@payload-config'
-import { getPayload, type Where } from 'payload'
+import type { Where } from 'payload'
 
 import { byPlayerName } from '../lists/names'
 import type { EntryChange, ListEntry, MemberState, PlayerChange } from '../lists/resolve'
 import type { List, ListChange } from '../payload-types'
+import { fromDatabase } from './database'
 import { entriesOf, rosterOf } from './lists'
 import { getSiteTree } from './site'
 
@@ -53,8 +53,6 @@ export function sanctionListOf(list: List): SanctionList {
   }
 }
 
-const getClient = () => getPayload({ config })
-
 /** A sanction list's page: under the top-level context its own context lies in. Null without a context. */
 export async function sanctionListHref(list: Pick<SanctionList, 'context' | 'slug'>): Promise<string | null> {
   if (list.context == null) return null
@@ -67,8 +65,7 @@ const PUBLIC_SANCTIONS: Where[] = [{ kind: { equals: 'sanctions' } }, { visibili
 
 /** A public sanction list by slug or id; null when there's none, or it isn't public. */
 export async function getSanctionList(by: { slug: string } | { id: number }): Promise<SanctionList | null> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'lists',
       where: { and: [...PUBLIC_SANCTIONS, 'slug' in by ? { slug: { equals: by.slug } } : { id: { equals: by.id } }] },
@@ -77,16 +74,13 @@ export async function getSanctionList(by: { slug: string } | { id: number }): Pr
       overrideAccess: false,
     })
     return docs[0] ? sanctionListOf(docs[0]) : null
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 /** The public sanction lists belonging to any of these contexts, for a front page. */
 export async function getSanctionLists(contextIds: number[]): Promise<SanctionList[]> {
   if (contextIds.length === 0) return []
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'lists',
       where: { and: [...PUBLIC_SANCTIONS, { context: { in: contextIds } }] },
@@ -96,9 +90,7 @@ export async function getSanctionLists(contextIds: number[]): Promise<SanctionLi
       overrideAccess: false,
     })
     return docs.map(sanctionListOf)
-  } catch {
-    return []
-  }
+  }, [])
 }
 
 export type ListChangeView = {
@@ -137,21 +129,18 @@ export function through(change: ListChangeView, name: string | null | undefined)
 
 /** One change to a public sanction list, as recorded. */
 export async function getListChange(id: number): Promise<{ list: SanctionList; change: ListChangeView } | null> {
-  try {
-    const payload = await getClient()
-    const change = await payload.findByID({ collection: 'list-changes', id, depth: 0, overrideAccess: false })
+  return fromDatabase(async (payload) => {
+    const change = await payload.findByID({ collection: 'list-changes', id, depth: 0, overrideAccess: false, disableErrors: true })
+    if (!change) return null
     const listId = idOf(change.list)
     const list = listId == null ? null : await getSanctionList({ id: listId })
     return list ? { list, change: viewOf(change) } : null
-  } catch {
-    return null
-  }
+  }, null)
 }
 
 /** A public sanction list's changelog, newest first; with `name`, only what came through that town or nation. */
 export async function getListChanges(listId: number, { name, limit = 30 }: { name?: string | null; limit?: number } = {}): Promise<ListChangeView[]> {
-  try {
-    const payload = await getClient()
+  return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'list-changes',
       where: { list: { equals: listId } },
@@ -165,7 +154,5 @@ export async function getListChanges(listId: number, { name, limit = 30 }: { nam
       .map((doc) => through(viewOf(doc), name))
       .filter((change) => change.entries.length > 0 || change.players.length > 0)
       .slice(0, limit)
-  } catch {
-    return []
-  }
+  }, [])
 }

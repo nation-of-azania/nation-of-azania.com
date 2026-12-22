@@ -8,7 +8,8 @@
  *   2. prepare-production-db.ts    apply pending migrations to Neon; on the very
  *                                  first deploy, create the admin account,
  *                                  categories and the About page
- *   3. pnpm build                  next build (prerenders against the migrated DB)
+ *   3. pnpm build                  next build (prerenders against the migrated DB, and
+ *                                  fails if a read of it does: src/lib/database.ts)
  *
  * Any failure fails the deployment and Vercel keeps serving the previous one.
  * Non-production builds (vercel.json only deploys main, so there should be
@@ -51,6 +52,8 @@ if (isProduction) {
 
   run('[1/3] Check migrations', ['migrate:check'])
   run('[2/3] Migrate Neon and bootstrap', ['payload', 'run', 'scripts/prepare-production-db.ts'])
+  // The database is there and migrated: a page it fails to answer for stops the build, instead of going out empty.
+  process.env.BUILD_NEEDS_DATABASE = '1'
   run('[3/3] Build the site', ['build'])
 } else {
   console.log(`VERCEL_ENV is "${process.env.VERCEL_ENV ?? ''}", not production: building without touching a database.`)

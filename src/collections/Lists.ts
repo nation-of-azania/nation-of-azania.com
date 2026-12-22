@@ -1,9 +1,9 @@
-import type { Access, CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import type { Access, CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 
 import { hasRole, type Role } from '../access'
 import { listVisibility } from '../access/lists'
 import { slugField } from '../fields/slug'
-import { recordListChange } from '../lib/lists'
+import { recordListChange, refreshPages } from '../lib/lists'
 import { ENTRY_KINDS, PLAYER_NAME } from '../lists/resolve'
 
 /**
@@ -54,7 +54,16 @@ const prepare: CollectionBeforeChangeHook = ({ data, req }) => {
   return data
 }
 
-/** Every edit of the entries goes into the changelog, with what it did to the players. */
+/** Whether the site's pages show it: a public sanction list (src/lib/sanctions.ts). */
+const isShown = (list: { kind?: unknown; visibility?: unknown } | null | undefined): boolean =>
+  list?.kind === 'sanctions' && list.visibility === 'public'
+
+/**
+ * Every edit of the entries goes into the changelog, with what it did to the
+ * players. The pages that show the list, its own among them, are kept in the
+ * cache, so any edit refreshes them, whatever it changed: its name, what its
+ * classes mean, and above all who may read it.
+ */
 const record: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req }) => {
   if (req.context.listSync) return doc
   await recordListChange(req.payload, {
@@ -65,6 +74,12 @@ const record: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, 
     note: typeof req.context.listChangeNote === 'string' ? req.context.listChangeNote : null,
     req,
   })
+  if (isShown(doc) || isShown(previousDoc)) refreshPages()
+  return doc
+}
+
+const takeDown: CollectionAfterDeleteHook = ({ doc }) => {
+  if (isShown(doc)) refreshPages()
   return doc
 }
 
@@ -88,6 +103,7 @@ export const Lists: CollectionConfig = {
   hooks: {
     beforeChange: [prepare],
     afterChange: [record],
+    afterDelete: [takeDown],
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 120 },

@@ -37,5 +37,5 @@ export function ByPage({
   /** What it wears everywhere else: around a story, a standing page, a draft, a missing page. */
   children: ReactNode
 }) {
-  return at.includes(usePathname()) ? full : children
+  return at.includes(usePathname() ?? '/') ? full : children
 }

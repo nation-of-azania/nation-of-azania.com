@@ -21,6 +21,7 @@ import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
 import { findAbroad, getDrawn, getHoldings, getPlayer, getTrashed, townNames, unplaced, type Holdings as HoldingsOf } from '@/lib/playerPage'
 import { getSiteTree } from '@/lib/site'
+import { signedIn } from '@/lib/signedIn'
 import { mayDraw } from '@/maps/cartography'
 import type { Article, Profile, User } from '@/payload-types'
 
@@ -83,9 +84,7 @@ async function TheirPlaces({ holdings, both }: { holdings: Promise<HoldingsOf>; 
 
 export default async function AccountPage() {
   const payload = await getPayload({ config })
-  const { user } = await payload
-    .auth({ headers: await nextHeaders() })
-    .catch(() => ({ user: null }))
+  const user = await signedIn(payload, await nextHeaders())
   if (!user) redirect('/login?next=/account')
 
   const hasDesk = canUseAdmin(user)

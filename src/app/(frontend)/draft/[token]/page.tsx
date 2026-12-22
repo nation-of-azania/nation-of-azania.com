@@ -17,7 +17,8 @@ import type { Article } from '@/payload-types'
  * it will appear in, with a note that it's a draft and until when the link
  * works. Never cached, never indexed, and no referrer leaves the page, so
  * the token stays with the people it was given to. An unknown token is a
- * plain 404; an expired one says so.
+ * plain 404; an expired one says so; while the database fails, the error
+ * page, since the link may be perfectly good.
  */
 
 export const dynamic = 'force-dynamic'
@@ -46,15 +47,18 @@ const load = cache(async (token: string): Promise<Loaded | null> => {
   if (!link || articleId == null) return null
   if (new Date(link.expiresAt).getTime() <= Date.now()) {
     // Published since? Then the reader has somewhere to go: the public record, which gives nothing away.
-    const stored = await payload
-      .findByID({ collection: 'articles', id: articleId, depth: 1, overrideAccess: true })
-      .catch(() => null)
+    const stored = await payload.findByID({ collection: 'articles', id: articleId, depth: 1, overrideAccess: true, disableErrors: true })
     const publishedHref = stored?._status === 'published' ? articleHref(stored) : null
     return { state: 'expired', expiresAt: link.expiresAt, publishedHref }
   }
-  const article = await payload
-    .findByID({ collection: 'articles', id: articleId, draft: true, depth: 2, overrideAccess: true })
-    .catch(() => null)
+  const article = await payload.findByID({
+    collection: 'articles',
+    id: articleId,
+    draft: true,
+    depth: 2,
+    overrideAccess: true,
+    disableErrors: true,
+  })
   if (!article || idOf(article.context) == null) return null
   return { state: 'open', article, expiresAt: link.expiresAt }
 })
