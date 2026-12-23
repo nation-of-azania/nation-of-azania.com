@@ -302,3 +302,75 @@
     display: none;
   }
 }
+
+/*
+ * Leaders: a followed link still waiting for its page
+ * (src/components/site/Leaders.tsx). A row of dots under the link's words,
+ * in the link's own ink: set from left to right, then lit in passing, with
+ * one light always somewhere in the row. They come after 150 ms, so a quick
+ * page shows none. Round, like lamps along a harbour wall, unless the design
+ * says otherwise (its shell's `--design-leader`, a background, and
+ * `--design-leader-pace`, how it moves).
+ */
+@utility leaders {
+  /* The link's own box and padding, so that what is left is as wide as its words. */
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  display: flex;
+  align-items: end;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 3px;
+    margin-bottom: -3px;
+    background: var(--design-leader, radial-gradient(circle closest-side, currentColor 80%, transparent) 0 / 7px 3px round);
+    animation: leaders-set 0s 150ms backwards;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      mask: linear-gradient(90deg, rgb(0 0 0 / 0.4), #000, rgb(0 0 0 / 0.4)) 0 / 120% 100%;
+      animation:
+        leaders-set 300ms 150ms backwards,
+        leaders-light 1400ms 150ms infinite;
+      animation-timing-function: var(--design-leader-pace, linear);
+    }
+  }
+
+  @media (forced-colors: active) {
+    &::after {
+      forced-color-adjust: none;
+      color: LinkText;
+    }
+  }
+
+  /* A line already under the words gives way to the dots. */
+  a:has(> &) {
+    animation: leaders-line 0s 150ms forwards;
+  }
+}
+
+@keyframes leaders-set {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* One width of the light, which is 120% of the row's: (100% - 120%) x 600%. */
+@keyframes leaders-light {
+  from {
+    mask-position: 600% 0;
+  }
+}
+
+@keyframes leaders-line {
+  to {
+    text-decoration-color: transparent;
+  }
+}

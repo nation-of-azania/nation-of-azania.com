@@ -1,10 +1,9 @@
-import Link from 'next/link'
-
 import { ArticleCard } from '@/components/site/ArticleCard'
 import { Crest } from '@/components/site/Crest'
 import { DocumentCard } from '@/components/site/DocumentCard'
 import { FeedLink } from '@/components/site/FeedLink'
 import { FlagTick } from '@/components/site/FlagTick'
+import { Link } from '@/components/site/Link'
 import { formatDate } from '@/components/site/format'
 import { LinkButton } from '@/components/site/LinkButton'
 import { SectionHeading } from '@/components/site/SectionHeading'
@@ -41,7 +40,7 @@ export function Home({ top, sections, pages, pinned, latest, sanctions = [] }: H
             standing are always welcome.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <LinkButton href={archive} prefetch={false} variant="primary">
+            <LinkButton href={archive} variant="primary">
               Read the Gazette
             </LinkButton>
             {about ? (
@@ -138,7 +137,7 @@ export function Home({ top, sections, pages, pinned, latest, sanctions = [] }: H
           title="Latest from the Gazette"
           action={
             <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm font-medium">
-              <Link href={archive} prefetch={false} className="text-sea-700 transition-colors hover:text-sea-600">
+              <Link href={archive} className="text-sea-700 transition-colors hover:text-sea-600">
                 All articles →
               </Link>
               <FeedLink

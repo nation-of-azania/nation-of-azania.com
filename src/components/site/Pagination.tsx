@@ -1,6 +1,6 @@
-import Link from 'next/link'
-
 import { cn } from '@/blocks/components/shared'
+
+import { Link } from './Link'
 
 /** Each design's pagination: the row's rule, its links and the dead ends, and the count between them. */
 const COUNT = 'text-[11px] uppercase tracking-[0.2em]'
@@ -67,7 +67,7 @@ export function Pagination({
       className={cn('mt-14 flex items-center justify-between gap-6 border-t pt-6', tones.rule)}
     >
       {hasPrevPage ? (
-        <Link rel="prev" href={prevHref} prefetch={false} className={linkClasses}>
+        <Link rel="prev" href={prevHref} className={linkClasses}>
           ← Previous
         </Link>
       ) : (
@@ -79,7 +79,7 @@ export function Pagination({
         Page {page} of {totalPages}
       </span>
       {hasNextPage ? (
-        <Link rel="next" href={nextHref} prefetch={false} className={linkClasses}>
+        <Link rel="next" href={nextHref} className={linkClasses}>
           Next →
         </Link>
       ) : (

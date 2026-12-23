@@ -1,6 +1,5 @@
-import Link from 'next/link'
-
 import { cn } from '@/blocks/components/shared'
+import { Link } from '@/components/site/Link'
 import { Pagination } from '@/components/site/Pagination'
 import css from '@/components/underground/press.module.css'
 import { ArticleStrip, Pile } from '@/components/underground/Strip'
@@ -38,7 +37,6 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
               >
                 <Link
                   href={archiveHref(top, option)}
-                  prefetch={false}
                   aria-current={option === type ? 'page' : undefined}
                   className="block border-2 border-transparent px-3 py-1.5 hover:border-aniline-700 aria-[current]:bg-aniline-700 aria-[current]:text-white"
                 >
@@ -80,8 +78,7 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
                 Somebody must have taken it.{' '}
                 <Link
                   href={archiveHref(top, type)}
-                  prefetch={false}
-                  className="font-bold underline underline-offset-4"
+                  className="whitespace-nowrap font-bold underline underline-offset-4"
                 >
                   Back to the first page
                 </Link>

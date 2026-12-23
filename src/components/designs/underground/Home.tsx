@@ -1,8 +1,7 @@
-import Link from 'next/link'
-
 import { cn } from '@/blocks/components/shared'
 import { RichText } from '@/components/RichText'
 import { FeedLink } from '@/components/site/FeedLink'
+import { Link } from '@/components/site/Link'
 import { Board, Patch } from '@/components/underground/Board'
 import { inkVars } from '@/components/underground/inks'
 import css from '@/components/underground/press.module.css'
@@ -82,7 +81,7 @@ export function Home({ top, sections, pages, pinned, latest }: HomeProps) {
             </>
           )}
           <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
-            <Link href={archiveHref(top)} prefetch={false} className={ACTION}>
+            <Link href={archiveHref(top)} className={ACTION}>
               Everything that ever hung here
             </Link>
             {pages.map((page) => (

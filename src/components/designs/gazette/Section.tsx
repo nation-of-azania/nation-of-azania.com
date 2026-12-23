@@ -1,5 +1,3 @@
-import Link from 'next/link'
-
 import { RichText } from '@/components/RichText'
 import { ArticleCard } from '@/components/site/ArticleCard'
 import { Breadcrumb } from '@/components/site/Breadcrumb'
@@ -8,6 +6,7 @@ import { DocumentCard } from '@/components/site/DocumentCard'
 import { Emblem } from '@/components/site/Emblem'
 import { FeedLink } from '@/components/site/FeedLink'
 import { FlagTick } from '@/components/site/FlagTick'
+import { Link } from '@/components/site/Link'
 import { SectionHeading } from '@/components/site/SectionHeading'
 import { dress } from '@/components/styles'
 import { archiveHref, contextHref, emblemOf, feedHref } from '@/lib/site'
@@ -115,7 +114,7 @@ export function Section({ context, chain, style, subContexts, pages, pinned, lat
           action={
             <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm font-medium">
               {top ? (
-                <Link href={archiveHref(top)} prefetch={false} className="text-sea-700 transition-colors hover:text-sea-600">
+                <Link href={archiveHref(top)} className="text-sea-700 transition-colors hover:text-sea-600">
                   The whole Gazette →
                 </Link>
               ) : null}

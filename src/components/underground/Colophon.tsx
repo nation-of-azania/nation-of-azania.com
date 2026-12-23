@@ -1,6 +1,5 @@
-import Link from 'next/link'
-
 import { FeedLink } from '@/components/site/FeedLink'
+import { Link } from '@/components/site/Link'
 import { archiveHref, contextHref, feedHref, type SiteNav } from '@/lib/site'
 
 import { Fold } from './Marks'
@@ -19,7 +18,7 @@ export function Colophon({ nav }: { nav: SiteNav }) {
   const paper = [
     { href: contextHref(top), label: 'The board' },
     ...nav.sections,
-    { href: archiveHref(top), label: 'Back issues', prefetch: false },
+    { href: archiveHref(top), label: 'Back issues' },
     ...nav.pages,
   ]
   return (
@@ -52,7 +51,7 @@ export function Colophon({ nav }: { nav: SiteNav }) {
                 <ul className="mt-2 space-y-1.5">
                   {paper.map((link) => (
                     <li key={link.href}>
-                      <Link href={link.href} prefetch={link.prefetch} className={LINK}>
+                      <Link href={link.href} className={LINK}>
                         {link.label}
                       </Link>
                     </li>

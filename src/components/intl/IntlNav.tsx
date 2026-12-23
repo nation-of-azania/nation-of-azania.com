@@ -17,7 +17,7 @@ export function IntlNav({ nav }: { nav: SiteNav }) {
   const primary = [
     { href: home, label: 'Overview', exact: true },
     ...nav.sections.map((link) => ({ ...link, exact: false })),
-    { href: archiveHref(nav.top), label: 'Register', exact: false, prefetch: false },
+    { href: archiveHref(nav.top), label: 'Register', exact: false },
     ...nav.pages.map((link) => ({ ...link, exact: true })),
   ]
   return (
@@ -71,7 +71,6 @@ export function IntlNav({ nav }: { nav: SiteNav }) {
               <NavLink
                 href={link.href}
                 exact={link.exact}
-                prefetch={link.prefetch}
                 className="block border-b-2 border-transparent py-3 text-graphite-700 transition-colors hover:text-graphite-900 aria-[current]:border-verdigris-600 aria-[current]:text-graphite-900"
               >
                 {link.label}

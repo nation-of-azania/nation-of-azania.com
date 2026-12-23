@@ -1,6 +1,5 @@
-import Link from 'next/link'
-
 import { FeedLink } from '@/components/site/FeedLink'
+import { Link } from '@/components/site/Link'
 import { archiveHref, contextHref, feedHref, type SiteNav } from '@/lib/site'
 
 import { IntlMark } from './IntlMark'
@@ -17,7 +16,7 @@ export function IntlFooter({ nav }: { nav: SiteNav }) {
   const initiatives = [
     { href: contextHref(nav.top), label: 'Overview' },
     ...nav.sections,
-    { href: archiveHref(nav.top), label: 'The Register', prefetch: false },
+    { href: archiveHref(nav.top), label: 'The Register' },
     ...nav.pages,
   ]
   return (
@@ -39,7 +38,7 @@ export function IntlFooter({ nav }: { nav: SiteNav }) {
           <ul className="mt-4 space-y-2.5">
             {initiatives.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} prefetch={link.prefetch} className={LINK}>
+                <Link href={link.href} className={LINK}>
                   {link.label}
                 </Link>
               </li>

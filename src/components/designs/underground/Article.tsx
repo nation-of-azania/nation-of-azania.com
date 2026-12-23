@@ -1,10 +1,10 @@
 import Image from 'next/image'
-import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
 import { PreviewTools } from '@/components/PreviewTools'
 import { RichText } from '@/components/RichText'
 import { ArticleLocations } from '@/components/site/ArticleLocations'
+import { Link } from '@/components/site/Link'
 import { formatDate, kickerOf, resolveImage } from '@/components/site/format'
 import { inkVars } from '@/components/underground/inks'
 import { Fold, Kind } from '@/components/underground/Marks'
@@ -192,7 +192,6 @@ export function Article({ article, chain, draft }: ArticleProps) {
               </Link>
               <Link
                 href={archiveHref(top)}
-                prefetch={false}
                 className="underline underline-offset-4 hover:decoration-2"
               >
                 Back issues

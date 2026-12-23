@@ -1,5 +1,3 @@
-import Link from 'next/link'
-
 import { RichText } from '@/components/RichText'
 import { InitiativeList } from '@/components/intl/InitiativeList'
 import { INTL_ACTION, IntlHeading } from '@/components/intl/IntlHeading'
@@ -8,6 +6,7 @@ import { RecordList } from '@/components/intl/IntlRecord'
 import { Breadcrumb } from '@/components/site/Breadcrumb'
 import { Emblem } from '@/components/site/Emblem'
 import { FeedLink } from '@/components/site/FeedLink'
+import { Link } from '@/components/site/Link'
 import { archiveHref, emblemOf, feedHref } from '@/lib/site'
 
 import type { SectionProps } from '../types'
@@ -90,7 +89,7 @@ export function Section({ context, chain, subContexts, pages, pinned, latest }: 
           action={
             <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
               {top ? (
-                <Link href={archiveHref(top)} prefetch={false} className={INTL_ACTION}>
+                <Link href={archiveHref(top)} className={INTL_ACTION}>
                   The full register →
                 </Link>
               ) : null}
