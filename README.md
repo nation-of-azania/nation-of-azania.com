@@ -351,6 +351,12 @@ name, emblem and tagline, and has none of its own.
 - **One ink, and one more.** Everything is printed in the same violet; the
   second ink is one of four, chosen by the context's slug. To choose it by
   hand, name the slug in `inks.ts` → `CHOSEN`. It never sets text.
+- **The snapshot at the foot is a render.** The Azeegle form taped in under
+  every page (`FormSnapshot` in `OtherSide.tsx`) was modelled in Blender and
+  graded like a bad flash photo; nothing in it is stock, and the scene isn't
+  kept. The full-size original is `docs/azeegle-form.jpg`; the page serves two
+  WebP copies as they are, without the image optimiser. Screen readers get the
+  words from `AzeegleForm`, so a change there needs a new picture.
 - **Writers are anonymous.** Without a byline profile an article is unsigned,
   on its page, in the feed, on the card and in Discord; it never falls back
   to the account's name, as the other papers do. The desk leaves an empty
