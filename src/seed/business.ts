@@ -1,11 +1,12 @@
 import type { Payload } from 'payload'
 
+import { AZEEGLE } from '../business/azeegle'
 import type { Company } from '../payload-types'
 
 /**
  * Sample companies for a development database: made up, like the rest of the
  * seed, and never on a live page. One belongs to another, one waits for the
- * Government, and two have chest shops on the map. Idempotent, by name.
+ * Government, and two have shops on the map. Idempotent, by name.
  */
 export async function seedBusiness(payload: Payload, admin: number, mayor: number): Promise<void> {
   // Oasis by Towny's id, where the map answered: its page lists the companies at home there.
@@ -31,6 +32,8 @@ export async function seedBusiness(payload: Payload, admin: number, mayor: numbe
   const closed = await company({ name: 'Mudlark Boots', motto: 'Boots that kept the river out.', trade: 'fashion', awning: 'leaf', sign: 'thread', keeper: admin, state: 'closed', closedAt: '2026-12-10T12:00:00.000Z' })
   await company({ name: 'Lamp & Wick', motto: 'A light for every window.', trade: 'goods', awning: 'sea', sign: 'lantern', town: 'Oasis', keeper: mayor, state: 'asked', registeredAt: null })
 
+  await company({ ...AZEEGLE, keeper: null, town: null })
+
   if (group.made) await tie({ company: group.id, kind: 'owner', player: 'IPaaat', role: 'Founder', share: 100 })
   if (bakery.made) {
     await tie({ company: bakery.id, kind: 'owner', player: 'DefinitelyCasi', role: 'Founder', share: 60 })
@@ -42,14 +45,14 @@ export async function seedBusiness(payload: Payload, admin: number, mayor: numbe
 
   const shop = async (name: string, data: Record<string, unknown>) => {
     const { totalDocs } = await payload.count({ collection: 'places', where: { name: { equals: name } } })
-    if (!totalDocs) await payload.create({ collection: 'places', data: { name, category: 'chestshop', ...data } as never, depth: 0 })
+    if (!totalDocs) await payload.create({ collection: 'places', data: { name, category: 'shop', ...data } as never, depth: 0 })
   }
   await shop('Sunwell Bakery, market stall', {
-    description: 'Six chests under the yellow awning.', hours: 'Always: the chests don’t sleep', company: bakery.id, point: { x: 3424, y: 66, z: 5096 },
-    wares: [{ item: 'Bread', price: '$4 for 16' }, { item: 'Pumpkin pie', price: '$6 for 8' }, { item: 'Golden carrot', price: '$20 for 16' }, { item: 'Cake', price: null }],
+    description: 'Under the yellow awning.', hours: 'From sunrise', company: bakery.id, point: { x: 3424, y: 66, z: 5096 },
+    wares: [{ item: 'Bread', chest: true }, { item: 'Pumpkin pie', chest: true }, { item: 'Sunrise buns', chest: false }, { item: 'Honey cake by the slice', chest: false }, { item: 'Wedding cakes', chest: false }],
   })
   await shop('Deepcut Picks', {
     company: picks.id, point: { x: 3404, y: 64, z: 5078 },
-    wares: [{ item: 'Diamond pickaxe', price: '$90' }, { item: 'Iron shovel', price: '$8' }],
+    wares: [{ item: 'Pickaxe sharpening', chest: false }, { item: 'Left-handed shovels', chest: false }],
   })
 }

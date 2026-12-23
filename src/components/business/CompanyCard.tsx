@@ -56,23 +56,26 @@ export function CompanyCard({ company, heading: Heading = 'h3', className = '' }
           <span className={closed ? `${TAG} !bg-[#e6edf1]` : TAG}>{closed ? 'Closed' : TRADES[company.trade]}</span>
           {company.town ? <span className={`font-semibold ${QUIET}`}>{company.town}</span> : null}
         </p>
-        <div className={`mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-dashed border-[#c5d6e0] pt-2.5 text-[15px] ${QUIET}`}>
-          <p className="flex min-w-0 items-center gap-2">
-            {players.length ? (
-              <span className="flex shrink-0 -space-x-1.5">
-                {players.slice(0, 3).map((owner) => (
-                  <span className="rounded-[6px] ring-2 ring-white" key={owner.name}>
-                    <Head name={owner.name} />
-                  </span>
-                ))}
+        {/* With no owner named and no shop, there's nothing to say: no line for it. */}
+        {company.owners.length || company.shops ? (
+          <div className={`mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-dashed border-[#c5d6e0] pt-2.5 text-[15px] ${QUIET}`}>
+            <p className="flex min-w-0 items-center gap-2">
+              {players.length ? (
+                <span className="flex shrink-0 -space-x-1.5">
+                  {players.slice(0, 3).map((owner) => (
+                    <span className="rounded-[6px] ring-2 ring-white" key={owner.name}>
+                      <Head name={owner.name} />
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {company.owners.length ? list(company.owners.map((owner) => owner.name)) : 'No owner named'}
               </span>
-            ) : null}
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {company.owners.length ? list(company.owners.map((owner) => owner.name)) : 'Nobody named yet'}
-            </span>
-          </p>
-          {company.shops ? <p className="font-semibold text-azeegle-sea">{many(company.shops, 'shop')} on the map</p> : null}
-        </div>
+            </p>
+            {company.shops ? <p className="font-semibold text-azeegle-sea">{many(company.shops, 'shop')} on the map</p> : null}
+          </div>
+        ) : null}
       </div>
     </article>
   )

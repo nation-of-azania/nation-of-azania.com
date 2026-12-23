@@ -2,12 +2,13 @@ import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { AZEEGLE } from '@/business/azeegle'
 import { BUSINESS_PATH, companyHref, TRADES } from '@/business/rules'
 import { AZEEGLE_THEME } from '@/components/azeegle/brand'
 import { businessMeta } from '@/components/business/meta'
 import { Head } from '@/components/business/Player'
 import { BusinessShell, Ground } from '@/components/business/Shell'
-import { Shopfront } from '@/components/business/Shopfront'
+import { Shopfront, SignMark } from '@/components/business/Shopfront'
 import { OwnershipTree, ownership } from '@/components/business/Tree'
 import { CARD, day, H2, many, QUIET, TAG } from '@/components/business/ui'
 import { Wares } from '@/components/business/Wares'
@@ -67,7 +68,7 @@ function Shop({ shop }: { shop: ShopLine }) {
             {shop.hours}
           </p>
         ) : null}
-        <Wares wares={shop.wares} />
+        <Wares most={8} wares={shop.wares} />
         <p className="mt-auto pt-1 text-[15px] font-semibold text-azeegle-sea">
           See it on the map <span aria-hidden="true">→</span>
         </p>
@@ -76,8 +77,43 @@ function Shop({ shop }: { shop: ShopLine }) {
   )
 }
 
+/** What Azeegle itself looks after, on its own page: parts of this site, so all of it is really there. */
+const KEEPS = [
+  { href: '/maps', sign: 'cart', title: 'Azeegle Maps', text: 'Every town, road and shop, and how to get there.' },
+  { href: BUSINESS_PATH, sign: 'key', title: 'Azeegle Business', text: 'This cabinet. We’re in it, under A.' },
+  { href: '/#papers', sign: 'book', title: 'The newsstand', text: 'All the papers in one place.' },
+  { href: '/', sign: 'lantern', title: 'The lamp', text: 'Still on. Somebody has to.' },
+] as const
+
+function Keeps() {
+  return (
+    <section aria-labelledby="keeps">
+      <h2 className={H2} id="keeps">
+        What it keeps
+      </h2>
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+        {KEEPS.map((kept) => (
+          <li className={`az-shopcard relative flex items-start gap-3.5 p-4 transition-colors hover:border-azeegle-shoal ${CARD}`} key={kept.title}>
+            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-azeegle-glow text-azeegle-ink">
+              <SignMark className="h-7 w-7" sign={kept.sign} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-azeegle text-xl font-medium leading-snug">
+                <Link className="az-cover text-azeegle-ink" href={kept.href} prefetch={false}>
+                  {kept.title}
+                </Link>
+              </h3>
+              <p className="mt-0.5 leading-snug">{kept.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Owners({ company }: { company: CompanyPage }) {
-  if (!company.owners.length) return <p className={QUIET}>Nobody is named as its owner.</p>
+  if (!company.owners.length) return <p className={QUIET}>Nobody is named as its owner.{company.name === AZEEGLE.name ? ' We checked every drawer.' : ''}</p>
   const said = company.owners.reduce((sum, owner) => sum + (owner.share ?? 0), 0)
   return (
     <>
@@ -115,6 +151,9 @@ export default async function CompanyPageRoute({ params }: Props) {
   // The register again, from the same read: for the picture of who owns whom.
   const picture = ownership(company, await getCompanies())
   const closed = company.state === 'closed'
+  /** Our own page: what we keep stands in for shops on the map. */
+  const own = company.name === AZEEGLE.name
+  const shares = [...company.owners, ...company.owns].some((tie) => tie.share !== null)
   const registered = day(company.registeredAt)
   const closedOn = day(company.closedAt)
 
@@ -173,7 +212,9 @@ export default async function CompanyPageRoute({ params }: Props) {
             </section>
           ) : null}
 
-          {company.places.length || !closed ? (
+          {own ? <Keeps /> : null}
+
+          {company.places.length || (!closed && !own) ? (
             <section aria-labelledby="shops">
               <h2 className={H2} id="shops">
                 {company.places.length ? `On the map: ${many(company.places.length, 'shop')}` : 'On the map'}
@@ -181,9 +222,10 @@ export default async function CompanyPageRoute({ params }: Props) {
               {company.places.length ? (
                 <>
                   <p className={`mt-2 max-w-2xl ${QUIET}`}>
-                    Where to find it in the game, and what the signs on its chests say. The buying happens there, at the chests.
+                    Where to find it in the game, and roughly what it sells.
+                    {company.places.some((shop) => shop.wares.some((ware) => ware.chest)) ? ' What’s marked “Chest shop” you can buy there, in the game.' : ''}
                   </p>
-                  <ul className="mt-5 grid gap-4 md:grid-cols-2">
+                  <ul className={`mt-5 grid gap-4 ${company.places.length > 1 ? 'md:grid-cols-2' : ''}`}>
                     {company.places.map((shop) => (
                       <Shop key={shop.id} shop={shop} />
                     ))}
@@ -191,7 +233,7 @@ export default async function CompanyPageRoute({ params }: Props) {
                 </>
               ) : (
                 <p className="mt-4 max-w-2xl rounded-[1.1rem] border-2 border-dashed border-[#c5d6e0] px-5 py-5 leading-relaxed">
-                  It has no shop on Azeegle Maps yet. Whoever keeps it can add a chest shop to the map and put the company’s name on it.
+                  It has no shop on Azeegle Maps yet. Whoever keeps it can put one there, with roughly what it sells.
                 </p>
               )}
             </section>
@@ -282,9 +324,9 @@ export default async function CompanyPageRoute({ params }: Props) {
               <dt className={QUIET}>Registered by</dt>
               <dd className="font-semibold">The Government of Azania</dd>
               <dt className={QUIET}>Filed by</dt>
-              <dd className="font-semibold">Azeegle, twice, to be safe</dd>
+              <dd className="font-semibold">{own ? 'Itself, twice, to be safe' : 'Azeegle, twice, to be safe'}</dd>
             </dl>
-            <p className={`mt-3 text-sm leading-relaxed ${QUIET}`}>A share is a word between players, written down. It has no price.</p>
+            {shares ? <p className={`mt-3 text-sm leading-relaxed ${QUIET}`}>A share is a word between players, written down. It has no price.</p> : null}
           </section>
         </aside>
       </div>
