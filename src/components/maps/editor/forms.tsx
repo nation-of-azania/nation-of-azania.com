@@ -25,7 +25,7 @@ import { GROUND } from '@/maps/palette'
 import { api, saveMessageOf } from '../api'
 import { COLLECTIONS, type Feature, type FeatureKind } from '../changes'
 import { useMaps } from '../context'
-import type { Editor } from '../state'
+import { waresOf, type Editor } from '../state'
 import { BUTTON, FIELD, Field, Notice, TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
@@ -33,6 +33,7 @@ import { calledIt, RemoveButton } from '../ui/Removing'
 import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
 import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
+import { CompanyField, sellsWares, WaresField } from './ShopFields'
 import { meetingsOf, otherRoads, townOfDraft, withKeptJunctions } from './road'
 
 /** The handle as the map draws it, for the how-to: a point, a "+" between two, a picked one. */
@@ -361,6 +362,8 @@ export function PlaceForm({
         outline: now.outline.length >= 3 ? now.outline : null,
         areaColour: now.outline.length >= 3 ? now.areaColour : null,
         hours: now.hours.trim() || null,
+        wares: waresOf(now.wares),
+        company: now.company,
         // Someone whose photos may not go on the map leaves them as they are.
         ...(rights.photos ? { photos } : {}),
       })
@@ -496,6 +499,11 @@ export function PlaceForm({
             value={draft.hours}
           />
         </Field>
+        {/* A shop's shelves and its company; rows typed stay while the category is one that sells nothing. */}
+        {sellsWares(draft.category) || draft.wares.length ? (
+          <WaresField onChange={(wares) => onChange({ ...editor, draft: { ...draft, wares } })} rows={draft.wares} />
+        ) : null}
+        <CompanyField onChange={(company) => onChange({ ...editor, draft: { ...draft, company } })} value={draft.company} />
         <Field hint="For a place underground or in the sky, as F3 shows it." label="Height (Y)" note="optional">
           <input
             className={cn(FIELD, 'w-32')}
@@ -977,6 +985,8 @@ export function EventForm({
  * drawn.
  */
 export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelProps & { editor: Extract<Editor, { kind: 'words' }> }) {
+  const { data } = useMaps()
+  const category = data.places.find((place) => place.id === editor.id)?.category
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async () => {
@@ -985,7 +995,13 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
     try {
       onSaved(
         'place',
-        await api.savePlaceWords(editor.id, { name: editor.name.trim(), description: editor.description.trim(), hours: editor.hours.trim() || null }),
+        await api.savePlaceWords(editor.id, {
+          name: editor.name.trim(),
+          description: editor.description.trim(),
+          hours: editor.hours.trim() || null,
+          wares: waresOf(editor.wares),
+          company: editor.company,
+        }),
       )
     } catch (caught) {
       setError(saveMessageOf(caught))
@@ -1016,6 +1032,8 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
             value={editor.hours}
           />
         </Field>
+        {(category && sellsWares(category)) || editor.wares.length ? <WaresField onChange={(wares) => onChange({ ...editor, wares })} rows={editor.wares} /> : null}
+        <CompanyField onChange={(company) => onChange({ ...editor, company })} value={editor.company} />
       </div>
       <p className="mt-4 text-[13px] leading-snug text-ink-500">To move it, or change what kind of place it is, ask the town’s mayor.</p>
       {error ? (

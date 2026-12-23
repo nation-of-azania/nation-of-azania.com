@@ -1,3 +1,4 @@
+import type { Ware } from '@/business/rules'
 import {
   mapEvent,
   mapPhoto,
@@ -119,6 +120,10 @@ export type PlaceInput = {
   /** Media ids, in order (api.uploadPhoto). */
   photos?: number[]
   hours?: string | null
+  /** What it sells, as its signs say (src/business/rules.ts → Ware). */
+  wares?: Ware[]
+  /** The company it belongs to, by id; null for none. */
+  company?: number | null
 }
 
 export type RoadInput = {
@@ -195,8 +200,11 @@ export const api = {
     return mapPlace(doc)!
   },
   /** A place's name, description and hours alone: what its owner may write. */
-  savePlaceWords: async (id: number, data: { name: string; description: string; hours: string | null }): Promise<MapPlace> =>
+  savePlaceWords: async (id: number, data: { name: string; description: string; hours: string | null; wares: Ware[]; company: number | null }): Promise<MapPlace> =>
     mapPlace(await write<Place>('PATCH', `/api/places/${id}?depth=1`, data))!,
+  /** The asker's own registered companies, for a place's editor (src/app/(frontend)/business/act/route.ts); none for a visitor. */
+  ownCompanies: async (): Promise<{ id: number; name: string }[]> =>
+    (await request<{ companies?: { id: number; name: string }[] }>('/business/act', { cache: 'no-store' })).companies ?? [],
   /**
    * Uploads a photo for a place, with its alt text, and gives it back as the
    * map shows it. Send it small: a function takes at most 4.5 MB, so the

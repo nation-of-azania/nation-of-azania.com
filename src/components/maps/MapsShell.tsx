@@ -88,6 +88,7 @@ import {
   emptyEvent,
   emptyPlace,
   emptyRoad,
+  rowsOf,
   sameSnapshot,
   savedPhoto,
   snapshotOf,
@@ -1279,6 +1280,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
           category: place.category,
           description: place.description ?? '',
           hours: place.hours ?? '',
+          wares: rowsOf(place.wares),
+          company: place.company,
           y: place.y != null ? String(place.y) : '',
           point: place.point,
           outline: place.outline ?? [],
@@ -1293,7 +1296,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
   )
   const editWords = useCallback(
     (place: MapPlace) =>
-      openEditor({ kind: 'words', id: place.id, name: place.name, description: place.description ?? '', hours: place.hours ?? '' }),
+      openEditor({ kind: 'words', id: place.id, name: place.name, description: place.description ?? '', hours: place.hours ?? '', wares: rowsOf(place.wares), company: place.company }),
     [openEditor],
   )
   const editRoad = useCallback(

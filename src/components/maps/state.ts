@@ -1,3 +1,4 @@
+import type { Ware } from '@/business/rules'
 import type { Described } from '@/lib/describe'
 import type { MapPhoto } from '@/maps/data'
 import type { Point, RoadShape } from '@/maps/geo'
@@ -43,12 +44,23 @@ export const savedPhoto = (photo: MapPhoto): DraftPhoto => ({
   error: null,
 })
 
+/** A ware as it's typed in a row of the editor: both may be empty until it's saved. */
+export type WareRow = { item: string; price: string }
+/** The rows as they're sent: those with an item, tidied. */
+export const waresOf = (rows: WareRow[]): Ware[] =>
+  rows.flatMap(({ item, price }) => (item.trim() ? [{ item: item.trim(), price: price.trim() || null }] : []))
+export const rowsOf = (wares: Ware[]): WareRow[] => wares.map(({ item, price }) => ({ item, price: price ?? '' }))
+
 export type PlaceDraft = {
   name: string
   category: PlaceCategory
   description: string
   /** When it's open, in a few words. */
   hours: string
+  /** What it sells, a row for each sign; kept while its category is one that sells nothing. */
+  wares: WareRow[]
+  /** The company it belongs to (Azeegle Business), by id. */
+  company: number | null
   y: string
   point: Point | null
   outline: Point[]
@@ -145,7 +157,7 @@ export type Editor =
     }
   | { kind: 'views'; everyone: boolean }
   /** A place's words alone, for its owner. */
-  | { kind: 'words'; id: number; name: string; description: string; hours: string }
+  | { kind: 'words'; id: number; name: string; description: string; hours: string; wares: WareRow[]; company: number | null }
   /** A town's description, in any nation, or a site's of Azania's: `name` is whose. */
   | { kind: 'about'; of: Described; name: string; site: boolean; text: string }
   /** A town's photos, the nation's, or a town's or a nation's abroad, at the head of its page: `name` is whose, as the editor's title says it. */
@@ -156,6 +168,8 @@ export const emptyPlace = (): PlaceDraft => ({
   category: 'landmark',
   description: '',
   hours: '',
+  wares: [],
+  company: null,
   y: '',
   point: null,
   outline: [],

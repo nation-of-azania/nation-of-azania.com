@@ -32,6 +32,7 @@ import { HeaderPhotos } from './Photos'
 import { NationReach, TownReach } from './reach'
 import { NationSieges, TownSiege } from './sieges'
 import { StanceNote } from './Stance'
+import { CompaniesHere } from './Companies'
 import { PlacesHere, WaitingAsks } from './standing'
 import { TradingPanel } from './TradingPanel'
 
@@ -229,6 +230,8 @@ export function AbroadTownPanel({
 
       {/* What its own people have put on the map, and the way for them to add more; first, since its people come for it. */}
       {town.id ? <PlacesHere town={{ id: null, key: town.id }} whenEmpty /> : null}
+
+      <CompaniesHere townKey={town.id || null} />
 
       <Residents town={town} />
 

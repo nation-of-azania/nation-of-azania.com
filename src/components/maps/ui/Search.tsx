@@ -3,6 +3,8 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
+import { companyHref, TRADES } from '@/business/rules'
+import { SignMark } from '@/components/business/Shopfront'
 import { homeNationOf, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import type { ClaimPart } from '@/maps/claims'
@@ -30,8 +32,10 @@ import { Icon } from './icons'
 import { Swatch } from './Swatch'
 
 type Result = {
-  /** What it opens; null for a player, whom the map flies to instead. */
+  /** What it opens; null for a player, whom the map flies to instead, and for a company, which has a page of its own. */
   selection: MapSelection | null
+  /** A page off the map: a company's, on Azeegle Business. */
+  href?: string
   player?: LivePlayer
   title: string
   subtitle: string
@@ -55,7 +59,9 @@ const normalise = (text: string) =>
 /**
  * Finds anything on the map by name: towns and the sites the nation holds
  * (by name or by kind, so "diamond" finds the quarry), places, roads and
- * events, and, once the world has arrived, the other nations and their
+ * events, what a shop sells ("bread" finds the stalls with bread on a sign,
+ * and says the price) and the registered companies, whose pages are on
+ * Azeegle Business, and, once the world has arrived, the other nations and their
  * towns and sites, and the server's trading outposts and landmarks (by
  * name, or by kind: "trading" finds the outposts, and so does "spawn",
  * after the server's old spawn town); whoever is online, whom the map flies
@@ -165,6 +171,35 @@ export function Search({
         })
       }
     }
+    // What the shops sell, by the signs on their chests: the item, its price, and where.
+    for (const place of data.places) {
+      const sold = place.wares.filter((ware) => hit(ware.item))
+      if (!sold.length) continue
+      const [first] = sold
+      found.push({
+        rank: rank(first.item) + 1 + own,
+        selection: { kind: 'place', id: place.id },
+        title: `${first.item}${first.price ? ` · ${first.price}` : ''}`,
+        subtitle: `Sold at ${place.name} · ${townName(place, 'Between towns')}${sold.length > 1 ? ` · and ${sold.length - 1} more like it` : ''}`,
+        icon: (
+          <span className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50" style={{ background: placeColour(place) }}>
+            <PlaceIcon category="chestshop" className="h-3 w-3" />
+          </span>
+        ),
+      })
+    }
+    for (const company of data.companies) {
+      if (!hit(company.name)) continue
+      const shops = data.places.filter((place) => place.company === company.id).length
+      found.push({
+        rank: rank(company.name) + 1 + own,
+        selection: null,
+        href: companyHref(company.slug),
+        title: company.name,
+        subtitle: `Company · ${TRADES[company.trade]}${shops ? ` · ${shops} shop${shops === 1 ? '' : 's'} on the map` : ''}`,
+        icon: <SignMark className="h-5 w-5 text-sea-800" sign={company.sign} />,
+      })
+    }
     for (const road of data.roads) {
       if (hit(road.name)) {
         found.push({
@@ -268,6 +303,11 @@ export function Search({
   }, [query, data, world, players, azanian])
 
   const pick = (result: Result) => {
+    if (result.href) {
+      // Off the map: the company's own page.
+      window.location.assign(result.href)
+      return
+    }
     if (result.player) onPlayer(result.player)
     else if (result.selection) onPick(result.selection, result.focus)
     setQuery('')
@@ -344,7 +384,7 @@ export function Search({
               index === active ? 'bg-sea-100/70' : 'hover:bg-sand-100',
             )}
             id={`${listId}-${index}`}
-            key={result.selection ? `${result.selection.kind}-${'id' in result.selection ? result.selection.id : 'slug' in result.selection ? result.selection.slug : ''}-${result.title}` : `player-${result.title}`}
+            key={result.href ? result.href : result.selection ? `${result.selection.kind}-${'id' in result.selection ? result.selection.id : 'slug' in result.selection ? result.selection.slug : ''}-${result.title}` : `player-${result.title}`}
             onMouseDown={(event) => {
               event.preventDefault()
               pick(result)

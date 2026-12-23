@@ -8,6 +8,7 @@ import type { Article } from '@/payload-types'
 import { PlayerName } from '../ui/PlayerName'
 import { About } from './About'
 import { ComingClippings, type Coming } from './coming'
+import { CompaniesHere } from './Companies'
 import { GrowthChart, GrowthChartComing, Spark } from './GrowthChart'
 import { RulerPurse, Survey, TownBank } from './islands'
 import { OurNation, OurTownHead, OurTownNation } from './ours'
@@ -145,6 +146,8 @@ export function TownPanel({
       </PanelSection>
 
       <PlacesHere town={{ id: town.id, key: town.townyId }} />
+
+      <CompaniesHere townKey={town.townyId} />
 
       <OurNation town={town} />
 

@@ -14,13 +14,15 @@ import { placeColour } from '../layers/PlacesLayer'
 import { Icon } from '../ui/icons'
 import { PlayerName } from '../ui/PlayerName'
 import { ComingClippings, type Coming } from './coming'
+import { ShopOf } from './Companies'
 import { HeaderPhotos } from './Photos'
 import { EventsList, PlaceActions, Survey } from './islands'
 import { Facts, PanelHead, PanelSection } from './shared'
 import { AddedBy, Ownership, TownOf } from './standing'
 
 /**
- * A place's page: what it is, where, whose (./standing.tsx), its photos,
+ * A place's page: what it is, where, what it sells and which company's it
+ * is (./Companies.tsx), whose (./standing.tsx), its photos,
  * the events held there, and the papers' coverage, which is still to come
  * while the shell shows the page before it arrives. The place is the
  * browser's own copy where it has one, newer than a page cached before the
@@ -96,6 +98,8 @@ export function PlacePanel({
           photos={place.photos}
         />
       </div>
+
+      <ShopOf place={place} />
 
       <Ownership key={`${place.owner}/${place.ownerAsked}`} place={place} />
 
