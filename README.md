@@ -475,9 +475,9 @@ kinds of source, mixed newest first (`src/lib/press.ts` → `getNewsFront`):
 - **The Azanian Times**' newest articles, as links into the Times, which
   stays written by Azania's own people.
 
-A firm needs a licence, and nothing of its own appears before Azania's staff
-have looked at it. `/news/who-may-write` is the page to send someone to who
-asks whether they may write in Azania.
+A firm needs a licence from Azania's staff; from then on it publishes itself.
+`/news/who-may-write` is the page to send someone to who asks whether they
+may write in Azania.
 
 1. **Apply**, at `/account/press`, with an account that has a player: the
    firm's name, its nation, what it covers, who runs it, and whether it
@@ -490,33 +490,35 @@ asks whether they may write in Azania.
    after it. A grant finds or opens the branch, gives the firm's people
    *Write drafts* there and makes their bylines. Staff can add other accounts
    as writers on the licence. Don't set any of this by hand.
-3. **Hand in.** An article is handed in from its sidebar or `/account/press`,
-   and can't be changed from then on, only taken back. A firm with its own
-   website hands in links there instead, to pages on that website only, ten a
-   day at most.
-4. **Pass it**, or **send it back** with a note: an article by publishing it,
-   a link under *Foreign press → Links handed in*. A change to a published
-   article is drafted beside it and handed in the same way. The page behind a
-   link can change after it was passed; to take one down, set it to *Taken
-   down* there.
+3. **Publish.** The firm publishes an article from its sidebar or from
+   `/account/press`, and it's up at once; so is a change to one, drafted
+   beside it and published the same way. A firm with its own website puts up
+   links there instead, to pages on that website only. Each time, whoever
+   publishes confirms one sentence: that it says nothing negative about
+   Azeegle directly (`VOW` in `src/press/licence.ts`). Nothing goes up without
+   it, and *Foreign press → Articles published* and *Links away* keep who
+   confirmed what, and when. Ten articles and ten links a day at most.
+4. **Take down**, if it must be: staff with a note, in the article's sidebar or
+   on the link, and then only staff put it back; the writer whenever they
+   like. The page behind a link can change after it went up.
 
 | Decision      | What was published                   | The firm                        |
 | ------------- | ------------------------------------ | ------------------------------- |
 | **Refused**   | There is nothing                     | Reads why; may apply again      |
-| **Suspended** | Stays up, articles under a notice    | Writes and hands in nothing     |
+| **Suspended** | Stays up, articles under a notice    | Writes and publishes nothing    |
 | **Withdrawn** | Taken down; articles kept as drafts  | Keeps its texts, writes nothing |
 
-A suspended or withdrawn licence can be granted again; what was taken down
-is then published again one by one. There is no email, so decisions, their
-reasons and notes are read on `/account/press`; what waits for staff is
-listed on the desk's first page.
+A suspended or withdrawn licence can be granted again; the firm then
+publishes its articles anew, and staff put its links back. There is no email,
+so decisions, their reasons and notes are read on `/account/press`; the desk's
+first page lists the applications to decide and what firms published lately.
 
 The rules are the collections' own (`src/collections/PressLicences.ts`,
 `PressSubmissions.ts`, `NewsLinks.ts`, `Articles.ts` → `keepPressRules`; what
 they share is in `src/access/press.ts`, the limits in `src/press/licence.ts`),
 so they hold however a request arrives; `pnpm test:press` tries them. A firm's
 writers upload pictures only, 4 MB at most, and those are named at random and
-unlisted (`held`) until an article with them is passed. What foreign firms
+unlisted (`held`) until an article with them is published. What foreign firms
 write isn't in `/feed.xml`, and is announced in Discord only through a channel
 chosen for its branch or for Azeegle News.
 
@@ -882,12 +884,14 @@ works there, and its shops on Azeegle Maps. Nothing is bought or sold on it
 and a share has no price: the server has its own trading.
 
 - **Who.** Anyone with a player on their account, from any nation, founds one
-  at `/business/desk`; editors and admins register it, or refuse it with a
-  reason, at the top of the same page. Until then only they and its keeper see
-  it. Once registered, its **keeper** (the account that founded it, or was
-  handed it) changes everything but its name. Staff can strike one, which
-  hides it, its keeper's page of it included. One account keeps at most ten,
-  three of them waiting.
+  at `/business/desk`. It's registered there and then, with them as its owner,
+  and public. Its **keeper** (the account that founded it, or was handed it)
+  changes what it says; its name, or whether it's there at all, only on its
+  first day. A keeper can't take off the last owner. Names that would pass for
+  Azeegle's or the Government's are the staff's to give. Staff see at their
+  desk whose each company is, and can strike one with a reason, which hides
+  it, its keeper's page of it included. One account founds at most three a day
+  and keeps at most ten.
 - **Nobody is named without their word.** A player or a company named as an
   owner, and a player named as working there, shows once they've agreed at
   their own desk; staff may agree for a player who has no account (Companies →
@@ -901,9 +905,11 @@ and a share has no price: the server has its own trading.
   only a company's keeper puts its name on one. The search finds an item or a
   company. The Rulercraft map says nothing of chest shops, so the flag is a
   player's word.
-- **Azeegle** is the first company in it (`src/business/azeegle.ts`, written
-  down by a migration). No account keeps it and nobody is named as its owner
-  until staff say so.
+- **Azeegle's own** (`src/business/azeegle.ts`, written down by migrations):
+  Azeegle Holding, which owns Azeegle Maps, Azeegle News, The Azanian Times
+  and Azeegle GovSec. Whatever Azeegle runs under a name of its own is a
+  company of its own, all of it the Holding's. No account keeps them, and
+  nobody is named as the Holding's owner until staff say so.
 - **Where it is.** The rules: `src/business/rules.ts`; every change:
   `src/lib/business.ts`, through `/business/act`; the pages' reads:
   `src/lib/businessPages.ts`; the look: `src/components/business`. Players

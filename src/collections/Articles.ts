@@ -567,7 +567,8 @@ export const Articles: CollectionConfig = {
       },
       filterOptions: async ({ req }) => {
         const scope = await getScope(req)
-        return scope.staff || !req.user ? true : { id: { in: anyOf(contextIdsWith(scope, 'write')) } }
+        // A writer whose firm's licence is suspended writes nowhere, and may still take their article down.
+        return scope.staff || !req.user || req.context[PRESS_AT_WORK] ? true : { id: { in: anyOf(contextIdsWith(scope, 'write')) } }
       },
     },
     {

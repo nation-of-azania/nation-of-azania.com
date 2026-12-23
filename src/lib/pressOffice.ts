@@ -160,14 +160,10 @@ export async function getPressOffice(payload: Payload, user: User): Promise<Pres
  * since they may change nothing else of a record; it stays, as withdrawn.
  */
 export async function withdraw(payload: Payload, user: User, collection: 'press-submissions' | 'news-links', id: number): Promise<boolean> {
-  const { docs } = await payload.update({
-    collection,
-    where: { and: [{ id: { equals: id } }, { submittedBy: { equals: user.id } }, { state: { equals: 'passed' } }] },
-    data: { state: 'withdrawn' },
-    user,
-    depth: 0,
-  })
-  return docs.length > 0
+  const where: Where = { and: [{ id: { equals: id } }, { submittedBy: { equals: user.id } }, { state: { equals: 'passed' } }] }
+  const { totalDocs } = await payload.count({ collection, where })
+  if (totalDocs) await payload.update({ collection, id, data: { state: 'withdrawn' }, user, depth: 0 })
+  return totalDocs > 0
 }
 
 const ownLink = (link: NewsLink): OwnLink => ({

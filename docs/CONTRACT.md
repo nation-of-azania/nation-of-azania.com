@@ -189,8 +189,9 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
   item says at a glance where it leads: a branch, the Azanian Times, or away
   from the site.
 - A branch is Azeegle's, by licensed firms, never the voice of its nation.
-  Each article names its firm and licence and says it was passed for
-  publication. No seal of state on it, no Gazette number.
+  Each article names its firm and licence. Nobody in Azania reads it first, so
+  nothing says or hints that the Government approved it. No seal of state on
+  it, no Gazette number.
 - A link away is text only, names its host, and is `rel="noopener nofollow
   ugc"`. Nothing claims that anyone vouches for the page behind it.
 - The Azanian Times is only linked to: it keeps its design and its address.

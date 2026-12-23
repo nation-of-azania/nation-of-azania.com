@@ -376,6 +376,9 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
     switch (act) {
       case 'discard':
         if (!isPublic(company.state) || !isFresh(company.registeredAt)) throw refuse('After its first day a company is closed, not thrown away.', 409)
+        if ((await req.payload.count({ collection: 'company-ties', where: { and: [{ holder: { equals: company.id } }, { agreed: { equals: true } }] }, overrideAccess: true, req })).totalDocs) {
+          throw refuse('It owns another company. Give that one another owner first.', 409)
+        }
         await req.payload.delete({ collection: 'companies', id: company.id, overrideAccess: true, req })
         return { company: null }
       case 'close':
