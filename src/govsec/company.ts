@@ -1,6 +1,7 @@
 import { nationKey } from '../maps/abroad'
+import { sideGuessed } from '../maps/alliances'
 import { RULES } from '../maps/battle'
-import { sideGuessed, type Fighter } from '../maps/fights'
+import type { Fighter } from '../maps/fights'
 import type { Point } from '../maps/geo'
 import type { WorldTown } from '../maps/world'
 
@@ -67,7 +68,7 @@ export type Fight = {
   defender: string
   /**
    * `nation`: the one they were of at the time, null for none, undefined for
-   * not known. `guessed`: their side is a guess (src/maps/fights.ts →
+   * not known. `guessed`: their side is a guess (src/maps/alliances.ts →
    * sideGuessed), so they were in the battle, and it says nothing of whom
    * they fought for.
    */
