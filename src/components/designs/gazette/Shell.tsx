@@ -1,5 +1,3 @@
-import { preload } from 'react-dom'
-
 import { Copies } from '@/components/gazette/Copies'
 import { ENCODE_SANS } from '@/components/gazette/font'
 import { Footer } from '@/components/gazette/Footer'
@@ -22,7 +20,6 @@ import '@/components/gazette/gazette.css'
  * element.
  */
 export function Shell({ nav, children }: ShellProps) {
-  preload(ENCODE_SANS, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   return (
     <div className="gazette" style={slotVars('gazette')}>
       <a className="gz-skip" href="#content">
@@ -31,6 +28,7 @@ export function Shell({ nav, children }: ShellProps) {
       <Masthead
         crest={<Crest />}
         elsewhere={[{ href: '/maps', label: 'Maps' }, ...nav.elsewhere.map(({ href, label }) => ({ href, label }))]}
+        font={ENCODE_SANS}
         home={contextHref(nav.top)}
         lists={nav.lists.map((list) => ({ ...list, label: shortListName(list.label) }))}
         places={[...nav.sections, ...nav.pages]}

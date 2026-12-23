@@ -118,7 +118,7 @@ const fredoka = localFont({
 // and the nameplate and the numbers at the widest, 125%. Kept here like
 // Fredoka's files, as Google serves the Latin of it (v23, under the OFL
 // beside it). Not preloaded from here, since every page of the site would
-// be: the Gazette's shell asks for it early on its own pages
+// be: the Gazette's masthead asks for it early on its own pages
 // (src/components/gazette/font.ts).
 const encodeSans = localFont({
   src: './fonts/EncodeSans.woff2',

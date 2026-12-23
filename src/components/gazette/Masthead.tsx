@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
+import { preload } from 'react-dom'
 
 import { AccountLinkFor, GovSecLink, useAccount } from '@/components/site/AccountLink'
 import { Link } from '@/components/site/Link'
@@ -21,6 +22,8 @@ type Props = {
   /** The rest of the site. */
   elsewhere: Entry[]
   crest: ReactNode
+  /** The address of the typeface, to fetch before the stylesheet asks for it (./font.ts). */
+  font: string
 }
 
 /**
@@ -28,12 +31,15 @@ type Props = {
  * small beside the crest, over a line of yellow, on every other page. The
  * shell is a layout, which can't see the address on the server without
  * making its pages dynamic, so this reads it, on the server's render as in
- * the browser. It also asks once who is signed in, above both versions.
+ * the browser. It also asks once who is signed in, above both versions, and
+ * for the typeface: from the shell itself, a server component, the request
+ * would go out from every page that only fetches a page of the Gazette ahead.
  *
  * On a phone the two most wanted pages stand under the name, and the rest
  * in a menu that opens without script and closes on the next page.
  */
-export function Masthead({ home, register, lists, places, elsewhere, crest }: Props) {
+export function Masthead({ home, register, lists, places, elsewhere, crest, font }: Props) {
+  preload(font, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   const pathname = usePathname() ?? '/'
   const front = pathname === home
   const { name, cleared } = useAccount()
