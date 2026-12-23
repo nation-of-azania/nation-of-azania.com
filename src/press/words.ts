@@ -42,7 +42,7 @@ export const whoMayWriteContent = () =>
     ),
     heading('Applying for a licence', 'h3'),
     bullets(
-      [text('Have an account. ', BOLD), 'Accounts are given by invitation: ask any of Azania’s editors or admins. Add the player you play as, since a licence is given to a player.'],
+      [text('Have an account. ', BOLD), 'Accounts are given by invitation: ask one of Azania’s admins, and say which player you play as, since a licence is given to a player.'],
       [text('Apply. ', BOLD), 'Give the firm’s name, its nation, where it publishes, what it will cover and who runs it. One firm to an account.'],
       [text('Wait for the decision. ', BOLD), 'You’ll find it on your account page, with the reason if the answer is no.'],
     ),

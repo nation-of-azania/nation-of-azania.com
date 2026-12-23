@@ -60,7 +60,7 @@ const apply: CollectionBeforeValidateHook = async ({ data, operation, originalDo
   if (operation === 'create') {
     if (req.user && !staff(req)) {
       const names = playerNames(req.user as User)
-      if (names.length === 0) throw refusal('Add the player you play as to your account first: a licence is given to a player.', 400)
+      if (names.length === 0) throw refusal('Your account needs the player you play as first: a licence is given to a player.', 400)
       if ((await madeSince(req, 'press-licences', 'holder', 30 * DAY_MS)) >= LIMITS.applications) {
         throw refusal('That’s enough applications for one month. Try again later.', 429)
       }

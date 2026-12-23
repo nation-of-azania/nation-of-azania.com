@@ -140,7 +140,11 @@ export async function PressVetting({ data, id, req }: UIFieldServerProps) {
                 </div>
                 <div>
                   <dt>Player proved</dt>
-                  <dd>{account.walkedAt ? `By walking in the game, ${day(account.walkedAt)}` : 'Not by walking; a name here was typed in'}</dd>
+                  <dd>{account.walkedAt
+                      ? `By walking in the game, ${day(account.walkedAt)}`
+                      : account.invite && names.length
+                        ? 'By an admin, who vouched for the name'
+                        : 'Not by walking; a name here was typed in'}</dd>
                 </div>
                 <div>
                   <dt>Role</dt>

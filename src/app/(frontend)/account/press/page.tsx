@@ -19,6 +19,7 @@ import { getPressOffice, type OwnLicence, type OwnLink, type OwnPiece, type Pres
 import { contextHref, getSiteTree } from '@/lib/site'
 import { signedIn } from '@/lib/signedIn'
 import { hostOf, LIMITS } from '@/press/licence'
+import { WALKS_ON } from '@/maps/walk'
 import { WHO_MAY_WRITE } from '@/press/words'
 
 export const metadata: Metadata = { title: 'Your press licence' }
@@ -239,7 +240,7 @@ function Why({ office }: { office: PressOffice }) {
       <p className={box}>
         A licence is given to a player, and your account has none yet.{' '}
         <Link className={textLink} href="/account#your-players">
-          Add the player you play as
+          {WALKS_ON ? 'Add the player you play as' : 'Have an admin add the player you play as'}
         </Link>
         , then come back here to apply.
       </p>
