@@ -172,6 +172,21 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
   strip, the name, the sun and the yellow bar, with values of their own. The
   front page's card is the flag itself, with the name on its red.
 
+## Azeegle News and foreign press
+
+- Azeegle News (`hub` design, `/news`) is an Azeegle product, like Maps. Each
+  item says at a glance where it leads: a branch, the Azanian Times, or away
+  from the site.
+- A branch is Azeegle's, by licensed firms, never the voice of its nation.
+  Each article names its firm and licence and says it was passed for
+  publication. No seal of state on it, no Gazette number.
+- A link away is text only, names its host, and is `rel="noopener nofollow
+  ugc"`. Nothing claims that anyone vouches for the page behind it.
+- The Azanian Times is only linked to: it keeps its design and its address.
+- Jokes are about Azeegle and paperwork, never about a firm, its nation or a
+  player. Nothing promises that writing here leads to residence or to access.
+- Real firms only on live pages. Example firms belong in local databases.
+
 ## Azania's story
 
 What live pages may say about the nation. Everything else in the repository's

@@ -92,7 +92,7 @@ one in the panel (Users → edit → New Password).
 `pnpm seed` creates a demo nation with placeholder lore: a coastal trading
 nation with a harbour capital, Port Azania, and a lighthouse on Founders'
 Point. None of it is Azania's real story (that is in `docs/CONTRACT.md` →
-Azania's story), so never carry it over into a live page. It includes twelve contexts (the three top-level ones, two Government
+Azania's story), so never carry it over into a live page. It includes thirteen contexts (the four top-level ones, Azeegle News with no branch yet, two Government
 offices and GirlieTown, two Times desks and the GirlieTea column, and
 International's Transport Catalogue › Road Initiative › Case Studies, four
 levels deep), six accounts, nine byline profiles (IPaaat as Co-Leader in
@@ -100,7 +100,7 @@ Government, Editor-in-Chief of the Times and Representative of Azania in
 International, a shared "Luixtiter, Chancellor" and "The Editors",
 DefinitelyCasi for GirlieTown, and the demo staff), four media items (two
 generated banner images, the Lighthouse `.glb` and a Litematica build), the
-About page, and fourteen articles that exercise every content block:
+About page, the page on who may write in Azania, and fourteen articles that exercise every content block:
 
 - **Government:** the Charter (a pinned decree), *"The Lighthouse on Founders'
   Point, Relit"* (an interactive 3D model you can orbit), the Founding Day
@@ -138,6 +138,14 @@ Three things describe a person here. Their **role** sets their reach, their
 | **Resident** (`resident`)  | Their own account on `/account`. Without grants, nothing else, and no admin access. With grants, the admin panel, limited to the granted contexts. |
 | **Editor** (`editor`)      | Publish anything in every context; manage media and every profile; use every block. |
 | **Admin** (`admin`)        | Everything, plus accounts, grants, top-level contexts and their designs.     |
+
+The Gazette and the Times are written by Azania's own people. A grant there
+does nothing for a guest, or for a player who doesn't live in Azania, unless
+the context (or one above it) is marked *Open to invited guests*, as the
+Guest Column is; an admin who gives one anyway is told
+(`src/access/scope.ts` → `within`, `src/collections/Users.ts`). A firm from
+another nation appears in Azeegle News instead: see
+[Foreign press](#foreign-press).
 
 ### Context grants
 
@@ -294,6 +302,7 @@ which article types exist there:
 | **Times**         | The Azanian Times | News, Feature, Analysis, Opinion                      |
 | **International** | International     | Announcement, Standard, Resolution, Report, Case study |
 | **Underground**   | Illegal papers, any number | Leaflet, Leak, Manifesto, Story, Worry, Small ad |
+| **Azeegle News**  | Azeegle News      | News, Feature, Analysis, Opinion                      |
 
 URLs follow the tree:
 
@@ -416,6 +425,65 @@ name, emblem and tagline, and has none of its own.
   how the board is used, and an unsigned worry. All of it is ordinary
   content, to be renamed, edited or deleted in the desk.
 
+### Foreign press
+
+**Azeegle News** (`/news`, the Azeegle News design) is a hub fed by three
+kinds of source, mixed newest first (`src/lib/press.ts` → `getNewsFront`):
+
+- **Branches**, one for each nation (`/news/<nation>`): articles by licensed
+  firms from there, hosted here. Several firms may share a branch. It's
+  Azeegle's, not that nation's voice, and is a 404 until something in it is
+  published.
+- **Links** to firms' own websites: a headline, a line and an https address.
+  The server never reads the page behind one.
+- **The Azanian Times**' newest articles, as links into the Times, which
+  stays written by Azania's own people.
+
+A firm needs a licence, and nothing of its own appears before Azania's staff
+have looked at it. `/news/who-may-write` is the page to send someone to who
+asks whether they may write in Azania.
+
+1. **Apply**, at `/account/press`, with an account that has a player: the
+   firm's name, its nation, what it covers, who runs it, and whether it
+   publishes with Azeegle or on its own website. One application or licence
+   to an account, three applications in 30 days.
+2. **Decide**, under *Foreign press → Press licences*. Editors and admins see
+   who asks and whether anyone behind the firm, or its nation, is on a
+   sanction list, staff-only lists included; granting it all the same takes a
+   tick. Correct the nation's spelling before granting: the branch is named
+   after it. A grant finds or opens the branch, gives the firm's people
+   *Write drafts* there and makes their bylines. Staff can add other accounts
+   as writers on the licence. Don't set any of this by hand.
+3. **Hand in.** An article is handed in from its sidebar or `/account/press`,
+   and can't be changed from then on, only taken back. A firm with its own
+   website hands in links there instead, to pages on that website only, ten a
+   day at most.
+4. **Pass it**, or **send it back** with a note: an article by publishing it,
+   a link under *Foreign press → Links handed in*. A change to a published
+   article is drafted beside it and handed in the same way. The page behind a
+   link can change after it was passed; to take one down, set it to *Taken
+   down* there.
+
+| Decision      | What was published                   | The firm                        |
+| ------------- | ------------------------------------ | ------------------------------- |
+| **Refused**   | There is nothing                     | Reads why; may apply again      |
+| **Suspended** | Stays up, articles under a notice    | Writes and hands in nothing     |
+| **Withdrawn** | Taken down; articles kept as drafts  | Keeps its texts, writes nothing |
+
+A suspended or withdrawn licence can be granted again; what was taken down
+is then published again one by one. There is no email, so decisions, their
+reasons and notes are read on `/account/press`; what waits for staff is
+listed on the desk's first page.
+
+The rules are the collections' own (`src/collections/PressLicences.ts`,
+`PressSubmissions.ts`, `NewsLinks.ts`, `Articles.ts` → `keepPressRules`; what
+they share is in `src/access/press.ts`, the limits in `src/press/licence.ts`),
+so they hold however a request arrives; `pnpm test:press` tries them. A firm's
+writers upload pictures only, 4 MB at most, and those are named at random and
+unlisted (`held`) until an article with them is passed. What foreign firms
+write isn't in `/feed.xml`, and is announced in Discord only through a channel
+chosen for its branch or for Azeegle News.
+
 ### Styles
 
 A **style** is a hand-made look that belongs to someone in Azania, layered on
@@ -521,7 +589,7 @@ Every context has an RSS feed of its published articles and those of
 everything below it, newest first, thirty at a time: `/gov/feed.xml` is
 the whole Gazette, `/gov/girlietown/feed.xml` the town's record in it,
 `/times/girlietea/feed.xml` the column, and `/feed.xml` everything the
-nation publishes (so no underground paper). Each item carries the article's title and permalink,
+nation publishes (so no underground paper, and nothing from Azeegle News). Each item carries the article's title and permalink,
 its first publication date, the byline's name (never an address; accounts
 have none), its type and context as categories, the excerpt, the full
 text as HTML (pictures and galleries as themselves, a panel as a bordered
@@ -2437,6 +2505,7 @@ import map. Without that handler, the production admin panel renders blank.
 | `pnpm test:address`       | What follows the site's address: the redirect from its first one, and the feeds' ids. |
 | `pnpm test:lists`         | Lists rendered down to players, and their changelog's sums. |
 | `pnpm test:gazette`       | The Gazette's numbers, register and paragraphs (on the seeded development database). |
+| `pnpm test:press`         | Foreign press as every kind of account, through REST and GraphQL (on the seeded development database, or a local Postgres). |
 | `pnpm test:curves`        | Map views' curved lines and the way their arrowheads point. |
 | `pnpm test:spawn`         | The way to a spot: which town's spawn or outpost, and the walk. |
 
@@ -2468,6 +2537,7 @@ src/
 │  ├─ underground/      # the rebel press: its board, its papers and inks
 │  └─ members/          # resident area (login form, header)
 ├─ contexts/            # designs and article types, the context tree
+├─ press/               # foreign press: what a licence can be, and its limits (pure); the opening page's words
 ├─ gazette/             # the Gazette's record: numbers, what is in force, the register's search, how a text is laid out (pure)
 ├─ fields/              # shared fields: auto-generated slug, Java and Bedrock names
 ├─ lists/               # lists rendered down to players, and their changelog's sums (pure)
