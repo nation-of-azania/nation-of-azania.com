@@ -14,21 +14,23 @@ import {
   EmblemImage,
   Picture,
   Standfirst,
+  SunMark,
   col,
   fitText,
   row,
   standfirstLines,
 } from './shared'
-import { COLOR, FACE, HEAD_PX, PICTURE } from './tokens'
+import { CARD, COLOR, FACE, HEAD_PX, PICTURE } from './tokens'
 
 /**
- * The Gazette's card: the name on the Government's blue over a yellow bar,
- * and under it a page of the Gazette, the painted strip with the entry's
- * number down the left and its title large beside it. Red paint is a decree
- * in force, blue the record, yellow who Azania is, as on the site
- * (src/components/gazette/gazette.css). The front page's own card is the
- * masthead, as big as it goes. An office in a style keeps its paper, its
- * inks and its title face: the strip stays the Government's.
+ * The Gazette's card: the name on its red, with the sun rising beside it
+ * from a yellow bar, and under it a page of the Gazette, the painted strip
+ * with the entry's number down the left and its title large beside it. Red
+ * paint is a decree in force, orange the record, yellow who Azania is, in the
+ * paints of the site (src/components/gazette/gazette.css); the sun alone is
+ * the flag's own orange. The front page's own card is the flag in the same
+ * paints, with the name above the sun. An office in a style keeps
+ * its paper, its inks and its title face: the strip stays the Government's.
  */
 
 type Dress = {
@@ -60,13 +62,15 @@ const BLOSSOM: Dress = {
 }
 
 const AVATAR: AvatarTone = {
-  mark: { background: COLOR.sea800, color: COLOR.white, font: FACE.encodeSans, weight: 700 },
+  mark: { background: COLOR.sea950, color: COLOR.white, font: FACE.encodeSans, weight: 700 },
 }
 
 const STRIP = 300
 const INNER = 32
 const PAD = { left: 48, right: 52, top: 42, bottom: 40 }
-const TOP = 98
+const TOP = 120
+/** The sun over the strip: as wide as the year under a number (`Mark`). */
+const SUN = 190
 const ROOM = 630 - TOP - PAD.top - PAD.bottom
 
 export function GazetteCard({ card }: { card: ArticleCard | PlaceCard }) {
@@ -99,12 +103,15 @@ const Name = ({ size, children = 'Azania Gazette', style }: { size: number; chil
 
 function Masthead() {
   return (
-    <div style={{ ...col, flexShrink: 0, height: TOP, background: COLOR.sea800 }}>
-      <div style={{ ...row, flex: 1, gap: 20, paddingLeft: 48 }}>
-        <CrestMark color={COLOR.white} height={54} />
-        <Name size={44} />
+    <div style={{ ...col, flexShrink: 0, height: TOP, background: COLOR.gazetteRed }}>
+      <div style={{ ...row, flex: 1 }}>
+        {/* In the strip's column, over the year. */}
+        <div style={{ ...row, alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'flex-end', width: STRIP, paddingRight: INNER }}>
+          <SunMark risen size={SUN} />
+        </div>
+        <Name size={46} style={{ marginLeft: PAD.left }} />
       </div>
-      <div style={{ height: 10, background: COLOR.saffron400 }} />
+      <div style={{ height: 14, background: COLOR.gazetteYellow }} />
     </div>
   )
 }
@@ -122,7 +129,7 @@ function Sheet({ paint, side, children }: { paint: string; side: ReactNode; chil
 }
 
 /** A line of the number, set by its ink: Encode Sans' figures are 0.75 em high, and stand 0.06 em into a line this tight. */
-const Figures = ({ children, size, font, edge, above = 0 }: { children: string; size: number; font: string; edge: number; above?: number }) => (
+const Figures = ({ children, size, font, edge, above = 0, color }: { children: string; size: number; font: string; edge: number; above?: number; color?: string }) => (
   <div
     style={{
       fontFamily: font,
@@ -132,20 +139,21 @@ const Figures = ({ children, size, font, edge, above = 0 }: { children: string; 
       whiteSpace: 'nowrap',
       marginTop: Math.round(above - size * 0.06),
       marginRight: -Math.round(size * edge),
+      ...(color ? { color } : {}),
     }}
   >
     {children}
   </div>
 )
 
-function Mark({ entry, color }: { entry: EntryNumber; color: string }) {
+function Mark({ entry, color, figure }: { entry: EntryNumber; color: string; figure: string }) {
   const { size, narrow, edge } = setNumber(entry.number)
   return (
     <div style={{ ...col, alignItems: 'flex-end', color }}>
       <Figures edge={0.037} font={FACE.encodeSansWidest} size={42}>
         No.
       </Figures>
-      <Figures above={34} edge={edge} font={narrow ? FACE.encodeSansNarrow : FACE.encodeSansWidest} size={Math.round(326 * size)}>
+      <Figures above={34} color={figure} edge={edge} font={narrow ? FACE.encodeSansNarrow : FACE.encodeSansWidest} size={Math.round(326 * size)}>
         {String(entry.number)}
       </Figures>
       <Figures above={36} edge={0.033} font={FACE.encodeSansWidest} size={72}>
@@ -175,7 +183,13 @@ function Title({ children, size, dress, lines }: { children: string; size: numbe
   )
 }
 
-const PAINT = { 'in-force': COLOR.coral600, 'on-record': COLOR.sea800, withdrawn: COLOR.sea800, draft: COLOR.sea800 }
+/** The strip's paint for each way an entry can stand, and what is printed on it: a withdrawn decree's figure is painted over. */
+const PAINT = {
+  'in-force': { paint: COLOR.gazetteRed, on: COLOR.white, figure: COLOR.white },
+  'on-record': { paint: COLOR.gazetteOrange, on: COLOR.sea950, figure: COLOR.sea950 },
+  withdrawn: { paint: COLOR.gazetteOrange, on: COLOR.sea950, figure: COLOR.gazetteOver },
+  draft: { paint: COLOR.gazetteOrange, on: COLOR.sea950, figure: COLOR.sea950 },
+}
 
 function Entry({ card, dress }: { card: ArticleCard; dress: Dress }) {
   const picture = card.image ? PICTURE.gazette.width : 0
@@ -187,11 +201,11 @@ function Entry({ card, dress }: { card: ArticleCard; dress: Dress }) {
   // The kind and the office may take a line each beside a picture.
   const spare = ROOM - (kind * 1.35 + (picture && card.section ? kind * 1.35 : 0)) - 10 - title.lines * title.size * dress.title.leading - foot
   const standfirst = standfirstLines(card.excerpt, spare, 38, 16)
-  const over = card.standing === 'withdrawn' ? COLOR.gazetteOver : COLOR.white
+  const { paint, on, figure } = PAINT[card.standing ?? 'on-record']
   return (
     <Sheet
-      paint={PAINT[card.standing ?? 'on-record']}
-      side={card.entry ? <Mark color={over} entry={card.entry} /> : <CrestMark color={COLOR.white} height={150} />}
+      paint={paint}
+      side={card.entry ? <Mark color={on} entry={card.entry} figure={figure} /> : <CrestMark color={on} height={150} />}
     >
       <div style={{ ...col, flex: 1, justifyContent: 'space-between', padding: `${PAD.top - 6}px ${picture ? 40 : PAD.right}px ${PAD.bottom}px ${PAD.left}px`, minWidth: 0 }}>
         <div style={{ ...col }}>
@@ -202,7 +216,7 @@ function Entry({ card, dress }: { card: ArticleCard; dress: Dress }) {
                 style={{
                   marginRight: 22,
                   fontWeight: card.standing === 'on-record' ? 400 : 700,
-                  color: card.standing === 'in-force' ? COLOR.coral600 : dress.ink,
+                  color: card.standing === 'in-force' ? COLOR.gazetteRed : dress.ink,
                 }}
               >
                 {card.stands}
@@ -252,14 +266,14 @@ function Place({ card, dress }: { card: PlaceCard; dress: Dress }) {
   const signs = card.sections.length && !page && !register ? card.sections.join(', ') : null
   return (
     <Sheet
-      paint={page ? COLOR.saffron400 : COLOR.sea800}
+      paint={page ? COLOR.gazetteYellow : COLOR.gazetteOrange}
       side={
         card.emblem ? (
           <EmblemImage size={200} src={card.emblem} />
         ) : dress.blossom ? (
-          <BlossomMark color={COLOR.white} size={190} />
+          <BlossomMark color={COLOR.sea950} size={190} />
         ) : (
-          <CrestMark color={page ? COLOR.sea950 : COLOR.white} height={220} />
+          <CrestMark color={COLOR.sea950} height={220} />
         )
       }
     >
@@ -276,21 +290,25 @@ function Place({ card, dress }: { card: PlaceCard; dress: Dress }) {
   )
 }
 
-/** The front page: the name in full, and who Azania is. */
+/**
+ * The front page: the flag, with the name on its red and who Azania is on
+ * its yellow. The sun is in the very middle and as large as on the flag, so
+ * what is written keeps to the room over and under it.
+ */
 function Front() {
+  const half = CARD.height / 2
+  const sun = Math.round(CARD.height * 0.594)
+  const words: CSSProperties = { ...col, flexShrink: 0, height: half, padding: '0 56px' }
   return (
-    <Canvas background={COLOR.sea800} fontFamily={FACE.encodeSans} color={COLOR.sea950}>
-      <div style={{ ...col, flex: 1, justifyContent: 'center', padding: '0 56px' }}>
-        <Name size={176} style={{ lineHeight: 0.9 }}>
-          Azania
-        </Name>
-        <Name size={176} style={{ lineHeight: 0.9 }}>
-          Gazette
-        </Name>
+    <Canvas background={COLOR.gazetteRed} fontFamily={FACE.encodeSans} color={COLOR.sea950}>
+      <div style={{ ...words, background: COLOR.gazetteRed }}>
+        <Name size={104} style={{ marginTop: 16, marginLeft: -2 }} />
       </div>
-      <div style={{ ...row, flexShrink: 0, gap: 48, height: 214, padding: '0 56px', background: COLOR.saffron400 }}>
-        <CrestMark color={COLOR.sea950} height={134} />
-        <div style={{ display: 'block', flex: 1, fontSize: 33, fontWeight: 700, lineHeight: 1.36 }}>{CREED}</div>
+      <div style={{ ...words, justifyContent: 'flex-end', background: COLOR.gazetteYellow }}>
+        <div style={{ display: 'block', marginBottom: 24, fontSize: 28, fontWeight: 700, lineHeight: 1.3 }}>{CREED}</div>
+      </div>
+      <div style={{ ...row, position: 'absolute', left: (CARD.width - sun) / 2, top: half - sun / 2 }}>
+        <SunMark size={sun} />
       </div>
     </Canvas>
   )

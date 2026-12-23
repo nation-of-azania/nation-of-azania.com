@@ -88,8 +88,8 @@ function Hand({ entry, byline }: { entry: Entry; byline: ResolvedByline | null }
  * An entry of the Gazette, any type of it: its number on the painted strip,
  * its title, and its text along the strip (src/components/gazette/Text.tsx).
  * A document of state closes with the hand it is given under; anything else
- * is signed at its head, like a piece of writing. Below, on blue again, how
- * to quote it and the entry before it. An entry in a style has the style's
+ * is signed at its head, like a piece of writing. Below, on orange again,
+ * how to quote it and the entry before it. An entry in a style has the style's
  * paper beside the Government's strip.
  */
 export async function Article({ article, chain, style, draft, neighbour }: ArticleProps) {
@@ -103,7 +103,7 @@ export async function Article({ article, chain, style, draft, neighbour }: Artic
   const paragraphs = decree ? piecesOf(article.content, true).filter((piece) => piece.kind === 'paragraph').length : 0
 
   return (
-    <div className={cn('gz-paper gz-blue gz-fill', worn.wears && 'gz-styled')} style={worn.attrs.style}>
+    <div className={cn('gz-paper gz-orange gz-fill', worn.wears && 'gz-styled')} style={worn.attrs.style}>
       {draft ? <PreviewTools /> : null}
       <article className={cn('gz-paper', PAINT[standingOf(article)], titleSize(article.title))}>
         <header className="gz-row gz-head">
@@ -126,7 +126,7 @@ export async function Article({ article, chain, style, draft, neighbour }: Artic
       </article>
       {number ? <Quoting entry={article} number={number} paragraphs={paragraphs} /> : null}
       {top ? (
-        <nav aria-label="Register" className="gz-paper gz-beside">
+        <nav aria-label="Register" className="gz-paper gz-orange">
           {neighbour ? (
             <>
               <div className="gz-row">

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { Level } from '@/access/scope'
 import { cn } from '@/blocks/components/shared'
 import { BylineAvatar } from '@/components/site/BylineAvatar'
-import { articleHref, contextOf, formatDate, resolveByline, type ResolvedByline } from '@/components/site/format'
+import { contextOf, formatDate, resolveByline, type ResolvedByline } from '@/components/site/format'
 import type { Article, Profile, User } from '@/payload-types'
 
 /**
@@ -24,8 +24,7 @@ const GRANT_WORDS: Record<Level, string> = {
 const label = 'text-[11px] uppercase tracking-[0.2em] text-saffron-600'
 const textLink = 'font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900'
 
-function StatusBadge({ status }: { status?: Article['_status'] }) {
-  const published = status === 'published'
+function StatusBadge({ published }: { published: boolean }) {
   return (
     <span
       className={cn(
@@ -78,13 +77,15 @@ type Props = {
   self: Pick<ResolvedByline, 'name' | 'avatar'>
   grants: WritingGrant[]
   articles: Article[]
+  /** Where readers find those that are published, by id. An article here whose latest version is a draft has changes that aren't up yet. */
+  live: Map<number, string>
   /** Every article of theirs, of which `articles` are the latest. */
   count: number
   profiles: Profile[]
   contextName: (value: number | { id: number } | null | undefined) => string | undefined
 }
 
-export function Writing({ user, hasDesk, self, grants, articles, count, profiles, contextName }: Props) {
+export function Writing({ user, hasDesk, self, grants, articles, live, count, profiles, contextName }: Props) {
   return (
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div>
@@ -94,31 +95,36 @@ export function Writing({ user, hasDesk, self, grants, articles, count, profiles
           </p>
         ) : (
           <ul className="border-t border-sand-300">
-            {articles.map((article) => (
-              <li key={article.id} className="flex items-start justify-between gap-5 border-b border-sand-300 py-3.5">
-                <div className="min-w-0">
-                  <p className="font-display text-lg leading-snug text-sea-950 [overflow-wrap:anywhere]">
-                    {article._status === 'published' ? (
-                      <Link
-                        className="decoration-sea-700/40 decoration-1 underline-offset-4 hover:underline"
-                        href={articleHref(article)}
-                        prefetch={false}
-                      >
-                        {article.title}
-                      </Link>
-                    ) : (
-                      article.title
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-ink-500">
-                    {[contextOf(article)?.label ?? contextOf(article)?.name, formatDate(article.updatedAt)].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-                <span className="mt-1 shrink-0">
-                  <StatusBadge status={article._status} />
-                </span>
-              </li>
-            ))}
+            {articles.map((article) => {
+              const href = live.get(article.id)
+              return (
+                <li key={article.id} className="flex items-start justify-between gap-5 border-b border-sand-300 py-3.5">
+                  <div className="min-w-0">
+                    <p className="font-display text-lg leading-snug text-sea-950 [overflow-wrap:anywhere]">
+                      {href ? (
+                        <Link className="decoration-sea-700/40 decoration-1 underline-offset-4 hover:underline" href={href} prefetch={false}>
+                          {article.title}
+                        </Link>
+                      ) : (
+                        article.title
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-[13px] text-ink-500">
+                      {[
+                        contextOf(article)?.label ?? contextOf(article)?.name,
+                        formatDate(article.updatedAt),
+                        href && article._status !== 'published' ? 'changes not yet published' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <span className="mt-1 shrink-0">
+                    <StatusBadge published={Boolean(href)} />
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         )}
         {count > articles.length ? (

@@ -24,7 +24,7 @@ export const partOf = (content: Content, nodes: Node[]): Content =>
   ({ ...content, root: { ...content.root, children: nodes } }) as Content
 
 const CALLOUTS: Record<CalloutBlockType['style'], { label: string; paint: string }> = {
-  note: { label: 'Note', paint: 'gz-blue' },
+  note: { label: 'Note', paint: 'gz-orange' },
   warning: { label: 'Warning', paint: 'gz-dark' },
   decree: { label: 'Decree', paint: 'gz-red' },
 }

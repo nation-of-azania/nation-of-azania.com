@@ -6,7 +6,7 @@ import { By, KindLine, Mark, PAINT, Rows, titleSize } from '@/components/gazette
 import { hasPicture, Picture } from '@/components/gazette/pictures'
 import { Standing } from '@/components/gazette/Standing'
 import { Digest } from '@/components/gazette/Digest'
-import { Crest } from '@/components/site/Crest'
+import { Sun } from '@/components/site/Flag'
 import { articleHref, resolveByline } from '@/components/site/format'
 import { Link } from '@/components/site/Link'
 import { dress } from '@/components/styles'
@@ -21,12 +21,16 @@ import type { Article, Context } from '@/payload-types'
 
 import type { HomeProps } from '../types'
 
-/** Who Azania is, on yellow: the first thing a stranger reads. Fixed words, approved with the design. */
+/**
+ * Who Azania is, on yellow: the first thing a stranger reads. Fixed words,
+ * approved with the design. With the red masthead above it, it is the flag,
+ * and the sun stands on the line between the two.
+ */
 function Welcome({ about }: { about: NavLink | undefined }) {
   return (
     <section aria-label="Azania" className="gz-row gz-paper gz-yellow gz-welcome">
       <div className="gz-side">
-        <Crest />
+        <Sun />
       </div>
       <div className="gz-main">
         <div className="gz-cols">
@@ -114,7 +118,7 @@ function Brief({ entry, tree }: { entry: Article; tree: SiteTree }) {
 /** Nothing has been published yet. */
 function Unwritten({ aside }: { aside: ReactNode }) {
   return (
-    <section className="gz-paper gz-blue">
+    <section className="gz-paper gz-orange">
       <div className="gz-row gz-head gz-lead">
         <h1 className="gz-title">The record is open</h1>
         <div className="gz-main">
@@ -161,7 +165,7 @@ export async function Home({ top, pages, sanctions = [], record }: HomeProps) {
 
 function Earlier({ entries, of, top, tree }: { entries: NonNullable<HomeProps['record']>['entries']; of: typeof entries; top: Context; tree: SiteTree }) {
   return (
-    <section aria-labelledby="earlier" className="gz-paper gz-blue">
+    <section aria-labelledby="earlier" className="gz-paper gz-orange">
       <div className="gz-row gz-tools">
         <div className="gz-main">
           <div className="gz-cols">

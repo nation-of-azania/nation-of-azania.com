@@ -4,15 +4,14 @@ import { COLOR, FACE } from './tokens'
 /**
  * The card for everything that is not a page of a publication — sign-in,
  * a missing page, a path a crawler made up: the nation itself, crest and
- * wordmark on dark blue under the national ribbon, as the Gazette's
- * masthead has it. Nothing here comes from the database, so it also stands
+ * wordmark on dark blue under a ribbon of the flag's red and yellow. Nothing here comes from the database, so it also stands
  * in when the database cannot be reached.
  */
 export function GenericCard() {
   return (
     <Canvas background={COLOR.sea900} fontFamily={FACE.sourceSans} color={COLOR.sand50}>
-      <div style={{ height: 10, background: COLOR.saffron400 }} />
-      <div style={{ height: 4, background: COLOR.coral600 }} />
+      <div style={{ height: 10, background: COLOR.flagRed }} />
+      <div style={{ height: 4, background: COLOR.flagYellow }} />
       <div style={{ ...col, flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 14 }}>
         <CrestMark color={COLOR.saffron300} height={176} />
         <Caps font={FACE.alegreya} size={74} tracking={0.32} color={COLOR.sand50} style={{ marginTop: 30, marginLeft: 24 }}>

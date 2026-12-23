@@ -20,8 +20,8 @@ export default function PageError({ error, unstable_retry }: Props) {
       {/* The page's own head may have gone with it, title and viewport both. */}
       <title>This page couldn’t be opened · Azania</title>
       <meta content="width=device-width, initial-scale=1" name="viewport" />
-      <div aria-hidden="true" className="h-[3px] shrink-0 bg-flag-saffron" />
-      <div aria-hidden="true" className="h-px shrink-0 bg-flag-coral" />
+      <div aria-hidden="true" className="h-[3px] shrink-0 bg-flag-red" />
+      <div aria-hidden="true" className="h-px shrink-0 bg-flag-yellow" />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-6 pb-8 pt-[clamp(3rem,18vh,13rem)]">
         <p className="text-[11px] uppercase tracking-[0.24em] text-saffron-600">Notice</p>
         <h1 className="mt-4 text-balance font-display text-4xl leading-[1.15] text-sea-950 md:text-5xl md:leading-[1.15]">

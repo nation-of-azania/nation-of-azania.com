@@ -184,9 +184,9 @@ export function ArticleLinks({ articles, emptyNote }: { articles: Article[]; emp
           article.context && typeof article.context === 'object'
             ? article.context.path?.split('/')[1]
             : null
-        // Underground papers are any number, each under its own name: "The Name" of "The Name › A Column".
-        const illegal =
-          article.design === 'underground' && article.context && typeof article.context === 'object'
+        // Underground papers are any number, each under its own name: "The Name" of "The Name › A Column". So is Azeegle News.
+        const named =
+          (article.design === 'underground' || article.design === 'hub') && article.context && typeof article.context === 'object'
             ? (article.context.label ?? article.context.name).split(' › ')[0]
             : null
         const date = formatDate(article.publishedAt ?? article.createdAt)
@@ -195,8 +195,8 @@ export function ArticleLinks({ articles, emptyNote }: { articles: Article[]; emp
             <Link className="group block py-2.5" href={articleHref(article)}>
               <span className="flex items-center gap-2 font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">
                 <Icon className="h-3 w-3 text-saffron-600" name="article" />
-                {illegal
-                  ? illegal
+                {named
+                  ? named
                   : paper === 'times'
                     ? 'The Azanian Times'
                     : paper === 'intl'

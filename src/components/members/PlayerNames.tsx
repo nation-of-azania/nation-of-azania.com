@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { linkPlayer } from '@/app/(frontend)/join/actions'
 import { cn } from '@/blocks/components/shared'
 import { useHydrated } from '@/components/maps/hooks'
-import type { Walk as WalkState } from '@/maps/walk'
+import { WALKS_ON, type Walk as WalkState } from '@/maps/walk'
 
 import { SubmitButton } from './FormControls'
 import type { Edition } from './walk/PickPlayer'
@@ -14,7 +14,9 @@ import { forgetWalk, Walk, walkUnderWay } from './walk/Walk'
 
 /**
  * The players on an account, one on Java and one on Bedrock, each added or
- * changed by walking as that player (src/lib/walk.ts). One walk at a time.
+ * changed by walking as that player (src/lib/walk.ts), one walk at a time.
+ * While walks are off the names are only shown: an admin adds and changes
+ * them (Users, in the Publishing Desk; an admin's own under Settings).
  */
 
 const KINDS: { edition: Edition; label: string; plays: string }[] = [
@@ -24,13 +26,13 @@ const KINDS: { edition: Edition; label: string; plays: string }[] = [
 
 type Names = Record<Edition, string | null>
 
-export function PlayerNames({ names }: { names: Names }) {
+export function PlayerNames({ names, own = false }: { names: Names; /** They're an admin, and set their names themselves under Settings. */ own?: boolean }) {
   const [open, setOpen] = useState<Edition | null | undefined>(undefined)
   const [added, setAdded] = useState<string | null>(null)
   const hydrated = useHydrated()
   const buttons = useRef<Partial<Record<Edition, HTMLButtonElement | null>>>({})
   // Until something's pressed: whichever was being walked before a reload.
-  const shown = open === undefined ? (hydrated ? (KINDS.find(({ edition }) => walkUnderWay('link', edition))?.edition ?? null) : null) : open
+  const shown = !WALKS_ON ? null : open === undefined ? (hydrated ? (KINDS.find(({ edition }) => walkUnderWay('link', edition))?.edition ?? null) : null) : open
 
   function close(edition: Edition) {
     forgetWalk('link', edition)
@@ -44,7 +46,21 @@ export function PlayerNames({ names }: { names: Names }) {
         Your players
       </h3>
       <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-500">
-        You add a player by walking to two spots in the game, so nobody can pretend to be you.
+        {WALKS_ON ? (
+          'You add a player by walking to two spots in the game, so nobody can pretend to be you.'
+        ) : own ? (
+          <>
+            As an admin you set these yourself, under{' '}
+            <a className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="#your-account">
+              Settings
+            </a>
+            .
+          </>
+        ) : names.java || names.bedrock ? (
+          'An admin adds and changes these, so nobody can pretend to be you. To add your other player or change a name, ask one in the game or on Discord.'
+        ) : (
+          'An admin adds these, so nobody can pretend to be you. If yours isn’t here yet, ask one in the game or on Discord, and say which player you are.'
+        )}
       </p>
       <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
         {KINDS.map(({ edition, label, plays }) => {
@@ -60,25 +76,27 @@ export function PlayerNames({ names }: { names: Names }) {
                 </p>
                 <p className={cn('[overflow-wrap:anywhere]', name ? 'font-semibold text-ink-900' : 'text-ink-500')}>{name ?? 'None yet'}</p>
               </div>
-              <button
-                aria-expanded={shown === edition}
-                aria-label={shown === edition ? undefined : name ? `Change your ${label} player` : `Add your ${label} player`}
-                className={cn(
-                  'inline-flex min-h-11 items-center px-4 text-sm font-semibold transition-colors',
-                  name || shown === edition ? 'border border-sea-700/40 text-sea-800 hover:border-sea-700 hover:bg-sea-100/60' : 'bg-sea-800 text-sand-50 hover:bg-sea-700',
-                )}
-                onClick={() => {
-                  setAdded(null)
-                  if (shown === edition) close(edition)
-                  else setOpen(edition)
-                }}
-                ref={(node) => {
-                  buttons.current[edition] = node
-                }}
-                type="button"
-              >
-                {shown === edition ? 'Cancel' : name ? 'Change' : 'Add'}
-              </button>
+              {WALKS_ON ? (
+                <button
+                  aria-expanded={shown === edition}
+                  aria-label={shown === edition ? undefined : name ? `Change your ${label} player` : `Add your ${label} player`}
+                  className={cn(
+                    'inline-flex min-h-11 items-center px-4 text-sm font-semibold transition-colors',
+                    name || shown === edition ? 'border border-sea-700/40 text-sea-800 hover:border-sea-700 hover:bg-sea-100/60' : 'bg-sea-800 text-sand-50 hover:bg-sea-700',
+                  )}
+                  onClick={() => {
+                    setAdded(null)
+                    if (shown === edition) close(edition)
+                    else setOpen(edition)
+                  }}
+                  ref={(node) => {
+                    buttons.current[edition] = node
+                  }}
+                  type="button"
+                >
+                  {shown === edition ? 'Cancel' : name ? 'Change' : 'Add'}
+                </button>
+              ) : null}
             </li>
           )
         })}

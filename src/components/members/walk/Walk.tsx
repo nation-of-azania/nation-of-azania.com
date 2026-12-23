@@ -499,7 +499,7 @@ function Proved({ player, focus }: { player: string; focus: boolean }) {
   )
 }
 
-const COLOURS = ['var(--color-flag-sea)', 'var(--color-flag-saffron)', 'var(--color-flag-coral)', 'var(--color-sand-50)']
+const COLOURS = ['var(--color-flag-red)', 'var(--color-flag-yellow)', 'var(--color-flag-orange)', 'var(--color-sand-50)']
 
 /** The celebration: blocks flying off in every direction. Fixed, not random, so it's the same drawn twice. */
 function Blocks() {

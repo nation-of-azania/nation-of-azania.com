@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url'
 import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 
+import { AZEEGLE_NEWS, WHO_MAY_WRITE, whoMayWriteContent } from '../press/words'
+
 import {
   aboutContent,
   caseStudyContent,
@@ -505,6 +507,9 @@ async function seed(payload: Payload): Promise<void> {
     context: top.gov,
     _status: 'published',
   })
+  // Azeegle News, with nothing in it but the Times: a firm applies at /account/press.
+  const news = await ensureContext(payload, { ...AZEEGLE_NEWS, order: 4, listed: true })
+  await ensurePage(payload, WHO_MAY_WRITE.slug, { title: WHO_MAY_WRITE.title, content: whoMayWriteContent(), context: news.id, _status: 'published' })
 
   // ── 9. Azania Maps ────────────────────────────────────────────────────────
   // Towns come from the live Rulercraft map; casi is GirlieTown's mayor.

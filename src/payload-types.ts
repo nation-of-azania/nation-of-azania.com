@@ -72,6 +72,9 @@ export interface Config {
     pages: Page;
     profiles: Profile;
     media: Media;
+    'press-submissions': PressSubmission;
+    'news-links': NewsLink;
+    'press-licences': PressLicence;
     users: User;
     towns: Town;
     'abroad-photos': AbroadPhoto;
@@ -107,6 +110,9 @@ export interface Config {
     pages: PagesSelect<false> | PagesSelect<true>;
     profiles: ProfilesSelect<false> | ProfilesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    'press-submissions': PressSubmissionsSelect<false> | PressSubmissionsSelect<true>;
+    'news-links': NewsLinksSelect<false> | NewsLinksSelect<true>;
+    'press-licences': PressLicencesSelect<false> | PressLicencesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     towns: TownsSelect<false> | TownsSelect<true>;
     'abroad-photos': AbroadPhotosSelect<false> | AbroadPhotosSelect<true>;
@@ -236,7 +242,8 @@ export interface Article {
    * Empty: the style of its context, e.g. GirlieTown’s Cherry Blossom, on its page and wherever it is listed.
    */
   style?: ('plain' | 'blossom' | 'airmail') | null;
-  design?: ('gazette' | 'times' | 'international' | 'underground') | null;
+  design?: ('gazette' | 'times' | 'international' | 'underground' | 'hub') | null;
+  licence?: (number | null) | PressLicence;
   /**
    * Set automatically on first publish; can be backdated.
    */
@@ -325,7 +332,7 @@ export interface Context {
   /**
    * The look of this context and everything inside it. Top-level contexts only.
    */
-  design?: ('gazette' | 'times' | 'international' | 'underground') | null;
+  design?: ('gazette' | 'times' | 'international' | 'underground' | 'hub') | null;
   /**
    * One line under the name, e.g. "Standards for building roads across member nations".
    */
@@ -364,6 +371,10 @@ export interface Context {
    * Unlisted contexts stay reachable by URL but are left out of menus.
    */
   listed?: boolean | null;
+  /**
+   * In the Gazette and the Times: writers from outside Azania may be given access here, and nowhere else in those papers. On for the Guest Column.
+   */
+  openToGuests?: boolean | null;
   subContexts?: {
     docs?: (number | Context)[];
     hasNextPage?: boolean;
@@ -395,6 +406,10 @@ export interface Media {
    * The player who added it, as readers of the map see them.
    */
   addedBy?: string | null;
+  /**
+   * From a foreign firm. Nobody else sees it listed yet.
+   */
+  held?: boolean | null;
   uploadedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -479,7 +494,7 @@ export interface User {
    */
   mapBarred?: boolean | null;
   /**
-   * Someone who signed themselves up adds no photos until this is ticked.
+   * Someone who joined by invitation adds no photos until this is ticked.
    */
   photographer?: boolean | null;
   /**
@@ -622,7 +637,7 @@ export interface Town {
   createdAt: string;
 }
 /**
- * Links that let a player of Rulercraft, from any nation, make an account. Save one, then copy its link.
+ * Links that let a player of Rulercraft make an account, whether from Azania or any other nation. Name the player, save, then send them the link.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invites".
@@ -630,9 +645,16 @@ export interface Town {
 export interface Invite {
   id: number;
   /**
-   * Who it’s for, to know which is which (“Brasil’s mayors”). Only admins see it.
+   * Who you’re inviting: you vouch that the link goes to them, and the account they make has this name on it. If the name lives in one of Azania’s towns they count as Azania’s own, else as a player from elsewhere; that follows them when they move. Leave it empty for a link several people may use: their accounts start without a player, and you add each name under Users.
    */
-  note: string;
+  player?: string | null;
+  /**
+   * To know which is which (“Brasil’s mayors”). Only admins see it. With a name above, it may stay empty.
+   */
+  note?: string | null;
+  /**
+   * With a name above, always one.
+   */
   most: number;
   expiresAt: string;
   /**
@@ -645,6 +667,77 @@ export interface Invite {
    */
   used?: number | null;
   createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Firms from abroad that appear, or ask to appear, in Azeegle News: with articles in their nation’s branch, or with links to their own website. Nothing of theirs appears until staff pass it.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "press-licences".
+ */
+export interface PressLicence {
+  id: number;
+  /**
+   * As readers see it on everything the firm publishes.
+   */
+  name: string;
+  /**
+   * One line that goes with the name. Optional.
+   */
+  motto?: string | null;
+  outlet: 'azeegle' | 'website';
+  /**
+   * Links are taken from this website only. Look at it before granting.
+   */
+  website?: string | null;
+  /**
+   * Shown to readers.
+   */
+  covers: string;
+  /**
+   * The player who answers for it, as readers see them.
+   */
+  publisher?: string | null;
+  /**
+   * Where the firm is from, or its town if that has none. The branch in Azeegle News is named after it, so correct it before granting.
+   */
+  home: string;
+  /**
+   * In the applicant’s words. Only staff and the firm see it.
+   */
+  people: string;
+  state: 'applied' | 'granted' | 'refused' | 'suspended' | 'withdrawn';
+  /**
+   * What the firm is told with the decision, on its account page. Needed to refuse, suspend or withdraw.
+   */
+  reason?: string | null;
+  /**
+   * Only asked for when someone behind the firm, or its nation, is on one.
+   */
+  despiteSanctions?: boolean | null;
+  /**
+   * Who holds the licence, and writes.
+   */
+  holder?: (number | null) | User;
+  /**
+   * Other accounts that may write, or hand in links, for the firm. Each sees only their own.
+   */
+  writers?: (number | User)[] | null;
+  /**
+   * The firm never sees it.
+   */
+  staffNote?: string | null;
+  year?: number | null;
+  number?: number | null;
+  /**
+   * Found or opened when the licence is granted. Readers see it from its first article on.
+   */
+  context?: (number | null) | Context;
+  grantedAt?: string | null;
+  decidedAt?: string | null;
+  decidedBy?: (number | null) | User;
+  openKey?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1013,6 +1106,60 @@ export interface Page {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * Articles of foreign firms, waiting to be read. Open the article to publish it, which passes it, or to send it back with a note.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "press-submissions".
+ */
+export interface PressSubmission {
+  id: number;
+  article?: (number | null) | Article;
+  /**
+   * As it was handed in.
+   */
+  title?: string | null;
+  firm?: (number | null) | PressLicence;
+  submittedBy?: (number | null) | User;
+  message?: string | null;
+  /**
+   * To pass it, open the article and publish it.
+   */
+  state: 'submitted' | 'returned' | 'passed';
+  /**
+   * Needed to send it back.
+   */
+  note?: string | null;
+  decidedAt?: string | null;
+  decidedBy?: (number | null) | User;
+  openKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Links from firms with their own website, for Azeegle News. Open the page before you pass one. It can change afterwards: to take a link down, set it to Taken down.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "news-links".
+ */
+export interface NewsLink {
+  id: number;
+  title: string;
+  line?: string | null;
+  url: string;
+  firm?: (number | null) | PressLicence;
+  submittedBy?: (number | null) | User;
+  state: 'submitted' | 'returned' | 'passed' | 'removed';
+  /**
+   * Needed to send it back or take it down. Only the firm sees it.
+   */
+  note?: string | null;
+  publishedAt?: string | null;
+  decidedAt?: string | null;
+  decidedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, and towns’ descriptions, by their mayors. Only those with either are here.
@@ -1584,6 +1731,18 @@ export interface PayloadLockedDocument {
         value: number | Media;
       } | null)
     | ({
+        relationTo: 'press-submissions';
+        value: number | PressSubmission;
+      } | null)
+    | ({
+        relationTo: 'news-links';
+        value: number | NewsLink;
+      } | null)
+    | ({
+        relationTo: 'press-licences';
+        value: number | PressLicence;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
@@ -1710,6 +1869,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   type?: T;
   style?: T;
   design?: T;
+  licence?: T;
   publishedAt?: T;
   gazetteYear?: T;
   gazetteNumber?: T;
@@ -1751,6 +1911,7 @@ export interface ContextsSelect<T extends boolean = true> {
   style?: T;
   order?: T;
   listed?: T;
+  openToGuests?: T;
   subContexts?: T;
   articles?: T;
   path?: T;
@@ -1794,6 +1955,7 @@ export interface ProfilesSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   addedBy?: T;
+  held?: T;
   uploadedBy?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1840,6 +2002,71 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "press-submissions_select".
+ */
+export interface PressSubmissionsSelect<T extends boolean = true> {
+  article?: T;
+  title?: T;
+  firm?: T;
+  submittedBy?: T;
+  message?: T;
+  state?: T;
+  note?: T;
+  decidedAt?: T;
+  decidedBy?: T;
+  openKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "news-links_select".
+ */
+export interface NewsLinksSelect<T extends boolean = true> {
+  title?: T;
+  line?: T;
+  url?: T;
+  firm?: T;
+  submittedBy?: T;
+  state?: T;
+  note?: T;
+  publishedAt?: T;
+  decidedAt?: T;
+  decidedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "press-licences_select".
+ */
+export interface PressLicencesSelect<T extends boolean = true> {
+  name?: T;
+  motto?: T;
+  outlet?: T;
+  website?: T;
+  covers?: T;
+  publisher?: T;
+  home?: T;
+  people?: T;
+  state?: T;
+  reason?: T;
+  despiteSanctions?: T;
+  holder?: T;
+  writers?: T;
+  staffNote?: T;
+  year?: T;
+  number?: T;
+  context?: T;
+  grantedAt?: T;
+  decidedAt?: T;
+  decidedBy?: T;
+  openKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2216,6 +2443,7 @@ export interface CompanyTiesSelect<T extends boolean = true> {
  * via the `definition` "invites_select".
  */
 export interface InvitesSelect<T extends boolean = true> {
+  player?: T;
   note?: T;
   most?: T;
   expiresAt?: T;

@@ -10,6 +10,7 @@ import { safeNextPath } from '@/components/members/safeNext'
 import { Crest } from '@/components/site/Crest'
 import { FlagTick } from '@/components/site/FlagTick'
 import { DoubleRule } from '@/components/site/SectionHeading'
+import { WALKS_ON } from '@/maps/walk'
 
 export const metadata: Metadata = { title: 'Sign in' }
 // Reads the session cookie, so it must never be statically cached.
@@ -55,7 +56,7 @@ export default async function LoginPage({
           <p>
             Forgotten your password or sign-in name?{' '}
             <Link className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="/login/reset">
-              Get back in
+              {WALKS_ON ? 'Get back in' : 'How to get back in'}
             </Link>
           </p>
           <p>No account yet? They’re by invitation: ask someone from the site for a link.</p>

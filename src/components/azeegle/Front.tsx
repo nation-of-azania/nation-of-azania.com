@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import { FeedLink } from '@/components/site/FeedLink'
 import type { FrontTown, Paper } from '@/lib/azeegle'
+import type { NewsItem } from '@/lib/press'
 import { SITE_FEED_HREF } from '@/lib/site'
 import type { Context } from '@/payload-types'
 
@@ -9,6 +10,7 @@ import './azeegle.css'
 import { Business } from './Business'
 import { Coverage } from './Coverage'
 import { Gov } from './Gov'
+import { News } from './News'
 import { carried, Newsstand } from './Newsstand'
 import { Nobody } from './Nobody'
 import { Townscape } from './Townscape'
@@ -19,8 +21,8 @@ import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
  * Azeegle's front page: the company that keeps Azania, and the parts of
  * the nation it keeps. From the top: the town under its light, the maps,
  * the Government's branch with the Gazette, the register of companies
- * (./Business.tsx), the other papers with their
- * latest, how it began, and the small print.
+ * (./Business.tsx), Azeegle News, the other papers with their latest, how
+ * it began, and the small print.
  *
  * The voice: a cheerful company that means well and has never been told
  * no. It says only true things about the site, never explains a joke, and
@@ -44,13 +46,20 @@ type FrontProps = {
   towns: FrontTown[]
   /** Where the window that isn't watching leads (./Nobody.tsx). Without one, every window watches. */
   rebels: Context | null
+  /** Azeegle News, when it is open: where it is, and the newest of its own (never the Times'). */
+  news: { href: string; items: NewsItem[] } | null
 }
 
-export function Front({ papers, towns, rebels }: FrontProps) {
+export function Front({ papers, towns, rebels, news }: FrontProps) {
   const stand = carried(papers)
   const gazette = stand.find((paper) => paper.design === 'gazette')
   const press = stand.filter((paper) => paper !== gazette)
-  const links = [{ href: '/maps', label: 'Maps' }, { href: '/business', label: 'Business' }, ...stand.map((paper) => ({ href: paper.href, label: paper.short }))]
+  const links = [
+    { href: '/maps', label: 'Maps' },
+    { href: '/business', label: 'Business' },
+    ...(news ? [{ href: news.href, label: 'News' }] : []),
+    ...stand.map((paper) => ({ href: paper.href, label: paper.short })),
+  ]
   return (
     <div className="relative overflow-x-clip bg-white text-azeegle-ink">
       <header className="absolute inset-x-0 top-0 z-10">
@@ -104,7 +113,9 @@ export function Front({ papers, towns, rebels }: FrontProps) {
 
         <Business />
 
-        <section aria-labelledby="papers" className="bg-azeegle-haze">
+        {news ? <News href={news.href} items={news.items} /> : null}
+
+        <section aria-labelledby="papers" className={news ? 'bg-white' : 'bg-azeegle-haze'}>
           <div className="mx-auto max-w-6xl px-6 py-20 md:py-28">
             <h2 className={H2} id="papers">
               In the papers
@@ -116,7 +127,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
           </div>
         </section>
 
-        <section aria-labelledby="company" className="bg-white">
+        <section aria-labelledby="company" className={news ? 'bg-azeegle-haze' : 'bg-white'}>
           <div className="mx-auto grid max-w-6xl items-center gap-x-20 gap-y-10 px-6 py-20 md:grid-cols-[auto_minmax(0,1fr)] md:py-28">
             <AzeegleSymbol className="h-40 w-40 text-azeegle-sea md:h-64 md:w-64" />
             <div className="max-w-xl">
@@ -137,7 +148,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
         <div className="mx-auto max-w-6xl px-6 py-10">
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
             <ul className="-my-1.5 flex flex-wrap gap-x-6">
-              {[{ href: '/maps', label: 'Azeegle Maps' }, { href: '/business', label: 'Azeegle Business' }, ...links.slice(2)].map((link) => (
+              {links.map((link) => (['Maps', 'Business', 'News'].includes(link.label) ? { ...link, label: `Azeegle ${link.label}` } : link)).map((link) => (
                 <li key={link.href}>
                   <Link className="inline-block py-1.5 hover:text-azeegle-sea hover:underline" href={link.href} prefetch={false}>
                     {link.label}

@@ -90,6 +90,7 @@ const CLAIM_INK: Record<Design, string> = {
   times: COLOR.cinnabar,
   international: COLOR.verdigris600,
   underground: COLOR.aniline700,
+  hub: COLOR.azeegleInk,
 }
 
 /** An `<img>` for a media item at the given rendition, with an absolute URL; empty when there is nothing to show. */

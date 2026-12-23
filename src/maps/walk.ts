@@ -6,6 +6,16 @@ import type { Point } from './geo'
  * the server answers (src/lib/walk.ts).
  */
 
+/**
+ * Whether anyone is asked to walk at all. Off since 23 December 2026: an
+ * admin names the player on the invitation (src/lib/invites.ts), and adds or
+ * changes names and resets passwords under Users. Set it to true and the
+ * pages ask for walks again: for an invitation that names nobody, a player
+ * added to an account, and a forgotten password.
+ */
+export const WALKS_ON: boolean = false
+export const WALKS_OFF = 'That isn’t done by walking at the moment. Ask an administrator.'
+
 /** This near a spot is on it, in blocks, whatever the height. */
 export const WALK_NEAR = 4
 /** How long the whole walk may take, and how long the proof then holds while the form is filled in. */

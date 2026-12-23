@@ -42,6 +42,7 @@ import { QuoteBlock } from '@/blocks/components/Quote'
 import { SanctionsBlock } from '@/blocks/components/Sanctions'
 import { cn, type Tone, type Voice } from '@/blocks/components/shared'
 import { SkinBlock } from '@/blocks/components/Skin'
+import { HUB_BLOCKS, hubLinks } from '@/components/news/blocks'
 import { GAZETTE_BLOCKS, GAZETTE_NODES } from '@/components/gazette/blocks'
 import { articleHref } from '@/components/site/format'
 import { TIMES_BLOCKS, TIMES_NODES } from '@/components/times/blocks'
@@ -88,6 +89,8 @@ const convertersFor =
   ({ defaultConverters }) => ({
     ...defaultConverters,
     ...LinkJSXConverter({ internalDocToHref }),
+    // A foreign firm's links go out marked as its own, not the site's.
+    ...(voice.tone === 'hub' ? (hubLinks(internalDocToHref) as object) : {}),
     ...(voice.tone === 'times' ? TIMES_NODES : {}),
     ...(voice.tone === 'gazette' ? GAZETTE_NODES : {}),
     blocks: {
@@ -116,6 +119,7 @@ const convertersFor =
       ...(voice.tone === 'underground' ? UNDERGROUND_BLOCKS : {}),
       ...(voice.tone === 'times' ? TIMES_BLOCKS : {}),
       ...(voice.tone === 'gazette' ? GAZETTE_BLOCKS : {}),
+      ...(voice.tone === 'hub' ? HUB_BLOCKS : {}),
     },
     // Nodes/blocks without a converter render nothing instead of crashing or
     // emitting the library's "unknown node" chip.
@@ -325,18 +329,69 @@ const UNDERGROUND_TONE = cn(
   '[&_img:not([class])]:border-aniline-700',
 )
 
+// Azeegle News, its articles and its pages about who may write: the view
+// says which by a few custom properties (the headings' face, the links'
+// ink, the size), and the text is set plainly in whatever face the page is.
+const HUB_TONE = cn(
+  'text-[18px] leading-[1.6] md:text-[19px]',
+  '[&_p:not([class])]:mb-[1.1em]',
+  '[&_p:not([class])]:text-pretty',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:font-azeegle',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:font-semibold',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:tracking-[-0.012em]',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:text-balance',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:leading-[1.12]',
+  '[&_:is(h1,h2):not([class])]:text-[1.6em]',
+  '[&_h3:not([class])]:text-[1.28em]',
+  '[&_:is(h4,h5,h6):not([class])]:text-[1.1em]',
+  '[&_:is(h1,h2):not([class])]:mt-[1.7em]',
+  '[&_:is(h3,h4,h5,h6):not([class])]:mt-[1.5em]',
+  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:mb-[0.5em]',
+  '[&_a:not([class])]:text-azeegle-sea',
+  '[&_a:not([class])]:underline',
+  '[&_a:not([class])]:decoration-1',
+  '[&_a:not([class])]:underline-offset-[3px]',
+  '[&_a:not([class]):hover]:decoration-2',
+  '[&_blockquote:not([class])]:my-[1.3em]',
+  '[&_blockquote:not([class])]:border-l-4',
+  '[&_blockquote:not([class])]:border-current',
+  '[&_blockquote:not([class])]:pl-5',
+  '[&_ul.list-bullet]:mb-[1.1em]',
+  '[&_ul.list-bullet]:list-disc',
+  '[&_ul.list-bullet]:pl-6',
+  '[&_ol.list-number]:mb-[1.1em]',
+  '[&_ol.list-number]:list-decimal',
+  '[&_ol.list-number]:pl-7',
+  '[&_li_:is(ul,ol)]:mb-0',
+  '[&_li]:mb-1.5',
+  '[&_hr:not([class])]:my-10',
+  '[&_hr:not([class])]:border-t-2',
+  '[&_hr:not([class])]:border-current',
+  '[&_code:not([class])]:bg-black/6',
+  '[&_code:not([class])]:px-1',
+  '[&_code:not([class])]:py-0.5',
+  '[&_code:not([class])]:text-[0.85em]',
+  '[&_:is(img,picture):not([class])]:my-8',
+  '[&_img:not([class])]:h-auto',
+  '[&_img:not([class])]:max-w-full',
+  '[&_picture_img:not([class])]:my-0',
+  '[&>*:first-child]:mt-0!',
+  '[&>*:last-child]:mb-0!',
+)
+
 const TONES: Record<Tone, string> = {
   // The Gazette's is in its stylesheet, with the rest of its layout (src/components/gazette/gazette.css).
   gazette: 'gz-prose',
   times: TIMES_TONE,
   international: cn(STRUCTURE, INTERNATIONAL_TONE),
   underground: cn(STRUCTURE, UNDERGROUND_TONE),
+  hub: HUB_TONE,
 }
 
 type RichTextProps = {
   className?: string
   data: Article['content'] | Page['content'] | null | undefined
-  /** Prose palette: the state Gazette (default), the Azanian Times, the International registry or an underground paper. */
+  /** Prose palette: the state Gazette (default), the Azanian Times, the International registry, an underground paper or a foreign firm's. */
   tone?: Tone
   /** The style the record wears, for the blocks that draw in its colour (the map's claims); null or absent for the design's own. */
   style?: StyleId | null

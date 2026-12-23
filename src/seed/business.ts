@@ -8,11 +8,13 @@ import type { Company } from '../payload-types'
  * Government, and two have chest shops on the map. Idempotent, by name.
  */
 export async function seedBusiness(payload: Payload, admin: number, mayor: number): Promise<void> {
+  // Oasis by Towny's id, where the map answered: its page lists the companies at home there.
+  const oasis = (await payload.find({ collection: 'towns', where: { slug: { equals: 'oasis' } }, limit: 1, depth: 0, select: { townyId: true } })).docs[0]?.townyId ?? null
   const company = async (data: Partial<Company> & Pick<Company, 'name'>): Promise<{ id: number; made: boolean }> => {
     const { docs } = await payload.find({ collection: 'companies', where: { name: { equals: data.name } }, limit: 1, depth: 0 })
     if (docs[0]) return { id: docs[0].id, made: false }
     const registered = { state: 'registered' as const, registeredAt: '2026-11-20T12:00:00.000Z' }
-    const { id } = await payload.create({ collection: 'companies', data: { ...registered, ...data } as Company, depth: 0 })
+    const { id } = await payload.create({ collection: 'companies', data: { ...registered, ...(data.town ? { townKey: oasis } : {}), ...data } as Company, depth: 0 })
     return { id, made: true }
   }
   const tie = (data: Record<string, unknown>) => payload.create({ collection: 'company-ties', data: { agreed: true, ...data } as never, depth: 0 })

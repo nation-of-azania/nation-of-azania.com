@@ -13,17 +13,17 @@ type Props = {
 }
 
 /**
- * Chrome for the account page — the national sea-and-ribbon header (matching
- * the Gazette's Nav), with the signed-in person's name and a sign-out control.
- * Deliberately lighter than the Gazette Nav: this is a private page, not a
+ * Chrome for the account page: dark blue under a ribbon of the flag's red and
+ * yellow, with the signed-in person's name and a sign-out control.
+ * Deliberately lighter than a paper's masthead: this is a private page, not a
  * publication, so it carries no section links, and it says whose page it is
  * rather than whose nation, since the person may be from any.
  */
 export function MemberHeader({ name, byline }: Props) {
   return (
     <header className="border-b border-saffron-400/70 bg-sea-900 text-sand-100">
-      <div className="h-[3px] bg-flag-saffron" aria-hidden />
-      <div className="h-px bg-flag-coral" aria-hidden />
+      <div className="h-[3px] bg-flag-red" aria-hidden />
+      <div className="h-px bg-flag-yellow" aria-hidden />
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
         <Link href="/" className="flex items-center gap-3">
           <Crest className="h-9 w-auto text-saffron-300" />

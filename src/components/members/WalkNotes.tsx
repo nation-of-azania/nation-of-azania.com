@@ -27,6 +27,16 @@ export function WalkWarning() {
   )
 }
 
+/** In its place on an invitation that names its player: nothing is proved there, so the link is all there is. */
+export function LinkWarning({ player }: { player: string }) {
+  return (
+    <p className="border-l-4 border-coral-600 bg-coral-600/5 px-4 py-3 text-sm leading-relaxed text-ink-700">
+      <strong className="font-semibold text-ink-900">Keep this link to yourself.</strong> Until it’s used, whoever opens it can make{' '}
+      <span className="[overflow-wrap:anywhere]">{player}</span>’s account, so don’t pass it on.
+    </p>
+  )
+}
+
 export function Kept({ children }: { children: ReactNode }) {
   return (
     <div className="text-sm leading-relaxed text-ink-500">

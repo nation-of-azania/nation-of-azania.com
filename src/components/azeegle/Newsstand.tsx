@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { IntlMark } from '@/components/intl/IntlMark'
-import { Crest } from '@/components/site/Crest'
+import { Sun } from '@/components/site/Flag'
 import { articleHref, formatDate, kickerOf } from '@/components/site/format'
 import type { Design } from '@/contexts/designs'
 import { setNumber } from '@/gazette/figures'
@@ -45,12 +45,12 @@ const DRESS: Partial<Record<Design, Dress>> = {
   gazette: {
     short: 'Gazette',
     relation: 'A public service, run by Azeegle Gov.',
-    // 93px tall like the others: the crest and the name on the Government's blue, over the yellow bar.
+    // 93px tall like the others: the name on the Gazette's red, and the sun rising over the strip from the yellow bar.
     nameplate: () => (
-      <span className="block border-b-[9px] border-flag-saffron bg-flag-sea text-white">
+      <span className="block border-b-[9px] border-gazette-yellow bg-gazette-red text-white">
         <span className="flex h-[84px] items-center">
-          <span className="flex w-16 shrink-0 justify-center">
-            <Crest className="h-11 w-auto" />
+          <span className="flex w-16 shrink-0 justify-center self-end">
+            <Sun className="block h-7 w-14" risen />
           </span>
           <span className="whitespace-nowrap pl-4 font-encode text-[1.6rem] font-black uppercase leading-[0.95] font-stretch-expanded">
             Azania
@@ -61,7 +61,7 @@ const DRESS: Partial<Record<Design, Dress>> = {
       </span>
     ),
     // The painted strip runs down the sheet as it does the paper, the number of each entry on it.
-    sheet: 'bg-linear-to-r from-flag-sea from-[4rem] to-white to-[4rem] font-encode text-sea-950',
+    sheet: 'bg-linear-to-r from-gazette-orange from-[4rem] to-white to-[4rem] font-encode text-sea-950',
     text: 'pl-20! pr-5!',
     margin: (article, lead) => <Numbered article={article} lead={lead} />,
     rule: 'border-[#b4c0c8]',
@@ -116,7 +116,7 @@ const DRESS: Partial<Record<Design, Dress>> = {
   },
 }
 
-/** An entry's number on the Gazette's strip, painted red beside a decree in force and painted over on one withdrawn. */
+/** An entry's number on the Gazette's strip: white on red beside a decree in force, ink on the orange of the record, and painted over on a decree withdrawn. */
 function Numbered({ article, lead }: { article: Headline; lead: boolean }) {
   const entry = numberOf(article)
   const standing = standingOf(article)
@@ -126,10 +126,11 @@ function Numbered({ article, lead }: { article: Headline; lead: boolean }) {
     <span
       className={cn(
         'absolute -left-20 flex w-16 justify-end pr-2.5 font-extrabold leading-[0.81]',
-        lead ? '-top-6 bottom-[-1.5rem] pt-6 text-[52px]' : 'bottom-[-1rem] top-0 pt-4 text-[34px]',
+        // Down over the rule under it, so that two of one paint are one piece.
+        lead ? '-top-6 bottom-[calc(-1.5rem-1px)] pt-6 text-[52px]' : 'bottom-[calc(-1rem-1px)] top-0 pt-4 text-[34px]',
         narrow ? 'font-stretch-condensed' : 'font-stretch-expanded',
-        standing === 'in-force' ? 'bg-flag-coral' : 'bg-flag-sea',
-        standing === 'withdrawn' ? 'text-[#7089a0]' : 'text-white',
+        standing === 'in-force' ? 'bg-gazette-red text-white' : 'bg-gazette-orange',
+        standing === 'withdrawn' ? 'text-gazette-over' : standing !== 'in-force' && 'text-sea-950',
       )}
     >
       <span style={{ marginRight: `${-edge}em` }}>
