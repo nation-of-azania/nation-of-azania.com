@@ -3,9 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 import { abroadHomeBounds, homeNationOf, nationFit, sameNation, worldSlug, type Abroad, type AbroadTown } from '@/maps/abroad'
-import { partAt, partFocus } from '@/maps/claims'
 import { heartland, spoken, townFit, type MapTown } from '@/maps/data'
-import { inOutlines, type Point } from '@/maps/geo'
+import type { Point } from '@/maps/geo'
 import {
   between,
   BLOCKS_PER_RADIAN,
@@ -31,6 +30,7 @@ import {
   type RestFrame,
 } from '@/maps/globe'
 import { pixelsPerBlock } from '@/maps/palette'
+import { PRESS_ROOM } from '@/maps/press'
 import { azaniaMask, nationNumbering, NUMBER, numberAt, paintAzania, paintWorld, type Numbers } from '@/maps/raster'
 import { SHEET_URL } from '@/maps/sheet'
 import { siegesOnMap } from '@/maps/besieged'
@@ -229,12 +229,12 @@ const LIFT_MS = 300
 /** A turn towards something takes longer the further it goes, within these. */
 const TURN_MS = { least: 250, most: 600 }
 /**
- * How near a mark a click must be to be on it, in px: further for a finger,
- * though only over open ground and the sea; over a claim a finger must come
- * as near as a pointer, so a tap on a nation beside a mark opens the nation.
+ * How near a mark a click must be to be on it, in px: as on the flat map,
+ * further for a finger, though only over ground that opens nothing; over a
+ * nation either must come nearer, so a tap on a nation beside a mark opens the nation.
  * And how near a player the pointer must pass to be told who.
  */
-const MARK_REACH = { mouse: 12, touch: 22 }
+const MARK_REACH = { mouse: PRESS_ROOM.mouse.mark, touch: PRESS_ROOM.touch.mark, nation: 12 }
 const PLAYER_REACH = 8
 /** A battle's ring swells once every so often, drawn no more often than this. */
 const PULSE_MS = 1600
@@ -982,7 +982,10 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     const heart = heartland(towns)
     return heart ? toLonLat(boundsCentre(heart)) : { lon: 0, lat: 0 }
   }
-  const nearestMark = (x: number, y: number, touch: boolean): MarkHit | null => nearest(hits, x, y, touch ? MARK_REACH.touch : MARK_REACH.mouse)
+  /** Whether a number is a nation's, Azania's too: land that opens. */
+  const holdsNation = (number: number) => number === NUMBER.azania || (number >= NUMBER.first && number < NUMBER.past)
+  const nearestMark = (x: number, y: number, touch: boolean, overNation: boolean): MarkHit | null =>
+    nearest(hits, x, y, overNation ? MARK_REACH.nation : touch ? MARK_REACH.touch : MARK_REACH.mouse)
   const nearest = <T extends { spot: LonLat; radius: number }>(among: T[], x: number, y: number, reach: number): T | null => {
     let best: T | null = null
     let bestDistance = Infinity
@@ -996,16 +999,6 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
       }
     }
     return best
-  }
-  /** The town abroad of no nation, or one of the server's places, holding a block. */
-  const townAt = (block: Point, kind: 'stateless' | 'server' | 'any'): AbroadTown | null => {
-    for (const town of world?.towns ?? []) {
-      const b = town.bounds
-      if (!b || block[0] < b.minX || block[0] > b.maxX || block[1] < b.minZ || block[1] > b.maxZ) continue
-      if (kind === 'stateless' && town.nation) continue
-      if (inOutlines(block, town.claims)) return town
-    }
-    return null
   }
   const shownNumber = (number: number) => (number >= NUMBER.stateless && !showWorld ? NUMBER.none : number)
   const azaniaPage = (): MapSelection => ({ kind: 'nation', slug: worldSlug(homeNationOf(towns) ?? 'Azania') })
@@ -1023,7 +1016,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     }
     const block = pickAt(x, y, view)
     const number = block ? shownNumber(numberAt(numbers, block)) : NUMBER.none
-    const mark = nearestMark(x, y, touch && number === NUMBER.none)
+    const mark = nearestMark(x, y, touch, holdsNation(number))
     const what = mark?.pick
     if (mark && what?.kind === 'siege') {
       const townId = what.townId
@@ -1044,14 +1037,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     const nation = number >= NUMBER.first && number < NUMBER.past ? numbering.nations[number] : null
     const fit = nation ? nationFit(nation) : null
     if (nation && fit) return { selection: { kind: 'nation', slug: nation.slug }, target: { bounds: fit } }
-    if (number !== NUMBER.none) {
-      const town = townAt(block, number === NUMBER.stateless ? 'stateless' : 'any')
-      // An outpost of the town, claims detached from it or a site's piece apart from its mark: what was clicked is looked at.
-      const part = town ? partAt(town.parts, town.claims, block) : null
-      const focus = town && part ? partFocus(town.parts, town.parts.indexOf(part)) : undefined
-      const target = focus ? { bounds: focus } : town ? townTarget(town) : null
-      if (town && target) return { selection: { kind: 'abroad', slug: town.slug }, target, focus }
-    }
+    // A town of no nation, or one of the server's places, opens by its mark, as on the flat map: its land is a spot like any other.
     return { target: { centre: block, zoom: -4 } }
   }
 
@@ -1083,10 +1069,10 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
     const [x, y] = at
     const block = pickAt(x, y, view)
     props().onPointer(block)
-    const mark = nearestMark(x, y, false)
     const named = names.at(x, y)
     hoverNamed = named
     const number = block ? shownNumber(numberAt(numbers, block)) : NUMBER.none
+    const mark = nearestMark(x, y, false, holdsNation(number))
     const nation = number >= NUMBER.first && number < NUMBER.past ? numbering.nations[number] : null
     const lifted = named === 'home' ? NUMBER.azania : named ? numbering.nations.findIndex((each) => each?.slug === named) : nation || number === NUMBER.azania ? number : -1
     const words =
@@ -1095,7 +1081,7 @@ function createStage(elements: Elements, hooks: Hooks): Stage {
         : lifted > 0
           ? spoken(numbering.nations[lifted]?.name ?? '')
           : ''
-    root.toggleAttribute('data-over', Boolean(mark || named || lifted > 0 || (block && number !== NUMBER.none)))
+    root.toggleAttribute('data-over', Boolean(mark || named || lifted > 0))
     // A mark says what it is, a player who; else the nation underneath its name.
     const about = mark ?? nearest(playersHere, x, y, PLAYER_REACH)
     if (about || words) {

@@ -18,6 +18,7 @@ import {
   type Projection,
   type Rect,
 } from './projection'
+import { shownName, type Target } from './PressLayer'
 
 type Props = {
   projection: Projection
@@ -29,7 +30,8 @@ type Props = {
   /** Where the plan put each event's title (./labels.ts); none without it. */
   labels?: Map<number, EventName>
   selected?: number | null
-  onSelect?: (event: MapEvent) => void
+  /** Whether the marks answer to a press (./PressLayer.tsx, by eventTargets). */
+  interactive?: boolean
 }
 
 const R = 9
@@ -86,6 +88,17 @@ export const markRect = ({ x, y, scale }: PlacedMark): Rect => {
   const r = R * scale + 1
   return { x: x - r, y: y - r, width: r * 2, height: r * 2 }
 }
+
+/** What a press on the events opens: a mark or its title, its event. */
+export const eventTargets = (marks: PlacedMark[], names: Map<number, EventName>): Target[] =>
+  marks.map(({ event, x, y, scale }) => {
+    const name = names.get(event.id)
+    return {
+      pick: { selection: { kind: 'event', id: event.id } },
+      mark: { x, y, r: R * scale },
+      name: name ? shownName({ ...name.box, live: name.live }) : null,
+    }
+  })
 
 /**
  * Finds each event's title a spot beside its mark (to the right, else the
@@ -173,9 +186,8 @@ export function EventsLayer({
   now,
   labels,
   selected,
-  onSelect,
+  interactive = false,
 }: Props) {
-  const interactive = Boolean(onSelect)
   const fontSize = 12
   const marks = eventMarks(projection, events, now, phases, selected)
   if (marks.length === 0) return null
@@ -190,7 +202,6 @@ export function EventsLayer({
           <g
             key={event.id}
             className={interactive ? 'az-hit' : undefined}
-            onClick={onSelect ? () => onSelect(event) : undefined}
             style={interactive ? { cursor: 'pointer' } : undefined}
           >
             {!name ? <title>{event.title}</title> : null}

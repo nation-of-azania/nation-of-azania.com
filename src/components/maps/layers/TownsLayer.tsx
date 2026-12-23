@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { partFocus, type ClaimPart, type PartRole } from '@/maps/claims'
+import { type ClaimPart, type PartRole } from '@/maps/claims'
 import { homeClaimBounds, isSite, spoken, type MapTown } from '@/maps/data'
 import { outlineToRing, type Bounds, type Point } from '@/maps/geo'
 import { GROUND } from '@/maps/palette'
@@ -24,6 +24,7 @@ import {
   type Projection,
   type Rect,
 } from './projection'
+import { shownName, type Target } from './PressLayer'
 import { SITE_R, SiteMark, siteMarkRect } from './SiteMark'
 
 /** Where a town's name was found room (its box), for TownLabels to draw. */
@@ -52,24 +53,13 @@ type Props = {
   selected?: number | null
   /** Towns to set apart, in gold: a mayor's own, while they draw. Everything else fades. */
   emphasised?: number[]
-  /** A town clicked; `focus`, the bounds of the part of it clicked when that isn't the town itself, to look at instead of the town. */
-  onSelect?: (town: MapTown, focus?: Bounds) => void
+  /** The land pressed: given only where it opens the nation, far out and in the war view; otherwise the land is the ground, and a town opens by its mark or its name (townTargets). */
+  onLand?: () => void
 }
 
 /** A town's parts as drawn (src/maps/claims.ts): all of its claims as one, for a town whose parts aren't known. */
 const partsOf = (town: MapTown): Pick<ClaimPart, 'role' | 'claims'>[] =>
   town.parts.length ? town.parts : [{ role: 'main', claims: town.claims.map((_, i) => i) }]
-
-/**
- * The part of a town a click fell on, by the `data-part` of the path under
- * it: its bounds when it isn't the town itself (an outpost, detached
- * claims, a site's piece apart from its mark), which the map looks at
- * rather than the town; nothing for the town itself.
- */
-export function clickedPart(event: { target: EventTarget | null }, parts: ClaimPart[]): Bounds | undefined {
-  const index = Number((event.target as Element | null)?.closest?.('[data-part]')?.getAttribute('data-part'))
-  return Number.isInteger(index) ? partFocus(parts, index) : undefined
-}
 
 const far = (zoom: number) => zoom <= -3
 
@@ -310,6 +300,28 @@ export function placeTownNames(
 }
 
 /**
+ * What a press on Azania's towns opens, where TownLabels draws them: a
+ * town, by its mark or its name; an outpost's, by the outpost's own, looked
+ * at there. Their land is no part of it.
+ */
+export function townTargets(projection: Projection, towns: MapTown[], names: TownNames): Target[] {
+  const scale = markScale(projection.zoom)
+  const r = lozenge(projection.zoom)
+  const targets: Target[] = []
+  for (const town of towns) {
+    if (!town.home || !onPage(projection, town)) continue
+    const [x, y] = projection.project(town.home)
+    const selection = { kind: 'town' as const, slug: town.slug }
+    targets.push({ pick: { selection }, mark: { x, y, r: isSite(town) ? SITE_R * scale : r }, name: shownName(names.towns.get(town.id)) })
+    for (const { part, index } of outpostsOn(projection, town)) {
+      const [px, py] = projection.project(part.centre)
+      targets.push({ pick: { selection, focus: part.bounds }, mark: { x: px, y: py, r: r * 0.8 }, name: shownName(names.outposts.get(`${town.id}/${index}`)) })
+    }
+  }
+  return targets
+}
+
+/**
  * How a part of a town is edged, as against the town itself. The town
  * keeps the strong, whole edge. An outpost's is striped: its dash drawn
  * over a casing of whitewash, so the line stays whole, in the town's own
@@ -341,10 +353,9 @@ function partEdge(role: PartRole, width: number, opacity: number, dash: string |
  * The names are drawn by TownLabels, last of all, so a name is never under
  * a road.
  */
-export function TownsLayer({ projection, towns, selected, emphasised, onSelect }: Props) {
+export function TownsLayer({ projection, towns, selected, emphasised, onLand }: Props) {
   const { zoom } = projection
   const strokeWidth = far(zoom) ? 1 : zoom >= 0 ? 2 : 1.5
-  const interactive = Boolean(onSelect)
   const emphasis = emphasised && emphasised.length > 0 ? new Set(emphasised) : null
   const visible = byWeight(towns).filter((town) => onPage(projection, town))
   // The hatching is in the page's own pixels, so it reads the same at every zoom; one pattern per SVG.
@@ -352,7 +363,7 @@ export function TownsLayer({ projection, towns, selected, emphasised, onSelect }
   const anySite = visible.some(isSite)
 
   return (
-    <g className="az-towns">
+    <g className={onLand ? 'az-towns az-hit' : 'az-towns'} onClick={onLand} style={onLand ? { cursor: 'pointer' } : undefined}>
       {anySite ? (
         <defs>
           <pattern
@@ -375,21 +386,14 @@ export function TownsLayer({ projection, towns, selected, emphasised, onSelect }
         const strong = isSelected || highlighted
         const width = strong ? strokeWidth + 1 : strokeWidth
         const ink = site || highlighted ? GROUND.saffronDeep : GROUND.sea700
-        // Part by part, each path saying which (data-part), so a click on an outpost can say it was one.
+        // Part by part, each edged as what it is.
         const parts = partsOf(town).map((part, index) => ({
           index,
           role: part.role,
           d: part.claims.map((claim) => pathOf(projection, outlineToRing(town.claims[claim]), true)).join(''),
         }))
         return (
-          <g
-            key={town.id}
-            className={interactive ? 'az-hit' : undefined}
-            data-town={town.id}
-            onClick={onSelect ? (event) => onSelect(town, clickedPart(event, town.parts)) : undefined}
-            opacity={dimmed ? 0.35 : 1}
-            style={interactive ? { cursor: 'pointer' } : undefined}
-          >
+          <g key={town.id} opacity={dimmed ? 0.35 : 1}>
             {parts.map(({ index, role, d }) => {
               const edge = partEdge(role, width, site ? (isSelected ? 1 : 0.85) : strong ? 1 : 0.8, site ? dashAt(zoom) : undefined, zoom)
               const line = {
@@ -402,9 +406,9 @@ export function TownsLayer({ projection, towns, selected, emphasised, onSelect }
                 strokeOpacity: edge.opacity,
                 strokeWidth: edge.width,
               }
-              if (!site && !edge.casing) return <path data-part={index} data-role={role} key={index} {...line} />
+              if (!site && !edge.casing) return <path data-role={role} key={index} {...line} />
               return (
-                <g data-part={index} data-role={role} key={index}>
+                <g data-role={role} key={index}>
                   {/* A wash under a site's hatching, deeper once the site is open in the panel. */}
                   {site ? <path d={d} fill={GROUND.saffron} fillOpacity={isSelected ? 0.16 : 0.06} stroke="none" /> : null}
                   {edge.casing ? (
@@ -469,7 +473,7 @@ export function TownLabels({
   labels,
   outposts,
   selected,
-  onSelect,
+  interactive = false,
 }: {
   projection: Projection
   towns: MapTown[]
@@ -477,10 +481,9 @@ export function TownLabels({
   /** The outposts' names, by town and part, as placeTownNames keyed them. */
   outposts?: Map<string, OutpostLabel>
   selected?: number | null
-  /** A town clicked, at its mark or its name; `focus`, an outpost's bounds when it was the outpost's. */
-  onSelect?: (town: MapTown, focus?: Bounds) => void
+  /** Whether the marks and names answer to a press (./PressLayer.tsx, by townTargets). */
+  interactive?: boolean
 }) {
-  const interactive = Boolean(onSelect)
   const scale = markScale(projection.zoom)
   const r = lozenge(projection.zoom)
   const hit = interactive ? 'az-hit' : undefined
@@ -499,7 +502,6 @@ export function TownLabels({
           <g
             key={town.id}
             className={hit}
-            onClick={onSelect ? () => onSelect(town) : undefined}
             style={cursor}
           >
             <g {...upright(hx, hy)} {...(site ? kept(projection, siteMarkRect(hx, hy, scale)) : null)}>
@@ -566,7 +568,7 @@ export function TownLabels({
           const isSelected = selected === town.id
           const ink = isSelected ? GROUND.saffronDeep : GROUND.sea800
           return (
-            <g className={hit} key={key} onClick={onSelect ? () => onSelect(town, part.bounds) : undefined} style={cursor}>
+            <g className={hit} key={key} style={cursor}>
               <g {...upright(x, y)}>
                 <OutpostMark ink={ink} r={r * 0.8} x={x} y={y}>
                   <title>{outpostName(town.name, part.spawns[0]?.name ?? null)}</title>

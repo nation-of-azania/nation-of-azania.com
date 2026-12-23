@@ -1,16 +1,17 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent } from 'react'
 
 import { homeNationOf, relationWith, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { siteFacts } from '@/maps/sites'
-import { heartland, spoken, type MapData, type MapRights, type MapTown, type MapViewData, type Relation } from '@/maps/data'
+import { heartland, spoken, type MapData, type MapRights, type MapViewData, type Relation } from '@/maps/data'
 import { roundPoint, type Bounds, type Outline, type Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
 import type { TownRef } from '@/maps/homes'
 import { siegesOnMap } from '@/maps/besieged'
 import { azaniaSide, type HomeSide } from '@/maps/sieges'
 import { DIPLOMACY_VEIL, FREE_TOWN, GROUND, nationInk, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
+import { CLOSE_ROOM, PRESS_ROOM, pressed as pressedAt } from '@/maps/press'
 import type { MapLayer, Stance, ViewAspect } from '@/maps/registry'
 import { clampToWorld, copyNearest, WORLD_WIDTH, wrapPoint } from '@/maps/source'
 import type { EventPhase } from '@/maps/time'
@@ -27,25 +28,26 @@ import { PointChip } from './editor/PointChip'
 import { otherRoads, snappedPoint } from './editor/road'
 import { Tools } from './editor/Tools'
 import type { GlobePull } from './globe/types'
-import { createStore, useLatest, type Store } from './hooks'
-import { AbroadClaims, AbroadMarks, HomeGlow, StanceGlow, type HomeNation, type NationStyle } from './layers/AbroadLayer'
+import { createStore, useLatest, useMediaQuery, type Store } from './hooks'
+import { AbroadClaims, AbroadMarks, abroadTargets, HomeGlow, NATIONS_BELOW, StanceGlow, type HomeNation, type NationStyle } from './layers/AbroadLayer'
 import { BattleZones } from './layers/BattleZones'
 import { DrawingsLayer } from './layers/DrawingsLayer'
 import { EdgeArrows } from './layers/EdgeArrows'
-import { EventsLayer } from './layers/EventsLayer'
+import { eventMarks, EventsLayer, eventTargets } from './layers/EventsLayer'
 import { HomeGround } from './layers/HomeGround'
 import { AbroadHover, HoverReach } from './layers/hover'
 import { planLabels, type LabelPlan } from './layers/labels'
-import { PlacesLayer } from './layers/PlacesLayer'
+import { PlaceGrounds, placePins, PlacesLayer, placeTargets } from './layers/PlacesLayer'
 import { PlayersLayer, type WarHeads } from './layers/PlayersLayer'
+import { PressLayer, type Opens, type Target } from './layers/PressLayer'
 import { LabelPlacer, type Projection } from './layers/projection'
 import type { LiveState } from './live'
 import { NationReach, type Reach } from './layers/ReachLayer'
 import { RoadsLayer } from './layers/RoadsLayer'
 import { SiegeCard } from './layers/SiegeCard'
 import { SpotMenu } from './layers/SpotMenu'
-import { SiegesLayer, type SiegeToDraw } from './layers/SiegesLayer'
-import { TownLabels, TownsLayer } from './layers/TownsLayer'
+import { SiegesLayer, siegeTargets, type SiegeToDraw } from './layers/SiegesLayer'
+import { TownLabels, TownsLayer, townTargets } from './layers/TownsLayer'
 import { echoesIn, echoProjection, Seams, SheetVeil } from './layers/WorldEdge'
 import {
   fitBounds,
@@ -556,7 +558,7 @@ export function MapScene(props: SceneProps) {
             />
           ) : null}
           {/* A spot asked about by a right click or a long press: its coordinates, the way there, and in the war view its distance to the banner. */}
-          <SpotMenu data={data} siege={war ? (sieges.find((siege) => siege.townId === war.siege) ?? null) : null} watch={war?.heads.watch ?? null} />
+          <SpotMenu data={data} onOpen={war ? undefined : select} siege={war ? (sieges.find((siege) => siege.townId === war.siege) ?? null) : null} watch={war?.heads.watch ?? null} world={props.showWorld || props.diplomacy ? world : null} />
           {/* The war view: the fighters off the edge of the map, marked on its border. */}
           {war ? <EdgeArrows allegiance={war.heads.allegiance} onPick={war.heads.onPick} store={liveStore} watch={war.heads.watch} /> : null}
           {/* The players online: Leaflet markers of their own, moved per frame, outside the overlay and its renders. */}
@@ -629,6 +631,8 @@ const Layers = memo(function Layers({
   onEdge: OnEdge
 }) {
   const projection = useProjection('maps')
+  // The room a press is given round a mark: a finger's, or a pointer's.
+  const room = useMediaQuery('(pointer: coarse)', false) ? PRESS_ROOM.touch : PRESS_ROOM.mouse
   const { map, world } = useLeaflet()
   // A drag that began on a pin ends on it too, since the pin moves with the
   // map, and the browser then calls that a click; Leaflet knows better.
@@ -655,7 +659,6 @@ const Layers = memo(function Layers({
   const viewLayers = viewing?.layers
   const show = (layer: MapLayer) =>
     layers.includes(layer) && (!viewLayers || viewLayers.includes(layer))
-  const selectTown = (town: MapTown, focus?: Bounds) => onSelect({ kind: 'town', slug: town.slug }, focus)
   // What's being edited is drawn by the tools, not by its layer.
   const places =
     editor?.kind === 'place' && editor.id
@@ -676,6 +679,8 @@ const Layers = memo(function Layers({
     editor?.kind === 'view' ? editor.draft.drawings : viewing ? viewing.drawings : []
   // In the war view the places and the events step aside: nothing a fighter needs, and in the way of the heads.
   const fighting = war !== null
+  // Where a nation's land opens it: far out, where only nations are named, and anywhere in the war view, where a press chooses the nation to look at.
+  const landOpens = fighting || projection.zoom < NATIONS_BELOW
   // The world around the nation, drawn for itself or for the diplomacy; never in an article's view, which is the nation's own.
   const worldShown = abroad && (showWorld || diplomacy) && !viewLayers ? abroad : null
   const home = useHome(data, mine)
@@ -764,6 +769,35 @@ const Layers = memo(function Layers({
     }),
   ]
 
+  // What a press on a mark or a name opens, of everything marked on the page, the echoes' too: asked by arithmetic of where
+  // the plan put it all, once, when the press comes, so in a crowd the nearest has it (src/maps/press.ts).
+  const targetsOf = (at: Projection, plan: LabelPlan): Target[] => [
+    ...placeTargets(placePins(at, shown.places, selectedPlace)?.items ?? [], plan.places),
+    ...eventTargets(eventMarks(at, shown.events, now, phases, selectedEvent), plan.events),
+    ...(show('towns') ? townTargets(at, markedTowns, plan) : []),
+    ...(worldShown ? abroadTargets(at, worldShown, plan.abroad, home, selectedAbroad.town) : []),
+    ...siegeTargets(plan.sieges.marks, plan.sieges.names),
+  ]
+  const pressables = copies.map(({ at, labels: plan }) => targetsOf(at, plan))
+  const openPressed = (what: Opens) => {
+    if ('siege' in what) onSiege(what.siege)
+    else open(what.selection, what.focus)
+  }
+  const onPress = (event: MouseEvent) => {
+    const dragging = map.dragging as L.Handler & { moved?: () => boolean }
+    if (dragging.moved?.()) return
+    const [x, y] = projection.project(toPoint(map.mouseEventToLatLng(event.nativeEvent)))
+    const all = pressables.flat()
+    // Beside a mark may be a nation's land that opens too: that's what lies under the room the mark is given.
+    const land = landOpens ? landUnder(event) : null
+    const what = pressedAt(all, x, y, land !== null ? CLOSE_ROOM : room)
+    // A siege's press is its own, as a player's head's is: the map's own click, which closes cards, never sees it, or it would close the one opened here.
+    if (what && 'siege' in what) event.stopPropagation()
+    if (what) return openPressed(what)
+    const nation = land === '' ? (home?.name ?? null) : land
+    if (nation) open({ kind: 'nation', slug: abroad?.nationByName.get(nation)?.slug ?? worldSlug(nation) })
+  }
+
   /**
    * The nation's ground over one projection, the real world's or an
    * echo's: what grows and shrinks with a zoom, drawn in the overlay's
@@ -785,6 +819,7 @@ const Layers = memo(function Layers({
         <AbroadClaims
           abroad={worldShown}
           hover={hover}
+          landOpens={landOpens}
           onSelect={onSelect}
           projection={at}
           selected={selectedAbroad}
@@ -795,13 +830,14 @@ const Layers = memo(function Layers({
       {show('towns') ? (
         <TownsLayer
           emphasised={emphasised}
-          onSelect={selectTown}
+          onLand={landOpens && home ? () => onSelect({ kind: 'nation', slug: worldSlug(home.name) }) : undefined}
           projection={at}
           selected={selectedTown}
           towns={data.towns}
         />
       ) : null}
       {homesAbroad.length ? <HomeGround homes={homesAbroad} projection={at} /> : null}
+      <PlaceGrounds onSelect={(place) => onSelect({ kind: 'place', id: place.id })} places={shown.places} projection={at} />
       {show('roads') && !plain ? (
         <RoadsLayer
           onSelect={(road) => onSelect({ kind: 'road', id: road.id })}
@@ -832,8 +868,8 @@ const Layers = memo(function Layers({
       {show('roads') ? <RoadsLayer labels={plan.roads} part="names" projection={at} roads={roads} /> : null}
       {show('places') ? (
         <PlacesLayer
+          interactive
           labels={plan.places}
-          onSelect={(place) => onSelect({ kind: 'place', id: place.id })}
           places={places}
           projection={at}
           selected={selectedPlace}
@@ -842,9 +878,9 @@ const Layers = memo(function Layers({
       {show('events') ? (
         <EventsLayer
           events={events}
+          interactive
           labels={plan.events}
           now={now}
-          onSelect={(event) => onSelect({ kind: 'event', id: event.id })}
           phases={phases}
           projection={at}
           selected={selectedEvent}
@@ -852,8 +888,8 @@ const Layers = memo(function Layers({
       ) : null}
       {show('towns') ? (
         <TownLabels
+          interactive
           labels={plan.towns}
-          onSelect={selectTown}
           outposts={plan.outposts}
           projection={at}
           selected={selectedTown}
@@ -864,9 +900,10 @@ const Layers = memo(function Layers({
         <AbroadMarks
           abroad={worldShown}
           home={home}
+          hover={hover}
+          interactive
           labels={plan.abroad}
           mine={own?.slug ?? null}
-          onSelect={onSelect}
           projection={at}
           selected={selectedAbroad}
           styleOf={styleOf}
@@ -874,9 +911,9 @@ const Layers = memo(function Layers({
       ) : null}
       {/* The sieges, whatever else is shown: news, over everything. */}
       <SiegesLayer
+        interactive
         labels={plan.sieges.names}
         marks={plan.sieges.marks}
-        onOpen={(siege) => onSiege(siege.townId)}
         projection={at}
         selected={siegeOpen}
       />
@@ -902,8 +939,9 @@ const Layers = memo(function Layers({
         </g>
       ))}
       <OnTop>
-        {copies.map(({ copy, at, labels: plan }) => (
-          <g className="az-world" data-echo={copy ? '' : undefined} key={world + copy}>
+        {copies.map(({ copy, at, labels: plan }, index) => (
+          <g className="az-world" data-echo={copy ? '' : undefined} key={world + copy} onClick={onPress}>
+            <PressLayer room={room} targets={pressables[index]} />
             {marks(at, plan)}
           </g>
         ))}
@@ -942,6 +980,15 @@ const Layers = memo(function Layers({
 /** From here in Azania's towns are named on a map that isn't an Azanian's, as the other nations' are; and from here in the capital is marked, and the sites. */
 const HOME_TOWNS_FROM = -3.5
 const SEATS_FROM = -5.5
+
+/** Whose land lies under a press, beneath the marks: a nation's name, '' for Azania's, null where the land opens nothing. */
+function landUnder({ clientX, clientY }: MouseEvent): string | null {
+  for (const element of document.elementsFromPoint(clientX, clientY)) {
+    const land = element.closest('.az-ground .az-hit')
+    if (land) return land.classList.contains('az-towns') ? '' : element.closest('[data-nation]')?.getAttribute('data-nation') || null
+  }
+  return null
+}
 
 function useHome(data: MapData, mine: string | null): HomeNation | null {
   return useMemo(() => {

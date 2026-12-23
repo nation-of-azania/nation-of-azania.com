@@ -955,6 +955,20 @@ what the window shows, the keyboard up or not (`seat` in `ui/chrome.tsx`). Scrol
 while the pointer is over what scrolls (`maps.css`).
 
 - Azania's **towns**, read from Towny: their claims, names and facts; and the **sites** the server runs and the nation holds (see *Server sites* below).
+- **What a click opens** (`src/maps/press.ts`, `layers/PressLayer.tsx`;
+  `pnpm test:map-press`). Marks and names, never the land: a town opens by
+  its name or its mark (a lozenge, a dot, a speck), an outpost by its own,
+  a site, a trading outpost, an event, a siege the same, and a click on a
+  town's claims is a click on the ground, in Azania and abroad. Every mark
+  answers 32 px across to a mouse and 44 to a finger, however small it's
+  drawn, and a name a few px round itself; in a crowd the nearest has it,
+  not the one drawn last. Close in, a building's outline opens its place,
+  under the roads. Two exceptions. Far out, where only nations are named
+  (`NATIONS_BELOW`), a nation's land opens the nation, Azania's too, and a
+  mark over it must be all but pressed; the war view does so at any zoom, a
+  press there choosing the nation it looks at. And a right click or a long press
+  anywhere says whose land it is, with a link: the way to a town from deep
+  inside it, its name off the page.
 - **Places** with a category and icon (cafés, town halls, ports, …), optionally with a building outline. The outline is drawn in its category's colour, or in one chosen for it in the place's editor (*Area colour*: white, yellow, orange, red, pink, purple, blue, teal, green or black; `AREA_COLOURS` in `src/maps/palette.ts`), for a building that doesn't show where it stands, over a pale casing that keeps any of them clear of the ground.
 - A place also has its **hours** (*Open*: a line in its own words, "Most evenings"), and may have an **owner**, whoever's place it is by the word of the town's mayor (see *Who draws* below).
 - **Photos** of a place, up to six, the first its lead (`photos` on the place: media, images only). Whoever may change the place, and may add photos (see *Who draws* below), adds them in its editor (`src/components/maps/editor/PhotosField.tsx`), from the file picker (a phone offers its camera roll and its camera) or dropped onto the field. Each is scaled down in the browser as it's picked (`editor/scale.ts`): drawn once on a canvas 1,920 pixels on its long side at most and saved as a JPEG at 0.85, so a phone's photo of seven megabytes is sent as some four hundred kilobytes, well inside a function's 4.5 MB a request and the server's own 4 MB for a photo from the map (`src/collections/Media.ts`), and without whatever the camera wrote into the file. Each needs its description (the media's alt text) before the place can be saved. Nothing is sent until then: on saving, the new photos go up one at a time with their descriptions, and then the place is saved with them all in their order, so a photo picked and taken off again, or a form abandoned, leaves nothing in Media. A photo that fails says why on its own row and stops the save; those sent before it stay sent, so trying again sends only the rest (only a form abandoned at that point leaves a photo in Media that no place shows, for staff to tidy). A photo taken off a place is unlinked, not deleted; a saved photo's description is changed in the admin. The rows move earlier and later, and come off, with buttons that keep the keyboard on the row. The place's page (`panels/Photos.tsx`) shows the lead alone, edge to edge, as a guide's card does: above the name in the sidebar, under it on a phone (so the half-open sheet still says what the place is), with how many there are in a corner, and nothing at all for a place without. It is a plain `<img>` of the copies Media makes on upload, the 480- or 960-pixel one as the screen asks (`srcset`), never through Next's image optimiser, whose allowance on the free plan is small. Pressed, it opens all of them as a slideshow over the whole map, each the original: arrow keys and a swipe go through them, Escape, the cross or a press beside the photo closes it, the keyboard stays inside while it's open and goes back to the photo that opened it, and the description is its caption. A place's row in a town's list carries its lead photo, small. `pnpm test:photos`.
@@ -1099,9 +1113,10 @@ every edge is marked by a **seam**, a dashed hairline of half-black
 (`layers/WorldEdge.tsx`). Past it lies an **echo**, the world repeated,
 and to a reader the two are one map: an echo is drawn the same, with the
 same towns, names, sieges and players' heads, and answers the same. The
-pointer lights up a nation there, a click opens the town, the place or the
-player clicked, a click on the ground closes what's open, a right click
-asks about the spot, always by its real coordinates; and what's opened is
+pointer lights up a nation there, a click opens the place, the player or
+the town whose mark or name was clicked, a click on the ground closes
+what's open, a right click asks about the spot, always by its real
+coordinates; and what's opened is
 looked at, and its card stands, on the side it was clicked
 (`leaflet/copies.ts`), since anything the map goes to it goes to the short
 way, over a seam if that's nearer. The editing tools draw on either side
@@ -1214,8 +1229,8 @@ carries what's already drawn into place until the fresh render lands.
   guess at why. A site the server runs (a quarry, a wasteland, a treasure
   ship) is no players' town and Towny's rule isn't its: its claims are all
   the site itself, in pieces where the server laid them apart, never
-  detached; the piece holding its mark is the one fitted, and a click on
-  another looks at that one. Every part keeps its owner's colour and only its edge says
+  detached; the piece holding its mark is the one fitted, and another,
+  asked about with a right click, is looked at itself. Every part keeps its owner's colour and only its edge says
   which it is: the town's whole and strong, an outpost's striped (its dash
   over a whitewash casing; one striped dark and pale is a town of no nation's), and
   detached claims' thinner and fainter. From the scale of the nation in,
@@ -1226,8 +1241,9 @@ carries what's already drawn into place until the fresh render lands.
   outposts and all. The legend shows both, and keeps them apart from the
   server's trading outposts, which are no town's. Every look at a town
   (*Fit to town*, a search, its link preview) frames the town itself; a
-  click on an outpost or on detached claims, or on an outpost's mark or
-  name, looks at what was clicked instead of flying to the home block;
+  click on an outpost's mark or name, or the town's link from a right
+  click on its land or on detached claims, looks at that instead of flying
+  to the home block;
   search finds outposts by the names their towns gave them; and only the
   towns themselves count where a nation's name is set, so an outpost
   across the world never stretches it. Azania's own towns keep their
@@ -1261,7 +1277,7 @@ carries what's already drawn into place until the fresh render lands.
   war view hands them to its sidebar, and there every row carries health and
   armour); a **spot asked about** with a right click, or a long press on a
   phone (`layers/SpotMenu.tsx`): a small card there with the block's
-  coordinates to copy, the nearest town's `/t spawn` and the walk from it,
+  coordinates to copy, the town whose land it is, the nearest town's `/t spawn` and the walk from it,
   in the war view the distance to the banner and the sprint, and a way to
   centre the map there; Azania at a glance (its front, and `/maps/nation/azania`) — its
   photos at the head, then any siege
@@ -1488,10 +1504,12 @@ which the routes insist on, so every viewer shares one copy.
   town too small to draw is a dot, all a nation's claims are one path, and
   a click opens the nation. Coming in, the capitals' names appear, ringed
   dots as an atlas marks them, then every town's, smaller than Azania's and
-  placed after them; a click opens the town. A server site another nation
+  placed after them; a click on a dot or a name opens the town, and the land
+  is only the ground. A server site another nation
   holds wears the site's mark rimmed in its holder's colour, with what it
-  pays, since it changes hands by siege. The pointer over a nation
-  strengthens its claims, in the echoes too, which carry the world like
+  pays, since it changes hands by siege. The pointer over a nation's
+  land far out, or over its name or a town's of its nearer in, strengthens
+  its claims, in the echoes too, which carry the world like
   everything else.
 - **Cultures and religions.** Each town's mayor chooses a culture
   (`/cultures`) and a religion (`/religion`) in game, and the Rulercraft
@@ -1822,8 +1840,9 @@ which the routes insist on, so every viewer shares one copy.
   lean: the projection is applied as the scale and shift it is rather than
   point by point, a corner within a pixel of the last is dropped, a claim
   off the page or under a pixel is left out, far out a nation's claims are
-  one path and a small town a dot, one click and one hover handler serve
-  every town, and a hover restyles by a rule of its own, never mid-drag.
+  one path and a small town a dot, what a click opens is reckoned once, when
+  it comes, from where the names and marks were put, one hover handler serves
+  every nation, and a hover restyles by a rule of its own, never mid-drag.
 
 **The world as a globe.** The Rulercraft world is a map of the Earth, two
 blocks wide for every one tall, so it wraps round a ball as the Earth's own
@@ -1865,9 +1884,10 @@ sides), and turn the globe back to it; they wait there too, the arrow
 pointing back in, while Azania is in sight but its name has no room, so
 Azania is always named or pointed to. A click lands on the flat map there and opens what was
 clicked: a nation, a trading outpost, a siege's card, Azania's front, or
-open ground, close in (a finger is given room about a dot over the sea and
-open ground, but over a nation must come as near it as a pointer, so a tap
-on a nation beside a dot opens the nation). The search stays on the globe: what it finds, the
+open ground, close in, a town of no nation's land among it (a dot has the
+room it has on the flat map over the sea and open ground, but over a nation
+must be come nearer to, so a tap on a nation beside a dot opens the
+nation). The search stays on the globe: what it finds, the
 globe turns to, its panel opens beside it and its nation is lifted. With the
 globe focused, the arrows turn it (Shift for further), plus and minus zoom,
 Enter opens the flat map at the middle, Home turns to Azania and Escape goes
@@ -2606,6 +2626,7 @@ import map. Without that handler, the production admin panel renders blank.
 | `pnpm test:address`       | What follows the site's address: the redirect from its first one, and the feeds' ids. |
 | `pnpm test:lists`         | Lists rendered down to players, and their changelog's sums. |
 | `pnpm test:gazette`       | The Gazette's numbers, register and paragraphs (on the seeded development database). |
+| `pnpm test:map-press`     | What a press on the map catches: the room round a mark and a name, and the nearest in a crowd. |
 | `pnpm test:press`         | Foreign press as every kind of account, through REST and GraphQL (on the seeded development database, or a local Postgres). |
 | `pnpm test:curves`        | Map views' curved lines and the way their arrowheads point. |
 | `pnpm test:spawn`         | The way to a spot: which town's spawn or outpost, and the walk. |

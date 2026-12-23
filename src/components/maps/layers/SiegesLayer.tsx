@@ -19,6 +19,7 @@ import {
   type Projection,
   type Rect,
 } from './projection'
+import { shownName, type Target } from './PressLayer'
 
 /**
  * The sieges on the server, as SiegeWar marks them: always drawn when there
@@ -83,6 +84,14 @@ export const siegeMarkRect = ({ x, y, scale, side, ring }: SiegeMark): Rect => {
   const r = R * scale + (side ? 6 : ring ? 5 : 3)
   return { x: x - r, y: y - r, width: r * 2, height: r * 2 }
 }
+
+/** What a press on the sieges opens: a mark or its name, its card. */
+export const siegeTargets = (marks: SiegeMark[], names: Map<string, SiegeName>): Target[] =>
+  marks.map((mark) => ({
+    pick: { siege: mark.siege.townId },
+    mark: { x: mark.x, y: mark.y, r: siegeMarkRect(mark).width / 2 },
+    name: shownName(names.get(mark.siege.townId)),
+  }))
 
 /** What a siege's name says beneath its title: the town, and how far along. */
 const subOf = (siege: Siege) =>
@@ -217,16 +226,16 @@ export function SiegesLayer({
   marks,
   labels,
   selected,
-  onOpen,
+  interactive = false,
 }: {
   projection: Projection
   marks: SiegeMark[]
   labels: Map<string, SiegeName>
   selected?: string | null
-  onOpen?: (siege: Siege) => void
+  /** Whether the marks answer to a press (./PressLayer.tsx, by siegeTargets). */
+  interactive?: boolean
 }) {
   if (marks.length === 0) return null
-  const interactive = Boolean(onOpen)
   return (
     <g className="az-sieges">
       {/* The towns besieged: edged in coral, Azania's own glowing, and a thread from the banner to the home. */}
@@ -268,15 +277,6 @@ export function SiegesLayer({
           <g
             className={interactive ? 'az-hit' : undefined}
             key={siege.townId}
-            // A mark's click is its own, as a player's head's is: the map's own click, which closes cards, never sees it.
-            onClick={
-              onOpen
-                ? (event) => {
-                    event.stopPropagation()
-                    onOpen(siege)
-                  }
-                : undefined
-            }
             style={interactive ? { cursor: 'pointer' } : undefined}
           >
             <title>{siegeTitle(siege)}</title>
