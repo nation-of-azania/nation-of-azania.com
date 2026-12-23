@@ -685,6 +685,32 @@ function Kept({ company, holders, staff, opened }: { company: DeskCompany; holde
               ) : null}
             </section>
 
+            {/* Only when a paper names it: whoever holds the paper's licence said so, and its keeper may say otherwise. */}
+            {company.papers.length ? (
+              <section aria-label={`The papers ${company.name} owns`} className="scroll-mt-4" id={`papers-${company.id}`}>
+                <h4 className="font-azeegle text-lg font-medium">Its papers in Azeegle News</h4>
+                <ul className="divide-y divide-dashed divide-[#c5d6e0]">
+                  {company.papers.map((paper) => (
+                    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" key={paper.id}>
+                      <p className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                        <span className="font-semibold">{paper.name}</span>
+                        <span className={`block text-[15px] ${QUIET}`}>A press firm from {paper.home}</span>
+                      </p>
+                      <Sure
+                        label="Take its name off"
+                        onYes={() => run('unlink', { paper: paper.id }, `${paper.name} no longer says ${company.name} owns it. The paper itself stays.`, focus)}
+                        question={`Take ${company.name}’s name off ${paper.name}? The paper and its licence stay as they are; it just names no owner.`}
+                        yes="Take it off"
+                      />
+                    </li>
+                  ))}
+                </ul>
+                <p className={`mt-1 text-[15px] leading-relaxed ${QUIET}`}>
+                  Whoever holds a paper’s licence named this company as its owner, and readers of Azeegle News are told. Taking the name off leaves the paper as it is.
+                </p>
+              </section>
+            ) : null}
+
             <section aria-label={`More to do with ${company.name}`} className="border-t-2 border-azeegle-haze pt-4">
               <Fault refused={refused} />
               <div className="flex flex-wrap items-start gap-2">

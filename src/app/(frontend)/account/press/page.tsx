@@ -10,6 +10,7 @@ import { cn } from '@/blocks/components/shared'
 import { MemberHeader } from '@/components/members/MemberHeader'
 import { ApplyForm, LICENCE_ID } from '@/components/members/press/ApplyForm'
 import { LinkForm } from '@/components/members/press/LinkForm'
+import { OwnerForm } from '@/components/members/press/OwnerForm'
 import { Publish, TakeArticleDown, TakeLinkDown } from '@/components/members/press/PieceActions'
 import { formatDate, playerAvatar } from '@/components/site/format'
 import { LinkButton } from '@/components/site/LinkButton'
@@ -114,7 +115,8 @@ function Badge({ tone, children }: { tone: keyof typeof TONES; children: ReactNo
 }
 
 /** The application or licence that counts now: its standing first, then what was said, then what was asked for. */
-function Licence({ licence, writeHref }: { licence: OwnLicence; writeHref: string | null }) {
+function Licence({ licence, office }: { licence: OwnLicence; office: PressOffice }) {
+  const { writeHref } = office
   const standing = STANDING[licence.state]
   const said = licence.state === 'refused' || licence.state === 'suspended' || licence.state === 'withdrawn'
   return (
@@ -202,6 +204,9 @@ function Licence({ licence, writeHref }: { licence: OwnLicence; writeHref: strin
       <p className="mt-4 text-xs leading-relaxed text-ink-500">
         These can’t be changed from here. If something is wrong, tell one of Azania’s editors.
       </p>
+
+      {/* The one thing of a licence its holder sets: which company owns the paper. */}
+      <OwnerForm companies={office.companies} firm={licence.name} mayName={office.mayName} owner={licence.owner} waiting={licence.state === 'applied'} />
 
       {licence.href || writeHref ? (
         <div className="mt-5 flex flex-wrap gap-3">
@@ -407,7 +412,7 @@ export default async function PressAccountPage() {
         <section aria-labelledby="licence-heading">
           <SectionHeading eyebrow="Foreign press" id="licence-heading" rule={false} title={licence ? 'Where it stands' : 'Apply for a licence'} />
           {/* Always here, so that what an application turns into is read out when it arrives. */}
-          <div aria-live="polite">{licence ? <Licence licence={licence} writeHref={office.writeHref} /> : null}</div>
+          <div aria-live="polite">{licence ? <Licence licence={licence} office={office} /> : null}</div>
           {licence || office.mayApply ? null : <Why office={office} />}
         </section>
 

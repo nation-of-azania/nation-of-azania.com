@@ -84,6 +84,15 @@ export async function Article({ article, chain, draft }: ArticleProps) {
                 {firm ? (
                   <span className="block">
                     <strong className="font-bold text-azeegle-ink">{firm.name}</strong>, a press firm from {firm.home}
+                    {/* Whose the paper is, where it is introduced; who owns that company is one page on. */}
+                    {firm.owner ? (
+                      <>
+                        , owned by{' '}
+                        <Link className={TEXT_LINK} href={firm.owner.href} prefetch={false}>
+                          {firm.owner.name}
+                        </Link>
+                      </>
+                    ) : null}
                   </span>
                 ) : null}
                 <time className="block" dateTime={at}>

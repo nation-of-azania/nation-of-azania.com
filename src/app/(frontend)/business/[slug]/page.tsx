@@ -7,6 +7,7 @@ import { BUSINESS_PATH, companyHref, TRADES } from '@/business/rules'
 import { AZEEGLE_THEME } from '@/components/azeegle/brand'
 import { businessMeta } from '@/components/business/meta'
 import { Head } from '@/components/business/Player'
+import { Papers } from '@/components/business/Papers'
 import { BusinessShell, Ground } from '@/components/business/Shell'
 import { Shopfront } from '@/components/business/Shopfront'
 import { OwnershipTree, ownership } from '@/components/business/Tree'
@@ -203,7 +204,8 @@ export default async function CompanyPageRoute({ params }: Props) {
 
           {own ? <Whereabouts slug={company.slug} /> : null}
 
-          {company.places.length || (!closed && !own) ? (
+          {/* A company whose business is a paper isn't told it has no shop. */}
+          {company.places.length || (!closed && !own && !company.papers.length) ? (
             <section aria-labelledby="shops">
               <h2 className={H2} id="shops">
                 {company.places.length ? `On the map: ${many(company.places.length, 'shop')}` : 'On the map'}
@@ -227,6 +229,8 @@ export default async function CompanyPageRoute({ params }: Props) {
               )}
             </section>
           ) : null}
+
+          <Papers name={company.name} papers={company.papers} />
 
           {picture.deep ? (
             <section aria-labelledby="picture">

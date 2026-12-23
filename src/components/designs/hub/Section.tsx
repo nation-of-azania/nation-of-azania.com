@@ -74,6 +74,14 @@ export async function Section({ context, chain, pinned, latest }: SectionProps) 
                     <p className="mt-1 text-azeegle-mute [overflow-wrap:anywhere]">
                       {[firm.publisher ? `Published by ${firm.publisher}` : null, firm.home, firm.number ? `Licence No. ${firm.number}` : null].filter(Boolean).join(' · ')}
                     </p>
+                    {firm.owner ? (
+                      <p className="mt-0.5 [overflow-wrap:anywhere]">
+                        Owned by{' '}
+                        <Link className={cn(TEXT_LINK, 'inline-block py-1')} href={firm.owner.href} prefetch={false}>
+                          {firm.owner.name}
+                        </Link>
+                      </p>
+                    ) : null}
                     {firm.suspendedAt ? (
                       <p className="mt-2 border-l-4 border-stamp-stop pl-3 font-semibold text-stamp-stop">
                         Licence suspended. Nothing new appears from this firm; what was published stays.

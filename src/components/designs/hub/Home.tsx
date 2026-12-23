@@ -120,6 +120,14 @@ export async function Home({ top }: HomeProps) {
                       {firm.home}
                       {firm.number ? ` · Licence No. ${firm.number}` : ''}
                     </p>
+                    {firm.owner ? (
+                      <p className="mt-0.5 [overflow-wrap:anywhere]">
+                        Owned by{' '}
+                        <Link className={cn(TEXT_LINK, 'inline-block py-1')} href={firm.owner.href} prefetch={false}>
+                          {firm.owner.name}
+                        </Link>
+                      </p>
+                    ) : null}
                     {firm.website && firm.host ? (
                       <a className={cn(TEXT_LINK, 'mt-1 inline-block py-1 [overflow-wrap:anywhere]')} href={firm.website} rel="noopener nofollow ugc">
                         {firm.host}
