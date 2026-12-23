@@ -1,0 +1,50 @@
+import { formatDate, typeLabel } from '@/components/site/format'
+import { shortForm, type EntryNumber } from '@/gazette/record'
+import { enteredAt } from '@/gazette/register'
+import type { Article } from '@/payload-types'
+
+/**
+ * How to quote an entry: its short form with what it is, and for a decree
+ * the form for one paragraph, each with a button that copies it.
+ */
+export function Quoting({ entry, number, paragraphs }: { entry: Article; number: EntryNumber; paragraphs: number }) {
+  const cite = `Azania Gazette ${shortForm(number)}`
+  const kind = typeLabel(entry)
+  const whole = `${cite}, ${kind} of ${formatDate(enteredAt(entry))}`
+  // An example with a paragraph this decree has: the third, or its last.
+  const one = `${cite}, para. ${Math.min(3, paragraphs)}`
+  return (
+    <section aria-labelledby="quote" className="gz-row gz-quote">
+      <div className="gz-main">
+        <div className="gz-text">
+          <h2 className="gz-h3" id="quote">
+            To quote it
+          </h2>
+          <dl>
+            <div className="gz-cite">
+              <div>
+                <dt>The {kind.toLowerCase()}</dt>
+                <dd>{whole}</dd>
+              </div>
+              <button aria-label={`Copy “${whole}”`} className="gz-button" data-copy={whole} type="button">
+                Copy
+              </button>
+            </div>
+            {paragraphs ? (
+              <div className="gz-cite">
+                <div>
+                  <dt>One paragraph</dt>
+                  <dd>{one}</dd>
+                </div>
+                <button aria-label={`Copy “${one}”`} className="gz-button" data-copy={one} type="button">
+                  Copy
+                </button>
+              </div>
+            ) : null}
+          </dl>
+          {paragraphs ? <p className="gz-fine">The number beside a paragraph is a link to it.</p> : null}
+        </div>
+      </div>
+    </section>
+  )
+}

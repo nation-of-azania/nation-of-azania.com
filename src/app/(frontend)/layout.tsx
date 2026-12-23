@@ -15,7 +15,7 @@ import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 
 import { CARD, DESIGN_THEME } from '@/components/og/tokens'
-import { slotVars } from '@/components/styles/slots'
+import { baseVars } from '@/components/styles/slots'
 import { SITE_FEED_HREF, SITE_FEED_TITLE } from '@/lib/site'
 
 import './globals.css'
@@ -113,6 +113,23 @@ const fredoka = localFont({
   preload: false,
 })
 
+// The Azania Gazette (src/components/gazette): Encode Sans, one variable file
+// that is a regular text face at its normal width, the titles a little wide
+// and the nameplate and the numbers at the widest, 125%. Kept here like
+// Fredoka's files, as Google serves the Latin of it (v23, under the OFL
+// beside it). Not preloaded from here, since every page of the site would
+// be: the Gazette's shell asks for it early on its own pages
+// (src/components/gazette/font.ts).
+const encodeSans = localFont({
+  src: './fonts/EncodeSans.woff2',
+  weight: '400 900',
+  declarations: [{ prop: 'font-stretch', value: '75% 125%' }],
+  adjustFontFallback: false,
+  variable: '--font-encode-sans',
+  display: 'swap',
+  preload: false,
+})
+
 // A typewriter face: Airmail's voice (src/components/styles/airmail), whose
 // kickers and tag the Times sets in the Bold, and the underground press's
 // running text (src/components/underground), typed through in the Regular
@@ -171,10 +188,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       suppressHydrationWarning
       lang="en"
-      className={`${alegreya.variable} ${marcellus.variable} ${sourceSans.variable} ${newsreader.variable} ${archivo.variable} ${grenzeGotisch.variable} ${plexSerif.variable} ${plexMono.variable} ${fredoka.variable} ${courierPrime.variable} ${stickNoBills.variable}`}
+      className={`${alegreya.variable} ${marcellus.variable} ${sourceSans.variable} ${newsreader.variable} ${archivo.variable} ${grenzeGotisch.variable} ${plexSerif.variable} ${plexMono.variable} ${fredoka.variable} ${courierPrime.variable} ${stickNoBills.variable} ${encodeSans.variable}`}
     >
-      {/* The site's base dress is the Gazette's (sign-in, the account): its slots sit on the body, and each design's shell sets its own. */}
-      <body className="font-body antialiased" style={slotVars('gazette')}>
+      {/* The site's base dress (sign-in, the account): its slots sit on the body, and each design's shell sets its own. */}
+      <body className="font-body antialiased" style={baseVars()}>
         {children}
       </body>
     </html>

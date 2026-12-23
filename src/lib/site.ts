@@ -12,7 +12,7 @@ import { fromDatabase } from './database'
  * a top-level context, whose design dresses everything below it:
  *
  *   /<top>                        the context's front page
- *   /<top>/articles               its archive (?type=… filters, ?page=…)
+ *   /<top>/articles               its archive (?type=… filters, ?page=…, and in the Gazette ?q=…)
  *   /<top>/articles/<slug>        an article anywhere below <top>
  *   /<top>/<sub>/<sub>/…          a sub-context, as deep as the tree goes
  *   /<context path>/<slug>        a standing page in that context
@@ -60,8 +60,8 @@ export const feedTitle = (context: Pick<Context, 'id' | 'name'>, top: Pick<Conte
   context.id === top.id ? top.name : `${context.name} · ${top.name}`
 
 /**
- * The top-level context's archive, optionally filtered by type; page 1 keeps
- * a clean URL. The archive is rendered for every request, a prefetch too, so
+ * The top-level context's archive, optionally filtered by type or, in the
+ * Gazette, by what a reader searched for; page 1 keeps a clean URL. The archive is rendered for every request, a prefetch too, so
  * link to it with the site's own `Link` (src/components/site/Link.tsx),
  * which asks for it only when a reader follows the link.
  */
@@ -69,12 +69,14 @@ export const archiveHref = (
   top: Pick<Context, 'slug'>,
   type?: string | null,
   page = 1,
+  search?: string | null,
 ): string => {
   const query = new URLSearchParams()
+  if (search) query.set('q', search)
   if (type) query.set('type', type)
   if (page > 1) query.set('page', String(page))
-  const search = query.toString()
-  return `/${top.slug}/articles${search ? `?${search}` : ''}`
+  const string = query.toString()
+  return `/${top.slug}/articles${string ? `?${string}` : ''}`
 }
 
 /** The top-level context above (or at) a context. */
@@ -139,6 +141,8 @@ export type SiteNav = {
   sections: NavLink[]
   /** Its standing pages (About, …). */
   pages: NavLink[]
+  /** Its public sanction lists, in the Gazette; none in a design that keeps none. */
+  lists: NavLink[]
   /** The other listed top-level contexts, for crossing over. */
   elsewhere: (NavLink & { design: Design })[]
 }
@@ -156,6 +160,7 @@ export const getSiteNav = cache(async (top: Context): Promise<SiteNav> => {
     top,
     sections: sectionsOf(tree, top),
     pages: await getPageLinks(top),
+    lists: designOf(top) === 'gazette' ? await getListLinks(top, idsBelow(tree, top)) : [],
     elsewhere: tree.roots
       .filter((root) => root.id !== top.id && root.listed !== false)
       .map((root) => ({ href: contextHref(root), label: root.name, design: designOf(root) })),
@@ -176,6 +181,32 @@ export async function getPageLinks(context: Context): Promise<NavLink[]> {
       depth: 0,
     })
     return docs.map((page) => ({ href: `${contextHref(context)}/${page.slug}`, label: page.title }))
+  }, [])
+}
+
+/** A sanction list's page, under the top-level context its own context lies in. */
+export const listHref = (top: Pick<Context, 'slug'>, slug: string): string =>
+  `/${top.slug}/sanctions/${encodeURIComponent(slug)}`
+
+/** The public sanction lists of these contexts, as links; read in full by src/lib/sanctions.ts. */
+async function getListLinks(top: Context, contextIds: number[]): Promise<NavLink[]> {
+  return fromDatabase(async (payload) => {
+    const { docs } = await payload.find({
+      collection: 'lists',
+      where: {
+        and: [
+          { kind: { equals: 'sanctions' } },
+          { visibility: { equals: 'public' } },
+          { context: { in: contextIds } },
+        ],
+      },
+      select: { name: true, slug: true },
+      sort: 'name',
+      pagination: false,
+      depth: 0,
+      overrideAccess: false,
+    })
+    return docs.map((list) => ({ href: listHref(top, list.slug ?? String(list.id)), label: list.name }))
   }, [])
 }
 

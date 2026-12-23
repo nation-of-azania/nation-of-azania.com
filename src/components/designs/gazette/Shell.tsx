@@ -1,47 +1,46 @@
-import type { CSSProperties } from 'react'
+import { preload } from 'react-dom'
 
-import { Footer } from '@/components/site/Footer'
-import { Nav } from '@/components/site/Nav'
+import { Copies } from '@/components/gazette/Copies'
+import { ENCODE_SANS } from '@/components/gazette/font'
+import { Footer } from '@/components/gazette/Footer'
+import { Masthead } from '@/components/gazette/Masthead'
+import { Crest } from '@/components/site/Crest'
 import { slotVars } from '@/components/styles/slots'
+import { shortListName } from '@/gazette/words'
+import { archiveHref, contextHref } from '@/lib/site'
 
 import type { ShellProps } from '../types'
 
-/**
- * The design's voice for pages that render inside the shell without knowing
- * it (the 404): its display face, title colour, accent and link colour.
- */
-const VOICE = {
-  '--design-display': 'var(--font-display)',
-  '--design-weight': '400',
-  '--design-ink': 'var(--color-sea-950)',
-  '--design-muted': 'var(--color-ink-500)',
-  '--design-accent': 'var(--color-saffron-600)',
-  '--design-link': 'var(--color-sea-700)',
-} as CSSProperties
+import '@/components/gazette/gazette.css'
 
 /**
- * Chrome for the Gazette design (Government, /gov): the civic sea-and-sand
- * look, with the national ribbon in saffron and coral over the deep-water
- * masthead. Its style slots (saffron, coral) are set here for everything
- * inside; a styled office or record overrides them on its own element.
+ * Chrome for the Gazette (Government, /gov): the masthead, the footer, and
+ * the strip that runs down the left of everything between them, painted by
+ * each page for itself. The whole look is one stylesheet,
+ * src/components/gazette/gazette.css; the style slots are set here for
+ * everything inside, and an entry in a style overrides them on its own
+ * element.
  */
 export function Shell({ nav, children }: ShellProps) {
+  preload(ENCODE_SANS, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   return (
-    <div
-      style={{ ...VOICE, ...slotVars('gazette') }}
-      className="flex min-h-screen flex-col bg-sand-50 text-ink-900"
-    >
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-sea-900 focus:px-4 focus:py-2 focus:text-sm focus:text-sand-50"
-      >
+    <div className="gazette" style={slotVars('gazette')}>
+      <a className="gz-skip" href="#content">
         Skip to content
       </a>
-      <Nav nav={nav} />
-      <main id="content" tabIndex={-1} className="flex-1 focus:outline-none">
+      <Masthead
+        crest={<Crest />}
+        elsewhere={[{ href: '/maps', label: 'Maps' }, ...nav.elsewhere.map(({ href, label }) => ({ href, label }))]}
+        home={contextHref(nav.top)}
+        lists={nav.lists.map((list) => ({ ...list, label: shortListName(list.label) }))}
+        places={[...nav.sections, ...nav.pages]}
+        register={archiveHref(nav.top)}
+      />
+      <main id="content" tabIndex={-1}>
         {children}
       </main>
       <Footer nav={nav} />
+      <Copies />
     </div>
   )
 }

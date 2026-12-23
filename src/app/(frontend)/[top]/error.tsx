@@ -16,26 +16,26 @@ type Props = { error: Error & { digest?: string }; unstable_retry: () => void }
  */
 export default function PageError({ error, unstable_retry }: Props) {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center px-6 py-24 text-center md:py-32">
-      <p className="text-[11px] uppercase tracking-[0.24em] text-(--design-accent)">
+    <div className="moment mx-auto flex max-w-2xl flex-col items-center px-6 py-24 text-center md:py-32">
+      <p className="moment-kind text-[11px] uppercase tracking-[0.24em] text-(--design-accent)">
         Briefly unavailable
       </p>
-      <h1 className="mt-4 text-balance font-(family-name:--design-display) font-(--design-weight) text-4xl leading-tight text-(--design-ink) md:text-5xl">
+      <h1 className="moment-title mt-4 text-balance font-(family-name:--design-display) font-(--design-weight) text-4xl leading-tight text-(--design-ink) md:text-5xl">
         This page didn’t open.
       </h1>
-      <p className="mt-5 max-w-md text-pretty text-(--design-muted)">
+      <p className="moment-words mt-5 max-w-md text-pretty text-(--design-muted)">
         The trouble is at our end, and it nearly always passes within seconds. Nothing has been
         taken down or lost.
       </p>
-      <div className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+      <div className="moment-links mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
         <TryAgain
-          className="bg-(--design-link) px-5 py-2.5 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-(--design-ink) aria-disabled:cursor-progress aria-disabled:opacity-70"
+          className="moment-button bg-(--design-link) px-5 py-2.5 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-(--design-ink) aria-disabled:cursor-progress aria-disabled:opacity-70"
           error={error}
           noteClassName="order-last w-full max-w-md text-pretty text-sm text-(--design-ink)"
           retry={unstable_retry}
         />
         <ContextHomeLink
-          className="text-sm font-semibold text-(--design-link) underline decoration-(--design-accent) underline-offset-4 transition-colors hover:text-(--design-ink)"
+          className="moment-link text-sm font-semibold text-(--design-link) underline decoration-(--design-accent) underline-offset-4 transition-colors hover:text-(--design-ink)"
           prefetch={false}
         >
           Return to the front page

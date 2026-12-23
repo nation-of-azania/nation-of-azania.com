@@ -1,193 +1,188 @@
-import { ArticleCard } from '@/components/site/ArticleCard'
+import type { ReactNode } from 'react'
+
+import { cn } from '@/blocks/components/shared'
+import { Find, Kinds } from '@/components/gazette/Finder'
+import { By, KindLine, Mark, PAINT, Rows, titleSize } from '@/components/gazette/parts'
+import { hasPicture, Picture } from '@/components/gazette/pictures'
+import { Standing } from '@/components/gazette/Standing'
+import { Digest } from '@/components/gazette/Digest'
 import { Crest } from '@/components/site/Crest'
-import { DocumentCard } from '@/components/site/DocumentCard'
-import { FeedLink } from '@/components/site/FeedLink'
-import { FlagTick } from '@/components/site/FlagTick'
+import { articleHref, resolveByline } from '@/components/site/format'
 import { Link } from '@/components/site/Link'
-import { formatDate } from '@/components/site/format'
-import { LinkButton } from '@/components/site/LinkButton'
-import { SectionHeading } from '@/components/site/SectionHeading'
-import { archiveHref, contextHref, feedHref } from '@/lib/site'
+import { dress } from '@/components/styles'
+import { typesOf } from '@/contexts/designs'
+import { digestOf } from '@/gazette/body'
+import { numberOf, standingOf } from '@/gazette/record'
+import { countTypes } from '@/gazette/register'
+import { FRONT_LIST } from '@/lib/gazette'
+import { archiveHref, articleStyle, getSiteTree, type NavLink, type SiteTree } from '@/lib/site'
+import type { Article, Context } from '@/payload-types'
 
 import type { HomeProps } from '../types'
 
-/**
- * The Gazette's front page: masthead, the offices of state, Documents of
- * State, the sanction lists in force, latest dispatches.
- */
-export function Home({ top, sections, pages, pinned, latest, sanctions = [] }: HomeProps) {
-  const archive = archiveHref(top)
-  const about = pages[0]
-
+/** Who Azania is, on yellow: the first thing a stranger reads. Fixed words, approved with the design. */
+function Welcome({ about }: { about: NavLink | undefined }) {
   return (
-    <>
-      {/* Masthead */}
-      <section className="relative overflow-hidden border-b border-sand-300">
-        <Crest className="pointer-events-none absolute -right-16 top-1/2 hidden h-[480px] w-auto -translate-y-1/2 text-sea-900/[0.05] lg:block" />
-        <div className="relative mx-auto max-w-6xl px-6 py-20 md:py-28">
-          <p className="flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-saffron-600">
-            <FlagTick />
-            The Nation of Azania
+    <section aria-label="Azania" className="gz-row gz-paper gz-yellow gz-welcome">
+      <div className="gz-side">
+        <Crest />
+      </div>
+      <div className="gz-main">
+        <div className="gz-cols">
+          <p className="gz-creed">
+            Azania is a nation in the heart of southern Africa, founded by Condorians and Canadians who were driven from
+            their homes and started again together.
           </p>
-          <h1 className="mt-4 max-w-3xl text-balance font-display text-5xl leading-[1.05] text-sea-950 md:text-6xl">
-            A haven for all, kept in good record.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-700">
-            Azania is a nation in the heart of southern Africa, founded by Condorians and
-            Canadians who were driven from their homes and started again together. Led by the
-            Emperor and the Co-Leader, the nation publishes its decrees, dispatches and works
-            openly in this Gazette. Builders and traders of good standing are always welcome.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            <LinkButton href={archive} variant="primary">
-              Read the Gazette
-            </LinkButton>
+          <div className="gz-invitation">
+            <p>
+              Builders and traders of good standing are always welcome. To settle here, speak with any resident.
+            </p>
             {about ? (
-              <LinkButton href={about.href} variant="outline">
+              <Link className="gz-link gz-strong gz-tap" href={about.href}>
                 {about.label}
-              </LinkButton>
+              </Link>
             ) : null}
           </div>
         </div>
-      </section>
+      </div>
+    </section>
+  )
+}
 
-      {/* The offices of state: the context tree's first level under Government. */}
-      {sections.length > 0 ? (
-        <nav aria-label="Offices of state" className="border-b border-sand-300 bg-sand-100/60">
-          <ul className="mx-auto flex max-w-6xl flex-wrap gap-x-10 gap-y-2 px-6 py-4">
-            {sections.map((section) => (
-              <li key={section.id}>
-                <Link
-                  href={contextHref(section)}
-                  className="group inline-flex flex-wrap items-baseline gap-x-2 text-sm"
-                >
-                  <span className="font-display text-base text-sea-900 transition-colors group-hover:text-sea-700">
-                    {section.name}
-                  </span>
-                  {section.tagline ? (
-                    <span className="text-ink-500">— {section.tagline}</span>
-                  ) : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
-
-      {/* Documents of State */}
-      <section
-        aria-labelledby="documents-of-state"
-        className="mx-auto max-w-6xl px-6 pt-16 md:pt-20"
-      >
-        <SectionHeading
-          id="documents-of-state"
-          eyebrow="Standing Record"
-          title="Documents of State"
-        />
-        {pinned.length > 0 ? (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            {pinned.map((article) => (
-              <DocumentCard key={article.id} article={article} />
-            ))}
-          </div>
-        ) : (
-          <p className="mt-8 text-sm italic text-ink-500">
-            No standing documents yet. The Charter will appear here when the Chancellery enters
-            it into the record.
-          </p>
-        )}
-      </section>
-
-      {/* Sanctions in force: each public sanction list's register, a line each. */}
-      {sanctions.length > 0 ? (
-        <section aria-labelledby="sanctions" className="mx-auto max-w-6xl px-6 pt-16 md:pt-20">
-          <SectionHeading id="sanctions" eyebrow="By order of the Chancellery" title="Sanctions in force" />
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-            {sanctions.map((list) => (
-              <li key={list.href}>
-                <Link
-                  href={list.href}
-                  className="group flex h-full items-start gap-4 border border-sand-300 border-l-[3px] border-l-(--seal-ink) bg-sand-100/60 px-5 py-4 transition-colors hover:bg-sand-100"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-xl leading-snug text-sea-950 transition-colors group-hover:text-sea-700">
-                      {list.name}
-                    </p>
-                    <p className="mt-1.5 text-sm text-ink-500">
-                      {list.players.toLocaleString('en-GB')} {list.players === 1 ? 'player' : 'players'} on the list
-                      {formatDate(list.changedAt) ? ` · last changed ${formatDate(list.changedAt)}` : ''}
-                    </p>
-                  </div>
-                  <span aria-hidden="true" className="mt-1 text-sea-700 transition-transform group-hover:translate-x-0.5">
-                    →
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* Latest from the Gazette */}
-      <section aria-labelledby="latest-gazette" className="mx-auto max-w-6xl px-6 pt-16 md:pt-20">
-        <SectionHeading
-          id="latest-gazette"
-          eyebrow="Dispatches"
-          title="Latest from the Gazette"
-          action={
-            <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm font-medium">
-              <Link href={archive} className="text-sea-700 transition-colors hover:text-sea-600">
-                All articles →
-              </Link>
-              <FeedLink
-                href={feedHref(top)}
-                className="text-saffron-600 transition-colors hover:text-sea-700"
-                title="The Gazette as an RSS feed"
-              >
-                Subscribe
-              </FeedLink>
-            </span>
-          }
-        />
-        {latest.length > 0 ? (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {latest.map((article) => (
-              <ArticleCard key={article.id} article={article} />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-8 flex flex-col items-center border border-sand-300 bg-sand-100/60 px-6 py-16 text-center">
-            <Crest className="h-12 w-auto text-sand-300" />
-            <p className="mt-5 font-display text-xl text-ink-700">
-              The Gazette has no published articles yet.
-            </p>
-            <p className="mt-2 text-sm text-ink-500">
-              When the first dispatch is published, it will appear here.
-            </p>
-          </div>
-        )}
-      </section>
-
-      {/* Contribution band */}
-      <section aria-labelledby="contribute" className="mt-20 bg-sea-900 text-sand-100">
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-6 py-14 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-5">
-            <Crest className="hidden h-14 w-auto shrink-0 text-saffron-300 sm:block" />
+/** The newest entry, with as much of its text as a front has room for. */
+function Lead({ entry, tree, aside }: { entry: Article; tree: SiteTree; aside: ReactNode }) {
+  const style = articleStyle(tree, entry)
+  const worn = dress('gazette', style)
+  const byline = resolveByline(entry)
+  const digest = digestOf(entry.content, entry.type === 'decree')
+  return (
+    <article className={cn('gz-paper', PAINT[standingOf(entry)], titleSize(entry.title), worn.wears && 'gz-styled gz-listed')} style={worn.attrs.style}>
+      <div className="gz-row gz-head gz-lead">
+        <Mark entry={numberOf(entry)} />
+        <KindLine entry={entry} worn={worn} />
+        <h1 className="gz-title">
+          <Link href={articleHref(entry)}>{entry.title}</Link>
+        </h1>
+        <div className="gz-main">
+          {entry.excerpt ? <p className="gz-excerpt">{entry.excerpt}</p> : null}
+          <div className="gz-cols gz-lead-cols">
             <div>
-              <h2 id="contribute" className="font-display text-2xl text-sand-50">
-                Add to the record.
-              </h2>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-sand-200/85">
-                Residents of Azania may draft dispatches, decrees and chronicles for the
-                Gazette. Sign in to the national registry to begin.
-              </p>
+              {hasPicture(entry.featuredImage) ? (
+                <Link aria-hidden="true" className="gz-shot" href={articleHref(entry)} tabIndex={-1}>
+                  <Picture className="gz-picture" first media={entry.featuredImage} sizes="(min-width: 1000px) 616px, 82vw" />
+                </Link>
+              ) : null}
+              <Digest digest={digest} entry={entry} style={style} />
+            </div>
+            <div className="gz-margin">
+              {byline ? <By byline={byline} /> : null}
+              {aside}
             </div>
           </div>
-          <LinkButton href="/admin" prefetch={false} variant="gold" className="shrink-0">
-            Enter the Registry
-          </LinkButton>
         </div>
-      </section>
+      </div>
+    </article>
+  )
+}
+
+/** An earlier entry while there are only a few: its title, its summary and who gave it. */
+function Brief({ entry, tree }: { entry: Article; tree: SiteTree }) {
+  const style = articleStyle(tree, entry)
+  const worn = dress('gazette', style)
+  const byline = resolveByline(entry)
+  return (
+    <article className={cn('gz-paper', PAINT[standingOf(entry)], titleSize(entry.title), worn.wears && 'gz-styled gz-listed')} style={worn.attrs.style}>
+      <div className="gz-row gz-head gz-brief">
+        <Mark entry={numberOf(entry)} small />
+        <KindLine entry={entry} worn={worn} />
+        <h2 className="gz-title gz-second">
+          <Link href={articleHref(entry)}>{entry.title}</Link>
+        </h2>
+        <div className="gz-main">
+          <div className="gz-cols">
+            {entry.excerpt ? (
+              <p className="gz-excerpt">{entry.excerpt}</p>
+            ) : (
+              <Digest digest={digestOf(entry.content, entry.type === 'decree')} entry={entry} opening style={style} />
+            )}
+            {byline ? <By byline={byline} /> : null}
+          </div>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+/** Nothing has been published yet. */
+function Unwritten({ aside }: { aside: ReactNode }) {
+  return (
+    <section className="gz-paper gz-blue">
+      <div className="gz-row gz-head gz-lead">
+        <h1 className="gz-title">The record is open</h1>
+        <div className="gz-main">
+          <p className="gz-excerpt">Nothing has been entered into it yet. The first entry will be No. 1.</p>
+          <div className="gz-cols gz-lead-cols">
+            <div className="gz-margin">{aside}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * The Gazette's front: who Azania is, the newest entry with its text, what
+ * is in force beside it, and the entries before it, in full while there are
+ * two of them, as a list from the third on.
+ */
+export async function Home({ top, pages, sanctions = [], record }: HomeProps) {
+  const tree = await getSiteTree()
+  const { entries = [], lead = null, briefs = [], inForce = [], kept = [] } = record ?? {}
+  const earlier = briefs.length || !lead ? [] : entries.filter((entry) => entry.id !== lead.id)
+  const listed = briefs.map((entry) => entry.id)
+  const standing = (
+    <Standing
+      also={Boolean(lead && standingOf(lead) === 'in-force')}
+      decrees={inForce.filter((entry) => !listed.includes(entry.id))}
+      kept={kept.filter((entry) => !listed.includes(entry.id))}
+      lists={sanctions}
+      top={top}
+    />
+  )
+  return (
+    <>
+      <Welcome about={pages.find((page) => page.href.endsWith('/about')) ?? pages[0]} />
+      {lead ? <Lead aside={standing} entry={lead} tree={tree} /> : <Unwritten aside={standing} />}
+      {briefs.map((entry) => (
+        <Brief entry={entry} key={entry.id} tree={tree} />
+      ))}
+      {earlier.length ? <Earlier entries={earlier} of={entries} top={top} tree={tree} /> : null}
     </>
+  )
+}
+
+function Earlier({ entries, of, top, tree }: { entries: NonNullable<HomeProps['record']>['entries']; of: typeof entries; top: Context; tree: SiteTree }) {
+  return (
+    <section aria-labelledby="earlier" className="gz-paper gz-blue">
+      <div className="gz-row gz-tools">
+        <div className="gz-main">
+          <div className="gz-cols">
+            <h2 className="gz-h2" id="earlier">
+              Earlier entries
+            </h2>
+            <Find top={top} />
+          </div>
+          <Kinds counts={countTypes(of, typesOf('gazette'))} top={top} total={of.length} />
+        </div>
+      </div>
+      <Rows entries={entries.slice(0, FRONT_LIST)} home={top.name} level={3} tree={tree} />
+      <div className="gz-row gz-foot">
+        <p className="gz-main">
+          <Link className="gz-link gz-strong" href={archiveHref(top)}>
+            The whole register
+          </Link>
+        </p>
+      </div>
+    </section>
   )
 }

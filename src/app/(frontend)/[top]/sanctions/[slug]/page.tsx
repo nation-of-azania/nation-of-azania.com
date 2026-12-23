@@ -5,10 +5,12 @@ import { cache } from 'react'
 
 import { ClassLegend, ChangeLog, ListEntries, rollOf } from '@/blocks/components/Sanctions/parts'
 import { PlayerRoll } from '@/blocks/components/Sanctions/Roll'
+import { DESIGN_VIEWS } from '@/components/designs'
 import { cardImageFor } from '@/components/og'
 import { formatDate } from '@/components/site/format'
+import { people } from '@/gazette/words'
 import { getListChanges, getSanctionList, lastChangeOf } from '@/lib/sanctions'
-import { contextHref, getSiteTree } from '@/lib/site'
+import { contextHref, designOf, getSiteTree } from '@/lib/site'
 
 /**
  * /<top>/sanctions/<slug>: a public sanction list (src/collections/Lists.ts)
@@ -17,7 +19,8 @@ import { contextHref, getSiteTree } from '@/lib/site'
  * page's purpose: a mayor enforcing it copies the outlaw commands here), what
  * it names, what its classes mean, and its changelog. Only a list whose
  * context lies under this top-level context is found here; any other is a
- * 404. The chrome is the context's design's, from [top]/layout.tsx. None is
+ * 404. The chrome is the context's design's, from [top]/layout.tsx, and so
+ * is the page where the design has one of its own (the Gazette does). None is
  * built ahead: each is rendered when first asked for and kept, until the
  * list changes (src/lib/lists.ts) or half an hour is up.
  */
@@ -45,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const loaded = await load(top, slug)
   if (!loaded) return { title: 'Not found' }
   const { list } = loaded
-  const description = `${plural(list.players.length, 'player')} on ${list.name}, as the record stands.`
+  const description = `${people(list.players.length)} on the ${list.name}, as the record stands.`
   const image = { ...cardImageFor(`/${loaded.top.slug}`, loaded.top.updatedAt), alt: `${list.name} · ${loaded.top.name}` }
   return {
     title: list.name,
@@ -78,6 +81,9 @@ export default async function SanctionListPage({ params }: Props) {
   const { list, top, context } = loaded
   const changes = await getListChanges(list.id, { limit: 60 })
   const lastChange = lastChangeOf(list, changes)
+  const Own = DESIGN_VIEWS[designOf(top)].SanctionList
+  if (Own) return <Own changedAt={lastChange} changes={changes} context={context} list={list} top={top} />
+
   const places = list.entries.filter((entry) => entry.kind !== 'player').length
   const named = list.entries.length - places
   const namesLine =

@@ -1,0 +1,119 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+import type { ReactNode } from 'react'
+
+import { AccountLinkFor, GovSecLink, useAccount } from '@/components/site/AccountLink'
+import { Link } from '@/components/site/Link'
+import { NavLink } from '@/components/site/NavLink'
+
+type Entry = { href: string; label: string }
+
+type Props = {
+  /** The Gazette's front page. */
+  home: string
+  /** Its register. */
+  register: string
+  /** Its sanction lists, under their short names. */
+  lists: Entry[]
+  /** The offices, then the standing pages. */
+  places: Entry[]
+  /** The rest of the site. */
+  elsewhere: Entry[]
+  crest: ReactNode
+}
+
+/**
+ * The Gazette's masthead: the name as wide as the page on its front, and
+ * small beside the crest, over a line of yellow, on every other page. The
+ * shell is a layout, which can't see the address on the server without
+ * making its pages dynamic, so this reads it, on the server's render as in
+ * the browser. It also asks once who is signed in, above both versions.
+ *
+ * On a phone the two most wanted pages stand under the name, and the rest
+ * in a menu that opens without script and closes on the next page.
+ */
+export function Masthead({ home, register, lists, places, elsewhere, crest }: Props) {
+  const pathname = usePathname() ?? '/'
+  const front = pathname === home
+  const { name, cleared } = useAccount()
+
+  const pages: (Entry & { exact?: boolean })[] = [
+    { href: home, label: 'Front page', exact: true },
+    { href: register, label: 'Register' },
+    ...lists,
+    ...places,
+  ]
+  // On a phone: the register, and the page asked for most after it.
+  const second = lists[0] ?? places[0]
+  const account = (
+    <>
+      {cleared ? <GovSecLink className="gz-account" /> : null}
+      <AccountLinkFor className="gz-account" name={name} />
+    </>
+  )
+
+  return (
+    <header className="gz-masthead">
+      <div className="gz-band">
+        <Link aria-label="Azania Gazette, front page" className={front ? 'gz-front-name' : 'gz-page-name'} href={home}>
+          {front ? null : crest}
+          <span className="gz-name">
+            <span>Azania</span> <span>Gazette</span>
+          </span>
+        </Link>
+        <div className="gz-nav">
+          <nav aria-label="Gazette">
+            {pages.map((page) => (
+              <NavLink exact={page.exact} href={page.href} key={page.href}>
+                {page.label}
+              </NavLink>
+            ))}
+          </nav>
+          <nav aria-label="Elsewhere">
+            {elsewhere.map((page) => (
+              <Link href={page.href} key={page.href}>
+                {page.label}
+              </Link>
+            ))}
+            {account}
+          </nav>
+        </div>
+        <nav aria-label="Gazette, menu" className="gz-phone" key={pathname}>
+          <div className="gz-short">
+            <NavLink href={register}>
+              <span>Register</span>
+            </NavLink>
+            {second ? (
+              <NavLink href={second.href}>
+                <span>{second.label}</span>
+              </NavLink>
+            ) : null}
+          </div>
+          <details className="gz-menu">
+            <summary>
+              <span>Menu</span>
+              <span>Close</span>
+            </summary>
+            <div>
+              {pages.map((page) => (
+                <NavLink exact={page.exact} href={page.href} key={page.href}>
+                  <span>{page.label}</span>
+                </NavLink>
+              ))}
+              <div>
+                {elsewhere.map((page) => (
+                  <Link href={page.href} key={page.href}>
+                    {page.label}
+                  </Link>
+                ))}
+                {account}
+              </div>
+            </div>
+          </details>
+        </nav>
+      </div>
+      {front ? null : <div className="gz-bar" />}
+    </header>
+  )
+}

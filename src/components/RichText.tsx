@@ -42,6 +42,8 @@ import { QuoteBlock } from '@/blocks/components/Quote'
 import { SanctionsBlock } from '@/blocks/components/Sanctions'
 import { cn, type Tone, type Voice } from '@/blocks/components/shared'
 import { SkinBlock } from '@/blocks/components/Skin'
+import { GAZETTE_BLOCKS, GAZETTE_NODES } from '@/components/gazette/blocks'
+import { articleHref } from '@/components/site/format'
 import { TIMES_BLOCKS, TIMES_NODES } from '@/components/times/blocks'
 import { UNDERGROUND_BLOCKS } from '@/components/underground/blocks'
 
@@ -61,17 +63,15 @@ type ContentBlocks =
 
 type NodeTypes = DefaultNodeTypes | SerializedBlockNode<ContentBlocks>
 
-/** Maps internal Lexical links (depth-populated docs) to frontend routes. */
+/** Maps internal Lexical links (depth-populated docs) to where the article or page lives: under its own paper. */
 function internalDocToHref({ linkNode }: { linkNode: SerializedLinkNode }): string {
   const doc = linkNode.fields.doc
   if (!doc || !doc.value || typeof doc.value !== 'object') return '#'
-  const slug = typeof doc.value.slug === 'string' && doc.value.slug.length > 0 ? doc.value.slug : null
-  if (!slug) return '#'
-  if (doc.relationTo === 'articles') {
-    const section = 'section' in doc.value && doc.value.section === 'times' ? 'times' : 'government'
-    return section === 'times' ? `/times/${slug}` : `/gov/articles/${slug}`
-  }
-  if (doc.relationTo === 'pages') return `/gov/${slug}`
+  const value = doc.value as unknown as Pick<Article | Page, 'slug' | 'context'>
+  const context = value.context && typeof value.context === 'object' ? value.context : null
+  if (!value.slug || !context) return '#'
+  if (doc.relationTo === 'articles') return articleHref({ slug: value.slug, context })
+  if (doc.relationTo === 'pages') return `${context.path ?? ''}/${value.slug}`
   return '#'
 }
 
@@ -80,7 +80,8 @@ function internalDocToHref({ linkNode }: { linkNode: SerializedLinkNode }): stri
  * look the same everywhere, but a figure that follows its paper's voice (the
  * map, the skin) is told which paper, and which style the record wears. The
  * underground press prints most of them its own way, in its one ink, and the
- * Times sets them in its own type, with a heading and a quotation to match.
+ * Times and the Gazette set them in their own type, with a heading and a
+ * quotation to match.
  */
 const convertersFor =
   (voice: Voice): JSXConvertersFunction<NodeTypes> =>
@@ -88,6 +89,7 @@ const convertersFor =
     ...defaultConverters,
     ...LinkJSXConverter({ internalDocToHref }),
     ...(voice.tone === 'times' ? TIMES_NODES : {}),
+    ...(voice.tone === 'gazette' ? GAZETTE_NODES : {}),
     blocks: {
       callout: ({ node }) => <CalloutBlock {...node.fields} />,
       discord: ({ node }) => <DiscordBlock {...node.fields} />,
@@ -113,6 +115,7 @@ const convertersFor =
       skin: ({ node }) => <SkinBlock {...node.fields} {...voice} />,
       ...(voice.tone === 'underground' ? UNDERGROUND_BLOCKS : {}),
       ...(voice.tone === 'times' ? TIMES_BLOCKS : {}),
+      ...(voice.tone === 'gazette' ? GAZETTE_BLOCKS : {}),
     },
     // Nodes/blocks without a converter render nothing instead of crashing or
     // emitting the library's "unknown node" chip.
@@ -176,24 +179,9 @@ const STRUCTURE = cn(
   '[&>*:last-child]:mb-0!',
 )
 
-// The Gazette and the Times read their accents from the style slots
-// (src/components/styles/slots.ts), so prose inside a styled record follows it.
-const GAZETTE_TONE = cn(
-  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:font-display',
-  '[&_:is(h1,h2,h3,h4,h5,h6):not([class])]:text-sea-900',
-  '[&_a:not([class])]:text-sea-700',
-  '[&_a:not([class])]:decoration-(--accent)',
-  '[&_a:not([class]):hover]:text-sea-800',
-  '[&_a:not([class]):hover]:decoration-(--accent-ink)',
-  '[&_blockquote:not([class])]:border-(--accent)',
-  '[&_blockquote:not([class])]:text-ink-700',
-  '[&_li::marker]:text-(--accent-ink)',
-  '[&_hr:not([class])]:border-(--accent)',
-  '[&_code:not([class])]:bg-sand-200',
-  '[&_img:not([class])]:border-sand-300',
-)
-
-// The Times sets its text by itself, not over STRUCTURE: Newsreader at a
+// The Times reads its accents from the style slots (src/components/styles/slots.ts),
+// so prose inside a styled story follows it.
+// It sets its text by itself, not over STRUCTURE: Newsreader at a
 // newspaper's reading size, headings in its headline face (sized by the
 // style, src/components/styles/slots.ts), a quotation from the text large
 // between a black rule and a thin one, and a longer one a size down.
@@ -338,7 +326,8 @@ const UNDERGROUND_TONE = cn(
 )
 
 const TONES: Record<Tone, string> = {
-  gazette: cn(STRUCTURE, GAZETTE_TONE),
+  // The Gazette's is in its stylesheet, with the rest of its layout (src/components/gazette/gazette.css).
+  gazette: 'gz-prose',
   times: TIMES_TONE,
   international: cn(STRUCTURE, INTERNATIONAL_TONE),
   underground: cn(STRUCTURE, UNDERGROUND_TONE),

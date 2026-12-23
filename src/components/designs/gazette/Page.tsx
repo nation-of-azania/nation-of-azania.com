@@ -1,55 +1,44 @@
-import Link from 'next/link'
-
+import { titleSize } from '@/components/gazette/parts'
+import { cn } from '@/blocks/components/shared'
+import { Text } from '@/components/gazette/Text'
 import { PreviewTools } from '@/components/PreviewTools'
-import { RichText } from '@/components/RichText'
-import { Breadcrumb } from '@/components/site/Breadcrumb'
-import { DoubleRule } from '@/components/site/SectionHeading'
+import { Crest } from '@/components/site/Crest'
+import { formatDate } from '@/components/site/format'
+import { Link } from '@/components/site/Link'
 import { contextHref } from '@/lib/site'
 
 import type { PageProps } from '../types'
 
 /**
- * A standing page (About, …) in the Gazette's dress. Pages inside an office
- * show the way back up the tree; those directly under Government carry the
- * nation's name instead.
+ * A standing page (About Azania): beside the yellow that says who Azania is,
+ * under its crest. It carries no number, since it isn't in the record: it
+ * says what holds today, and when it was last looked over.
  */
 export function Page({ page, chain, draft }: PageProps) {
-  const home = chain[chain.length - 1]
-  const nested = chain.length > 1
-
+  const context = chain[chain.length - 1]
+  const office = chain.length > 1 ? context : null
   return (
-    <article className="mx-auto max-w-3xl px-6 py-16 md:py-20">
+    <article className={cn('gz-paper gz-yellow gz-fill', titleSize(page.title))}>
       {draft ? <PreviewTools /> : null}
-      <header>
-        {nested ? (
-          <Breadcrumb
-            chain={chain}
-            current={page.title}
-            className="text-[11px] uppercase tracking-[0.2em] text-saffron-600"
-            linkClassName="text-sea-700 transition-colors hover:text-sea-600"
-            separatorClassName="text-sand-300"
-          />
-        ) : (
-          <p className="text-[11px] uppercase tracking-[0.2em] text-saffron-600">
-            The Nation of Azania
+      <header className="gz-row gz-head gz-place">
+        <div className="gz-side gz-sign">
+          <Crest />
+        </div>
+        {office ? (
+          <p className="gz-kind">
+            <Link className="gz-link" href={contextHref(office)}>
+              {office.name}
+            </Link>
           </p>
-        )}
-        <h1 className="mt-4 text-balance font-display text-4xl leading-[1.08] text-sea-950 md:text-5xl">
-          {page.title}
-        </h1>
-        <DoubleRule className="mt-7" />
+        ) : null}
+        <h1 className="gz-title">{page.title}</h1>
       </header>
-
-      <RichText data={page.content} className="mt-10" />
-
-      <footer className="mt-14 border-t border-sand-300 pt-6">
-        <Link
-          href={home ? contextHref(home) : '/'}
-          className="text-sm font-medium text-sea-700 transition-colors hover:text-sea-600"
-        >
-          ← {home?.name ?? 'Home'}
-        </Link>
-      </footer>
+      <Text content={page.content} />
+      <div className="gz-row gz-foot">
+        <p className="gz-main gz-fine">
+          Last changed on <time dateTime={page.updatedAt}>{formatDate(page.updatedAt)}</time>.
+        </p>
+      </div>
     </article>
   )
 }

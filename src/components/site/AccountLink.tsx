@@ -34,15 +34,20 @@ export function GovernmentAccountLink({ className }: { className: string }) {
   const { name, cleared } = useAccount()
   return (
     <>
-      {cleared ? (
-        // eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so nothing of the page is ever prefetched
-        <a aria-label="Azeegle GovSec" className={`-my-3.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 ${className}`} href="/govsec">
-          <AzeegleSymbol className="h-4 w-4 shrink-0" />
-          GovSec
-        </a>
-      ) : null}
+      {cleared ? <GovSecLink className={`-my-3.5 min-h-11 shrink-0 ${className}`} /> : null}
       <AccountLinkFor name={name} className={`${className} ${cleared ? 'max-w-[10rem] truncate sm:max-w-[16rem]' : ''}`} />
     </>
+  )
+}
+
+/** The way to Azeegle GovSec, for an account `useAccount` says is cleared; nobody else is shown it. */
+export function GovSecLink({ className = '' }: { className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so nothing of the page is ever prefetched
+    <a aria-label="Azeegle GovSec" className={`inline-flex items-center gap-1.5 ${className}`} href="/govsec">
+      <AzeegleSymbol className="h-4 w-4 shrink-0" />
+      GovSec
+    </a>
   )
 }
 
@@ -54,7 +59,8 @@ export function GovernmentAccountLink({ className }: { className: string }) {
  */
 export const useAccountName = (): null | string => useAccount().name
 
-function useAccount(): { name: null | string; cleared: boolean } {
+/** That name, and whether the account is cleared to read GovSec. */
+export function useAccount(): { name: null | string; cleared: boolean } {
   const [account, setAccount] = useState<{ name: null | string; cleared: boolean }>({ name: null, cleared: false })
 
   useEffect(() => {

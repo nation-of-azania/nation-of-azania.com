@@ -21,7 +21,8 @@ const VOICES: Record<
   {
     caption: string
     card: string
-    eyebrow: string
+    /** The word over the name; none in the Gazette, where a person needs no label. */
+    eyebrow: string | null
     hint: string
     link: string
     name: string
@@ -31,15 +32,15 @@ const VOICES: Record<
   }
 > = {
   gazette: {
-    caption: 'mt-3 text-sm leading-normal text-ink-500',
-    card: 'border border-sand-300 bg-sand-100 p-1',
-    eyebrow: 'font-label text-[11px] uppercase tracking-[0.2em] text-(--accent-ink)',
-    hint: 'font-label text-[0.625rem] uppercase tracking-[0.18em] text-ink-400',
-    link: 'text-sea-700 underline decoration-(--accent) underline-offset-2 hover:text-sea-800',
-    name: 'mt-2 font-display text-2xl leading-tight text-sea-900 sm:text-[1.75rem]',
+    caption: 'mt-2 text-[17px] leading-normal text-(--ink)',
+    card: 'border-t-2 border-(--ink) bg-(--accent-wash)',
+    eyebrow: null,
+    hint: 'text-[13px] text-(--soft)',
+    link: 'text-base underline underline-offset-4 hover:decoration-[3px]',
+    name: '[overflow-wrap:anywhere] font-display text-[26px] leading-tight font-bold text-(--ink)',
     plate: 'px-5 py-5 sm:px-7',
-    rule: 'mt-3 h-px w-10 bg-(--accent)',
-    stage: 'bg-sand-50',
+    rule: null,
+    stage: '',
   },
   times: {
     caption: 'mt-2.5 text-lg leading-[1.42] text-(--story-ink)',
@@ -108,7 +109,7 @@ export function SkinBlock({ minecraftName, animation, caption, tone }: SkinProps
         />
       </div>
       <figcaption className={cn('flex min-w-0 flex-1 flex-col justify-center', voice.plate)}>
-        <p className={voice.eyebrow}>Player</p>
+        {voice.eyebrow ? <p className={voice.eyebrow}>Player</p> : null}
         <p className={voice.name}>{name}</p>
         {voice.rule ? <span aria-hidden="true" className={cn('block', voice.rule)} /> : null}
         {caption ? <p className={voice.caption}>{caption}</p> : null}

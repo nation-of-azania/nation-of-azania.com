@@ -51,8 +51,8 @@ type MapProps = Pick<
 const COLUMN_PX = 720
 
 /**
- * How each paper mounts a map. The Gazette frames it like a print, with the
- * town's particulars on a plate under the picture; the Times prints it flat
+ * How each paper mounts a map. The Gazette prints it under a rule of ink,
+ * with the town's particulars on a plate under it; the Times prints it flat
  * on the newsprint, the plate in the paper's wash; the registry files it
  * behind a hairline with mono labels, as a registry card; an underground
  * paper pastes it in and types beneath it. Rules and labels
@@ -82,19 +82,19 @@ const VOICES: Record<
 > = {
   gazette: {
     avatar: 'gazette',
-    button: 'text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-800',
-    caption: 'mx-auto mt-3 max-w-prose text-center text-sm leading-normal text-ink-500',
+    button: 'underline underline-offset-4 hover:decoration-[3px]',
+    caption: 'mt-2.5 text-base leading-normal text-(--soft)',
     captionPrefix: null,
-    frame: 'border border-sand-300 bg-sand-100 p-1',
-    label: 'font-label text-[10px] uppercase tracking-[0.18em] text-(--accent-ink)',
-    link: 'text-sea-700 underline decoration-(--accent) underline-offset-2 hover:text-sea-800',
-    name: 'font-display text-lg leading-tight text-sea-900',
-    note: 'bg-sand-200/60 text-ink-500',
-    offline: 'border border-sand-300 bg-sand-50/95 text-ink-500',
-    plate: 'mt-1 border-t border-(--accent) px-2 pt-3 pb-1.5 sm:px-3',
-    survey: 'mt-2 justify-center text-ink-500',
-    value: 'text-sm text-ink-700',
-    well: 'bg-sand-200',
+    frame: 'border-t-2 border-(--ink) bg-(--accent-wash)',
+    label: 'text-sm leading-normal text-(--soft)',
+    link: 'underline underline-offset-4 hover:decoration-[3px]',
+    name: 'font-display text-xl leading-tight font-bold text-(--ink)',
+    note: 'bg-(--accent-wash) text-(--soft)',
+    offline: 'bg-white/95 text-(--gz-soft)',
+    plate: 'px-4 pt-3.5 pb-4',
+    survey: 'mt-2 tracking-normal! text-sm! normal-case! text-(--soft)',
+    value: 'text-base leading-snug text-(--ink)',
+    well: 'bg-(--accent-wash)',
   },
   times: {
     avatar: 'times',
@@ -170,7 +170,7 @@ const spoken = (name: string) => name.replace(/_/g, ' ')
  * paper in its own voice, and Cherry Blossom in hers.
  */
 const OFFLINE: Record<Tone, string> = {
-  gazette: 'The Rulercraft map is not answering just now. The ground will be drawn when it is; the nation’s own marks stand.',
+  gazette: 'The ground can’t be drawn just now. The nation’s own marks stand.',
   times: 'Map pictures unavailable: the Rulercraft map isn’t answering. Our marks stay put.',
   international: 'Base map unavailable — the Rulercraft map is not answering. Features as filed.',
   underground: 'The map isn’t answering, so there’s no ground to show. Our marks were made by hand and are still here.',

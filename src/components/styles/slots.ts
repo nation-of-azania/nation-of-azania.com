@@ -15,16 +15,16 @@ import type { Design } from '@/contexts/designs'
  */
 export const DESIGN_SLOTS = {
   gazette: {
-    /** Eyebrows and kickers, the office under a byline. */
-    'accent-ink': 'var(--color-saffron-600)',
-    /** The hairline under the sea bar; borders that light up on hover. */
-    accent: 'var(--color-saffron-400)',
-    /** The ground of an emblem frame, and of a card without a picture. */
-    'accent-wash': 'var(--color-sand-100)',
-    /** The seal and the type beside it on a document of state. */
-    'seal-ink': 'var(--color-coral-700)',
-    /** The seal's fills: a document card's top rule, the pinned dot. */
-    seal: 'var(--color-coral-600)',
+    /** The name of the office an entry comes from, and its mark. */
+    'accent-ink': '#0a1b2a',
+    /** Hairlines in a figure. */
+    accent: '#b4c0c8',
+    /** The ground of a picture still loading, and of a map's or a player's plate. */
+    'accent-wash': '#eef2f4',
+    /** What is in force: the words, and a map's claims. */
+    'seal-ink': '#bb4631',
+    /** The bar over what is in force. */
+    seal: '#bb4631',
   },
   times: {
     /** Kickers, links, the first letter of a story and the square that ends it. */
@@ -69,6 +69,20 @@ export const DESIGN_SLOTS = {
   },
 } as const satisfies Record<Design, Record<string, string>>
 
+/**
+ * The site's base dress, on the body (src/app/(frontend)/layout.tsx): what
+ * the pages outside every paper read the first design's slots for, which are
+ * signing in, the account, an error. It was the Gazette's until the Gazette
+ * moved out.
+ */
+export const BASE_SLOTS = {
+  'accent-ink': 'var(--color-saffron-600)',
+  accent: 'var(--color-saffron-400)',
+  'accent-wash': 'var(--color-sand-100)',
+  'seal-ink': 'var(--color-coral-700)',
+  seal: 'var(--color-coral-600)',
+} as const satisfies Record<keyof typeof DESIGN_SLOTS.gazette, string>
+
 export type Slots<D extends Design> = Record<keyof (typeof DESIGN_SLOTS)[D], string>
 
 export type Face = 'display' | 'label' | 'body' | 'plate'
@@ -102,6 +116,12 @@ export type Faces = Partial<Record<Face, string>>
  */
 export const DESIGN_BOXES = {
   /**
+   * An office's own paper, beside the Government's strip: its ground, its
+   * ink, a quieter ink and its hairlines (src/components/gazette/gazette.css
+   * → `.gz-styled`). In a list the paper stays white and only the ink is used.
+   */
+  gazette: ['record-ground', 'record-ink', 'record-quiet', 'record-line'],
+  /**
    * The sheet's ground (a colour), its edge (a colour, or an image such as
    * Airmail's chevrons) and how wide the edge runs (a length; `0px` for a
    * sheet without one). See src/components/times/sheet.tsx.
@@ -121,6 +141,9 @@ const asVars = (slots: object): CSSProperties =>
   Object.fromEntries(
     Object.entries(slots).map(([slot, value]) => [`--${slot}`, value]),
   ) as CSSProperties
+
+/** The base dress as inline custom properties. */
+export const baseVars = (): CSSProperties => asVars(BASE_SLOTS)
 
 /** A design's slots as inline custom properties: its own values, or a variant's. */
 export function slotVars<D extends Design>(design: D, values?: Slots<D>): CSSProperties {

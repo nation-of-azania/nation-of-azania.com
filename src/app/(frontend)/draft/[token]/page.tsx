@@ -84,11 +84,11 @@ export default async function DraftLinkPage({ params }: Props) {
   const chain = tree.ancestors(idOf(article.context)!)
   const top = chain[0]
   if (!top) notFound()
-  const { Shell, Article: ArticleView } = DESIGN_VIEWS[designOf(top)]
+  const { Shell, Article: ArticleView, DraftNote = DraftLinkNote } = DESIGN_VIEWS[designOf(top)]
   return (
     <Shell nav={await getSiteNav(top)}>
       {/* First, under the masthead: the reader knows what they're reading before they read it. */}
-      <DraftLinkNote expiresAt={expiresAt} published={article._status === 'published'} />
+      <DraftNote expiresAt={expiresAt} published={article._status === 'published'} />
       <ArticleView article={article} chain={chain} draft={false} style={articleStyle(tree, article)} />
     </Shell>
   )

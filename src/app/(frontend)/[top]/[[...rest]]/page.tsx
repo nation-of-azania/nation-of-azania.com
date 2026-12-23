@@ -5,6 +5,7 @@ import { cache } from 'react'
 import { DESIGN_VIEWS } from '@/components/designs'
 import { cardImageFor, themeColorOf } from '@/components/og'
 import { articleHref, kickerOf, resolveByline, typeLabel } from '@/components/site/format'
+import { getFrontRecord, getNeighbour } from '@/lib/gazette'
 import { gistOf } from '@/components/underground/words'
 import { frontLength, isDesign } from '@/contexts/designs'
 import {
@@ -24,6 +25,7 @@ import {
   getPageLinks,
   getSiteTree,
   idsBelow,
+  listHref,
   resolveRoute,
   type Route,
 } from '@/lib/site'
@@ -221,6 +223,7 @@ export default async function ContextRoute({ params }: Props) {
         chain={chain}
         style={articleStyle(tree, loaded.article)}
         draft={draft}
+        neighbour={design === 'gazette' ? await getNeighbour(route.top, loaded.article) : null}
       />
     )
   }
@@ -231,9 +234,11 @@ export default async function ContextRoute({ params }: Props) {
   switch (route.kind) {
     case 'home': {
       const ids = idsBelow(tree, route.top)
+      // The Gazette reads its register instead of the newest few (src/lib/gazette.ts).
+      const record = design === 'gazette' ? await getFrontRecord(route.top) : undefined
       const [pinned, latest, pages, lists] = await Promise.all([
-        getPinnedArticles(ids, 4),
-        getLatestArticles(ids, isDesign(design) ? frontLength(design) : 9),
+        record ? [] : getPinnedArticles(ids, 4),
+        record ? [] : getLatestArticles(ids, isDesign(design) ? frontLength(design) : 9),
         getPageLinks(route.top),
         getSanctionLists(ids),
       ])
@@ -241,20 +246,30 @@ export default async function ContextRoute({ params }: Props) {
       const sanctions = await Promise.all(
         lists.map(async (list) => ({
           name: list.name,
-          href: `/${route.top.slug}/sanctions/${encodeURIComponent(list.slug)}`,
+          description: list.description,
+          href: listHref(route.top, list.slug),
           players: list.players.length,
           changedAt: await getLastChange(list),
         })),
       )
       return (
-        <views.Home top={route.top} sections={sections} pages={pages} pinned={pinned} latest={latest} sanctions={sanctions} />
+        <views.Home
+          top={route.top}
+          sections={sections}
+          pages={pages}
+          pinned={pinned}
+          latest={latest}
+          sanctions={sanctions}
+          record={record}
+        />
       )
     }
     case 'section': {
       const ids = idsBelow(tree, route.context)
+      const record = design === 'gazette' ? await getFrontRecord(route.context, { full: false }) : undefined
       const [pinned, latest, pages] = await Promise.all([
-        getPinnedArticles(ids, 4),
-        getLatestArticles(ids, 12),
+        record ? [] : getPinnedArticles(ids, 4),
+        record ? [] : getLatestArticles(ids, 12),
         getPageLinks(route.context),
       ])
       const subContexts = tree
@@ -269,6 +284,7 @@ export default async function ContextRoute({ params }: Props) {
           pages={pages}
           pinned={pinned}
           latest={latest}
+          record={record}
         />
       )
     }

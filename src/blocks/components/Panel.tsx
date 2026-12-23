@@ -14,8 +14,8 @@ type PanelProps = Pick<PanelBlockType, 'label'> & {
 } & Voice
 
 /**
- * How each paper draws the box. The Gazette rules it like a notice in the
- * record: a hairline on the sand, the label in the eyebrow's ink. The Times
+ * How each paper draws the box. The Gazette sets it under a rule of ink,
+ * the label in bold. The Times
  * hangs it from a black bar on the newsprint, or, on a style's sheet, from
  * the style's own on its own wash. The registry files it behind a paper
  * hairline with a mono label. An underground paper rules it off with dashes,
@@ -35,15 +35,17 @@ const VOICES: Record<
     tints: Record<Tint, string>
   }
 > = {
+  // Under a rule of ink, like a schedule set into the text. A tint is a breath
+  // of the flag's colours; an alert's rule is the red of what is in force.
   gazette: {
-    label: 'font-label text-[11px] uppercase tracking-[0.2em] text-(--accent-ink)',
-    alert: 'text-(--seal-ink)',
+    label: 'text-[17px] leading-normal font-bold text-(--ink)',
+    alert: 'text-(--seal-ink)!',
     tints: {
-      plain: 'border-sand-300',
-      neutral: 'border-sand-300 bg-sand-100',
-      cool: 'border-sea-200 bg-sea-100/50',
-      warm: 'border-saffron-200 bg-saffron-100/60',
-      alert: 'border-coral-300/60 bg-coral-300/12',
+      plain: 'border-x-0 border-b border-t-2 border-t-(--ink) border-b-(--line) px-0!',
+      neutral: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-(--accent-wash)',
+      cool: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-[#e3ecf2]',
+      warm: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-[#fbefd9]',
+      alert: 'border-x-0 border-b-0 border-t-8 border-(--seal-ink) bg-[#fbebe7]',
     },
   },
   // Under a black bar, like a story of its own set into the page. The cool and

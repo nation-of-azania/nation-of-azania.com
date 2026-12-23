@@ -1,0 +1,2586 @@
+/*
+ * The Azania Gazette (docs/CONTRACT.md → The Gazette).
+ *
+ * Every page has a painted strip down its left edge. It carries the number
+ * of the entry beside it, and the paint says how the entry stands: red for
+ * a decree in force, blue for what is on the record, yellow for who Azania
+ * is. The rest is white, ink and one family of type, Encode Sans: a little
+ * wide for titles, at its widest for the name and the numbers.
+ *
+ * Two variables do the work: `--paint`, the strip's, and `--ground`, the
+ * paper's. `.gz-paper` draws both, `.gz-row` lays the strip's column and the
+ * paper's side by side, and `.gz-cols` splits the paper into the text and
+ * its margin.
+ */
+
+/* The order Tailwind gives its layers, in case this sheet is read first. */
+@layer theme, base, components, utilities;
+
+/* What the text is set in for the moment before Encode Sans arrives: Arial, brought to its width and height. */
+@font-face {
+  font-family: 'Encode Sans Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica Neue');
+  size-adjust: 103%;
+  ascent-override: 100%;
+  descent-override: 21.4%;
+  line-gap-override: 0%;
+}
+
+@layer components {
+  .gazette {
+    --gz-ink: #0a1b2a;
+    --gz-soft: #3f5160;
+    --gz-line: #b4c0c8;
+    /* The flag's three, exactly. */
+    --gz-sea: #14334b;
+    --gz-saffron: #d8962c;
+    --gz-coral: #bb4631;
+    /* A number painted over, a strip not painted yet, and a paragraph opened by its link. */
+    --gz-over: #7089a0;
+    --gz-primer: #dde4e8;
+    --gz-opened: #f4dfb8;
+
+    --gz-sans: var(--font-encode-sans), 'Encode Sans', 'Encode Sans Fallback', Bahnschrift, Arial, sans-serif;
+
+    /* The strip's width, the paper's padding, and the strip's own margin on its right. */
+    --strip: max(clamp(52px, 17%, 216px), calc(50% - 424px));
+    --pad-l: clamp(16px, 3.75vw, 48px);
+    --pad-r: clamp(18px, 4.4vw, 56px);
+    --inner: clamp(8px, 1.9vw, 24px);
+
+    /* The titles' sizes, which the figures on the strip hang from. */
+    --t1: clamp(34px, 5.6vw, 70px);
+    --t2: clamp(27px, 3.5vw, 44px);
+    --text: clamp(18px, 1.65vw, 21px);
+
+    --paint: var(--gz-sea);
+    --ground: #fff;
+    --ink: var(--gz-ink);
+    --soft: var(--gz-soft);
+    --line: var(--gz-line);
+
+    /* The site's own tokens, for the parts it shares with the other papers; a style swaps the display and label faces (src/components/styles). */
+    --font-body: var(--gz-sans);
+    --font-display: var(--gz-sans);
+    --font-label: var(--gz-sans);
+    --font-mono: var(--gz-sans);
+    --font-mark: var(--gz-sans);
+    --design-display: var(--gz-sans);
+    --design-weight: 800;
+    --design-ink: var(--gz-ink);
+    --design-muted: var(--gz-soft);
+    --design-accent: var(--gz-ink);
+    --design-link: var(--gz-ink);
+
+    /* A followed link still waiting for its page: square, like everything here. */
+    --design-leader: linear-gradient(90deg, transparent 2px, currentColor 2px 6px, transparent 6px) 0 / 8px round;
+
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    overflow-x: clip;
+    font-family: var(--gz-sans);
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: linear-gradient(90deg, var(--gz-sea) var(--strip), #fff var(--strip));
+  }
+
+  .gazette :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  .gazette ::selection {
+    background: var(--gz-saffron);
+    color: var(--gz-ink);
+  }
+
+  .gazette > main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .gazette > main:focus {
+    outline: none;
+  }
+
+  /* An office's style (src/components/styles/blossom/gazette.ts) brings its own ground, inks and title face. */
+  .gz-styled {
+    --ground: var(--record-ground);
+    --ink: var(--record-ink);
+    --soft: var(--record-quiet);
+    --line: var(--record-line);
+    --design-ink: var(--record-ink);
+    --design-muted: var(--record-quiet);
+    --design-link: var(--record-ink);
+    color: var(--ink);
+  }
+
+  /* On a page of white entries only its title and its name are dressed. */
+  .gz-styled.gz-listed {
+    --ground: #fff;
+    --ink: var(--gz-ink);
+    --soft: var(--gz-soft);
+    --line: var(--gz-line);
+    color: var(--gz-ink);
+  }
+
+  /* ---- The strip and the paper ---- */
+
+  .gz-paper {
+    background: linear-gradient(90deg, var(--paint) var(--strip), var(--ground) var(--strip));
+  }
+
+  .gz-red {
+    --paint: var(--gz-coral);
+  }
+  .gz-blue {
+    --paint: var(--gz-sea);
+  }
+  .gz-yellow {
+    --paint: var(--gz-saffron);
+  }
+  .gz-dark {
+    --paint: var(--gz-ink);
+  }
+  .gz-unpainted {
+    --paint: var(--gz-primer);
+  }
+
+  .gz-row {
+    display: grid;
+    grid-template-columns: var(--strip) minmax(0, 1fr);
+  }
+
+  .gz-side {
+    grid-column: 1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    padding-right: var(--inner);
+    color: #fff;
+  }
+
+  .gz-unpainted > .gz-side,
+  .gz-yellow > .gz-side,
+  .gz-yellow .gz-head > .gz-side,
+  .gz-unpainted .gz-head > .gz-side {
+    color: var(--gz-ink);
+  }
+
+  /* The paper's column, 960 px of it at the most. */
+  .gz-main {
+    grid-column: 2;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: calc(960px + var(--pad-l) + var(--pad-r));
+    padding: 0 var(--pad-r) 0 var(--pad-l);
+  }
+
+  /* Text, and the margin beside it. On a narrow screen the margin comes after. */
+  .gz-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 616px);
+    gap: 12px;
+  }
+
+  @media (min-width: 1000px) {
+    .gz-cols {
+      grid-template-columns: minmax(0, 616fr) minmax(0, 280fr);
+      column-gap: 64px;
+    }
+  }
+
+  .gz-text {
+    max-width: 616px;
+  }
+
+  /* ---- The number: "No.", the figure and the year ---- */
+
+  /*
+   * Encode Sans' figures are 0.75 em high; with a line height of 0.81 a
+   * line's box ends on its baseline and starts 0.06 em over the figures, so
+   * the three can be set by their ink. The figure hangs from the title's cap
+   * line (`--t` its size, `--lift` where that line is). `--rsb` is the white
+   * on the right of each figure, taken back so that the ink ends on the margin.
+   */
+  .gz-mark {
+    --f: clamp(80px, 18.44vw, 236px);
+    --t: var(--t1);
+    --lift: 0.185;
+    --n: max(16px, calc(var(--f) * 0.13));
+    --g: max(15px, calc(var(--f) * 0.116));
+    grid-column: 1;
+    grid-row: 2 / 4;
+    align-self: start;
+    justify-self: end;
+    margin: calc(var(--t) * var(--lift) - var(--g) - var(--n) * 0.81) var(--inner) 0 0;
+    color: #fff;
+    font-family: var(--gz-sans);
+    font-weight: 800;
+    font-stretch: 125%;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .gz-mark > span {
+    display: block;
+    line-height: 0.81;
+  }
+
+  .gz-mark-no {
+    margin-right: -0.037em;
+    font-size: var(--n);
+  }
+
+  .gz-mark-figure {
+    margin: calc(var(--g) - 0.06em) calc(var(--rsb) * -1em) 0 0;
+    font-size: calc(var(--f) * var(--of, 1));
+  }
+
+  .gz-mark-year {
+    margin: calc(var(--g) - 0.06em) -0.033em 0 0;
+    font-size: max(16px, calc(var(--f) * 0.2165));
+  }
+
+  .gz-mark.gz-narrow > .gz-mark-figure {
+    font-stretch: 75%;
+  }
+
+  .gz-mark.gz-small {
+    --f: clamp(70px, 10.9vw, 140px);
+    --t: var(--t2);
+    --g: max(15px, calc(var(--f) * 0.16));
+  }
+
+  .gz-styled .gz-mark {
+    --lift: 0.2155;
+  }
+
+  .gz-over .gz-mark-figure,
+  .gz-over .gz-mark-year,
+  .gz-over .gz-mark-no {
+    color: var(--gz-over);
+  }
+
+  .gz-unpainted .gz-mark {
+    color: var(--gz-ink);
+  }
+
+  /* No number yet: the line it will be written on. */
+  .gz-mark-blank {
+    box-sizing: border-box;
+    width: calc(var(--f) * 0.58);
+    height: calc(var(--f) * 0.75);
+    margin: var(--g) 0 0 auto;
+    border: solid currentColor;
+    border-width: 0 0 max(5px, calc(var(--f) * 0.05));
+  }
+
+  /* ---- An entry's head ---- */
+
+  .gz-head {
+    grid-template-rows: auto auto 1fr;
+    padding-top: 46px;
+  }
+
+  .gz-kind {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 18px;
+    padding: 0 var(--pad-r) clamp(5px, 0.7vw, 9px) var(--pad-l);
+    font-size: clamp(16px, 1.6vw, 20px);
+    line-height: 1.35;
+  }
+
+  .gz-kind > strong {
+    font-weight: 800;
+  }
+
+  .gz-kind time,
+  .gz-date {
+    white-space: nowrap;
+  }
+
+  .gz-force {
+    font-weight: 700;
+    color: var(--gz-coral);
+  }
+
+  .gz-title {
+    grid-column: 2;
+    margin: 0;
+    padding: 0 var(--pad-r) 0 var(--pad-l);
+    font-family: var(--font-display);
+    font-size: var(--t1);
+    font-weight: 800;
+    font-stretch: 112%;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .gz-title.gz-second {
+    font-size: var(--t2);
+    line-height: 1.08;
+  }
+
+  .gz-styled .gz-title {
+    font-weight: 600;
+    font-stretch: 100%;
+    line-height: 1.1;
+    letter-spacing: 0;
+    color: var(--record-ink);
+  }
+
+  /* A title that runs on is set smaller, so that it stays a title. */
+  .gz-long {
+    --t1: clamp(29px, 4.4vw, 54px);
+  }
+  .gz-longer {
+    --t1: clamp(26px, 3.4vw, 42px);
+    --t2: clamp(24px, 2.8vw, 36px);
+  }
+
+  .gz-title a,
+  .gz-plain {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .gz-title a:hover,
+  .gz-plain:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+
+  .gz-title a:hover {
+    text-decoration-thickness: 0.06em;
+    text-underline-offset: 0.1em;
+  }
+
+  .gz-excerpt {
+    max-width: 860px;
+    margin: 0;
+    font-size: clamp(19px, 1.9vw, 24px);
+    font-weight: 500;
+    line-height: 1.42;
+    text-wrap: pretty;
+  }
+
+  .gz-office {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--accent-ink);
+  }
+
+  .gz-office.gz-own {
+    font-family: var(--font-label);
+    font-weight: 600;
+  }
+
+  .gz-office svg {
+    width: 0.85em;
+    height: 0.85em;
+    flex: none;
+  }
+
+  /* ---- Links and buttons ---- */
+
+  .gz-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .gz-link.gz-strong {
+    font-weight: 700;
+    text-decoration-thickness: 2px;
+  }
+
+  .gz-link:hover {
+    text-decoration-thickness: 3px;
+  }
+
+  .gz-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 6px 18px;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 700 16px/1.25 var(--gz-sans);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .gz-button:hover,
+  .gz-button[aria-current],
+  .gz-button.gz-on,
+  .gz-button[data-done] {
+    background: var(--ink);
+    color: var(--ground);
+  }
+
+  /* The ring in ink, whatever the button's own colours are. */
+  .gz-button:focus-visible,
+  .gz-field:focus-visible {
+    outline-color: var(--ink);
+  }
+
+  .gz-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  /* ---- The masthead ---- */
+
+  .gz-band {
+    box-sizing: border-box;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 var(--pad-r);
+  }
+
+  .gz-masthead {
+    background: var(--gz-sea);
+    color: #fff;
+  }
+
+  .gz-name {
+    display: block;
+    font-weight: 900;
+    font-stretch: 125%;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .gz-front-name {
+    display: block;
+    padding: 26px 0 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .gz-front-name .gz-name {
+    margin-left: -0.02em;
+    font-size: clamp(28px, calc(9.65vw - 11px), 112.6px);
+  }
+
+  .gz-front-name .gz-name > span {
+    display: inline;
+  }
+
+  .gz-page-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    margin: 14px 0 6px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .gz-page-name svg {
+    width: 34px;
+    height: auto;
+    flex: none;
+  }
+
+  .gz-page-name .gz-name {
+    font-size: clamp(22px, 6.2vw, 30px);
+  }
+
+  .gz-bar {
+    height: 12px;
+    background: var(--gz-saffron);
+  }
+
+  .gz-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 40px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .gz-nav > nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 26px;
+    font-weight: 600;
+  }
+
+  .gz-nav > nav + nav {
+    gap: 0 22px;
+    font-weight: 400;
+  }
+
+  .gz-nav a,
+  .gz-menu a {
+    display: block;
+    padding: 11px 0 9px;
+    border-bottom: 4px solid transparent;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .gz-nav a:hover {
+    border-color: rgb(255 255 255 / 0.55);
+  }
+
+  .gz-nav a[aria-current='page'] {
+    border-color: #fff;
+  }
+
+  /* ---- The yellow band: who Azania is ---- */
+
+  .gz-welcome {
+    --ground: var(--gz-saffron);
+    color: var(--gz-ink);
+  }
+
+  .gz-welcome > .gz-side {
+    padding-top: 34px;
+    color: var(--gz-ink);
+  }
+
+  .gz-welcome > .gz-side svg {
+    width: clamp(34px, 7.4vw, 94px);
+    height: auto;
+  }
+
+  .gz-welcome > .gz-main {
+    padding-top: 32px;
+    padding-bottom: 34px;
+  }
+
+  .gz-creed {
+    margin: 0;
+    font-size: clamp(20px, 1.9vw, 24px);
+    font-weight: 600;
+    line-height: 1.38;
+    text-wrap: pretty;
+  }
+
+  .gz-invitation {
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  .gz-invitation p {
+    margin: 3px 0 0;
+  }
+
+  .gz-invitation a {
+    display: inline-block;
+    margin-top: 8px;
+  }
+
+  /* ---- The front page ---- */
+
+  .gz-lead {
+    padding-bottom: 72px;
+  }
+
+  .gz-lead .gz-main {
+    padding-top: 18px;
+  }
+
+  .gz-lead-cols {
+    margin-top: 34px;
+    row-gap: 40px;
+  }
+
+  .gz-lead-cols:first-child {
+    margin-top: 4px;
+  }
+
+  .gz-margin {
+    min-width: 0;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  .gz-brief {
+    padding-bottom: 56px;
+  }
+
+  .gz-brief .gz-main {
+    padding-top: 14px;
+  }
+
+  .gz-brief .gz-kind {
+    padding-bottom: clamp(4px, 0.6vw, 7.5px);
+  }
+
+  .gz-brief .gz-excerpt {
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.55;
+  }
+
+  .gz-by {
+    align-self: start;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 17px;
+    line-height: 1.35;
+  }
+
+  .gz-by strong {
+    display: block;
+    font-weight: 700;
+  }
+
+  .gz-standing {
+    margin-top: 34px;
+    padding-top: 12px;
+    border-top: 8px solid var(--gz-coral);
+  }
+
+  .gz-standing:first-child {
+    margin-top: 0;
+  }
+
+  .gz-standing.gz-kept {
+    border-color: var(--gz-sea);
+  }
+
+  .gz-standing h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--gz-coral);
+  }
+
+  .gz-standing.gz-kept h2 {
+    color: var(--gz-ink);
+  }
+
+  .gz-standing h3 {
+    margin: 4px 0 0;
+    font-size: 25px;
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .gz-standing p {
+    margin: 8px 0 0;
+  }
+
+  .gz-standing li + li {
+    margin-top: 20px;
+  }
+
+  /* A decree's paragraphs as the front prints them. */
+  .gz-digest {
+    display: grid;
+    gap: 13px;
+  }
+
+  /* ---- The register ---- */
+
+  .gz-tools {
+    padding: 48px 0 26px;
+  }
+
+  .gz-h2 {
+    margin: 0;
+    font-size: clamp(30px, 3.4vw, 42px);
+    font-weight: 800;
+    font-stretch: 112%;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .gz-styled .gz-h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-stretch: 100%;
+    letter-spacing: 0;
+  }
+
+  .gz-tools .gz-cols {
+    align-items: end;
+  }
+
+  .gz-find label {
+    display: block;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  .gz-find > div {
+    display: flex;
+    margin-top: 4px;
+  }
+
+  .gz-field {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    padding: 0 12px;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 400 16px/1.2 var(--gz-sans);
+    appearance: none;
+  }
+
+  .gz-field::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+
+  .gz-field + .gz-button {
+    margin-left: -2px;
+    flex: none;
+  }
+
+  .gz-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 24px 0 0;
+    padding: 0 2px 2px 0;
+    list-style: none;
+  }
+
+  .gz-kinds .gz-button {
+    margin: 0 -2px -2px 0;
+    padding: 0 14px;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  .gz-kinds :is(.gz-on, [aria-current]) {
+    font-weight: 700;
+  }
+
+  .gz-year {
+    grid-column: 1;
+    margin: 0;
+    padding: 0 calc(var(--inner) - 0.033em) 5px 0;
+    color: #fff;
+    font-size: clamp(16px, 2vw, 26px);
+    font-weight: 800;
+    font-stretch: 125%;
+    line-height: 1.2;
+    text-align: right;
+  }
+
+  .gz-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .gz-of-year + .gz-of-year {
+    padding-top: 30px;
+  }
+
+  .gz-item {
+    align-items: baseline;
+  }
+
+  .gz-item-no {
+    --f: clamp(38px, 4.7vw, 60px);
+    grid-column: 1;
+    padding-right: calc(var(--inner) - var(--f) * var(--rsb));
+    color: #fff;
+    font-size: var(--f);
+    font-weight: 800;
+    font-stretch: 125%;
+    line-height: 0;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .gz-item-no.gz-narrow {
+    font-stretch: 75%;
+  }
+
+  .gz-over .gz-item-no {
+    color: var(--gz-over);
+  }
+
+  .gz-item .gz-cols {
+    align-items: baseline;
+    gap: 4px;
+    min-height: 96px;
+    align-content: start;
+    padding: 34px 0 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (min-width: 1000px) {
+    .gz-item .gz-cols {
+      column-gap: 64px;
+    }
+  }
+
+  .gz-entries > li:first-child .gz-cols {
+    border-top-color: transparent;
+  }
+
+  .gz-item-title {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  .gz-own .gz-item-title {
+    color: var(--record-ink);
+  }
+
+  .gz-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  .gz-meta strong {
+    font-weight: 700;
+  }
+
+  .gz-meta .gz-when {
+    flex-basis: 100%;
+  }
+
+  .gz-foot {
+    padding: 10px 0 64px;
+    font-size: 17px;
+  }
+
+  .gz-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+    padding: 22px 0 64px;
+    font-size: 16px;
+  }
+
+  /* ---- An entry's text ---- */
+
+  .gz-lines {
+    padding: 10px 0 14px;
+  }
+
+  .gz-gap {
+    height: 34px;
+  }
+
+  .gz-prose {
+    font-size: var(--text);
+    line-height: 1.62;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  .gz-prose :is(p, ul, ol, blockquote, h2, h3, h4, h5, h6, hr):not([class]),
+  .gz-prose :is(ul.list-bullet, ol.list-number) {
+    margin: 0 0 24px;
+  }
+
+  .gz-prose.gz-prose > :last-child {
+    margin-bottom: 0;
+  }
+
+  .gz-prose.gz-prose > :first-child {
+    margin-top: 0;
+  }
+
+  .gz-prose :is(h2, h3, h4, h5, h6):not([class]) {
+    font-weight: 800;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .gz-prose h2:not([class]) {
+    margin-top: 30px;
+    margin-bottom: 4px;
+    font-size: clamp(26px, 2.8vw, 34px);
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+  }
+
+  .gz-prose h3:not([class]) {
+    margin-top: 18px;
+    margin-bottom: 2px;
+    font-size: clamp(22px, 2vw, 25px);
+    letter-spacing: -0.01em;
+  }
+
+  .gz-prose :is(h4, h5, h6):not([class]) {
+    margin-top: 10px;
+    margin-bottom: 0;
+    font-size: 1em;
+  }
+
+  .gz-styled .gz-prose :is(h2, h3):not([class]) {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-stretch: 100%;
+    letter-spacing: 0;
+  }
+
+  .gz-prose a:not([class]) {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .gz-prose a:not([class]):hover {
+    text-decoration-thickness: 3px;
+  }
+
+  .gz-prose ul.list-bullet {
+    padding-left: 1.2em;
+    list-style: square;
+  }
+
+  .gz-prose ol.list-number {
+    padding-left: 1.7em;
+    list-style: decimal;
+  }
+
+  .gz-prose ol.list-number > li::marker {
+    font-weight: 800;
+  }
+
+  .gz-prose li {
+    margin: 0 0 8px;
+    padding-left: 0.25em;
+  }
+
+  .gz-prose li :is(ul, ol) {
+    margin: 8px 0 0;
+  }
+
+  .gz-prose ul.list-check {
+    padding-left: 0;
+    list-style: none;
+  }
+
+  .gz-prose blockquote:not([class]) {
+    padding: 4px 0 4px clamp(16px, 2vw, 24px);
+    border-left: 8px solid var(--line);
+    font-size: 1.12em;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .gz-prose hr:not([class]) {
+    margin: 12px 0;
+    border: 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .gz-prose strong {
+    font-weight: 700;
+  }
+
+  .gz-prose code:not([class]) {
+    padding: 1px 5px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    font-size: 0.94em;
+  }
+
+  /* A picture set into the text itself, not as a block. */
+  .gz-prose img:not([class]) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .gz-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86em;
+    line-height: 1.45;
+  }
+
+  .gz-prose :is(td, th) {
+    padding: 8px 12px 8px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .gz-prose :is(td, th) p:not([class]) {
+    margin: 0;
+  }
+
+  /* A decree's paragraph: its number beside it, which is a link to it. */
+  .gz-para {
+    position: relative;
+    display: grid;
+    grid-template-columns: 0.72em minmax(0, 1fr);
+    column-gap: clamp(10px, 1.25vw, 16px);
+    font-size: var(--text);
+    line-height: 1.62;
+  }
+
+  .gz-digest .gz-para {
+    column-gap: 14px;
+    font-size: 18px;
+    line-height: 1.6;
+  }
+
+  /* Two-figure numbers need the room. */
+  .gz-tens .gz-para {
+    grid-template-columns: 1.36em minmax(0, 1fr);
+  }
+
+  .gz-para p {
+    margin: 0;
+    min-width: 0;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  .gz-para-no {
+    position: relative;
+    justify-self: start;
+    align-self: start;
+    color: inherit;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  /* 44 px to touch, around a figure 12 px wide. */
+  .gz-para-no::before {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 22px) -13px;
+    min-width: 44px;
+  }
+
+  a.gz-para-no:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+
+  /* The button to copy its short form: over the number while that is under the pointer or the keyboard. */
+  .gz-para-copy {
+    position: absolute;
+    left: -2px;
+    bottom: calc(100% - 2px);
+    z-index: 1;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .gz-para-no:is(:hover, :focus-visible) + .gz-para-copy,
+  .gz-para-copy:is(:hover, :focus-visible, [data-done]) {
+    visibility: visible;
+  }
+
+  /* Opened by its link: the paragraph on yellow, with its short form under it to copy. */
+  .gz-lines:has(.gz-para:target) {
+    background: linear-gradient(90deg, var(--paint) var(--strip), var(--gz-opened) var(--strip));
+    color: var(--gz-ink);
+  }
+
+  .gz-para:target {
+    --ground: var(--gz-opened);
+    --ink: var(--gz-ink);
+    scroll-margin-top: 38vh;
+  }
+
+  .gz-para:target .gz-para-copy {
+    position: static;
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 10px;
+    visibility: visible;
+  }
+
+  /* What a paragraph refers to, in the margin. */
+  .gz-refs {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .gz-refs li + li {
+    margin-top: 12px;
+  }
+
+  .gz-refs span {
+    display: block;
+    text-wrap: pretty;
+  }
+
+  .gz-refs span,
+  .gz-refs a {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 999px) {
+    /* The link stands in the text just above. */
+    .gz-refs {
+      display: none;
+    }
+  }
+
+  /* A note breaks into the strip: what it explains is law, and it isn't. */
+  .gz-note {
+    padding: 26px 0 28px;
+    align-items: baseline;
+  }
+
+  .gz-note-label {
+    grid-column: 1;
+    margin: 0;
+    padding: 0 var(--inner) 0 4px;
+    color: #fff;
+    font-size: clamp(14px, 1.6vw, 20px);
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .gz-note h2,
+  .gz-callout h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.4;
+  }
+
+  .gz-note p:not(.gz-note-label),
+  .gz-callout p {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.6;
+    text-wrap: pretty;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+  }
+
+  .gz-lines + .gz-note {
+    margin-top: 14px;
+  }
+
+  .gz-lines + .gz-ruled {
+    margin-top: 40px;
+  }
+
+  .gz-note + .gz-ruled {
+    margin-top: 34px;
+  }
+
+  .gz-note + .gz-lines {
+    margin-top: 24px;
+  }
+
+  /* The same inside a column (in a panel), where there is no strip to break. */
+  .gz-callout {
+    padding: 14px 0 0;
+    border-top: 8px solid var(--gz-sea);
+  }
+
+  .gz-callout.gz-warning {
+    border-color: var(--gz-ink);
+  }
+
+  .gz-callout.gz-decree {
+    border-color: var(--gz-coral);
+  }
+
+  .gz-callout > :first-child {
+    font-weight: 700;
+  }
+
+  /* ---- Schedules, the hand it is given under, and quoting ---- */
+
+  .gz-ruled {
+    padding: 0;
+  }
+
+  .gz-rule {
+    position: relative;
+    border-top: 2px solid var(--ink);
+    padding: 18px 0 30px;
+  }
+
+  @media (min-width: 1000px) {
+    /* The rule is the text's; the margin has the button. */
+    .gz-rule {
+      border-top: 0;
+    }
+
+    .gz-rule::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc((100% - 64px) * 616 / 896);
+      border-top: 2px solid var(--ink);
+    }
+  }
+
+  .gz-h3 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  .gz-caption {
+    margin: 8px 0 0;
+    font-size: 18px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .gz-fine {
+    margin: 8px 0 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--soft);
+    text-wrap: pretty;
+  }
+
+  .gz-fold > summary {
+    margin-top: 16px;
+    list-style: none;
+  }
+
+  .gz-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .gz-fold[open] > summary > span:first-child,
+  .gz-fold:not([open]) > summary > span:last-child {
+    display: none;
+  }
+
+  .gz-fold > div {
+    margin-top: 24px;
+  }
+
+  @media (min-width: 1000px) {
+    /* A schedule's button stands in the margin beside it. */
+    .gz-rule > .gz-fold > summary {
+      position: absolute;
+      top: 18px;
+      left: calc((100% - 64px) * 616 / 896 + 64px);
+      margin: 0;
+    }
+  }
+
+  .gz-hand {
+    padding-bottom: 56px;
+  }
+
+  .gz-hand > .gz-side {
+    padding-top: 22px;
+  }
+
+  .gz-hand > .gz-side svg {
+    width: clamp(36px, 8.6vw, 110px);
+    height: auto;
+  }
+
+  .gz-hand .gz-rule {
+    padding: 22px 0 0;
+    font-size: 19px;
+    line-height: 1.5;
+  }
+
+  .gz-hand p {
+    margin: 0;
+  }
+
+  .gz-signature {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 12px 0 14px;
+    line-height: 1.25;
+  }
+
+  .gz-signature strong {
+    display: block;
+    font-size: clamp(26px, 2.6vw, 32px);
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+
+  .gz-quote {
+    padding: 48px 0 30px;
+  }
+
+  .gz-cite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 20px;
+    padding: 7px 0;
+  }
+
+  .gz-cite dt {
+    font-size: 16px;
+    line-height: 1.4;
+    color: var(--soft);
+  }
+
+  .gz-cite dd {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .gz-cite > div {
+    min-width: 0;
+    flex: 1 1 240px;
+  }
+
+  /* ---- Pictures and exhibits ---- */
+
+  .gz-figure {
+    margin: 0;
+  }
+
+  .gz-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--accent-wash);
+  }
+
+  .gz-figure figcaption {
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--soft);
+    text-wrap: pretty;
+  }
+
+  .gz-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 16px;
+  }
+
+  .gz-gallery img {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  .gz-gallery figure:last-child:nth-child(odd):not(:nth-child(3n)) {
+    grid-column: span 1;
+  }
+
+  @media (min-width: 1000px) {
+    .gz-gallery.gz-three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 479px) {
+    .gz-gallery {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .gz-saying {
+    margin: 0;
+    padding: 20px 0 22px;
+    border: solid var(--ink);
+    border-width: 8px 0 2px;
+  }
+
+  .gz-saying blockquote {
+    margin: 0;
+    font-size: clamp(24px, 2.7vw, 34px);
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+  }
+
+  .gz-saying.gz-passage blockquote {
+    font-size: clamp(20px, 1.9vw, 24px);
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+
+  .gz-saying figcaption {
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+
+  .gz-saying figcaption strong {
+    display: block;
+    font-weight: 700;
+  }
+
+  /* Exhibits (a film, a model, a build, a conversation) and a map's plate are drawn in the site's base dress: here the same names mean the Gazette's ink and hairlines. */
+  .gz-prose {
+    --color-sand-100: var(--accent-wash);
+    --color-sand-200: var(--accent-wash);
+    --color-sand-300: var(--line);
+    --color-sea-700: var(--ink);
+    --color-sea-800: var(--ink);
+    --color-sea-900: var(--ink);
+    --color-saffron-400: transparent;
+    --color-saffron-600: var(--ink);
+    --color-ink-400: var(--soft);
+    --color-ink-500: var(--soft);
+    --color-ink-700: var(--ink);
+  }
+
+  .gz-exhibit {
+    line-height: 1.5;
+  }
+
+  .gz-prose > figure,
+  .gz-prose > aside,
+  .gz-exhibit > figure {
+    margin: 0 !important;
+  }
+
+  .gz-prose > :is(figure, aside, section, div) {
+    margin-top: 30px !important;
+    margin-bottom: 34px !important;
+  }
+
+  .gz-prose > :is(figure, aside, section, div):first-child {
+    margin-top: 6px !important;
+  }
+
+  .gz-prose > :is(figure, aside, section, div):last-child {
+    margin-bottom: 6px !important;
+  }
+
+  .gz-exhibit figcaption {
+    max-width: none;
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 1.5;
+    text-align: left;
+  }
+
+  /* No label in spaced capitals: the Gazette has none. */
+  .gz-exhibit .uppercase {
+    font-size: 14px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ---- A sanction list ---- */
+
+  .gz-people {
+    margin: 0;
+    padding: 0;
+    border-top: 2px solid var(--ink);
+    list-style: none;
+  }
+
+  .gz-people > li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 2px 14px;
+    padding: 14px 0 13px;
+    border-bottom: 1px solid var(--line);
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  .gz-people > li[hidden] {
+    display: none;
+  }
+
+  .gz-people .gz-face {
+    grid-row: 1 / 4;
+    width: 40px;
+    height: 40px;
+    margin-top: 3px;
+  }
+
+  .gz-people strong {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .gz-people :is(p, strong) {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .gz-gone strong,
+  .gz-gone .gz-struck {
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+  }
+
+  @media (min-width: 1000px) {
+    .gz-people.gz-wide > li {
+      grid-template-columns: 40px minmax(0, 240fr) minmax(0, 306fr) minmax(0, 280fr);
+      column-gap: 14px;
+      align-items: baseline;
+    }
+
+    .gz-people.gz-wide .gz-face {
+      grid-row: auto;
+      align-self: center;
+      margin: 0;
+    }
+
+    .gz-people.gz-wide :is(p, strong) {
+      grid-column: auto;
+    }
+
+    .gz-people.gz-wide > li > :last-child {
+      padding-left: 36px;
+    }
+  }
+
+  .gz-people.gz-of-places > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gz-people.gz-of-places > li > * {
+    grid-column: auto;
+  }
+
+  @media (min-width: 1000px) {
+    .gz-people.gz-of-places > li {
+      grid-template-columns: minmax(0, 294fr) minmax(0, 306fr) minmax(0, 280fr);
+    }
+  }
+
+  .gz-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 14px 24px;
+    margin: 0 0 24px;
+  }
+
+  .gz-act .gz-find {
+    flex: 0 1 280px;
+  }
+
+  .gz-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .gz-label {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  .gz-label + * {
+    margin: 0;
+  }
+
+  .gz-label + .gz-defs {
+    margin-top: 8px;
+  }
+
+  .gz-label + .gz-defs dt {
+    font-weight: 600;
+  }
+
+  .gz-defs {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  .gz-defs dt {
+    font-weight: 700;
+  }
+
+  .gz-defs dd {
+    margin: 0;
+  }
+
+  .gz-changes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .gz-changes > li {
+    padding: 16px 0 22px;
+    border-top: 1px solid var(--line);
+  }
+
+  .gz-changes > li:first-child {
+    border-top: 2px solid var(--ink);
+  }
+
+  .gz-changes h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .gz-changes p {
+    margin: 2px 0 0;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .gz-changes .gz-people {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .gz-block {
+    padding-top: 40px;
+  }
+
+  .gz-block:last-child {
+    padding-bottom: 64px;
+  }
+
+  .gz-block .gz-h2 {
+    margin-bottom: 14px;
+  }
+
+  .gz-block .gz-caption {
+    margin: 0 0 22px;
+  }
+
+  /* ---- The footer ---- */
+
+  .gz-footer {
+    background: var(--gz-sea);
+    color: #fff;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  .gz-footer > .gz-side {
+    padding-top: 40px;
+  }
+
+  .gz-footer > .gz-side svg {
+    width: clamp(30px, 5vw, 62px);
+    height: auto;
+  }
+
+  .gz-footer .gz-main {
+    padding-top: 40px;
+    padding-bottom: 44px;
+  }
+
+  .gz-footer .gz-cols {
+    row-gap: 22px;
+  }
+
+  .gz-motto {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+
+  .gz-footer p {
+    margin: 0;
+  }
+
+  .gz-footer .gz-motto + p {
+    margin-top: 6px;
+  }
+
+  .gz-footer .gz-cols > div + div p {
+    margin-top: 8px;
+  }
+
+  .gz-aside {
+    background: var(--gz-ink);
+    color: #c3ced6;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .gz-aside p {
+    margin: 0;
+    padding-top: 13px;
+    padding-bottom: 15px;
+  }
+
+  .gz-aside strong {
+    font-weight: 600;
+  }
+
+  .gz-skip {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 50;
+    padding: 10px 16px;
+    background: #fff;
+    color: var(--gz-ink);
+    font-weight: 700;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .gz-skip:focus {
+    clip-path: none;
+  }
+
+  /* ---- Heads, pictures and small parts ---- */
+
+  .gz-face {
+    display: block;
+    flex: none;
+    object-fit: cover;
+    background: var(--accent-wash);
+  }
+
+  .gz-pixels {
+    image-rendering: pixelated;
+  }
+
+  .gz-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gz-sea);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .gz-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--accent-wash);
+  }
+
+  .gz-shot {
+    display: block;
+    margin: 4px 0 24px;
+  }
+
+  .gz-opening {
+    padding-top: 18px;
+  }
+
+  .gz-opening > .gz-by {
+    margin-top: 22px;
+  }
+
+  .gz-hero {
+    margin-top: 32px;
+  }
+
+  .gz-hero:last-child {
+    margin-bottom: 0;
+  }
+
+  .gz-body {
+    padding: 32px 0 26px;
+  }
+
+  /* The rule under a schedule is the next one's, or the signature's. */
+  .gz-body:has(> .gz-ruled:last-child) {
+    padding-bottom: 0;
+  }
+
+  .gz-place + .gz-body,
+  .gz-head:has(> .gz-opening:empty) + .gz-body {
+    padding-top: 12px;
+  }
+
+  .gz-across {
+    padding-block: 26px;
+  }
+
+  .gz-gap-above {
+    margin-top: 14px;
+  }
+
+  .gz-fill {
+    flex: 1;
+  }
+
+  .gz-on-to {
+    margin: 22px 0 0;
+    font-size: 18px;
+    line-height: 1.5;
+  }
+
+  .gz-to-tablet {
+    display: none;
+  }
+
+  .gz-lines-of {
+    font-size: 18px;
+    line-height: 1.6;
+  }
+
+  .gz-digest .gz-prose {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .gz-withdrawn {
+    font-weight: 700;
+  }
+
+  .gz-account {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gz-ink {
+    color: var(--ink);
+  }
+
+  /* An office's page, a standing page, a sanction list: a sign on the strip instead of a number. */
+  .gz-place {
+    padding-bottom: 40px;
+  }
+
+  .gz-sign {
+    grid-row: 1 / 4;
+  }
+
+  .gz-sign > :is(svg, img) {
+    width: clamp(36px, 8.6vw, 110px);
+    height: auto;
+    max-height: 160px;
+    object-fit: contain;
+  }
+
+  /* A page's text begins right under its title; the crest hangs down beside it. */
+  .gz-place:has(+ .gz-body > .gz-lines:first-child) {
+    padding-bottom: 0;
+  }
+
+  .gz-place:has(+ .gz-body > .gz-lines:first-child) > .gz-sign {
+    height: 0;
+  }
+
+  .gz-place > .gz-title {
+    grid-row: 2;
+  }
+
+  .gz-place > .gz-kind {
+    grid-row: 1;
+  }
+
+  .gz-place > .gz-main {
+    grid-row: 3;
+    padding-top: 14px;
+  }
+
+  .gz-place-cols {
+    margin-top: 28px;
+    row-gap: 30px;
+  }
+
+  .gz-terms {
+    max-width: 616px;
+    margin: 0;
+    font-size: var(--text);
+    line-height: 1.6;
+    text-wrap: pretty;
+    white-space: pre-line;
+  }
+
+  .gz-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: start;
+    gap: 4px 26px;
+    margin: 0;
+    font-size: 17px;
+    list-style: none;
+  }
+
+  ul.gz-links {
+    padding: 0;
+  }
+
+  .gz-places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    margin: 10px 0 0;
+    padding: 0;
+    font-size: 17px;
+    line-height: 1.6;
+    list-style: none;
+  }
+
+  .gz-beside {
+    --paint: var(--gz-sea);
+  }
+
+  .gz-register {
+    padding-top: 46px;
+  }
+
+  .gz-register > .gz-side > svg {
+    width: clamp(36px, 7.4vw, 94px);
+    height: auto;
+  }
+
+  .gz-register .gz-title {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .gz-about {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 8;
+    text-wrap: pretty;
+  }
+
+  .gz-since {
+    color: var(--soft);
+  }
+
+  .gz-moves p {
+    margin: 10px 0 0;
+    text-wrap: pretty;
+  }
+
+  .gz-named {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .gz-struck {
+    font-weight: 400;
+    text-decoration: line-through;
+  }
+
+  .gz-found {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .gz-found:empty {
+    display: none;
+  }
+
+  .gz-draft-note {
+    --ground: var(--gz-opened);
+    align-items: baseline;
+  }
+
+  .gz-draft-note p:not(.gz-note-label) {
+    color: var(--gz-ink);
+  }
+
+  /* ---- On a phone ---- */
+
+  @media (max-width: 639px) {
+    .gazette {
+      --strip: 64px;
+      --pad-l: 16px;
+      --pad-r: 18px;
+      --inner: 8px;
+      --t1: min(34px, 8.72vw);
+      --t2: min(29px, 7.44vw);
+      font-size: 17px;
+      line-height: 1.55;
+    }
+
+    .gz-long {
+      --t1: min(30px, 7.7vw);
+    }
+    .gz-longer {
+      --t1: min(26px, 6.7vw);
+      --t2: min(25px, 6.4vw);
+    }
+
+    /* The three stand in the middle of the strip. */
+    .gz-mark,
+    .gz-mark.gz-small {
+      --f: 81px;
+      --g: 15px;
+      --lift: 0.195;
+      justify-self: center;
+      margin-right: 0;
+      text-align: center;
+    }
+
+    .gz-mark.gz-small {
+      --f: 72px;
+    }
+
+    .gz-styled .gz-mark {
+      --lift: 0.2255;
+    }
+
+    .gz-mark > span {
+      margin-right: 0;
+    }
+
+    .gz-mark-blank {
+      margin-inline: auto;
+    }
+
+    .gz-side {
+      justify-content: center;
+      padding-right: 0;
+    }
+
+    .gz-side svg,
+    .gz-welcome > .gz-side svg,
+    .gz-hand > .gz-side svg,
+    .gz-footer > .gz-side svg {
+      width: 36px;
+    }
+
+    .gz-head {
+      padding-top: 28px;
+    }
+
+    .gz-kind {
+      gap: 0 12px;
+      padding: 0 12px 4px 16px;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .gz-title {
+      padding-right: 8px;
+      font-stretch: 108%;
+      line-height: 1.06;
+    }
+
+    .gz-title.gz-second {
+      line-height: 1.12;
+    }
+
+    .gz-styled .gz-title {
+      line-height: 1.12;
+    }
+
+    .gz-lead,
+    .gz-brief {
+      padding-bottom: 46px;
+    }
+
+    .gz-excerpt {
+      font-size: 19px;
+      line-height: 1.45;
+    }
+
+    .gz-brief .gz-main {
+      padding-top: 12px;
+    }
+
+    .gz-brief .gz-excerpt {
+      font-size: 18px;
+    }
+
+    .gz-lead-cols {
+      margin-top: 10px;
+      row-gap: 14px;
+    }
+
+    .gz-standing {
+      margin-top: 26px;
+    }
+
+    /* The name in two lines, as wide as the screen. */
+    .gz-front-name {
+      padding: 22px 0 0;
+      margin-left: 2px;
+    }
+
+    .gz-front-name .gz-name {
+      margin-left: -1px;
+      font-size: min(calc((100vw - 38px) * 0.1836), 108px);
+      line-height: 0.88;
+    }
+
+    .gz-front-name .gz-name > span {
+      display: block;
+    }
+
+    .gz-page-name {
+      gap: 11px;
+      margin: 8px 0 0;
+    }
+
+    .gz-page-name svg {
+      width: 30px;
+    }
+
+    .gz-nav {
+      display: none;
+    }
+
+    .gz-welcome > .gz-side {
+      padding-top: 25px;
+    }
+
+    .gz-welcome > .gz-main {
+      padding-top: 20px;
+      padding-bottom: 14px;
+    }
+
+    .gz-invitation {
+      font-size: 16px;
+    }
+
+    .gz-invitation p {
+      margin: 0;
+    }
+
+    .gz-tap {
+      display: flex !important;
+      align-items: center;
+      min-height: 46px;
+      margin-top: 0 !important;
+    }
+
+    .gz-bar {
+      height: 8px;
+    }
+
+    .gz-year {
+      padding: 12px 0 5px;
+      font-size: 17px;
+      text-align: center;
+    }
+
+    .gz-item-no,
+    .gz-item-no.gz-narrow {
+      --f: 40px;
+      padding: 0;
+      text-align: center;
+    }
+
+    .gz-item .gz-cols {
+      min-height: 0;
+      padding: 16px 0 14px;
+    }
+
+    .gz-from-tablet {
+      display: none;
+    }
+
+    .gz-to-tablet {
+      display: inline;
+    }
+
+    .gz-on-to {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .gz-body {
+      padding: 18px 0 16px;
+    }
+
+    .gz-opening {
+      padding-top: 16px;
+    }
+
+    .gz-hero {
+      margin-top: 22px;
+    }
+
+    .gz-place {
+      padding-bottom: 28px;
+    }
+
+    .gz-register {
+      padding-top: 28px;
+    }
+
+    .gz-item-title {
+      font-size: 18px;
+    }
+
+    .gz-tools {
+      padding: 32px 0 20px;
+    }
+
+    .gz-tools .gz-cols {
+      gap: 18px;
+    }
+
+    .gz-kinds {
+      margin-top: 18px;
+    }
+
+    .gz-note-label {
+      padding: 0;
+      text-align: center;
+    }
+
+    .gz-quote {
+      padding: 36px 0 24px;
+    }
+
+    .gz-footer > .gz-side {
+      padding-top: 32px;
+    }
+
+    .gz-footer .gz-main {
+      padding-top: 28px;
+      padding-bottom: 32px;
+    }
+
+    .gz-footer .gz-cols {
+      row-gap: 8px;
+    }
+
+    .gz-motto {
+      font-size: 19px;
+    }
+
+    .gz-prose > .gz-lines {
+      padding: 9px 0;
+    }
+  }
+
+  /* ---- The menu, on a phone: two pages at hand and the rest folded away ---- */
+
+  .gz-phone {
+    display: none;
+    position: relative;
+    margin-left: 2px;
+    padding-bottom: 4px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .gz-phone a,
+  .gz-menu > summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .gz-phone a[aria-current='page'] > span {
+    box-shadow: 0 4px 0 #fff;
+  }
+
+  .gz-short {
+    display: flex;
+    justify-content: space-between;
+    gap: 0 14px;
+  }
+
+  /* The room of the word that stands at the end of the line. */
+  .gz-short::after {
+    content: 'Menu';
+    visibility: hidden;
+  }
+
+  .gz-menu > summary {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 44px;
+    justify-content: flex-end;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .gz-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .gz-menu[open] > summary > span:first-child,
+  .gz-menu:not([open]) > summary > span:last-child {
+    display: none;
+  }
+
+  .gz-menu > div {
+    padding: 8px 0 14px;
+    border-top: 1px solid rgb(255 255 255 / 0.4);
+    font-size: 18px;
+  }
+
+  .gz-menu > div > div {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgb(255 255 255 / 0.4);
+    font-weight: 400;
+  }
+
+  @media (max-width: 639px) {
+    .gz-phone {
+      display: block;
+    }
+
+    .gz-front-name + .gz-nav + .gz-phone {
+      margin-top: 12px;
+    }
+  }
+
+  /* ---- Print ---- */
+
+  @media print {
+    @page {
+      margin: 16mm 15mm;
+    }
+
+    /* The paint becomes a line: a decree shouldn't cost a cartridge of red. */
+    .gazette {
+      --strip: 116px;
+      --pad-l: 26px;
+      --pad-r: 0px;
+      --inner: 18px;
+      --t1: 30pt;
+      --t2: 20pt;
+      --text: 11pt;
+      display: block;
+      min-height: 0;
+      background: none;
+      font-size: 11pt;
+      color: #000;
+    }
+
+    .gz-paper {
+      background: none;
+      box-shadow: inset 0 0 0 0 transparent;
+    }
+
+    .gz-print-hide,
+    .gz-nav,
+    .gz-phone,
+    .gz-bar,
+    .gz-skip,
+    .gz-para-copy,
+    .gz-quote .gz-button,
+    .gz-fold > summary,
+    .gz-aside {
+      display: none !important;
+    }
+
+    .gz-masthead,
+    .gz-footer {
+      background: none;
+      color: var(--gz-ink);
+    }
+
+    .gz-masthead .gz-band {
+      padding: 0 0 8px;
+      border-bottom: 2px solid var(--gz-ink);
+    }
+
+    .gz-mark {
+      --f: 104px;
+      color: var(--gz-ink);
+    }
+
+    .gz-red .gz-mark {
+      color: var(--gz-coral);
+    }
+
+    .gz-side,
+    .gz-note-label,
+    .gz-year,
+    .gz-item-no {
+      color: var(--gz-ink);
+    }
+
+    .gz-lines:has(.gz-para:target) {
+      background: none;
+    }
+
+    .gz-para,
+    .gz-note,
+    .gz-rule,
+    .gz-item,
+    .gz-people > li {
+      break-inside: avoid;
+    }
+
+    .gz-head,
+    .gz-prose :is(h2, h3, h4):not([class]) {
+      break-after: avoid;
+    }
+
+    /* What a schedule folds away on the screen is part of the decree on paper. */
+    .gz-fold::details-content {
+      content-visibility: visible;
+      block-size: auto;
+    }
+  }
+}
+
+/*
+ * A page that is missing or didn't open ([top]/not-found.tsx, error.tsx).
+ * They can't know which paper wraps them, and are drawn for all of them in
+ * Tailwind's utilities; in the Gazette they lie along the strip like
+ * everything else. In the utilities' own layer, where being more specific
+ * is enough to win.
+ */
+@layer utilities {
+  .gazette .moment {
+    display: grid;
+    grid-template-columns: var(--strip) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    align-items: start;
+    max-width: none;
+    margin: 0;
+    padding: 46px 0 72px;
+    flex: 1;
+    background: linear-gradient(90deg, var(--gz-sea) var(--strip), #fff var(--strip));
+    text-align: left;
+  }
+
+  .gazette .moment > * {
+    grid-column: 2;
+    max-width: 700px;
+    margin: 0 var(--pad-r) 0 var(--pad-l);
+  }
+
+  .gazette .moment-crest {
+    display: block;
+    grid-column: 1;
+    grid-row: 1 / 6;
+    justify-self: end;
+    width: clamp(36px, 8.6vw, 110px);
+    height: auto;
+    margin: 0 var(--inner) 0 0;
+    color: #fff;
+  }
+
+  .gazette .moment-kind {
+    padding-bottom: clamp(5px, 0.7vw, 9px);
+    font-size: clamp(16px, 1.6vw, 20px);
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .gazette .moment-title {
+    font-size: var(--t1);
+    font-stretch: 112%;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+  }
+
+  .gazette .moment-words {
+    padding-top: 18px;
+    font-size: clamp(18px, 1.65vw, 21px);
+    line-height: 1.55;
+    color: var(--gz-ink);
+  }
+
+  .gazette .moment-links {
+    justify-content: flex-start;
+    padding-top: 26px;
+  }
+
+  .gazette .moment-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  .gazette .moment > .moment-link {
+    justify-self: start;
+    margin-top: 18px;
+  }
+
+  .gazette .moment-button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 2px solid var(--gz-ink);
+    background: #fff;
+    color: var(--gz-ink);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .gazette .moment-button:hover {
+    background: var(--gz-ink);
+    color: #fff;
+  }
+
+  @media (max-width: 639px) {
+    .gazette .moment {
+      padding: 28px 0 46px;
+    }
+
+    .gazette .moment-crest {
+      justify-self: center;
+      width: 36px;
+      margin: 0;
+    }
+  }
+}

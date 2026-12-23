@@ -5,7 +5,7 @@ import type { EntryChange, ListEntry, MemberState, PlayerChange } from '../lists
 import type { List, ListChange } from '../payload-types'
 import { fromDatabase } from './database'
 import { entriesOf, rosterOf } from './lists'
-import { getSiteTree } from './site'
+import { getSiteTree, listHref } from './site'
 
 /**
  * Public sanction lists (src/collections/Lists.ts, kind "sanctions") as
@@ -58,7 +58,7 @@ export async function sanctionListHref(list: Pick<SanctionList, 'context' | 'slu
   if (list.context == null) return null
   const tree = await getSiteTree()
   const top = tree.ancestors(list.context)[0]
-  return top ? `/${top.slug}/sanctions/${encodeURIComponent(list.slug)}` : null
+  return top ? listHref(top, list.slug) : null
 }
 
 const PUBLIC_SANCTIONS: Where[] = [{ kind: { equals: 'sanctions' } }, { visibility: { equals: 'public' } }]
