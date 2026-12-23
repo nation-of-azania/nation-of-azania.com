@@ -6,10 +6,11 @@ import { cn } from '@/blocks/components/shared'
 
 export type SheetState = 'peek' | 'half' | 'full'
 
+// Of what the browser's bars leave (dvh): by `vh` Safari counts the window without them, and the full sheet's handle went off the top.
 const HEIGHTS: Record<SheetState, string> = {
   peek: '4.75rem',
-  half: '50vh',
-  full: 'calc(100vh - 4.5rem)',
+  half: '50dvh',
+  full: 'calc(100dvh - 4.5rem)',
 }
 
 /**
