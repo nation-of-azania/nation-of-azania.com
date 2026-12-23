@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 
 import { halfSun, lockup, WORDMARK } from '@/components/azeegle/mark'
 import { CREST_BOX, CrestShapes } from '@/components/site/Crest'
+import { FLAG_BOX, FlagShapes, SUN_BOX, SunShapes } from '@/components/site/Flag'
 import { PLANE, PLANE_GRID } from '@/components/styles/airmail/Plane'
 import { PETALS, PETALS_GRID } from '@/components/styles/blossom/Blossom'
 
@@ -231,15 +232,29 @@ export function IntlMarkShape({ color, size }: { color: string; size: number }) 
   )
 }
 
-/** The Azanian tricolour swatch: sea, saffron, coral. */
-export function FlagTick({ height = 16 }: { height?: number }) {
-  const third = Math.round(height * 0.75)
+/**
+ * The sun of the flag, `size` px from point to point, or `risen`: the half
+ * of it over a horizon, half as high.
+ */
+export function SunMark({ size, risen = false }: { size: number; risen?: boolean }) {
   return (
-    <div style={{ ...row, height, borderRadius: 2, overflow: 'hidden' }}>
-      <div style={{ width: third, height, background: '#14334b' }} />
-      <div style={{ width: third, height, background: '#d8962c' }} />
-      <div style={{ width: third, height, background: '#bb4631' }} />
-    </div>
+    <svg width={size} height={risen ? size / 2 : size} viewBox={risen ? SUN_BOX.risen : SUN_BOX.whole} xmlns="http://www.w3.org/2000/svg">
+      {SunShapes({ color: COLOR.flagOrange })}
+    </svg>
+  )
+}
+
+/** The flag of Azania, as the site has it beside its small print (src/components/site/FlagTick.tsx). */
+export function FlagTick({ height = 16 }: { height?: number }) {
+  return (
+    <svg
+      width={(height * FLAG_BOX.width) / FLAG_BOX.height}
+      height={height}
+      viewBox={`0 0 ${FLAG_BOX.width} ${FLAG_BOX.height}`}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {FlagShapes({ red: COLOR.flagRed, yellow: COLOR.flagYellow, orange: COLOR.flagOrange })}
+    </svg>
   )
 }
 

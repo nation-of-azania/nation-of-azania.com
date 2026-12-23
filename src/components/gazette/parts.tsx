@@ -27,8 +27,8 @@ import type { Article } from '@/payload-types'
 /** The strip's paint for each way an entry can stand. */
 export const PAINT: Record<Standing, string> = {
   'in-force': 'gz-red',
-  'on-record': 'gz-blue',
-  withdrawn: 'gz-blue gz-over',
+  'on-record': 'gz-orange',
+  withdrawn: 'gz-orange gz-over',
   draft: 'gz-unpainted',
 }
 

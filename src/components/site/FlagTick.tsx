@@ -1,18 +1,17 @@
 import { cn } from '@/blocks/components/shared'
 
-/**
- * The Azanian tricolour as a tiny swatch — sea, saffron, coral — used beside
- * "The Nation of Azania" eyebrows. Purely decorative.
- */
+import { FLAG_BOX, FlagShapes } from './Flag'
+
+/** The flag of Azania, 12 px high, beside "The Nation of Azania" and lines like it. Purely decorative. */
 export function FlagTick({ className }: { className?: string }) {
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className={cn('flex h-3 w-[27px] shrink-0 overflow-hidden rounded-[1px]', className)}
+      className={cn('h-3 w-[18px] shrink-0', className)}
+      viewBox={`0 0 ${FLAG_BOX.width} ${FLAG_BOX.height}`}
+      xmlns="http://www.w3.org/2000/svg"
     >
-      <span className="h-full w-1/3 bg-flag-sea" />
-      <span className="h-full w-1/3 bg-flag-saffron" />
-      <span className="h-full w-1/3 bg-flag-coral" />
-    </span>
+      <FlagShapes />
+    </svg>
   )
 }

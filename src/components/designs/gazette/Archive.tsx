@@ -27,7 +27,7 @@ export function Archive(props: ArchiveProps) {
   const { tree, query, entries, counts, total, pages } = register
   const href = (to: number) => archiveHref(top, type, to, query)
   return (
-    <div className="gz-paper gz-blue gz-fill">
+    <div className="gz-paper gz-orange gz-fill">
       <header className="gz-row gz-tools gz-register">
         <div className="gz-side">
           <Crest />

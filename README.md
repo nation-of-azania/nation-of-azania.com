@@ -318,11 +318,14 @@ printed like a public sign: white paper, one family of type (Encode Sans),
 and the flag's three colours, each with one meaning.
 
 - **The strip says what an entry is.** Every page has a painted strip down its
-  left edge with the entry's number on it: red for a decree in force, blue
+  left edge with the entry's number on it: red for a decree in force, orange
   for what is on the record, yellow for who Azania is. A decree that was
-  withdrawn turns blue, and its number is painted over. The line above the
+  withdrawn turns orange, and its number is painted over. The line above the
   title says it in words, "In force since 29 October 2026", so nothing hangs
   on the colour alone.
+- **The top of the front page is the flag**: the red masthead, the yellow band
+  that says who Azania is, and the sun on the line between them. On every
+  other page the sun is half risen over a yellow bar.
 - **Every entry has a number**, counted by the year: 2026/2 is No. 2 of 2026.
   An article gets the next one when it is first published in the Gazette, by
   the year of its date, and it is stored with it (`gazetteYear`,

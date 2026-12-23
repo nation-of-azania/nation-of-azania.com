@@ -47,13 +47,15 @@
   --color-coral-300: #f08b74;
 
   /*
-   * National colours — the Azanian tricolour: indigo #14334b, saffron
-   * #d8962c and red #bb4631, the sun in the middle. Used for the flag tick
-   * on the Gazette and the ribbon over the dark masthead.
+   * The flag of Azania (src/components/site/Flag.tsx), by its own values:
+   * red above, yellow below, and an orange sun on the line between them.
+   * For the flag itself, the ribbons over a page and the Gazette
+   * (src/components/gazette), whose paints they are. White reads on the red
+   * (5.7:1) and ink on the other two; white on orange or yellow never does.
    */
-  --color-flag-sea: #14334b;
-  --color-flag-saffron: #d8962c;
-  --color-flag-coral: #bb4631;
+  --color-flag-red: #ca1a0a;
+  --color-flag-yellow: #ffce00;
+  --color-flag-orange: #f9801d;
 
   /*
    * The Azanian Times (src/components/times) — a paper of record: cool

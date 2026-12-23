@@ -70,9 +70,13 @@ export const COLOR = {
   // Seal: the red of roof tiles and sealing wax.
   coral700: '#a63727',
   coral600: '#bb4631',
+  // The flag of Azania (src/components/site/Flag.tsx): red above, yellow below, an orange sun. The Gazette's paints.
+  flagRed: '#ca1a0a',
+  flagYellow: '#ffce00',
+  flagOrange: '#f9801d',
   // The Azania Gazette: its quiet ink, and a number painted over (src/components/gazette/gazette.css).
   gazetteSoft: '#3f5160',
-  gazetteOver: '#7089a0',
+  gazetteOver: '#853b00',
   // The Azanian Times: black ink and cinnabar on newsprint.
   cinnabar: '#a3271a',
   cinnabarLine: '#d98a80',
@@ -147,11 +151,11 @@ export const DRUM_COLOR: Record<Drum, string> = {
 
 /**
  * The colour a design is known by: what Discord paints down the side of an
- * embed (`theme-color`). The Gazette's indigo, the Times' cinnabar, the
+ * embed (`theme-color`). The Gazette's red, the Times' cinnabar, the
  * registry's verdigris, the underground's violet.
  */
 export const DESIGN_THEME: Record<Design, string> = {
-  gazette: COLOR.sea800,
+  gazette: COLOR.flagRed,
   times: COLOR.cinnabar,
   international: COLOR.verdigris700,
   underground: COLOR.aniline700,
@@ -178,7 +182,7 @@ export const HEAD_PX = 64
 
 /** The panel a featured image fills, by design; the loader crops to it so nothing is cropped twice. */
 export const PICTURE: Record<Design, { width: number; height: number }> = {
-  gazette: { width: 330, height: 532 },
+  gazette: { width: 330, height: 510 },
   times: { width: 430, height: 448 },
   international: { width: 348, height: 418 },
   underground: { width: 400, height: 404 },

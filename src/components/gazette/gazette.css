@@ -3,14 +3,17 @@
  *
  * Every page has a painted strip down its left edge. It carries the number
  * of the entry beside it, and the paint says how the entry stands: red for
- * a decree in force, blue for what is on the record, yellow for who Azania
- * is. The rest is white, ink and one family of type, Encode Sans: a little
- * wide for titles, at its widest for the name and the numbers.
+ * a decree in force, orange for what is on the record, yellow for who Azania
+ * is. The three are the flag's, and every page begins with it: the masthead
+ * red, the yellow below, and the sun on the line between them, in the strip's
+ * column. The rest is white, ink and one family of type, Encode Sans: a
+ * little wide for titles, at its widest for the name and the numbers.
  *
- * Two variables do the work: `--paint`, the strip's, and `--ground`, the
- * paper's. `.gz-paper` draws both, `.gz-row` lays the strip's column and the
- * paper's side by side, and `.gz-cols` splits the paper into the text and
- * its margin.
+ * Three variables do the work: `--paint`, the strip's, with `--on`, what is
+ * printed on it (white on red, ink on orange and yellow), and `--ground`, the
+ * paper's. `.gz-paper` draws the two grounds, `.gz-row` lays the strip's
+ * column and the paper's side by side, and `.gz-cols` splits the paper into
+ * the text and its margin.
  */
 
 /* The order Tailwind gives its layers, in case this sheet is read first. */
@@ -32,13 +35,13 @@
     --gz-soft: #3f5160;
     --gz-line: #b4c0c8;
     /* The flag's three, exactly. */
-    --gz-sea: #14334b;
-    --gz-saffron: #d8962c;
-    --gz-coral: #bb4631;
+    --gz-red: var(--color-flag-red);
+    --gz-orange: var(--color-flag-orange);
+    --gz-yellow: var(--color-flag-yellow);
     /* A number painted over, a strip not painted yet, and a paragraph opened by its link. */
-    --gz-over: #7089a0;
+    --gz-over: #853b00;
     --gz-primer: #dde4e8;
-    --gz-opened: #f4dfb8;
+    --gz-opened: #ffeeab;
 
     --gz-sans: var(--font-encode-sans), 'Encode Sans', 'Encode Sans Fallback', Bahnschrift, Arial, sans-serif;
 
@@ -53,7 +56,12 @@
     --t2: clamp(27px, 3.5vw, 44px);
     --text: clamp(18px, 1.65vw, 21px);
 
-    --paint: var(--gz-sea);
+    /* The sun, from point to point: as wide as the year under a number, and over it. And the yellow it rises from on every page but the front. */
+    --sun: clamp(56px, 10.63vw, 136px);
+    --bar: 16px;
+
+    --paint: var(--gz-orange);
+    --on: var(--gz-ink);
     --ground: #fff;
     --ink: var(--gz-ink);
     --soft: var(--gz-soft);
@@ -83,7 +91,7 @@
     font-size: 18px;
     line-height: 1.6;
     color: var(--ink);
-    background: linear-gradient(90deg, var(--gz-sea) var(--strip), #fff var(--strip));
+    background: linear-gradient(90deg, var(--gz-orange) var(--strip), #fff var(--strip));
   }
 
   .gazette :focus-visible {
@@ -92,8 +100,14 @@
   }
 
   .gazette ::selection {
-    background: var(--gz-saffron);
+    background: var(--gz-yellow);
     color: var(--gz-ink);
+  }
+
+  /* On the yellow itself the ink is the marker. */
+  :is(.gz-welcome, .gz-footer) ::selection {
+    background: var(--gz-ink);
+    color: #fff;
   }
 
   .gazette > main {
@@ -134,19 +148,24 @@
   }
 
   .gz-red {
-    --paint: var(--gz-coral);
+    --paint: var(--gz-red);
+    --on: #fff;
   }
-  .gz-blue {
-    --paint: var(--gz-sea);
+  .gz-orange {
+    --paint: var(--gz-orange);
+    --on: var(--gz-ink);
   }
   .gz-yellow {
-    --paint: var(--gz-saffron);
+    --paint: var(--gz-yellow);
+    --on: var(--gz-ink);
   }
   .gz-dark {
     --paint: var(--gz-ink);
+    --on: #fff;
   }
   .gz-unpainted {
     --paint: var(--gz-primer);
+    --on: var(--gz-ink);
   }
 
   .gz-row {
@@ -160,14 +179,7 @@
     justify-content: flex-end;
     align-items: flex-start;
     padding-right: var(--inner);
-    color: #fff;
-  }
-
-  .gz-unpainted > .gz-side,
-  .gz-yellow > .gz-side,
-  .gz-yellow .gz-head > .gz-side,
-  .gz-unpainted .gz-head > .gz-side {
-    color: var(--gz-ink);
+    color: var(--on);
   }
 
   /* The paper's column, 960 px of it at the most. */
@@ -217,7 +229,7 @@
     align-self: start;
     justify-self: end;
     margin: calc(var(--t) * var(--lift) - var(--g) - var(--n) * 0.81) var(--inner) 0 0;
-    color: #fff;
+    color: var(--on);
     font-family: var(--gz-sans);
     font-weight: 800;
     font-stretch: 125%;
@@ -259,14 +271,9 @@
     --lift: 0.2155;
   }
 
-  .gz-over .gz-mark-figure,
-  .gz-over .gz-mark-year,
-  .gz-over .gz-mark-no {
+  /* The figure alone is painted over: what is small beside it stays legible. */
+  .gz-over .gz-mark-figure {
     color: var(--gz-over);
-  }
-
-  .gz-unpainted .gz-mark {
-    color: var(--gz-ink);
   }
 
   /* No number yet: the line it will be written on. */
@@ -308,12 +315,7 @@
 
   .gz-force {
     font-weight: 700;
-    color: var(--gz-coral);
-  }
-
-  /* On a coloured paper the red is a shade deeper, or it would be just short of AA. */
-  .gz-styled:not(.gz-listed) .gz-force {
-    color: color-mix(in srgb, var(--gz-coral) 86%, #000);
+    color: var(--gz-red);
   }
 
   .gz-title {
@@ -466,18 +468,42 @@
     cursor: default;
   }
 
-  /* ---- The masthead ---- */
+  /* ---- The masthead: the flag's red, and its sun on the horizon ---- */
 
-  .gz-band {
-    box-sizing: border-box;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 0 var(--pad-r);
+  /*
+   * The strip's column is the sun's here as well: the links keep to the
+   * paper's, so nothing ever comes near it, however many there are. On the
+   * front the sun is whole and stands in the yellow band below
+   * (`.gz-welcome`); on every other page its upper half rises from a bar.
+   */
+  .gz-masthead {
+    position: relative;
+    background: var(--gz-red);
+    color: #fff;
   }
 
-  .gz-masthead {
-    background: var(--gz-sea);
-    color: #fff;
+  .gz-sunrise {
+    position: absolute;
+    bottom: var(--bar);
+    left: 0;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: flex-end;
+    width: var(--strip);
+    padding-right: var(--inner);
+    pointer-events: none;
+  }
+
+  .gz-sunrise svg {
+    display: block;
+    flex: none;
+    width: var(--sun);
+    height: auto;
+  }
+
+  .gz-bar {
+    height: var(--bar);
+    background: var(--gz-yellow);
   }
 
   .gz-name {
@@ -489,9 +515,10 @@
     white-space: nowrap;
   }
 
+  /* On the front, over everything: from the numbers' left edge to the paper's right one. */
   .gz-front-name {
     display: block;
-    padding: 26px 0 8px;
+    padding: 26px max(var(--pad-r), calc(50% - 584px)) 8px;
     color: inherit;
     text-decoration: none;
   }
@@ -506,35 +533,32 @@
   }
 
   .gz-page-name {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 14px;
+    width: fit-content;
     min-height: 44px;
-    margin: 14px 0 6px;
+    margin: 14px var(--pad-r) 6px calc(var(--strip) + var(--pad-l));
     color: inherit;
     text-decoration: none;
   }
 
-  .gz-page-name svg {
-    width: 34px;
-    height: auto;
-    flex: none;
-  }
-
   .gz-page-name .gz-name {
-    font-size: clamp(22px, 6.2vw, 30px);
+    font-size: 30px;
   }
 
-  .gz-bar {
-    height: 12px;
-    background: var(--gz-saffron);
+  /* Under the name on the front, red enough for the sun's upper half. */
+  .gz-front-name + .gz-row > .gz-main {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: calc(var(--sun) / 2 - 8px);
   }
 
   .gz-nav {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0 40px;
+    column-gap: 24px;
     font-size: 16px;
     line-height: 1.4;
   }
@@ -542,47 +566,76 @@
   .gz-nav > nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 26px;
+    column-gap: 20px;
     font-weight: 600;
   }
 
   .gz-nav > nav + nav {
-    gap: 0 22px;
+    column-gap: 18px;
     font-weight: 400;
   }
 
+  /* 8 px on either side to touch, and for the ring, which stays inside: under the last line of links is yellow. */
   .gz-nav a,
-  .gz-menu a {
-    display: block;
-    padding: 11px 0 9px;
-    border-bottom: 4px solid transparent;
+  .gz-phone a,
+  .gz-menu > summary {
+    position: relative;
+    margin: 0 -8px;
+    padding: 0 8px;
     color: inherit;
     text-decoration: none;
   }
 
-  .gz-nav a:hover {
-    border-color: rgb(255 255 255 / 0.55);
+  :is(.gz-nav, .gz-phone) :focus-visible {
+    outline-offset: -3px;
   }
 
-  .gz-nav a[aria-current='page'] {
-    border-color: #fff;
+  /* As wide as the page, so its ring stands inside it. */
+  .gz-front-name:focus-visible {
+    outline-offset: -6px;
+  }
+
+  .gz-nav a {
+    display: block;
+    padding-block: 11px 13px;
+  }
+
+  .gz-nav a::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    bottom: 0;
+    left: 8px;
+    height: 4px;
+  }
+
+  .gz-nav a:hover::after {
+    background: rgb(255 255 255 / 0.55);
+  }
+
+  .gz-nav a[aria-current='page']::after {
+    background: #fff;
   }
 
   /* ---- The yellow band: who Azania is ---- */
 
   .gz-welcome {
-    --ground: var(--gz-saffron);
+    --ground: var(--gz-yellow);
     color: var(--gz-ink);
   }
 
   .gz-welcome > .gz-side {
-    padding-top: 34px;
-    color: var(--gz-ink);
+    position: relative;
   }
 
+  /* Whole, and centred on the line between the red and the yellow. */
   .gz-welcome > .gz-side svg {
-    width: clamp(34px, 7.4vw, 94px);
-    height: auto;
+    position: absolute;
+    top: calc(var(--sun) / -2);
+    right: var(--inner);
+    width: var(--sun);
+    height: var(--sun);
+    pointer-events: none;
   }
 
   .gz-welcome > .gz-main {
@@ -672,7 +725,7 @@
   .gz-standing {
     margin-top: 34px;
     padding-top: 12px;
-    border-top: 8px solid var(--gz-coral);
+    border-top: 8px solid var(--gz-red);
   }
 
   .gz-standing:first-child {
@@ -680,7 +733,7 @@
   }
 
   .gz-standing.gz-kept {
-    border-color: var(--gz-sea);
+    border-color: var(--gz-orange);
   }
 
   .gz-standing h2 {
@@ -688,7 +741,7 @@
     font-size: 17px;
     font-weight: 700;
     line-height: 1.5;
-    color: var(--gz-coral);
+    color: var(--gz-red);
   }
 
   .gz-standing.gz-kept h2 {
@@ -806,7 +859,7 @@
     grid-column: 1;
     margin: 0;
     padding: 0 calc(var(--inner) - 0.033em) 5px 0;
-    color: #fff;
+    color: var(--on);
     font-size: clamp(16px, 2vw, 26px);
     font-weight: 800;
     font-stretch: 125%;
@@ -832,7 +885,7 @@
     --f: clamp(38px, 4.7vw, 60px);
     grid-column: 1;
     padding-right: calc(var(--inner) - var(--f) * var(--rsb));
-    color: #fff;
+    color: var(--on);
     font-size: var(--f);
     font-weight: 800;
     font-stretch: 125%;
@@ -1130,7 +1183,7 @@
     visibility: visible;
   }
 
-  /* Opened by its link: the paragraph on yellow, with its short form under it to copy. */
+  /* Opened by its link: the paragraph on a pale yellow, with its short form under it to copy. */
   .gz-lines:has(.gz-para:target) {
     background: linear-gradient(90deg, var(--paint) var(--strip), var(--gz-opened) var(--strip));
     color: var(--gz-ink);
@@ -1191,7 +1244,7 @@
     grid-column: 1;
     margin: 0;
     padding: 0 var(--inner) 0 4px;
-    color: #fff;
+    color: var(--on);
     font-size: clamp(14px, 1.6vw, 20px);
     font-weight: 700;
     text-align: right;
@@ -1234,7 +1287,7 @@
   /* The same inside a column (in a panel), where there is no strip to break. */
   .gz-callout {
     padding: 14px 0 0;
-    border-top: 8px solid var(--gz-sea);
+    border-top: 8px solid var(--gz-orange);
   }
 
   .gz-callout.gz-warning {
@@ -1242,7 +1295,7 @@
   }
 
   .gz-callout.gz-decree {
-    border-color: var(--gz-coral);
+    border-color: var(--gz-red);
   }
 
   .gz-callout > :first-child {
@@ -1733,9 +1786,11 @@
 
   /* ---- The footer ---- */
 
+  /* The motto says who Azania is, so it stands on the yellow: a page ends as the flag does. */
   .gz-footer {
-    background: var(--gz-sea);
-    color: #fff;
+    --on: var(--gz-ink);
+    background: var(--gz-yellow);
+    color: var(--gz-ink);
     font-size: 16px;
     line-height: 1.55;
   }
@@ -1829,7 +1884,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--gz-sea);
+    background: var(--gz-ink);
     color: #fff;
     font-size: 17px;
     font-weight: 700;
@@ -2003,10 +2058,6 @@
     list-style: none;
   }
 
-  .gz-beside {
-    --paint: var(--gz-sea);
-  }
-
   .gz-register {
     padding-top: 46px;
   }
@@ -2075,6 +2126,8 @@
       --pad-l: 16px;
       --pad-r: 18px;
       --inner: 8px;
+      --sun: 56px;
+      --bar: 12px;
       --t1: min(34px, 8.72vw);
       --t2: min(29px, 7.44vw);
       font-size: 17px;
@@ -2122,7 +2175,6 @@
     }
 
     .gz-side svg,
-    .gz-welcome > .gz-side svg,
     .gz-hand > .gz-side svg,
     .gz-footer > .gz-side svg {
       width: 36px;
@@ -2182,7 +2234,7 @@
 
     /* The name in two lines, as wide as the screen. */
     .gz-front-name {
-      padding: 22px 0 0;
+      padding: 22px var(--pad-r) 8px;
       margin-left: 2px;
     }
 
@@ -2196,21 +2248,24 @@
       display: block;
     }
 
+    /* And on the other pages as wide as the paper's column. */
     .gz-page-name {
-      gap: 11px;
-      margin: 8px 0 0;
+      margin-block: 8px 0;
     }
 
-    .gz-page-name svg {
-      width: 30px;
+    .gz-page-name .gz-name {
+      font-size: min(calc((100vw - 98px) * 0.096), 30px);
     }
 
-    .gz-nav {
-      display: none;
+    /* The sun in the middle of the strip, like the numbers. */
+    .gz-sunrise {
+      justify-content: center;
+      padding: 0;
     }
 
-    .gz-welcome > .gz-side {
-      padding-top: 25px;
+    .gz-welcome > .gz-side svg {
+      right: calc((var(--strip) - var(--sun)) / 2);
+      width: var(--sun);
     }
 
     .gz-welcome > .gz-main {
@@ -2231,10 +2286,6 @@
       align-items: center;
       min-height: 46px;
       margin-top: 0 !important;
-    }
-
-    .gz-bar {
-      height: 8px;
     }
 
     .gz-year {
@@ -2337,14 +2388,13 @@
     }
   }
 
-  /* ---- The menu, on a phone: two pages at hand and the rest folded away ---- */
+  /* ---- The menu, on a narrow screen: two pages at hand and the rest folded away ---- */
 
   .gz-phone {
     display: none;
     position: relative;
-    margin-left: 2px;
     padding-bottom: 4px;
-    font-size: 16px;
+    font-size: min(16px, 4.2vw);
     font-weight: 600;
     line-height: 1.3;
   }
@@ -2354,8 +2404,6 @@
     display: flex;
     align-items: center;
     min-height: 48px;
-    color: inherit;
-    text-decoration: none;
   }
 
   .gz-phone a[aria-current='page'] > span {
@@ -2365,7 +2413,7 @@
   .gz-short {
     display: flex;
     justify-content: space-between;
-    gap: 0 14px;
+    column-gap: 8px;
   }
 
   /* The room of the word that stands at the end of the line. */
@@ -2406,13 +2454,34 @@
     font-weight: 400;
   }
 
-  @media (max-width: 639px) {
+  @media (max-width: 767px) {
+    .gz-nav {
+      display: none;
+    }
+
     .gz-phone {
       display: block;
     }
+  }
 
-    .gz-front-name + .gz-nav + .gz-phone {
-      margin-top: 12px;
+  @media (max-width: 639px) {
+    .gz-front-name + .gz-row .gz-phone {
+      margin-top: 4px;
+    }
+  }
+
+  /* ---- The one thing that moves ---- */
+
+  /* As the front opens, the rays turn by one place, once: they come to rest looking just as they began. */
+  @media (prefers-reduced-motion: no-preference) {
+    .gz-welcome .sun-rays {
+      animation: gz-turn 1.6s cubic-bezier(0.3, 0, 0.15, 1) both;
+    }
+  }
+
+  @keyframes gz-turn {
+    from {
+      transform: rotate(-30deg);
     }
   }
 
@@ -2454,6 +2523,8 @@
     .gz-kinds,
     .gz-nav,
     .gz-phone,
+    .gz-sunrise,
+    .gz-welcome > .gz-side svg,
     .gz-bar,
     .gz-skip,
     .gz-para-copy,
@@ -2469,9 +2540,17 @@
       color: var(--gz-ink);
     }
 
-    .gz-masthead .gz-band {
+    .gz-masthead {
       padding: 0 0 8px;
       border-bottom: 2px solid var(--gz-ink);
+    }
+
+    .gz-page-name {
+      margin: 0;
+    }
+
+    .gz-front-name + .gz-row > .gz-main {
+      min-height: 0;
     }
 
     .gz-mark {
@@ -2480,11 +2559,12 @@
     }
 
     .gz-red .gz-mark {
-      color: var(--gz-coral);
+      color: var(--gz-red);
     }
 
-    .gz-over .gz-mark {
-      color: var(--gz-over);
+    /* On white, a lighter orange is what looks covered. */
+    .gz-over .gz-mark-figure {
+      color: #d0650c;
     }
 
     .gz-side,
@@ -2561,7 +2641,7 @@
     margin: 0;
     padding: 46px 0 72px;
     flex: 1;
-    background: linear-gradient(90deg, var(--gz-sea) var(--strip), #fff var(--strip));
+    background: linear-gradient(90deg, var(--gz-orange) var(--strip), #fff var(--strip));
     text-align: left;
   }
 
@@ -2579,7 +2659,7 @@
     width: clamp(36px, 8.6vw, 110px);
     height: auto;
     margin: 0 var(--inner) 0 0;
-    color: #fff;
+    color: var(--gz-ink);
   }
 
   .gazette .moment-kind {

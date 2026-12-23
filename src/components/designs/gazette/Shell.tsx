@@ -2,7 +2,7 @@ import { Copies } from '@/components/gazette/Copies'
 import { ENCODE_SANS } from '@/components/gazette/font'
 import { Footer } from '@/components/gazette/Footer'
 import { Masthead } from '@/components/gazette/Masthead'
-import { Crest } from '@/components/site/Crest'
+import { Sun } from '@/components/site/Flag'
 import { slotVars } from '@/components/styles/slots'
 import { shortListName } from '@/gazette/words'
 import { archiveHref, contextHref } from '@/lib/site'
@@ -26,13 +26,13 @@ export function Shell({ nav, children }: ShellProps) {
         Skip to content
       </a>
       <Masthead
-        crest={<Crest />}
         elsewhere={[{ href: '/maps', label: 'Maps' }, ...nav.elsewhere.map(({ href, label }) => ({ href, label }))]}
         font={ENCODE_SANS}
         home={contextHref(nav.top)}
         lists={nav.lists.map((list) => ({ ...list, label: shortListName(list.label) }))}
         places={[...nav.sections, ...nav.pages]}
         register={archiveHref(nav.top)}
+        sun={<Sun risen />}
       />
       <main id="content" tabIndex={-1}>
         {children}

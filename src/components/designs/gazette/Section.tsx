@@ -11,7 +11,7 @@ import { archiveHref, contextHref, emblemOf, feedHref, getSiteTree } from '@/lib
 import type { SectionProps } from '../types'
 
 /**
- * An office's page: its sign on the Government's blue, its name and what it
+ * An office's page: its sign on the orange of the record, its name and what it
  * is, the offices and pages below it, and its entries. An office with a
  * style (GirlieTown) has its own paper, title face and mark.
  */
@@ -27,7 +27,7 @@ export async function Section({ context, chain, style, subContexts, pages, recor
   const listed = entries.slice(0, FRONT_LIST * 2)
 
   return (
-    <div className={cn('gz-paper gz-blue gz-fill', worn.wears && 'gz-styled')} style={worn.attrs.style}>
+    <div className={cn('gz-paper gz-orange gz-fill', worn.wears && 'gz-styled')} style={worn.attrs.style}>
       <header className="gz-row gz-head gz-place">
         <div className="gz-side gz-sign">
           {hasPicture(emblem) ? <Picture className="gz-emblem" media={emblem} sizes="110px" /> : Sign ? <Sign /> : <Crest />}

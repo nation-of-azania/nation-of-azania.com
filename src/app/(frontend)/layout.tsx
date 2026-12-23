@@ -14,7 +14,7 @@ import {
 import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 
-import { CARD, DESIGN_THEME } from '@/components/og/tokens'
+import { CARD, COLOR } from '@/components/og/tokens'
 import { baseVars } from '@/components/styles/slots'
 import { SITE_FEED_HREF, SITE_FEED_TITLE } from '@/lib/site'
 
@@ -180,8 +180,8 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 }
 
-/** The Gazette's sea beside an embed, until a page says otherwise. */
-export const viewport: Viewport = { themeColor: DESIGN_THEME.gazette }
+/** The dark blue of the site's own dress beside an embed, for a page that belongs to no paper; a paper's pages say their own. */
+export const viewport: Viewport = { themeColor: COLOR.sea800 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

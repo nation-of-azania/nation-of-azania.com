@@ -87,8 +87,11 @@ must look right on the sand background without external wrappers.
 - Primary: `sea-950…100` (deep-water indigo; nav `sea-900`, footer `sea-950`, links `sea-700`).
 - Accent: `saffron-600…100` (sunset ochre; hairlines, eyebrows, the crest on sea grounds).
 - Seal: `coral-700/600` (reef coral; pinned documents, warnings, the wax seal).
-- National colours: `flag-sea`, `flag-saffron`, `flag-coral` — the Azanian
-  tricolour, used for the flag tick (`<FlagTick />`) and the masthead ribbon.
+- National colours: `flag-red`, `flag-yellow`, `flag-orange`, the paints of the
+  flag of Azania (see Azania's story). They are the Gazette's colours, and
+  elsewhere only the flag's own: the tick (`<FlagTick />`) and the ribbon over
+  the account pages, red above yellow. The flag's shapes are in
+  `src/components/site/Flag.tsx`, for the pages and the share cards.
 - The Azanian Times: `cinnabar` (its one red; `cinnabar-line` for a hairline on
   it), `news-50…900` (newsprint, hairlines and ink).
 - Azeegle Maps' second colour: `lagoon-700…300`.
@@ -128,13 +131,26 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
 `.gazette`, so a new block needs a rule there only where it looks wrong.
 
 - **Colours:** ink `#0a1b2a` on white, `#3f5160` for what is secondary, hairlines
-  `#b4c0c8`, and the flag's three: sea for the masthead, the record and the
-  footer, coral for what is in force, saffron for who Azania is and for one bar
-  under the masthead. No tints, shadows, round corners or double rules.
+  `#b4c0c8`, and the flag's three, flat: red for the masthead and for what is
+  in force, orange for what is on the record, yellow for who Azania is, for the
+  bar under the masthead and for the footer. Text is white on red and ink on
+  orange and yellow; orange is never text, nor is anything white on it. The
+  number of a withdrawn decree is painted over in `#853b00`. No shadows, round
+  corners or double rules, and no tints but behind a passage picked out: the
+  paragraph a link opened, a draft's notice, a panel.
+- **The flag:** the top of the front page is the flag, the red masthead over the
+  yellow band with the sun on the line between them. On every other page the
+  sun is half risen over the yellow bar. There is one sun a page, always on the
+  horizon, never a bullet or a mark beside a word. It stands over the strip, as
+  wide as the year under a number (`--sun`), and everything else in the masthead
+  keeps to the paper's column, so nothing meets it however many links there are.
+- **The crest** is the Government's seal: where a document is given under a hand,
+  on the strip of an office, the register or a standing page, and in the footer.
 - **The strip** (`.gz-row` lays it out, `.gz-paper` paints it) is one column on
-  every page, 17% of a phone and never under 52 px. `--paint` is its colour
-  (`.gz-red`, `.gz-blue`, `.gz-yellow`, `.gz-over`, `.gz-unpainted`); paint always has
-  a word beside it that says the same.
+  every page, 17% of a phone and never under 52 px. `--paint` is its colour and
+  `--on` what is printed on it (`.gz-red`, `.gz-orange`, `.gz-yellow`, `.gz-dark`,
+  `.gz-unpainted`, and `.gz-over` for a number painted over); paint always has a
+  word beside it that says the same.
 - **Type:** Encode Sans, one variable file. Text at 100% width, titles 112%
   and ExtraBold, the name and the numbers at 125%. Numbers of two figures and
   more are set at 75%, so that any number fills the strip (`src/gazette/figures.ts`).
@@ -153,7 +169,8 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
   face and a mark before its name.
 - **Outside the site:** the share card (`src/components/og/gazette.tsx`), the
   sheet on Azeegle's stand and the feed's page (`public/feed.xsl`) repeat the
-  strip, the name and the yellow bar, with values of their own.
+  strip, the name, the sun and the yellow bar, with values of their own. The
+  front page's card is the flag itself, with the name on its red.
 
 ## Azania's story
 
@@ -169,6 +186,12 @@ lighthouse on Founders' Point, the sailors, the Charter, the Council.
 - "Harbour" fits only as a refuge, which is how the motto is read: *portus
   omnibus*, a haven for all.
 - The nation is built around the sun, its main theme. A great river is being dug.
+- The flag is three wide to two high, its upper half red (`#ca1a0a`) and its lower
+  half yellow (`#ffce00`). On the line between them, in the very middle, is an
+  orange sun (`#f9801d`) 59.4% of the flag's height across: a disc half as wide
+  as the whole sun, a ring around it through which the ground shows, a tenth of
+  the sun's radius wide, and twelve rays, one straight up and one every 30°,
+  whose feet touch each other on the ring's outer edge.
 - The crest (`src/components/site/Crest.tsx`) is the sun in an open gate: an
   arch, which stands because its two sides lean on each other, with the sun's
   rays for its stones, and the river running out of it.

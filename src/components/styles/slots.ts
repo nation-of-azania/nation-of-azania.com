@@ -22,9 +22,9 @@ export const DESIGN_SLOTS = {
     /** The ground of a picture still loading, and of a map's or a player's plate. */
     'accent-wash': '#eef2f4',
     /** What is in force: the words, and a map's claims. */
-    'seal-ink': '#bb4631',
+    'seal-ink': '#ca1a0a',
     /** The bar over what is in force. */
-    seal: '#bb4631',
+    seal: '#ca1a0a',
   },
   times: {
     /** Kickers, links, the first letter of a story and the square that ends it. */

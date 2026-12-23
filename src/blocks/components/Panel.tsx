@@ -35,8 +35,9 @@ const VOICES: Record<
     tints: Record<Tint, string>
   }
 > = {
-  // Under a rule of ink, like a schedule set into the text. A tint is a breath
-  // of the flag's colours; an alert's rule is the red of what is in force.
+  // Under a rule of ink, like a schedule set into the text. The warm tint and
+  // the alert's are a breath of the flag's yellow and red; the alert's rule is
+  // the red of what is in force.
   gazette: {
     label: 'text-[17px] leading-normal font-bold text-(--ink)',
     alert: 'text-(--seal-ink)!',
@@ -44,7 +45,7 @@ const VOICES: Record<
       plain: 'border-x-0 border-b border-t-2 border-t-(--ink) border-b-(--line) px-0!',
       neutral: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-(--accent-wash)',
       cool: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-[#e3ecf2]',
-      warm: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-[#fbefd9]',
+      warm: 'border-x-0 border-b-0 border-t-2 border-(--ink) bg-[#ffeeab]',
       alert: 'border-x-0 border-b-0 border-t-8 border-(--seal-ink) bg-[#fbebe7]',
     },
   },

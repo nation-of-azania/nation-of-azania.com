@@ -18,7 +18,7 @@ export const NOTICE_TITLE = 'This page couldn’t be opened · Azania'
 export const NOTICE_LOOK = `
 body{margin:0}
 .pn{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#fbf8f1;color:#555c6a;color-scheme:light;font:400 1.0625rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
-.pn-flag{flex:none;height:3px;background:#d8962c;border-bottom:1px solid #bb4631}
+.pn-flag{flex:none;height:3px;background:#ca1a0a;border-bottom:1px solid #ffce00}
 .pn main{flex:1;box-sizing:border-box;width:100%;max-width:36rem;margin:0 auto;padding:clamp(3rem,18vh,13rem) 24px 2rem}
 .pn p{margin:0 auto;max-width:27rem;text-wrap:pretty}
 .pn .pn-eyebrow{color:#96600f;font-size:.75rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase}
