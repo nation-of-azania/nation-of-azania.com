@@ -72,7 +72,12 @@ function countChange(change: ListChangeView): string {
     .join(', ')
 }
 
-async function contentsOf({ list: listRef, show, change: changeRef, through, limit, caption }: Props, number: number | null): Promise<Contents> {
+/** What a schedule says and holds; `days` is the level of the dates in a changelog, one under its title's. */
+async function contentsOf(
+  { list: listRef, show, change: changeRef, through, limit, caption }: Props,
+  number: number | null,
+  days: 'h3' | 'h4' = 'h3',
+): Promise<Contents> {
   const listId = idOf(listRef)
   const list = listId == null ? null : await getSanctionList({ id: listId })
   const title = (fallback: string) => (number === null ? fallback : `Schedule ${number}`)
@@ -117,7 +122,7 @@ async function contentsOf({ list: listRef, show, change: changeRef, through, lim
       title: title(list.name),
       caption: caption || (place ? `Residents of ${spoken(place)}, with the dates they came onto the list and left it.` : `Every change to the ${list.name}, the newest first.`),
       line: stands(place ? await getLastChange(list) : lastChangeOf(list, changes)),
-      body: { ...NAMES, content: <Changes changes={changes} heading={number === null ? 'h4' : 'h3'} list={list} /> },
+      body: { ...NAMES, content: <Changes changes={changes} heading={days} list={list} /> },
     }
   }
 
@@ -161,7 +166,7 @@ export async function Schedule({ number, ...block }: Props & { number: number | 
 
 /** The same in a column, where a panel holds one. */
 export async function ScheduleInText(block: Props) {
-  const { title, caption, line, body } = await contentsOf(block, null)
+  const { title, caption, line, body } = await contentsOf(block, null, 'h4')
   return (
     <section className="gz-callout gz-decree">
       <h3>{title}</h3>

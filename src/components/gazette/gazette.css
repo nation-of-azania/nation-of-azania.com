@@ -381,6 +381,21 @@
     color: var(--accent-ink);
   }
 
+  /* Room for a thumb around a name set in a line: away from the title, which is a link itself in a list and on the front. */
+  a.gz-office {
+    position: relative;
+  }
+
+  a.gz-office::after {
+    content: '';
+    position: absolute;
+    inset: -4px -6px -18px;
+  }
+
+  .gz-kind a.gz-office::after {
+    inset: -18px -6px -4px;
+  }
+
   .gz-office.gz-own {
     font-family: var(--font-label);
     font-weight: 600;
@@ -1350,11 +1365,10 @@
   }
 
   .gz-cite {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 20px;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px 20px;
     padding: 7px 0;
   }
 
@@ -1371,9 +1385,19 @@
     line-height: 1.4;
   }
 
-  .gz-cite > div {
-    min-width: 0;
-    flex: 1 1 240px;
+  .gz-cite-copy {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  @media (max-width: 639px) {
+    .gz-cite {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .gz-cite-copy {
+      grid-area: auto;
+      padding-top: 8px;
+    }
   }
 
   /* ---- Pictures and exhibits ---- */
@@ -2394,7 +2418,12 @@
       margin: 16mm 15mm;
     }
 
-    /* The paint becomes a line: a decree shouldn't cost a cartridge of red. */
+    :root:has(.gazette),
+    :root:has(.gazette) body {
+      background: none;
+    }
+
+    /* The paint stays off the paper and the number takes its colour: a decree shouldn't cost a cartridge of red. */
     .gazette {
       --strip: 116px;
       --pad-l: 26px;
@@ -2412,10 +2441,12 @@
 
     .gz-paper {
       background: none;
-      box-shadow: inset 0 0 0 0 transparent;
     }
 
     .gz-print-hide,
+    .gz-act,
+    .gz-find,
+    .gz-kinds,
     .gz-nav,
     .gz-phone,
     .gz-bar,
@@ -2447,6 +2478,10 @@
       color: var(--gz-coral);
     }
 
+    .gz-over .gz-mark {
+      color: var(--gz-over);
+    }
+
     .gz-side,
     .gz-note-label,
     .gz-year,
@@ -2458,12 +2493,37 @@
       background: none;
     }
 
-    .gz-para,
+    /* Nothing short is cut in two; a paragraph with points under it may be, or it would leave half a page empty. */
+    .gz-para:not(:has(ul, ol)),
     .gz-note,
-    .gz-rule,
     .gz-item,
     .gz-people > li {
       break-inside: avoid;
+    }
+
+    .gz-people {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 24px;
+    }
+
+    .gz-people .gz-face {
+      display: none;
+    }
+
+    .gz-people > li,
+    .gz-people.gz-wide > li {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 8px 0;
+      font-size: 9.5pt;
+    }
+
+    .gz-people strong {
+      font-size: 11pt;
+    }
+
+    .gz-people :is(p, strong) {
+      grid-column: 1;
     }
 
     .gz-head,

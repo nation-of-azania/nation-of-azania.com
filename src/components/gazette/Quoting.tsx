@@ -23,25 +23,25 @@ export function Quoting({ entry, number, paragraphs }: { entry: Article; number:
           </h2>
           <dl>
             <div className="gz-cite">
-              <div>
-                <dt>The {kind.toLowerCase()}</dt>
-                <dd>
-                  {cite}, {kind} of <span className="gz-date">{date}</span>
-                </dd>
-              </div>
-              <button aria-label={`Copy “${whole}”`} className="gz-button" data-copy={whole} type="button">
-                Copy
-              </button>
+              <dt>The {kind.toLowerCase()}</dt>
+              <dd>
+                {cite}, {kind} of <span className="gz-date">{date}</span>
+              </dd>
+              <dd className="gz-cite-copy">
+                <button aria-label={`Copy “${whole}”`} className="gz-button" data-copy={whole} type="button">
+                  Copy
+                </button>
+              </dd>
             </div>
             {paragraphs ? (
               <div className="gz-cite">
-                <div>
-                  <dt>One paragraph</dt>
-                  <dd>{one}</dd>
-                </div>
-                <button aria-label={`Copy “${one}”`} className="gz-button" data-copy={one} type="button">
-                  Copy
-                </button>
+                <dt>One paragraph</dt>
+                <dd>{one}</dd>
+                <dd className="gz-cite-copy">
+                  <button aria-label={`Copy “${one}”`} className="gz-button" data-copy={one} type="button">
+                    Copy
+                  </button>
+                </dd>
               </div>
             ) : null}
           </dl>
