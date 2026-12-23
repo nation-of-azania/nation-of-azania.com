@@ -1,3 +1,4 @@
+import { EVENT as R, EVENT_OFF, eventScale } from '@/maps/crowd'
 import type { MapEvent } from '@/maps/data'
 import { GROUND } from '@/maps/palette'
 import { eventPhase, type EventPhase } from '@/maps/time'
@@ -34,8 +35,6 @@ type Props = {
   interactive?: boolean
 }
 
-const R = 9
-
 /** Titles show from this zoom. */
 const NAMED_FROM = -0.5
 
@@ -44,6 +43,10 @@ export type PlacedMark = { event: MapEvent; phase: EventPhase; x: number; y: num
 
 /** An event's title, placed: the text's anchor and position, the box it takes, and how it may move mid-gesture on the live map's own canvas. */
 export type EventName = { anchor: 'start' | 'middle' | 'end'; tx: number; ty: number; box: Rect; live?: Live }
+
+/** The events shown, wherever they are: those in the phases asked for, and the one open. */
+export const eventsShown = (events: MapEvent[], now: number, phases: EventPhase[] = ['upcoming', 'now'], selected: number | null = null): MapEvent[] =>
+  events.filter((event) => phases.includes(eventPhase(event, now)) || event.id === selected)
 
 /**
  * Where the marks go at this zoom: beside the place's own pin, and two at
@@ -59,13 +62,10 @@ export function eventMarks(
 ): PlacedMark[] {
   const { zoom, bounds } = projection
   if (zoom < -3.5) return []
-  const scale = zoom < -1.5 ? 0.7 : zoom < -0.5 ? 0.85 : 1
+  const scale = eventScale(zoom)
   const seen = new Map<string, number>()
-  return events
-    .filter((event) => {
-      const phase = eventPhase(event, now)
-      return (phases.includes(phase) || event.id === selected) && inBounds(bounds, event.point)
-    })
+  return eventsShown(events, now, phases, selected)
+    .filter((event) => inBounds(bounds, event.point))
     .map((event) => {
       const [px, py] = projection.project(event.point)
       const key = `${Math.round(px)}:${Math.round(py)}`
@@ -75,8 +75,8 @@ export function eventMarks(
       return {
         event,
         phase: eventPhase(event, now),
-        x: px + 16 * scale + stacked * 20 * scale,
-        y: py - 14 * scale,
+        x: px + EVENT_OFF[0] * scale + stacked * 20 * scale,
+        y: py + EVENT_OFF[1] * scale,
         scale: isSelected ? scale * 1.2 : scale,
         at: [px, py] as [number, number],
       }

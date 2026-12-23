@@ -51,6 +51,7 @@
     "test:outlook": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-outlook.ts",
     "test:marks": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-marks.ts",
     "test:map-press": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-map-press.ts",
+    "test:crowd": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-crowd.ts",
     "test:quiet-watch": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-quiet-watch.ts",
     "test:govsec": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-govsec.ts",
     "test:media-names": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-media-names.ts",

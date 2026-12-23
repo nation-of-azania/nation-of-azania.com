@@ -16,7 +16,8 @@ import {
 import { abroadNationPage, abroadOf, abroadTownPage, homeNationOf, sameNation, worldSlug, type AbroadNation, type AbroadTown } from '@/maps/abroad'
 import { boundsOf, roadCourse, pathLength, type Bounds, type Outline, type Point } from '@/maps/geo'
 import { ICONS } from '@/maps/icons'
-import { AREA_COLOURS, GROUND, GROUP_COLOURS, ROAD_STYLES } from '@/maps/palette'
+import { showing } from '@/maps/crowd'
+import { AREA_COLOURS, GROUND, GROUP_COLOURS, ROAD_STYLES, zoomForPixelsPerBlock } from '@/maps/palette'
 import { PLACE_CATEGORIES, ROAD_KINDS } from '@/maps/registry'
 import {
   holdingsOf,
@@ -159,11 +160,12 @@ function roadsIn(data: MapData, bounds: Bounds, pick: MapRoad | null): ClipCours
 
 const placeColour = (place: MapPlace) => GROUP_COLOURS[PLACE_CATEGORIES[place.category].group]
 
-/** The places the frame shows as pins; `pick` is drawn larger. */
+/** The places the frame shows as pins, those with room for one as the map itself has it (src/maps/crowd.ts); `pick` is drawn larger. */
 function placesIn(data: MapData, bounds: Bounds, pick: MapPlace | null): ClipMark[] {
-  return data.places
-    .filter((place) => within(bounds, place.point))
-    .map((place) => ({
+  const zoom = zoomForPixelsPerBlock(MAP_PICTURE.width / (bounds.maxX - bounds.minX))
+  return showing(data.places, data.places, { picked: pick ? new Set([pick.id]) : undefined })
+    .filter(({ place, from }) => from <= zoom && within(bounds, place.point))
+    .map(({ place }) => ({
       x: place.point[0],
       z: place.point[1],
       colour: placeColour(place),

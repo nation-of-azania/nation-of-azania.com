@@ -37,7 +37,7 @@ import { eventMarks, EventsLayer, eventTargets } from './layers/EventsLayer'
 import { HomeGround } from './layers/HomeGround'
 import { AbroadHover, HoverReach } from './layers/hover'
 import { planLabels, type LabelPlan } from './layers/labels'
-import { PlaceGrounds, placePins, PlacesLayer, placeTargets } from './layers/PlacesLayer'
+import { PlaceGrounds, PlacesLayer, placeTargets } from './layers/PlacesLayer'
 import { PlayersLayer, type WarHeads } from './layers/PlayersLayer'
 import { PressLayer, type Opens, type Target } from './layers/PressLayer'
 import { LabelPlacer, type Projection } from './layers/projection'
@@ -706,6 +706,8 @@ const Layers = memo(function Layers({
     places: show('places') && !fighting ? places : [],
     events: show('events') && !fighting ? events : [],
   }
+  // The pin the editor draws itself, for the others to give way to; the one it takes the place of still counts among them all.
+  const crowd = { allPlaces: data.places, drawnPin: editor?.kind === 'place' ? editor.draft.point : null }
   const glow = home?.led ? (show('towns') ? { towns: data.towns } : null) : own && ownInk ? { towns: own.members, line: ownInk, light: ownInk } : null
   const selectedAbroad = {
     town: selection?.kind === 'abroad' ? selection.slug : null,
@@ -750,7 +752,7 @@ const Layers = memo(function Layers({
   const placer = new LabelPlacer()
   const labels = planLabels(
     projection,
-    { drawings, ...shown, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
+    { drawings, ...shown, ...crowd, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
     placer,
   )
   const copies = [
@@ -762,7 +764,7 @@ const Layers = memo(function Layers({
         at,
         labels: planLabels(
           at,
-          { drawings, ...shown, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
+          { drawings, ...shown, ...crowd, now, phases, selectedPlace, selectedEvent, abroad: plannedWorld, sieges: drawnSieges, reserve: true },
           placer,
         ),
       }
@@ -772,7 +774,7 @@ const Layers = memo(function Layers({
   // What a press on a mark or a name opens, of everything marked on the page, the echoes' too: asked by arithmetic of where
   // the plan put it all, once, when the press comes, so in a crowd the nearest has it (src/maps/press.ts).
   const targetsOf = (at: Projection, plan: LabelPlan): Target[] => [
-    ...placeTargets(placePins(at, shown.places, selectedPlace)?.items ?? [], plan.places),
+    ...placeTargets(plan.pins, plan.places),
     ...eventTargets(eventMarks(at, shown.events, now, phases, selectedEvent), plan.events),
     ...(show('towns') ? townTargets(at, markedTowns, plan) : []),
     ...(worldShown ? abroadTargets(at, worldShown, plan.abroad, home, selectedAbroad.town) : []),
@@ -870,7 +872,8 @@ const Layers = memo(function Layers({
         <PlacesLayer
           interactive
           labels={plan.places}
-          places={places}
+          pins={plan.pins}
+          places={shown.places}
           projection={at}
           selected={selectedPlace}
         />

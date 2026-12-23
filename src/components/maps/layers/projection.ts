@@ -182,9 +182,10 @@ export const livePlan = (projection: Projection): boolean => projection.names ==
  * point, the box the plan drew it in, in the drawing's px, and how it may
  * move mid-gesture (`live`); for text set along a path, where along it
  * the text sits (`along`, in whatever terms the layer likes), which says
- * the name moved when the path is cut anew.
+ * the name moved when the path is cut anew; and `from`, the zoom its mark
+ * shows from, with which it goes and comes mid-gesture.
  */
-export type NameInfo = { box?: Rect; along?: string; live?: Live }
+export type NameInfo = { box?: Rect; along?: string; live?: Live; from?: number }
 
 /**
  * Marks an element as a name in the plan, keyed by what it names on this
@@ -207,6 +208,7 @@ export const named = (projection: Projection, kind: string, id: string | number,
     'data-az-name': `${projection.id}/${kind}/${id}`,
     'data-az-box': box ? `${box.x.toFixed(1)} ${box.y.toFixed(1)} ${box.width.toFixed(1)} ${box.height.toFixed(1)}` : undefined,
     'data-az-along': projection.names && info?.along ? info.along : undefined,
+    'data-az-from': box && info?.from !== undefined && Number.isFinite(info.from) ? String(info.from) : undefined,
     // Mid-gesture, the live map places the names at a point every frame (leaflet/placing.ts), by these.
     ...(live && box
       ? {
@@ -226,6 +228,17 @@ export const named = (projection: Projection, kind: string, id: string | number,
       : null),
   }
 }
+
+/**
+ * Marks a mark that shows from a certain zoom (`from`), so the live map
+ * hands it over between drawings as it does the names, and fades it out and
+ * in as a gesture passes that zoom (leaflet/names.ts). One `waiting` for it
+ * is drawn hidden, and is nothing to a reader or a pointer until then.
+ */
+export const gated = (projection: Projection, kind: string, id: string | number, box: Rect, from: number, waiting: boolean) => ({
+  ...named(projection, kind, id, { box, from }),
+  ...(waiting ? { 'data-az-reserve': '', visibility: 'hidden' as const, 'aria-hidden': true } : null),
+})
 
 /**
  * Marks the element held upright about a pin, a mark or a highlight as
