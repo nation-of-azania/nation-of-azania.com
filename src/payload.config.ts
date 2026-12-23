@@ -15,7 +15,10 @@ import { Invites } from './collections/Invites'
 import { ListChanges } from './collections/ListChanges'
 import { Lists } from './collections/Lists'
 import { Media } from './collections/Media'
+import { NewsLinks } from './collections/NewsLinks'
 import { Pages } from './collections/Pages'
+import { PressLicences } from './collections/PressLicences'
+import { PressSubmissions } from './collections/PressSubmissions'
 import { Profiles } from './collections/Profiles'
 import { Users } from './collections/Users'
 import { Walks } from './collections/Walks'
@@ -100,6 +103,8 @@ export default buildConfig({
         Logo: '/components/admin/RegistryGraphics#RegistryLogo',
         Icon: '/components/admin/RegistryGraphics#RegistryIcon',
       },
+      // What waits for staff in the foreign press; nothing for anyone else.
+      beforeDashboard: ['/components/admin/PressWaiting#PressWaiting'],
       afterLogin: ['/components/admin/RegistryGraphics#LoginHelp'],
       views: {
         // People without admin access go to their account page, decided from
@@ -115,6 +120,9 @@ export default buildConfig({
     Pages,
     Profiles,
     Media,
+    PressSubmissions,
+    NewsLinks,
+    PressLicences,
     Users,
     Towns,
     AbroadPhotos,

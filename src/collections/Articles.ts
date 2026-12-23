@@ -4,6 +4,7 @@ import {
   type AccessResult,
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
+  type CollectionBeforeOperationHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
   type FieldAccess,
@@ -12,17 +13,20 @@ import {
 } from 'payload'
 import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
-import { hasRole, isEditorOrAdminField } from '../access'
+import { hasRole, isEditorOrAdminField, type Role } from '../access'
+import { branchOf, DAY_MS, handedIn, isForeign, licenceFor, LIMITS, madeSince, refusal, writesFromAbroad } from '../access/press'
 import { can, contextIdsWith, getScope, type Scope } from '../access/scope'
 import { askOfSignedArticles } from '../access/unsigned'
 import { contentBlocks } from '../blocks/config'
-import { DESIGNS, defaultTypeOf, isDesign, isUnsignedDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
+import { DESIGNS, defaultTypeOf, isDesign, isForeignDesign, isUnsignedDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
 import { isStyle, STYLES, styleOptions, styleSupports } from '../contexts/styles'
 import { slugField } from '../fields/slug'
 import { gazetteYearOf, numberOf, type EntryNumber } from '../gazette/record'
 import { announceArticle } from '../lib/discord'
 import { articlePath, livePreview, previewButton } from '../lib/preview'
 import { refreshOnDelete, refreshWhenPublished } from '../hooks/refreshSite'
+import { mediaIn } from '../press/licence'
+import { PASSING } from './PressSubmissions'
 
 const idOf = (value: unknown): number | undefined =>
   typeof value === 'number' ? value : (value as { id?: number } | null | undefined)?.id
@@ -33,16 +37,14 @@ const anyOf = (ids: number[]) => (ids.length ? ids : [-1])
 /** Block types reserved for those who can publish (heavy interactive exhibits). */
 const RESTRICTED_BLOCKS = new Set(['model3d', 'litematic'])
 
-/** Count restricted blocks anywhere in a Lexical editor state. */
+/** Count restricted blocks anywhere in a Lexical editor state, those within another block (a panel) among them. */
 const countRestrictedBlocks = (node: unknown): number => {
   if (Array.isArray(node))
     return node.reduce((sum: number, child) => sum + countRestrictedBlocks(child), 0)
   if (node && typeof node === 'object') {
     const record = node as Record<string, unknown>
-    const fields = record.fields as Record<string, unknown> | undefined
-    const self =
-      record.type === 'block' && RESTRICTED_BLOCKS.has(fields?.blockType as string) ? 1 : 0
-    return self + countRestrictedBlocks(record.children ?? (record.root ? [record.root] : []))
+    const self = RESTRICTED_BLOCKS.has(record.blockType as string) ? 1 : 0
+    return self + countRestrictedBlocks(Object.values(record))
   }
   return 0
 }
@@ -90,14 +92,37 @@ const applyContext: CollectionBeforeValidateHook = async ({ data, originalDoc, r
   return data
 }
 
+const DRAFT_SAVE = 'azaniaDraftSave'
+
+/** Notes whether a save is of a draft, beside what is published, or of the published article itself: the hooks aren't told. */
+const noteDraftSave: CollectionBeforeOperationHook = ({ args, operation, req }) => {
+  if (operation === 'update' || operation === 'updateByID' || operation === 'restoreVersion') {
+    req.context[DRAFT_SAVE] = (args as { draft?: boolean } | undefined)?.draft === true
+  }
+  return args
+}
+
+/** Members always write as themselves, whoever they say they are. */
+const signAsSelf: CollectionBeforeValidateHook = ({ data, operation, req }) => {
+  if (data && operation === 'create' && req.user && !hasRole(req.user, 'editor', 'admin')) data.author = req.user.id
+  return data
+}
+
 /**
  * Who may publish: staff, and members granted Publish (or Manage) on the
  * article's context. Everyone else saves drafts for them to review. The heavy
  * exhibit blocks follow the same line.
  */
-const enforcePublishing: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+const enforcePublishing: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   if (!req.user) return data
   const scope = await getScope(req)
+  // `originalDoc` is the latest draft: whether the article is up is on its own row.
+  if (operation === 'update' && !scope.staff && !req.context[DRAFT_SAVE]) {
+    const stored = await req.payload.db.findOne<{ id: number; _status?: string; context?: unknown }>({ collection: 'articles', where: { id: { equals: originalDoc?.id } }, req })
+    if (stored?._status === 'published' && !can(scope, idOf(stored.context), 'publish')) {
+      throw new APIError('This article is published. Save your changes as a draft, for someone who can publish here to read.', 403, null, true)
+    }
+  }
   const contextId = idOf(data.context ?? originalDoc?.context)
   if (can(scope, contextId, 'publish')) return data
 
@@ -113,6 +138,108 @@ const enforcePublishing: CollectionBeforeChangeHook = async ({ data, originalDoc
     throw new APIError('The 3D model and Litematica blocks need publishing access in this context.', 403)
   }
   return data
+}
+
+/**
+ * Azeegle News, the branches where foreign firms write
+ * (src/collections/PressLicences.ts). Only a licensed firm's own people
+ * write there, while its licence is in force, and every article is under
+ * that licence, which readers see on it; what they
+ * have handed in, or had published, they can't change behind the readers'
+ * backs, only hand in anew; and staff publish nothing the firm hasn't
+ * handed in. That nobody but staff publishes there at all follows from the
+ * scope (src/access/scope.ts). A trusted call without a user is exempt.
+ */
+const keepPressRules: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  if (!req.user) return data
+  const scope = await getScope(req)
+  const from = operation === 'update' ? idOf(originalDoc?.context) : undefined
+  const to = idOf(data.context ?? originalDoc?.context)
+  const id = operation === 'update' ? idOf(originalDoc?.id) : undefined
+  if (operation === 'create' && !scope.staff && (await writesFromAbroad(req)) && (await madeSince(req, 'articles', 'author', DAY_MS)) >= LIMITS.articles) {
+    throw refusal(`${LIMITS.articles} new articles in a day is the most. Go on with one you’ve begun.`, 429)
+  }
+  if (!isForeign(scope, from) && !isForeign(scope, to)) return data
+
+  if (!scope.staff && id != null) {
+    if ((await handedIn(req, { article: { equals: id } })).length > 0) throw refusal('This article is handed in. Take it back to change it.')
+  }
+  if (!isForeign(scope, to)) return data
+
+  const branch = branchOf(scope.tree, to)
+  if (branch == null) throw fieldError(req, 'context', 'Choose a nation’s branch: nothing is published in Azeegle News itself.')
+  const author = idOf(data.author ?? originalDoc?.author)
+  const placed = operation === 'create' || from !== to || author !== idOf(originalDoc?.author)
+  const current = idOf(originalDoc?.licence)
+  // An article stays its firm's, also once its writer has left; only a new place or a new writer asks for a licence anew.
+  const licence =
+    !placed && current != null
+      ? await req.payload.findByID({ collection: 'press-licences', id: current, depth: 0, disableErrors: true, req })
+      : author == null
+        ? null
+        : await licenceFor(req, branch, author, current)
+  if (!licence) throw fieldError(req, 'context', 'Only the people of a firm licensed for this branch write in it.')
+  data.licence = licence.id
+  if (!scope.staff) {
+    if (licence.state !== 'granted') throw refusal(`The licence of ${licence.name} isn’t in force.`)
+    // The date is the day it's passed, or as staff set it.
+    data.publishedAt = originalDoc?.publishedAt ?? null
+  }
+  if (data._status === 'published') {
+    if (licence.state !== 'granted') throw refusal(`The licence of ${licence.name} is ${licence.state}, so nothing of it is published.`, 400)
+    const { totalDocs } = await req.payload.count({
+      collection: 'press-submissions',
+      where: { and: [{ article: { equals: id ?? -1 } }, { state: { in: ['submitted', 'passed'] } }] },
+      req,
+    })
+    if (totalDocs === 0) throw refusal(`${licence.name} hasn’t handed this article in yet.`, 400)
+  }
+  return data
+}
+
+/** A picture held for a foreign firm is nobody else's to use, by its number or otherwise: publishing it would release it. */
+const keepHeldPictures: CollectionBeforeChangeHook = async ({ data, req }) => {
+  if (!req.user || hasRole(req.user, 'editor', 'admin')) return data
+  const pictures = [...mediaIn(data.content), idOf(data.featuredImage)].filter((id): id is number => id != null)
+  if (pictures.length === 0) return data
+  const { totalDocs } = await req.payload.count({
+    collection: 'media',
+    where: { and: [{ id: { in: pictures } }, { held: { equals: true } }, { uploadedBy: { not_equals: req.user.id } }] },
+    req,
+  })
+  if (totalDocs > 0) throw refusal('One of these pictures isn’t yours to use yet.')
+  return data
+}
+
+/** Published: a foreign firm's article is passed, and pictures held until then (src/collections/Media.ts) are held no longer. */
+const settlePress: CollectionAfterChangeHook = async ({ doc, req }) => {
+  if (doc._status !== 'published') return doc
+  const pictures = [...mediaIn(doc.content), idOf(doc.featuredImage)].filter((id): id is number => id != null)
+  if (pictures.length > 0) {
+    const { docs } = await req.payload.find({
+      collection: 'media',
+      where: { and: [{ id: { in: pictures } }, { held: { equals: true } }] },
+      pagination: false,
+      limit: 0,
+      depth: 0,
+      select: { alt: true },
+      req,
+    })
+    for (const { id } of docs) await req.payload.db.updateOne({ collection: 'media', id, data: { held: false }, req, returning: false })
+  }
+  if (!isForeignDesign(doc.design)) return doc
+  const { docs: waiting } = await req.payload.find({
+    collection: 'press-submissions',
+    where: { and: [{ article: { equals: doc.id } }, { state: { equals: 'submitted' } }] },
+    pagination: false,
+    limit: 0,
+    depth: 0,
+    req,
+  })
+  req.context[PASSING] = true
+  for (const { id } of waiting) await req.payload.update({ collection: 'press-submissions', id, data: { state: 'passed' }, depth: 0, req })
+  req.context[PASSING] = false
+  return doc
 }
 
 const ANNOUNCE = 'azaniaAnnounce'
@@ -355,12 +482,15 @@ export const Articles: CollectionConfig = {
       if (!req.user) return false
       const scope = await getScope(req)
       if (scope.staff) return true
-      return {
+      const writable = contextIdsWith(scope, 'write')
+      // What they've handed in to be read is closed to them until it's answered or taken back.
+      const closed = writable.some((id) => isForeign(scope, id)) ? await handedIn(req) : []
+      const theirs: Where = {
         or: [
           {
             and: [
               { author: { equals: req.user.id } },
-              { context: { in: anyOf(contextIdsWith(scope, 'write')) } },
+              { context: { in: anyOf(writable) } },
             ],
           },
           // Their own draft before it has a context: autosave makes it the moment the editor opens,
@@ -369,6 +499,7 @@ export const Articles: CollectionConfig = {
           { context: { in: anyOf(contextIdsWith(scope, 'publish')) } },
         ],
       }
+      return closed.length ? { and: [theirs, { id: { not_in: closed } }] } : theirs
     },
     delete: async ({ req }): Promise<AccessResult> => {
       if (!req.user) return false
@@ -386,10 +517,10 @@ export const Articles: CollectionConfig = {
   // One entry to a number in the Gazette (numberEntry).
   indexes: [{ fields: ['gazetteYear', 'gazetteNumber'], unique: true }],
   hooks: {
-    beforeOperation: [askOfSignedArticles],
-    beforeValidate: [applyContext, applyDefaultByline],
-    beforeChange: [enforcePublishing, stampPublishedAt, markFirstPublication, numberEntry],
-    afterChange: [announceFirstPublication, refreshWhenPublished],
+    beforeOperation: [askOfSignedArticles, noteDraftSave],
+    beforeValidate: [signAsSelf, applyContext, applyDefaultByline],
+    beforeChange: [enforcePublishing, keepHeldPictures, keepPressRules, stampPublishedAt, markFirstPublication, numberEntry],
+    afterChange: [settlePress, announceFirstPublication, refreshWhenPublished],
     afterDelete: [refreshOnDelete],
   },
   fields: [
@@ -474,6 +605,15 @@ export const Articles: CollectionConfig = {
       admin: { hidden: true },
     },
     {
+      // In Azeegle News: the firm the article is by, set by keepPressRules.
+      name: 'licence',
+      type: 'relationship',
+      relationTo: 'press-licences',
+      label: 'Firm',
+      access: { create: never, update: never },
+      admin: { position: 'sidebar', readOnly: true, condition: (data) => isForeignDesign(data?.design) },
+    },
+    {
       name: 'publishedAt',
       type: 'date',
       admin: {
@@ -518,6 +658,7 @@ export const Articles: CollectionConfig = {
       // When it first went live, whatever publishedAt says; set by markFirstPublication.
       name: 'announcedAt',
       type: 'date',
+      access: { create: never, update: never },
       admin: { hidden: true },
     },
     {
@@ -635,6 +776,17 @@ export const Articles: CollectionConfig = {
       ],
     },
     {
+      // Handing an article in, and answering one, in Azeegle News (src/collections/PressSubmissions.ts).
+      name: 'pressDesk',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        disableListColumn: true,
+        condition: (data) => isForeignDesign(data?.design),
+        components: { Field: '/components/admin/PressDesk#PressDesk' },
+      },
+    },
+    {
       // "Share the draft": links that show the latest draft to anyone who has
       // one, made and revoked from the sidebar (src/collections/DraftLinks.ts).
       name: 'draftShare',
@@ -642,6 +794,7 @@ export const Articles: CollectionConfig = {
       admin: {
         position: 'sidebar',
         disableListColumn: true,
+        condition: (data, _, { user }) => !isForeignDesign(data?.design) || hasRole(user as { role?: Role | null } | null, 'editor', 'admin'),
         components: { Field: '/components/admin/DraftShare#DraftShare' },
       },
     },

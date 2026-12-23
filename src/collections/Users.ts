@@ -1,10 +1,12 @@
-import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
+import { ValidationError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
 
-import { hasRole, isAdmin, isAdminField } from '../access'
+import { hasRole, isAdmin, isAdminField, livesInAzania } from '../access'
 import { CLEARANCES, isOwnClearance } from '../access/govsec'
-import { canUseAdmin, LEVEL_LABELS, LEVELS } from '../access/scope'
+import { canUseAdmin, getScope, isClosedToOutsiders, LEVEL_LABELS, LEVELS } from '../access/scope'
 import { bedrockNameField, minecraftNameField } from '../fields/minecraftName'
-import { CARTOGRAPHY, CARTOGRAPHY_LABELS } from '../maps/cartography'
+import { CARTOGRAPHY, CARTOGRAPHY_LABELS, playerNames } from '../maps/cartography'
+import type { User } from '../payload-types'
+import { BY_SERVER } from './Profiles'
 
 /**
  * Byline profiles take their name and Java name from the owner when
@@ -29,10 +31,41 @@ const followMinecraftName: CollectionAfterChangeHook = async ({ doc, operation, 
       ...(before && after && profile.name === before ? { name: after } : {}),
     }
     if (Object.keys(data).length) {
-      await req.payload.update({ collection: 'profiles', id: profile.id, data, depth: 0, req })
+      await req.payload.update({ collection: 'profiles', id: profile.id, data, depth: 0, req, context: { [BY_SERVER]: true } })
     }
   }
   return doc
+}
+
+const idOf = (value: unknown): number | undefined =>
+  typeof value === 'number' ? value : (value as { id?: number } | null | undefined)?.id
+
+/**
+ * The Gazette and the Times are written by Azania's own people, but for the
+ * columns open to invited guests. A grant to someone from outside would do
+ * nothing there (src/access/scope.ts), so the admin giving it is told, once:
+ * when a grant is new, or the account's access level changes.
+ */
+const refuseNationalGrants: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  const user = { ...originalDoc, ...data } as User
+  if (!hasRole(user, 'guest', 'player') || !user.contextAccess?.length) return data
+  const before = new Set((originalDoc?.role === user.role ? (originalDoc?.contextAccess ?? []) : []).map((grant: { context?: unknown }) => idOf(grant.context)))
+  const { tree } = await getScope(req)
+  const refused = user.contextAccess.findIndex(({ context }) => {
+    const id = idOf(context)
+    return id != null && !before.has(id) && tree.byId.has(id) && isClosedToOutsiders(tree, id)
+  })
+  if (refused < 0 || (user.role === 'player' && (await livesInAzania(req, playerNames(user))))) return data
+  throw new ValidationError({
+    collection: 'users',
+    errors: [
+      {
+        path: `contextAccess.${refused}.context`,
+        message: 'Only Azania’s own people write here. Invite someone from outside to the Guest Column, or have them ask for a press licence at /account/press.',
+      },
+    ],
+    req,
+  })
 }
 
 export const Users: CollectionConfig = {
@@ -77,6 +110,7 @@ export const Users: CollectionConfig = {
     },
   },
   hooks: {
+    beforeChange: [refuseNationalGrants],
     afterChange: [followMinecraftName],
   },
   fields: [
