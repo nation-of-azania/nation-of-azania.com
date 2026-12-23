@@ -83,8 +83,12 @@ const blank = (name: string): FighterRecord => ({
  */
 export const sessionOf = (startedAt: string): string => startedAt.slice(0, 13)
 
-/** Every player's record over `battles`, keyed by lower-cased name. */
-export function recordsOf(battles: SavedBattle[]): Map<string, FighterRecord> {
+/**
+ * Every player's record over `battles`, keyed by lower-cased name. One who
+ * lives with neither side fought for an ally when they took the banner for
+ * it, or when the two nations are allied (`allied`): not for a death alone.
+ */
+export function recordsOf(battles: SavedBattle[], allied: (nation: string | null | undefined, side: string | null | undefined) => boolean = () => true): Map<string, FighterRecord> {
   const records = new Map<string, FighterRecord>()
   const of = (name: string) => {
     const key = name.toLowerCase()
@@ -111,7 +115,7 @@ export function recordsOf(battles: SavedBattle[]): Map<string, FighterRecord> {
       // One who fought without being counted as able to (an ally) could, after all.
       session.could.add(fighter.name.toLowerCase())
       session.fought.add(fighter.name.toLowerCase())
-      if (fighter.ally) session.allied.add(fighter.name.toLowerCase())
+      if (fighter.ally && (fighter.by === 'banner' || allied(fighter.nation, fighter.side === 'attackers' ? battle.attacker : battle.defender))) session.allied.add(fighter.name.toLowerCase())
       record.battles++
       record.minutes += fighter.zone / 60
       record.bannerMinutes += fighter.banner / 60

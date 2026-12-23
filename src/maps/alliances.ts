@@ -17,12 +17,13 @@ import type { Siege } from './world'
  * - `told`: alliances between other nations the diplomats know of
  *   (Settings → Azania Maps → Alliances);
  * - `seen`: the battle tracker saw it (src/lib/battleTracker.ts): a player
- *   of one nation fought for the other, as their play showed (a stay at the
- *   banner that took it or joined its holders, which SiegeWar wouldn't have
- *   counted otherwise; or deaths only the other side scored, in two battles
- *   or by two players, since one could be chance, and none that a soldier's
- *   death nearby explains: sideGuessed). Within ALLIANCE_DAYS of
- *   the last time, and not since the two fought each other.
+ *   of one nation fought for the other, by a stay at the banner that took it
+ *   or joined its holders, which SiegeWar wouldn't have counted otherwise.
+ *   Once that is seen, deaths only the other side scored count towards it
+ *   too (but none that a soldier's death nearby explains: sideGuessed);
+ *   by themselves they never do, however many: players fall while points are
+ *   scored for others. Within ALLIANCE_DAYS of the last time, and not since
+ *   the two fought each other.
  *
  * Pure, for the server and the map.
  */
@@ -37,8 +38,8 @@ export type Alliance = {
   nations: [string, string]
   /** Every way it's known, the most certain first. */
   sources: AllianceSource[]
-  /** For one seen: in how many battles, in how many of those the banner showed it (the surest sign) and the last of these, the last of them all, and the players who fought for the other nation. */
-  seen?: { battles: number; banners?: number; lastBanner?: string; last: string; players: string[] }
+  /** For one seen: in how many battles, in how many of those the banner showed it, the last of them all, and the players who fought for the other nation. */
+  seen?: { battles: number; banners?: number; last: string; players: string[] }
   /** The diplomats' line on it, if they gave one. */
   note?: string | null
 }
@@ -99,6 +100,25 @@ export const sideGuessed = ({ side, by, deaths }: Pick<Fighter, 'side' | 'by' | 
   return !deaths.some((death) => death.confirmed && !soldiers.some((other) => Math.abs(other.at - death.at) <= SAME_KILL_SECONDS))
 }
 
+/** The nation whose side a fighter was on who doesn't live with it; null when that is a town of no nation. */
+const nationFoughtFor = (battle: Pick<AllianceBattle, 'attacker' | 'defender' | 'town'>, side: Fighter['side']): string | null =>
+  side === 'attackers' ? battle.attacker?.trim() || null : side === 'defenders' ? defendingNation({ town: battle.town, townNation: null, defender: battle.defender ?? '' }) : null
+
+/**
+ * Which nations' players have taken the banner for each other in these
+ * battles, at whatever time: only then does a death scored by the other side
+ * say whom one of them fought for.
+ */
+export function provenBy(battles: AllianceBattle[]): Allied {
+  const pairs = new Set<string>()
+  for (const battle of battles)
+    for (const { ally, by, side, nation } of battle.fighters ?? []) {
+      const theirs = ally && by === 'banner' ? nationFoughtFor(battle, side) : null
+      if (theirs && nation?.trim()) pairs.add(pairKey(theirs, nation))
+    }
+  return (a, b) => Boolean(a?.trim() && b?.trim()) && pairs.has(pairKey(a!, b!))
+}
+
 type Evidence = { battle: string; at: string; by: 'banner' | 'kill'; player: string; nations: [string, string] }
 
 /** The alliances the battles show, within ALLIANCE_DAYS of `now`. */
@@ -109,8 +129,7 @@ export function alliancesSeen(battles: AllianceBattle[], now: number): Alliance[
   const foes = new Map<string, string>()
   for (const battle of battles) {
     if (battle.startedAt < since) continue
-    const attacker = battle.attacker?.trim() || null
-    const defender = defendingNation({ town: battle.town, townNation: null, defender: battle.defender ?? '' })
+    const [attacker, defender] = [nationFoughtFor(battle, 'attackers'), nationFoughtFor(battle, 'defenders')]
     if (attacker && defender) {
       const key = pairKey(attacker, defender)
       if ((foes.get(key) ?? '') < battle.startedAt) foes.set(key, battle.startedAt)
@@ -131,22 +150,19 @@ export function alliancesSeen(battles: AllianceBattle[], now: number): Alliance[
   for (const [key, all] of evidence) {
     const foughtAt = foes.get(key) ?? ''
     const list = all.filter((one) => one.at > foughtAt)
-    if (!list.length) continue
+    // Deaths alone prove nothing, however many.
+    const banners = list.filter((one) => one.by === 'banner')
+    if (!banners.length) continue
     const battles = new Set(list.map((one) => one.battle))
     const players = [...new Set(list.map((one) => one.player))]
-    const kills = list.filter((one) => one.by === 'kill')
-    const sure = list.some((one) => one.by === 'banner') || new Set(kills.map((one) => one.battle)).size >= 2 || new Set(kills.map((one) => one.player.toLowerCase())).size >= 2
-    if (!sure) continue
-    const latest = (some: Evidence[]) => some.reduce((last, one) => (one.at > last ? one.at : last), '')
-    const banners = list.filter((one) => one.by === 'banner')
+    const last = list.reduce((latest, one) => (one.at > latest ? one.at : latest), '')
     alliances.push({
       nations: list[list.length - 1].nations,
       sources: ['seen'],
       seen: {
         battles: battles.size,
         banners: new Set(banners.map((one) => one.battle)).size,
-        ...(banners.length && { lastBanner: latest(banners) }),
-        last: latest(list),
+        last,
         players: players.sort(),
       },
     })

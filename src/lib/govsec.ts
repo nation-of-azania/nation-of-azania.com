@@ -88,7 +88,7 @@ async function letGo(payload: Payload, now: number): Promise<void> {
   }
 }
 
-const FIGHTS_KEY = 'govsec:fights:3'
+const FIGHTS_KEY = 'govsec:fights:4'
 
 /**
  * The battles on record, each with only who fought when on which side: kept

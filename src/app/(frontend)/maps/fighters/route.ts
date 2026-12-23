@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 
 import { knownAlliances } from '@/lib/alliances'
 import { demoAlliances, demoFighters, warDemo } from '@/lib/warDemo'
-import type { AllianceBattle } from '@/maps/alliances'
+import { alliedBy, provenBy, type AllianceBattle } from '@/maps/alliances'
 import { recordsOf, usualHours, type SavedBattle } from '@/maps/fighters'
 import { TELEPORT_LOCK_SECONDS, lockOf } from '@/maps/motion'
 
@@ -67,8 +67,9 @@ export async function GET(request: Request) {
         select: { day: true, slots: true },
       }),
     ])
-    const records = recordsOf(battles.docs as unknown as SavedBattle[])
     const alliances = await knownAlliances(payload, now, battles.docs as unknown as AllianceBattle[])
+    const [allied, before] = [alliedBy(alliances), provenBy(battles.docs as unknown as AllianceBattle[])]
+    const records = recordsOf(battles.docs as unknown as SavedBattle[], (a, b) => allied(a, b) || before(a, b))
     const hours = usualHours(days.docs.map((doc) => ({ day: doc.day, slots: (doc.slots ?? null) as Record<string, string> | null })))
     // The lock after a death: the quickest first teleport the tracker has seen a dead fighter make (src/maps/motion.ts).
     const lock = lockOf(battles.docs.flatMap((doc) => (Array.isArray(doc.respawns) ? (doc.respawns as { teleport?: unknown }[]) : []).map((respawn) => Number(respawn.teleport))))

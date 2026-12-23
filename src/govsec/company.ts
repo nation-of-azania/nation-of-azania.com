@@ -70,9 +70,11 @@ export type Fight = {
    * `nation`: the one they were of at the time, null for none, undefined for
    * not known. `guessed`: their side is a guess (src/maps/alliances.ts →
    * sideGuessed), so they were in the battle, and it says nothing of whom
-   * they fought for.
+   * they fought for. `by`, for one who doesn't live with their side: what
+   * showed it. A death does only when the banner has shown the two nations
+   * on one side (settled).
    */
-  fighters: { name: string; side: 'attackers' | 'defenders'; from: number; to: number; nation?: string | null; guessed?: true }[]
+  fighters: { name: string; side: 'attackers' | 'defenders'; from: number; to: number; nation?: string | null; by?: 'banner' | 'kill'; guessed?: true }[]
 }
 
 /** A battle's row (src/collections/maps/Battles.ts) as a Fight; null for one that says too little. */
@@ -89,7 +91,8 @@ export function fightOf(row: { startedAt: string; town?: string | null; attacker
     fighters: (row.fighters as Fighter[]).flatMap((one, _, all) => {
       const { name, side, zone, first, last, nation } = one
       if (side === 'other' || zone < 60 || first === null || last === null) return []
-      return [{ name, side, from: start + first * 1000, to: start + last * 1000, ...(nation !== undefined && { nation }), ...(sideGuessed(one, all) && { guessed: true as const }) }]
+      const by = one.by === 'banner' || one.by === 'kill' ? one.by : null
+      return [{ name, side, from: start + first * 1000, to: start + last * 1000, ...(nation !== undefined && { nation }), ...(by && { by }), ...(sideGuessed(one, all) && { guessed: true as const }) }]
     }),
   }
 }
@@ -171,6 +174,24 @@ export type Company = {
 }
 
 /**
+ * The fights with every side told by a death alone made a guess, unless a
+ * player of the one nation has taken the banner for the other: players fall
+ * while points are scored for others, so rivals who meet in enough battles
+ * would come to look like friends.
+ */
+function settled(fights: Fight[]): Fight[] {
+  const shown = ({ attacker, defender }: Fight, { side, nation }: Fight['fighters'][number]): string | null =>
+    nation ? pairOf(nationKey(nation), nationKey(side === 'attackers' ? attacker : defender)) : null
+  const proven = new Set(fights.flatMap((fight) => fight.fighters.filter((one) => one.by === 'banner').map((one) => shown(fight, one))))
+  proven.delete(null)
+  return fights.map((fight) =>
+    fight.fighters.some((one) => one.by === 'kill')
+      ? { ...fight, fighters: fight.fighters.map((one) => (one.by === 'kill' && !proven.has(shown(fight, one)) ? { ...one, guessed: true as const } : one)) }
+      : fight,
+  )
+}
+
+/**
  * What there is between nations in battle. At each, the besieger and the
  * besieged are on their own sides, whoever turned up; any other nation is on
  * the side most of its fighters were shown on, by the nation each was of at
@@ -215,7 +236,8 @@ function nationTies(fights: Fight[]): Map<string, NationTie> {
   return ties
 }
 
-export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Reading[]; fights: Fight[]; nationOf: (id: string) => string | null; homeOf: (id: string) => WorldTown | null }): Company {
+export function companyOf({ readings, fights: told, nationOf, homeOf }: { readings: Reading[]; fights: Fight[]; nationOf: (id: string) => string | null; homeOf: (id: string) => WorldTown | null }): Company {
+  const fights = settled(told)
   const ties = new Map<string, Tie>()
   const tieOf = (pair: string): Tie => {
     let tie = ties.get(pair)

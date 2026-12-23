@@ -20,7 +20,7 @@ import {
   alliesOf,
   allySide,
   defendingNation,
-  mergeAlliances,
+  mergeAlliances, provenBy,
   nationOfSide,
   sharedSieges,
   type AllianceBattle,
@@ -125,14 +125,16 @@ const beside = (battle: AllianceBattle, after: number): AllianceBattle => ({
   fighters: [...battle.fighters!, { name: 'Soldier', side: 'attackers', nation: 'The_Balkan_Kingdom', deaths: [{ at: 600 + after, confirmed: true }] }],
 })
 check(alliancesSeen([one('A', 'kill')], now).length === 0, 'one death only the other side scored: not enough on its own')
-check(alliancesSeen([one('A', 'kill'), one('A', 'kill', '2026-11-01T00:00:00.000Z')], now).length === 1, 'deaths scored that way in two battles: allied')
-check(alliancesSeen([one('A', 'kill'), one('B', 'kill')], now).length === 1, 'or of two players')
+check(alliancesSeen([one('A', 'kill'), one('B', 'kill'), one('A', 'kill', '2026-11-01T00:00:00.000Z')], now).length === 0, 'nor more of them, in two battles and by two players')
 const often = ['01', '02', '03', '04'].flatMap((day) => [one('A', 'kill', `2026-11-${day}T00:00:00.000Z`), one('B', 'kill', `2026-11-${day}T00:00:00.000Z`)])
-check(alliancesSeen(often.map((battle) => beside(battle, 20)), now + 4 * 86_400_000).length === 0, 'falling beside a side’s own soldiers, however often: the points were for those, and tell no alliance')
-check(alliancesSeen(often.map((battle) => beside(battle, 300)), now + 4 * 86_400_000).length === 1, 'the soldiers falling minutes apart from them: allied')
+check(alliancesSeen(often, now + 4 * 86_400_000).length === 0, 'however often: rivals who meet in enough battles would come to look like allies')
+const counted = (battles: AllianceBattle[]) => alliancesSeen([one('C', 'banner'), ...battles], now + 4 * 86_400_000)[0]?.seen
+check(counted(often)?.players.join() === 'A,B,C' && counted(often)?.battles === 5, 'once the banner was taken for the other nation, they count towards it')
+check(counted(often.map((battle) => beside(battle, 300)))?.battles === 5, 'also when its soldiers fell minutes apart from them')
+check(counted(often.map((battle) => beside(battle, 20)))?.players.join() === 'C', 'but not when one fell beside them: the points were for that one')
 check(alliancesSeen([beside(one('A', 'banner'), 20)], now).length === 1, 'the banner taken for a side: allied, whoever falls')
 const [mixed] = alliancesSeen([one('A', 'banner'), one('A', 'kill', '2026-11-01T00:00:00.000Z')], now)
-check(mixed?.seen?.battles === 2 && mixed.seen.banners === 1 && mixed.seen.lastBanner === '2026-10-31T18:00:00.000Z' && mixed.seen.last === '2026-11-01T00:00:00.000Z', 'how many of its battles the banner showed it in, and when last')
+check(mixed?.seen?.battles === 2 && mixed.seen.banners === 1 && mixed.seen.last === '2026-11-01T00:00:00.000Z', 'how many of its battles the banner showed it in')
 check(alliancesSeen([one('A', 'alliance'), one('B', 'alliance', '2026-11-01T00:00:00.000Z')], now).length === 0, 'sides taken from an alliance tell no alliance: no going round in circles')
 
 // Every source, merged.
@@ -197,6 +199,10 @@ check(records.get('kofi')?.could === 1 && records.get('kofi')?.fought === 1, 'tw
 check(records.get('ama')?.could === 1 && records.get('ama')?.fought === 1 && records.get('ama')?.allied === 1, 'fought at an ally’s siege while Azania’s were on: not counted absent')
 check(records.get('rui')?.could === 1 && records.get('rui')?.fought === 0, 'stayed away from their own: absent')
 check(records.get('ama')?.battles === 1 && allyShare(records.get('ama')!) === 1, 'one battle, all of it for an ally')
+const byDeath: SavedBattle[] = [{ ...battles[2], fighters: [fought('Ama', 'attackers', { ally: true, by: 'kill', nation: 'Azania' })] }]
+check(recordsOf(byDeath, provenBy(byDeath)).get('ama')?.allied === 0 && recordsOf(byDeath, provenBy([one('A', 'banner')])).get('ama')?.allied === 0, 'told by a death alone: fought, for nobody it can name')
+const shown = { ...battles[2], fighters: [fought('Efua', 'attackers', { ally: true, by: 'banner', nation: 'Azania' })] }
+check(recordsOf([...byDeath, shown], provenBy([shown])).get('ama')?.allied === 1, 'and for the ally once a banner was taken for it')
 
 // The forecast: allies counted by their share.
 const hours = Array.from({ length: 168 }, () => 1)
