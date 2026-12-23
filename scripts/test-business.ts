@@ -10,7 +10,7 @@
 import config from '@payload-config'
 import { createLocalReq, getPayload, type Where } from 'payload'
 
-import { nameKey, prose, readShare, readWares, readWords, slugOf, wouldCircle } from '../src/business/rules'
+import { FOUNDED_MAX, isReserved, nameKey, prose, readShare, readWares, readWords, slugOf, wouldCircle } from '../src/business/rules'
 import { doBusiness, type BusinessAct, type Sent } from '../src/lib/business'
 import type { User } from '../src/payload-types'
 
@@ -30,6 +30,7 @@ const read = readWords(good)
 check('words' in read && read.words.name === 'Sun Well Bakery' && read.words.about === 'a\n\nb' && read.words.town === 'Los_Oasis', 'words are tidied')
 check('field' in readWords({ ...good, name: 'ab' }) && 'field' in readWords({ ...good, name: '!!!!' }) && 'field' in readWords({ ...good, trade: 'constructor' }), 'and refused when they’re none')
 check(nameKey('Sun-Well Bakery') === nameKey('sunwell bakery') && slugOf('Desk') === 'desk-company' && slugOf('Käse & Co.') === 'ka-se-co', 'names and addresses')
+check(['Azeegle Maps', 'A Z E E G L E', 'Azéegle', 'The Azanian  Times', 'Azania', 'Government Bakery'].every(isReserved) && !['Azanian Bakery', 'Sunwell', 'Times New Bread'].some(isReserved), 'names that would pass for Azeegle’s or the Government’s')
 check(prose('a\u0000b\tc') === 'ab c', 'running text loses what can’t be seen')
 check(readShare('40') === 40 && readShare('') === null && readShare(0) === undefined && readShare(33.3) === undefined && readShare(101) === undefined, 'shares are whole per cent')
 check(wouldCircle(1, 3, new Map([[3, [2]], [2, [1]]])) && !wouldCircle(3, 1, new Map([[3, [2]], [2, [1]]])) && !wouldCircle(9, 1, new Map([[1, [2]], [2, [1]]])), 'circles are found, and don’t hang')
@@ -59,10 +60,11 @@ const words = (name: string) => ({ name: `${name} ${stamp}`, trade: 'food', awni
 const tail = stamp.slice(-5)
 
 try {
-  const [ann, bob, cat, nameless, barred, staff, admin] = await Promise.all([
+  const [ann, bob, cat, dan, nameless, barred, staff, admin] = await Promise.all([
     person('ann', 'player', `Ann_${tail}`),
     person('bob', 'guest', `Bob_${tail}`),
     person('cat', 'resident', `Cat_${tail}`),
+    person('dan', 'player', `Dan_${tail}`),
     person('nameless', 'resident'),
     person('barred', 'player', `Bar_${tail}`, { mapBarred: true }),
     person('staff', 'editor'),
@@ -72,17 +74,23 @@ try {
   check((await refused(null, 'found', words('A'))) === 401, 'a visitor founds nothing')
   check((await refused(nameless, 'found', words('A'))) === 403 && (await refused(barred, 'found', words('A'))) === 403, 'nor does an account without a player, or one kept from the map')
   const bakery = (await act(ann, 'found', words('Bakery'))).company!
-  check(bakery.state === 'asked', 'a player from anywhere founds one, and it waits')
+  check(bakery.state === 'registered', 'a player from anywhere founds one, and it’s registered there and then')
+  const [founding] = (await payload.find({ collection: 'company-ties', where: { company: { equals: bakery.id } }, depth: 0 })).docs
+  check(founding?.kind === 'owner' && founding.player === `Ann_${tail}` && founding.agreed === true, 'and it’s theirs, for everyone to see')
+  check((await refused(bob, 'found', { ...words('x'), name: `Azeegle ${stamp}` })) === 400 && (await refused(ann, 'edit', { ...words('x'), name: `Azeegle ${stamp}`, id: bakery.id })) === 400, 'nobody passes for Azeegle')
   check((await refused(bob, 'found', { ...words('Bakery'), name: `BAKERY-${stamp}` })) === 409, 'a name is taken however it’s written')
-  check((await refused(bob, 'edit', { ...words('Mine now'), id: bakery.id })) === 404, 'nobody else learns of it')
-  check((await refused(ann, 'register', { id: bakery.id })) === 403, 'its keeper can’t register it')
-  check((await refused(ann, 'name', { id: bakery.id, kind: 'staff', player: `Bob_${tail}` })) === 409, 'nor name others before it’s registered')
-  check((await refused(staff, 'refuse', { id: bakery.id })) === 400, 'a refusal needs its reason')
-  await act(staff, 'refuse', { id: bakery.id, reason: 'Say what you bake.' })
-  await act(ann, 'edit', { ...words('Bakery'), about: 'Bread.', id: bakery.id })
-  await act(ann, 'ask', { id: bakery.id })
-  await act(admin, 'register', { id: bakery.id })
-  check((await refused(ann, 'edit', { ...words('Other name'), id: bakery.id })) === 403, 'a registered company keeps its name')
+  check((await refused(bob, 'edit', { ...words('Mine now'), id: bakery.id })) === 403 && (await refused(bob, 'discard', { id: bakery.id })) === 403, 'and nobody else’s to change')
+  const renamed = (await act(ann, 'edit', { ...words('Bakehouse'), about: 'Bread.', id: bakery.id })).company!
+  check(renamed.slug === `bakehouse-${stamp}`, 'on its first day it may be renamed, and its address follows')
+  await act(ann, 'edit', { ...words('Bakery'), id: bakery.id })
+  const slip = (await act(ann, 'found', words('Slip'))).company!
+  await act(ann, 'discard', { id: slip.id })
+  check(!(await payload.findByID({ collection: 'companies', id: slip.id, disableErrors: true })), 'or taken out of the register again')
+  const yesterday = new Date(Date.now() - 86_400_000 - 60_000).toISOString()
+  await payload.update({ collection: 'companies', id: bakery.id, data: { registeredAt: yesterday } })
+  check((await refused(ann, 'edit', { ...words('Other name'), id: bakery.id })) === 403, 'after that it keeps its name')
+  check((await refused(ann, 'discard', { id: bakery.id })) === 409, 'and its place in the register')
+  check((await act(staff, 'edit', { ...words('Bakery'), about: 'Bread.', id: bakery.id })).company!.slug === `bakery-${stamp}`, 'staff may still change it, and its address stays')
   check((await refused(bob, 'edit', { ...words('Bakery'), id: bakery.id })) === 403, 'and is changed by its keeper alone')
 
   // Being named
@@ -98,11 +106,14 @@ try {
 
   // Shares and circles
   const founder = (await payload.find({ collection: 'company-ties', where: { company: { equals: bakery.id } }, depth: 0 })).docs[0]
+  check((await refused(ann, 'drop', { tie: founder.id })) === 409, 'its last owner isn’t taken off')
   await act(ann, 'change', { tie: founder.id, share: 70, role: 'Founder' })
   check((await refused(ann, 'name', { id: bakery.id, kind: 'owner', player: `Cat_${tail}`, share: 31 })) === 400, 'no more than the whole is shared out')
   const group = (await act(bob, 'found', words('Group'))).company!
-  check((await refused(ann, 'name', { id: bakery.id, kind: 'owner', holder: group.id })) === 404, 'a company still waiting is nowhere to others')
-  await act(staff, 'register', { id: group.id })
+  await act(staff, 'strike', { id: group.id, reason: 'Test' })
+  check((await refused(ann, 'name', { id: bakery.id, kind: 'owner', holder: group.id })) === 404, 'a company that’s struck is nowhere to others')
+  check((await refused(bob, 'restore', { id: group.id })) === 403, 'and only staff put it back')
+  await act(staff, 'restore', { id: group.id })
   const held = (await act(ann, 'name', { id: bakery.id, kind: 'owner', holder: group.id, share: 30 })).tie!
   check(!held.agreed && (await refused(ann, 'agree', { tie: held.id, share: 30 })) === 403, 'a company named as owner is asked, too')
   await act(bob, 'agree', { tie: held.id, share: 30, role: null })
@@ -136,13 +147,22 @@ try {
   await act(cat, 'take', { id: bakery.id })
   check((await refused(ann, 'close', { id: bakery.id })) === 403, 'whoever handed it on keeps it no more')
 
+  const parent = (await act(bob, 'found', words('Parent'))).company!
+  const child = (await act(bob, 'found', words('Child'))).company!
+  await act(bob, 'name', { id: child.id, kind: 'owner', holder: parent.id })
+  check((await refused(bob, 'discard', { id: parent.id })) === 409, 'one that owns another isn’t taken out from under it')
+  await act(bob, 'discard', { id: child.id })
+  await act(bob, 'discard', { id: parent.id })
+
   // ── Over Payload's own API ─────────────────────────────────────────────────
-  const waiting = (await act(ann, 'found', words('Waiting'))).company!
+  const struck = (await act(ann, 'found', words('Struck'))).company!
+  check((await refused(ann, 'strike', { id: struck.id, reason: 'Test' })) === 403 && (await refused(staff, 'strike', { id: struck.id })) === 400, 'striking is for staff, and needs its reason')
+  await act(staff, 'strike', { id: struck.id, reason: 'Test' })
   const asked = (await act(cat, 'name', { id: bakery.id, kind: 'staff', player: `Ann_${tail}`, role: 'Secret' })).tie!
   const seen = (collection: 'companies' | 'company-ties', user: Asker, where: Where) =>
     payload.find({ collection, where, user, overrideAccess: false, depth: 1 }).then(({ docs }) => docs as unknown as Record<string, unknown>[], () => [])
   for (const [who, user] of [['a visitor', null], ['a guest', bob], ['a player', ann], ['a resident', cat]] as const) {
-    check((await seen('companies', user, { id: { equals: waiting.id } })).length === 0, `${who} doesn’t read what isn’t registered`)
+    check((await seen('companies', user, { id: { equals: struck.id } })).length === 0, `${who} doesn’t read what was struck`)
     const [open] = await seen('companies', user, { id: { equals: bakery.id } })
     check(Boolean(open) && !('keeper' in open) && !('reason' in open) && !('offeredTo' in open), '… nor which account keeps what is')
     check((await seen('companies', user, { keeper: { equals: cat.id } })).length === 0, '… nor finds it by the account')
@@ -155,18 +175,16 @@ try {
     ])
     check(writes.every(({ status }) => status === 'rejected'), '… nor writes there')
   }
-  check((await seen('companies', staff, { id: { equals: waiting.id } })).length === 1, 'staff read it')
+  check((await seen('companies', staff, { id: { equals: struck.id } })).length === 1, 'staff read it')
   await act(staff, 'strike', { id: bakery.id, reason: 'Test' })
   check((await refused(cat, 'edit', { ...words('Bakery'), id: bakery.id })) === 403 && (await seen('companies', null, { id: { equals: bakery.id } })).length === 0, 'one struck is gone, for its keeper too')
 
   // ── Two at once ────────────────────────────────────────────────────────────
   if (postgres) {
     const twin = (await act(cat, 'found', words('Twin'))).company!
-    await act(staff, 'register', { id: twin.id })
     const many = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => act(cat, 'name', { id: twin.id, kind: 'owner', player: `P${i}_${tail}`, share: 40 })))
     check(many.filter(({ status }) => status === 'fulfilled').length === 2, 'six at once share out 40% each: two get it')
     const other = (await act(cat, 'found', words('Other'))).company!
-    await act(staff, 'register', { id: other.id })
     const both = await Promise.allSettled([
       act(cat, 'name', { id: twin.id, kind: 'owner', holder: other.id }),
       act(cat, 'name', { id: other.id, kind: 'owner', holder: twin.id }),
@@ -174,8 +192,10 @@ try {
     check(both.filter(({ status }) => status === 'fulfilled').length === 1, 'two at once can’t close a circle')
     const same = await Promise.allSettled(Array.from({ length: 4 }, () => act(bob, 'found', words('Same'))))
     check(same.filter(({ status }) => status === 'fulfilled').length === 1, 'four at once found one company of a name')
-    const lots = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => act(ann, 'found', words(`Lot ${i}`))))
-    check(lots.filter(({ status }) => status === 'fulfilled').length === 2, 'and nobody gets past the limit')
+    const lots = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => act(admin, 'found', words(`Lot ${i}`))))
+    check(lots.every(({ status }) => status === 'fulfilled'), 'staff found as many as they like')
+    const crowd = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => act(dan, 'found', words(`Crowd ${i}`))))
+    check(crowd.filter(({ status }) => status === 'fulfilled').length === FOUNDED_MAX, 'and nobody else gets past the day’s limit')
   }
 } finally {
   await payload.delete({ collection: 'companies', where: { name: { contains: stamp } } })

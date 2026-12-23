@@ -17,7 +17,7 @@ const setByServer = { create: () => false, update: () => false }
 
 const LISTED: Where = { state: { in: ['registered', 'closed'] } }
 
-/** The name's key and the address follow the name; the address only until it's registered, so links keep. */
+/** The name's key and the address follow the name; the address only if none is given, so links keep. */
 const fromName: CollectionBeforeValidateHook = ({ data, originalDoc }) => {
   if (!data?.name) return data
   const key = nameKey(data.name)
@@ -44,7 +44,7 @@ export const Companies: CollectionConfig = {
     useAsTitle: 'name',
     group: 'Azeegle Business',
     defaultColumns: ['name', 'state', 'trade', 'town', 'keeper'],
-    description: 'The register at /business. New ones are answered at /business/desk.',
+    description: 'The register at /business. Players found their own; to take one out of it, strike it at /business/desk.',
   },
   access: {
     read: ({ req }) => hasRole(req.user, 'editor', 'admin') || LISTED,
@@ -76,12 +76,12 @@ export const Companies: CollectionConfig = {
       name: 'state',
       type: 'select',
       required: true,
-      defaultValue: 'asked',
+      defaultValue: 'registered',
       index: true,
-      options: options({ asked: 'Asked for', registered: 'Registered', refused: 'Refused', closed: 'Closed', struck: 'Struck from the register' } satisfies Record<(typeof STATES)[number], string>),
+      options: options({ registered: 'Registered', closed: 'Closed', struck: 'Struck from the register' } satisfies Record<(typeof STATES)[number], string>),
       admin: { position: 'sidebar' },
     },
-    { name: 'reason', type: 'textarea', maxLength: REASON_MAX, access: { read: staffRead }, admin: { position: 'sidebar', description: 'Why it was refused or struck. Its keeper reads this.' } },
+    { name: 'reason', type: 'textarea', maxLength: REASON_MAX, access: { read: staffRead }, admin: { position: 'sidebar', description: 'Why it was struck. Its keeper reads this.' } },
     { name: 'motto', type: 'text', maxLength: MOTTO_MAX },
     { name: 'about', type: 'textarea', maxLength: ABOUT_MAX },
     { name: 'trade', type: 'select', required: true, defaultValue: 'other', options: options(TRADES) },

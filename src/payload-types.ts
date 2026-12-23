@@ -676,7 +676,7 @@ export interface Invite {
   createdAt: string;
 }
 /**
- * Firms from abroad that appear, or ask to appear, in Azeegle News: with articles in their nation’s branch, or with links to their own website. Nothing of theirs appears until staff pass it.
+ * Firms from abroad that appear, or ask to appear, in Azeegle News: with articles in their nation’s branch, or with links to their own website. A licence is the one thing you decide: from then on a firm publishes itself.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "press-licences".
@@ -933,7 +933,7 @@ export interface Place {
   deletedAt?: string | null;
 }
 /**
- * The register at /business. New ones are answered at /business/desk.
+ * The register at /business. Players found their own; to take one out of it, strike it at /business/desk.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "companies".
@@ -946,9 +946,9 @@ export interface Company {
    * Its address, /business/…. From its name if left empty.
    */
   slug: string;
-  state: 'asked' | 'registered' | 'refused' | 'closed' | 'struck';
+  state: 'registered' | 'closed' | 'struck';
   /**
-   * Why it was refused or struck. Its keeper reads this.
+   * Why it was struck. Its keeper reads this.
    */
   reason?: string | null;
   motto?: string | null;
@@ -1112,7 +1112,7 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Articles of foreign firms, waiting to be read. Open the article to publish it, which passes it, or to send it back with a note.
+ * Each time a foreign firm published an article in Azeegle News. Nobody reads them first. To take one down, open the article and say why.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "press-submissions".
@@ -1121,28 +1121,30 @@ export interface PressSubmission {
   id: number;
   article?: (number | null) | Article;
   /**
-   * As it was handed in.
+   * As it was published.
    */
   title?: string | null;
   firm?: (number | null) | PressLicence;
   submittedBy?: (number | null) | User;
-  message?: string | null;
   /**
-   * To pass it, open the article and publish it.
+   * “I confirm that this says nothing negative about Azeegle directly.”
    */
-  state: 'submitted' | 'returned' | 'passed';
+  vow?: boolean | null;
   /**
-   * Needed to send it back.
+   * Taking it down needs a note. To put it back, open the article and publish it.
+   */
+  state: 'passed' | 'returned' | 'withdrawn';
+  /**
+   * Why it was taken down. The writer reads this.
    */
   note?: string | null;
   decidedAt?: string | null;
   decidedBy?: (number | null) | User;
-  openKey?: string | null;
   updatedAt: string;
   createdAt: string;
 }
 /**
- * Links from firms with their own website, for Azeegle News. Open the page before you pass one. It can change afterwards: to take a link down, set it to Taken down.
+ * Links to firms’ own websites in Azeegle News. The firms put them up themselves, and nobody looks first. To take one down, open it and say why.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "news-links".
@@ -1154,11 +1156,15 @@ export interface NewsLink {
   url: string;
   firm?: (number | null) | PressLicence;
   submittedBy?: (number | null) | User;
-  state: 'submitted' | 'returned' | 'passed' | 'removed';
+  state: 'passed' | 'removed' | 'withdrawn';
   /**
-   * Needed to send it back or take it down. Only the firm sees it.
+   * Needed to take it down. Only the firm sees it.
    */
   note?: string | null;
+  /**
+   * “I confirm that this says nothing negative about Azeegle directly.”
+   */
+  vow?: boolean | null;
   publishedAt?: string | null;
   decidedAt?: string | null;
   decidedBy?: (number | null) | User;
@@ -2016,12 +2022,11 @@ export interface PressSubmissionsSelect<T extends boolean = true> {
   title?: T;
   firm?: T;
   submittedBy?: T;
-  message?: T;
+  vow?: T;
   state?: T;
   note?: T;
   decidedAt?: T;
   decidedBy?: T;
-  openKey?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2037,6 +2042,7 @@ export interface NewsLinksSelect<T extends boolean = true> {
   submittedBy?: T;
   state?: T;
   note?: T;
+  vow?: T;
   publishedAt?: T;
   decidedAt?: T;
   decidedBy?: T;

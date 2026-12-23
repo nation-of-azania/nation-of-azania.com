@@ -134,7 +134,7 @@ const BLURBS: Record<Design, { top: string; below: (name: string, top: string) =
     below: (name, top) => `Sheets from ${name}, off the same machine as ${top}.`,
   },
   hub: {
-    top: 'Articles by licensed press from other nations, hosted by Azeegle and passed for publication by the Government of Azania.',
+    top: 'Articles by licensed press from other nations, hosted by Azeegle. Each speaks for the firm that published it.',
     below: (name) => `Articles by licensed press from ${name}. This is Azeegle’s branch, not the voice of that nation.`,
   },
 }

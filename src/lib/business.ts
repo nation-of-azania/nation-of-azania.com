@@ -1,10 +1,14 @@
 import { sql } from '@payloadcms/db-postgres'
-import { APIError, commitTransaction, initTransaction, killTransaction, type PayloadRequest } from 'payload'
+import { APIError, commitTransaction, initTransaction, killTransaction, type PayloadRequest, type Where } from 'payload'
 
 import { hasRole } from '../access'
 import { worldTowns } from '../access/standing'
 import {
+  FOUNDED_MAX,
+  FRESH_MS,
+  isFresh,
   isPublic,
+  isReserved,
   KEPT_MAX,
   line,
   nameKey,
@@ -15,7 +19,6 @@ import {
   ROLE_MAX,
   slugOf,
   TIES_MAX,
-  WAITING_MAX,
   wouldCircle,
   type CompanyWords,
 } from '../business/rules'
@@ -28,11 +31,16 @@ import type { Company, CompanyTie } from '../payload-types'
  * What players do with their companies (src/business/rules.ts), each a
  * request to /business/act. The rules:
  *
- * - anyone with a player's name on their account founds one, and the
- *   Government (staff) registers it before anyone else sees it;
+ * - anyone with a player's name on their account founds one, and it's
+ *   registered there and then, with them as its owner. Nobody reads it
+ *   first, so a name that would pass for Azeegle's or the Government's is
+ *   the staff's to give, and staff may strike a company afterwards;
  * - its keeper, the account that founded it or was handed it, writes its
- *   page and names its owners and people. Its name is the register's: once
- *   registered, only staff change it;
+ *   page and names its owners and people. Its name is the register's: after
+ *   the first day only staff change it, and only until then can its keeper
+ *   take it out again;
+ * - the register says whose a company is: its keeper can't take off the last
+ *   owner it shows;
  * - nobody is put on a page without their word: a player named agrees from
  *   their own account, and a company named as owner by its keeper. Staff may
  *   agree for a player who has no account. What's said of someone who agreed
@@ -50,13 +58,13 @@ const idOf = (value: unknown): number | null =>
   typeof value === 'number' ? value : typeof (value as { id?: unknown } | null)?.id === 'number' ? (value as { id: number }).id : null
 
 export type BusinessAct =
-  | 'found' | 'edit' | 'ask' | 'discard' | 'close' | 'reopen'
-  | 'register' | 'refuse' | 'strike'
+  | 'found' | 'edit' | 'discard' | 'close' | 'reopen'
+  | 'strike' | 'restore'
   | 'name' | 'change' | 'agree' | 'drop'
   | 'offer' | 'unoffer' | 'take'
   | 'unlink'
 export const ACTS: readonly BusinessAct[] = [
-  'found', 'edit', 'ask', 'discard', 'close', 'reopen', 'register', 'refuse', 'strike',
+  'found', 'edit', 'discard', 'close', 'reopen', 'strike', 'restore',
   'name', 'change', 'agree', 'drop', 'offer', 'unoffer', 'take', 'unlink',
 ]
 export type Sent = Record<string, unknown>
@@ -124,7 +132,7 @@ async function freeName(req: PayloadRequest, name: string, but?: number): Promis
     overrideAccess: true,
     req,
   })
-  if (totalDocs) throw refuse('A company of that name exists already, or has been asked for.', 409, 'name')
+  if (totalDocs) throw refuse('A company of that name exists already.', 409, 'name')
 }
 
 async function freeSlug(req: PayloadRequest, name: string, but?: number): Promise<string> {
@@ -141,14 +149,19 @@ async function freeSlug(req: PayloadRequest, name: string, but?: number): Promis
   }
 }
 
-async function withinLimits({ req, me, staff }: Known, waitingToo: boolean): Promise<void> {
+async function withinLimits({ req, me, staff }: Known, founding: boolean): Promise<void> {
   if (staff) return
-  const count = (states: Company['state'][]) =>
-    req.payload.count({ collection: 'companies', where: { and: [{ keeper: { equals: me } }, { state: { in: states } }] }, overrideAccess: true, req }).then(({ totalDocs }) => totalDocs)
-  if (waitingToo && (await count(['asked', 'refused'])) >= WAITING_MAX) {
-    throw refuse(`You have ${WAITING_MAX} companies waiting already. Let the Government answer those first.`, 429)
+  const count = (where: Where) =>
+    req.payload.count({ collection: 'companies', where: { and: [{ keeper: { equals: me } }, where] }, overrideAccess: true, req }).then(({ totalDocs }) => totalDocs)
+  if (founding && (await count({ createdAt: { greater_than: new Date(Date.now() - FRESH_MS).toISOString() } })) >= FOUNDED_MAX) {
+    throw refuse(`${FOUNDED_MAX} companies in a day is the most. Found the next one tomorrow.`, 429)
   }
-  if ((await count(['asked', 'refused', 'registered', 'closed'])) >= KEPT_MAX) throw refuse(`One person keeps at most ${KEPT_MAX} companies.`, 429)
+  if ((await count({ state: { in: ['registered', 'closed'] } })) >= KEPT_MAX) throw refuse(`One person keeps at most ${KEPT_MAX} companies.`, 429)
+}
+
+/** Nobody reads a name before it's in the register, so those that would mislead are kept back. */
+function ownName({ staff }: Known, name: string): void {
+  if (!staff && isReserved(name)) throw refuse('That name would pass for Azeegle’s or the Government’s own. Choose another.', 400, 'name')
 }
 
 function wordsFrom(sent: Sent): CompanyWords {
@@ -198,8 +211,7 @@ async function nameSomeone(asker: Known, sent: Sent): Promise<Answer> {
   let agreed: boolean
   if (kind === 'owner' && sent.holder !== undefined && sent.holder !== null && sent.holder !== '') {
     const holder = await companyOf(asker, sent.holder)
-    // One that isn't public is said to be nowhere, unless it's the asker's own.
-    if (holder.state !== 'registered' && !(keeps(asker, holder) && holder.state === 'asked')) throw refuse('There’s no such company in the register.', 404, 'holder')
+    if (holder.state !== 'registered') throw refuse('There’s no such company in the register.', 404, 'holder')
     if (holder.id === company.id) throw refuse('A company can’t own itself.', 400, 'holder')
     if (ties.some((tie) => idOf(tie.holder) === holder.id)) throw refuse(`${holder.name} is among its owners already.`, 409, 'holder')
     const { docs } = await req.payload.find({ collection: 'company-ties', where: { holder: { exists: true } }, limit: 0, pagination: false, depth: 0, overrideAccess: true, req })
@@ -219,7 +231,7 @@ async function nameSomeone(asker: Known, sent: Sent): Promise<Answer> {
     who = { player: mine ?? player }
     agreed = Boolean(mine)
   }
-  if (!agreed && company.state !== 'registered') throw refuse('Name others once the company is registered: they’re asked first.', 409)
+  if (!agreed && company.state !== 'registered') throw refuse('Reopen the company before you name others: they’re asked first.', 409)
   const tie = await req.payload.create({ collection: 'company-ties', data: { company: company.id, kind, share, role, agreed, ...who }, depth: 0, overrideAccess: true, req })
   return { ...answer(company), tie: { id: tie.id, agreed } }
 }
@@ -235,6 +247,11 @@ async function aboutTie(asker: Known, act: 'change' | 'agree' | 'drop', sent: Se
   if (!speaks && !keeper && !staff) throw refuse('That isn’t there any more.', 404)
 
   if (act === 'drop') {
+    // Whoever is named may always leave; but the register says whose a company is, so its keeper doesn't leave it without an owner.
+    if (keeper && !staff && company.state === 'registered' && tie.kind === 'owner' && tie.agreed) {
+      const owners = (await tiesOf(req, company.id)).filter((other) => other.kind === 'owner' && other.agreed)
+      if (owners.length === 1) throw refuse('A company always has an owner. Name another first and let them agree, or close it.', 409)
+    }
     await req.payload.delete({ collection: 'company-ties', id, overrideAccess: true, req })
     return answer(company)
   }
@@ -257,20 +274,20 @@ async function aboutTie(asker: Known, act: 'change' | 'agree' | 'drop', sent: Se
   return { ...answer(company), tie: { id, agreed } }
 }
 
-/** The Government's answer. */
-async function decide(asker: Known, act: 'register' | 'refuse' | 'strike', sent: Sent): Promise<Answer> {
+/** The Government takes a company out of the register, or puts it back. */
+async function decide(asker: Known, act: 'strike' | 'restore', sent: Sent): Promise<Answer> {
   const { req, staff } = asker
-  if (!staff) throw refuse('The Government answers that.')
+  if (!staff) throw refuse('That’s the Government’s to decide.')
   const company = await companyOf(asker, sent.id)
-  if (act === 'register') {
-    if (isPublic(company.state)) throw refuse('It’s registered already.', 409)
-    return answer(await save(req, company.id, { state: 'registered', reason: null, registeredAt: company.registeredAt ?? new Date().toISOString(), closedAt: null }))
+  if (act === 'restore') {
+    if (company.state !== 'struck') throw refuse('It’s in the register already.', 409)
+    return answer(await save(req, company.id, { state: 'registered', reason: null, closedAt: null }))
   }
+  if (!isPublic(company.state)) throw refuse('It’s struck already.', 409)
   const reason = prose(sent.reason)
   if (!reason) throw refuse('Say why: its keeper reads this.', 400, 'reason')
   if (reason.length > REASON_MAX) throw refuse(`At most ${REASON_MAX} characters.`, 400, 'reason')
-  if (act === 'refuse' && company.state !== 'asked') throw refuse('It isn’t waiting for an answer any more.', 409)
-  return answer(await save(req, company.id, { state: act === 'refuse' ? 'refused' : 'struck', reason, offeredTo: null }))
+  return answer(await save(req, company.id, { state: 'struck', reason, offeredTo: null }))
 }
 
 export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Sent): Promise<Answer> {
@@ -285,13 +302,14 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
   // The world's towns are looked up before anything is held up for it.
   if (act === 'found') {
     const words = wordsFrom(sent)
+    ownName(asker, words.name)
     const home = await townFor(req, words.town)
     return alone(req, async () => {
       await withinLimits(asker, true)
       await freeName(req, words.name)
       const company = await req.payload.create({
         collection: 'companies',
-        data: { ...words, ...home, slug: await freeSlug(req, words.name), state: 'asked', keeper: asker.me },
+        data: { ...words, ...home, slug: await freeSlug(req, words.name), state: 'registered', registeredAt: new Date().toISOString(), keeper: asker.me },
         depth: 0,
         overrideAccess: true,
         req,
@@ -309,18 +327,22 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
     return alone(req, async () => {
       const company = await kept(asker, sent.id)
       const renamed = words.name !== company.name
-      if (renamed && isPublic(company.state) && !staff) throw refuse('A registered company keeps its name. Ask the Government to change it.', 403, 'name')
-      if (renamed) await freeName(req, words.name, company.id)
-      const slug = renamed && !isPublic(company.state) ? { slug: await freeSlug(req, words.name, company.id) } : {}
+      const fresh = isFresh(company.registeredAt)
+      if (renamed && !fresh && !staff) throw refuse('After its first day a company keeps its name. Ask the Government to change it.', 403, 'name')
+      if (renamed) {
+        ownName(asker, words.name)
+        await freeName(req, words.name, company.id)
+      }
+      // Its address follows its name on the first day, and stays from then on, so links keep.
+      const slug = renamed && fresh ? { slug: await freeSlug(req, words.name, company.id) } : {}
       return answer(await save(req, company.id, { ...words, ...home, ...slug }))
     })
   }
 
   return alone(req, async () => {
     switch (act) {
-      case 'register':
-      case 'refuse':
       case 'strike':
+      case 'restore':
         return decide(asker, act, sent)
       case 'name':
         return nameSomeone(asker, sent)
@@ -352,11 +374,11 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
     }
     const company = await kept(asker, sent.id)
     switch (act) {
-      case 'ask':
-        if (company.state !== 'refused') throw refuse('It isn’t waiting on you.', 409)
-        return answer(await save(req, company.id, { state: 'asked', reason: null }))
       case 'discard':
-        if (isPublic(company.state) || company.state === 'struck') throw refuse('A registered company is closed, not thrown away.', 409)
+        if (!isPublic(company.state) || !isFresh(company.registeredAt)) throw refuse('After its first day a company is closed, not thrown away.', 409)
+        if ((await req.payload.count({ collection: 'company-ties', where: { and: [{ holder: { equals: company.id } }, { agreed: { equals: true } }] }, overrideAccess: true, req })).totalDocs) {
+          throw refuse('It owns another company. Give that one another owner first.', 409)
+        }
         await req.payload.delete({ collection: 'companies', id: company.id, overrideAccess: true, req })
         return { company: null }
       case 'close':
@@ -366,7 +388,7 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
         if (company.state !== 'closed') throw refuse('It isn’t closed.', 409)
         return answer(await save(req, company.id, { state: 'registered', closedAt: null }))
       default: {
-        if (company.state !== 'registered') throw refuse('It has to be registered first.', 409)
+        if (company.state !== 'registered') throw refuse('Reopen it before you hand it over.', 409)
         const player = line(sent.player)
         if (!isPlayerName(player)) throw refuse('That isn’t a player’s name. A Bedrock name starts with a dot.', 400, 'player')
         if (keeps(asker, company) && isOneOf(player, names)) throw refuse('You keep it already.', 400, 'player')

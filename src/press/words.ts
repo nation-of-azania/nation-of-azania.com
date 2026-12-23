@@ -19,7 +19,7 @@ export const WHO_MAY_WRITE = { title: 'Who may write in Azania', slug: 'who-may-
 export const whoMayWriteContent = () =>
   root(
     paragraph(
-      'Azania reads a great deal and signs very little without reading it first. This page says who may publish here, where, and what has to happen before they do.',
+      'Azania reads a great deal, and most of it after it’s printed. This page says who may publish here, where, and what they answer for when they do.',
     ),
     heading('Azania’s own papers'),
     paragraph(
@@ -46,14 +46,14 @@ export const whoMayWriteContent = () =>
       [text('Apply. ', BOLD), 'Give the firm’s name, its nation, where it publishes, what it will cover and who runs it. One firm to an account.'],
       [text('Wait for the decision. ', BOLD), 'You’ll find it on your account page, with the reason if the answer is no.'],
     ),
-    heading('What is read before it appears', 'h3'),
+    heading('What a firm answers for', 'h3'),
     paragraph(
-      'Everything. The firm hands in an article or a link, and the Government passes it for publication or sends it back with a note. A change to a published article is read the same way.',
+      'Everything it publishes. Nobody reads it first: an article or a link is up the moment the firm publishes it, and so is a change to one. Each time, whoever publishes confirms one thing: that it says nothing negative about Azeegle directly.',
     ),
     paragraph(
-      'A link is passed on the day it is looked at. The page behind it belongs to the firm and may change; if it does, the link may be taken down.',
+      'The page behind a link belongs to the firm and may change. The firm answers for that, too.',
     ),
-    paragraph('A firm may disagree with Azania. Something is sent back if it:'),
+    paragraph('A firm may disagree with Azania. The Government takes something down, and says why, if it:'),
     bullets(
       ['goes after a player, or gives away anything private about one;'],
       ['states as fact what the firm has made up;'],
@@ -63,7 +63,7 @@ export const whoMayWriteContent = () =>
     heading('If a licence ends', 'h3'),
     bullets(
       [text('Refused: ', BOLD), 'nothing is published. The firm is told why.'],
-      [text('Suspended: ', BOLD), 'nothing new is published. What was already passed stays up, under a notice.'],
+      [text('Suspended: ', BOLD), 'nothing new is published. What was already up stays up, under a notice.'],
       [text('Withdrawn: ', BOLD), 'the firm’s articles and links are taken down. It keeps its texts as drafts.'],
     ),
     heading('What writing here doesn’t do'),
