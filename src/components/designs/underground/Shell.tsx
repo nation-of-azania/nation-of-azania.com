@@ -27,8 +27,8 @@ const VOICE = {
  * own forms. What a paper lists hangs on a cork board, and the page is that
  * board (`data-board`); what is taken down to be read is a sheet, and the
  * page is that sheet, on the stock its type is printed on (`data-sheet`; both
- * in press.module.css). The foot is the sheet's other side. The second ink is
- * the paper's own (inks.ts).
+ * in press.module.css). At the foot is a snapshot of one of the forms
+ * (Colophon.tsx). The second ink is the paper's own (inks.ts).
  */
 export function Shell({ nav, children }: ShellProps) {
   return (
