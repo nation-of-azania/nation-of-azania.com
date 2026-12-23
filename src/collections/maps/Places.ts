@@ -2,11 +2,12 @@ import type { CollectionConfig } from 'payload'
 
 import { isEditorOrAdmin, isEditorOrAdminField } from '../../access'
 import { createMapFeature, editMapFeature, photographPlace, readMapFeature, removeMapFeature } from '../../access/maps'
+import { readWares, WARES_MAX } from '../../business/rules'
 import { isPoint, type Point } from '../../maps/geo'
 import { AREA_COLOURS } from '../../maps/palette'
 import { options, PLACE_CATEGORIES } from '../../maps/registry'
 import { PHOTOS_MAX } from '../../maps/data'
-import { authorshipFields, emptyOldTrash, pathField, pathPoints, placeOnMap, pointField, pointOf, standingFields, townField, wholePaths } from './shared'
+import { authorshipFields, companyLinked, emptyOldTrash, pathField, pathPoints, placeOnMap, pointField, pointOf, showsAtCompany, standingFields, townField, wholePaths } from './shared'
 
 /**
  * Named places on Azania Maps: a pin with a category (café, town hall, port…)
@@ -43,8 +44,9 @@ export const Places: CollectionConfig = {
         return [...(pin ? [pin] : []), ...pathPoints(outline.length > 2 ? [...outline, outline[0]] : outline)]
       }),
       wholePaths('outline'),
+      companyLinked,
     ],
-    afterChange: [emptyOldTrash],
+    afterChange: [emptyOldTrash, showsAtCompany],
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 80 },
@@ -100,6 +102,21 @@ export const Places: CollectionConfig = {
       maxLength: 17,
       access: { create: () => false, update: isEditorOrAdminField },
       admin: { position: 'sidebar', description: 'A resident who says it’s theirs, until the mayor answers.' },
+    },
+    {
+      // What its chests sell and for how much, as their signs say (src/business/rules.ts → Ware): the map's search finds it by them.
+      name: 'wares',
+      type: 'json',
+      validate: (value: unknown) => readWares(value) !== null || `Up to ${WARES_MAX} items, each with its price if it has one.`,
+      admin: { description: 'What’s sold here: [{ "item": "Bread", "price": "$4 for 16" }, …].' },
+    },
+    {
+      // Whose shop it is, among the companies of Azeegle Business; set by whoever keeps the company (./shared.ts → companyLinked).
+      name: 'company',
+      type: 'relationship',
+      relationTo: 'companies',
+      index: true,
+      admin: { position: 'sidebar', description: 'The company it belongs to.' },
     },
     pointField({ name: 'point', label: 'Pin', required: true, height: true, description: 'Where the pin stands, in blocks.' }),
     pathField({

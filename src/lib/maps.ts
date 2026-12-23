@@ -83,7 +83,7 @@ export async function statementsOf(payload: Payload, relations: RelationRow[] | 
 /** The whole nation, once per render. */
 export const getMapData = cache(async (): Promise<MapData> => {
   return fromDatabase(async (payload) => {
-    const [towns, places, roads, events, settings] = await Promise.all([
+    const [towns, places, roads, events, settings, companies] = await Promise.all([
       payload.find({
         collection: 'towns',
         where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }] },
@@ -94,6 +94,7 @@ export const getMapData = cache(async (): Promise<MapData> => {
       payload.find({ collection: 'roads', sort: 'name', ...ALL }),
       payload.find({ collection: 'events', sort: 'startsAt', ...ALL }),
       payload.findGlobal({ slug: 'azania-maps', depth: 0 }),
+      payload.find({ collection: 'companies', where: { state: { equals: 'registered' } }, sort: 'name', ...ALL, select: { name: true, slug: true, awning: true, sign: true, trade: true, townKey: true } }),
     ])
     const present = <T>(value: T | null): value is T => value !== null
     // The photos of the places, the towns and the nation itself, in one more read, only when there are any.
@@ -118,9 +119,10 @@ export const getMapData = cache(async (): Promise<MapData> => {
       events: events.docs.map(mapEvent).filter(present),
       // Only the diplomacy and the nation's photos: the rest of the settings stay with the admins.
       relations: relationsOf(settings.relations, await statementsOf(payload, settings.relations)),
+      companies: companies.docs.map(({ id, name, slug, awning, sign, trade, townKey }) => ({ id, name, slug, awning, sign, trade, townKey: townKey ?? null })),
       nation: { photos: photosOf(settings, photos) },
     }
-  }, { towns: [], places: [], roads: [], events: [], relations: [], nation: NO_NATION })
+  }, { towns: [], places: [], roads: [], events: [], relations: [], companies: [], nation: NO_NATION })
 })
 
 /**

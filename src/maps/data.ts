@@ -1,5 +1,6 @@
 import type { Statement } from './statements'
 import type { Event, MapView, Media, Place, Road, Town } from '@/payload-types'
+import { readWares, type CompanyMark, type Ware } from '@/business/rules'
 import { actingNames, changeLevel, livesIn, mayAddPhotos, mayTakeAway, type TownPeople } from './standing'
 import { cartographyOf, isStaff, mayDrawIn, mayorTowns, ownTowns, playerNames, type Cartography, type CartographyAccount } from './cartography'
 
@@ -106,6 +107,10 @@ export type MapPlace = Added & {
   photos: MapPhoto[]
   /** The colour its outline is drawn in, chosen in its editor; null for its category's (palette.ts → AREA_COLOURS). */
   areaColour: AreaColour | null
+  /** What's sold there, as its signs say; none for most places. */
+  wares: Ware[]
+  /** The company it belongs to, by id, among MapData's companies. */
+  company: number | null
   point: Point
   y: number | null
   outline: Point[] | null
@@ -161,9 +166,14 @@ export type MapData = {
   events: MapEvent[]
   /** Where Azania stands with other nations (Settings → Azania Maps); the rest are neutral. */
   relations: Relation[]
+  /** The registered companies, in any nation (src/business/rules.ts). */
+  companies: MapCompany[]
   /** Azania itself, as the map's front shows it. */
   nation: MapNation
 }
+
+/** A company, with the town it's at home in, by Towny's id. */
+export type MapCompany = CompanyMark & { townKey: string | null }
 
 /** Azania as the map's front shows it, beyond its towns: its photos (Settings → Azania Maps), in their order. */
 export type MapNation = { photos: MapPhoto[] }
@@ -408,6 +418,8 @@ export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace
     y: typeof place.point.y === 'number' ? place.point.y : null,
     outline: pathOf(place.outline),
     areaColour: isAreaColour(place.areaColour) ? place.areaColour : null,
+    wares: readWares(place.wares) ?? [],
+    company: idOf(place.company),
     town: idOf(place.town),
     updatedAt: place.updatedAt,
   }
@@ -562,6 +574,7 @@ export function around(data: MapData, bounds: Bounds, reach = 6): MapData {
     roads: data.roads.filter((road) => touches(boundsOf(road.line))),
     events: data.events.filter((event) => inside(event.point)),
     relations: data.relations,
+    companies: data.companies,
     nation: data.nation,
   }
 }

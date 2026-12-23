@@ -3,6 +3,8 @@ import { APIError, type CollectionAfterChangeHook, type CollectionBeforeChangeHo
 import { hasRole } from '../../access'
 import { mapRightsFor, mayDrawInTown } from '../../access/maps'
 import { holding, worldTowns } from '../../access/standing'
+import { readWares } from '../../business/rules'
+import { remakeBusiness } from '../../lib/remakeBusiness'
 import { playerNames } from '../../maps/cartography'
 import { inOutlines, isCoordinate, isPoint, samplePath, type Outline, type Point } from '../../maps/geo'
 import { actingNames, changeLevel, DAILY_ADDS, DAILY_CHANGES, isOneOf, mayAddIn, mayTakeAway, TRASH_DAYS } from '../../maps/standing'
@@ -236,7 +238,7 @@ function onlyThese(data: Doc, before: Doc, allowed: readonly string[]): Doc {
 }
 
 /** What a place's owner may write of it. */
-const OWNERS_WORDS = ['name', 'description', 'hours'] as const
+const OWNERS_WORDS = ['name', 'description', 'hours', 'wares', 'company'] as const
 
 const FEATURES = ['places', 'roads', 'events'] as const
 
@@ -347,6 +349,27 @@ export const placeOnMap =
     }
     return data
   }
+
+/**
+ * A place is a company's by its keeper's word: whoever may change the place
+ * (above) links it to a registered company they keep, and may take the link
+ * off. Staff link any. The wares are kept as they're read, tidied.
+ */
+export const companyLinked: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  if (data.wares !== undefined) data.wares = readWares(data.wares) ?? []
+  const company = idOf(data.company)
+  if (data.company === undefined || company === null || company === idOf(originalDoc?.company) || req.context[SERVERS_OWN]) return data
+  if (!req.user || hasRole(req.user, 'editor', 'admin')) return data
+  const found = await req.payload.findByID({ collection: 'companies', id: company, depth: 0, disableErrors: true, overrideAccess: true, req })
+  if (!found || found.state !== 'registered' || idOf(found.keeper) !== req.user.id) throw refuse('Only whoever keeps a registered company can put its name on a place.')
+  return data
+}
+
+/** A company's page lists its shops: made again when one of them changes. */
+export const showsAtCompany: CollectionAfterChangeHook = ({ doc, previousDoc }) => {
+  if (doc.company || previousDoc?.company) remakeBusiness()
+  return doc
+}
 
 /** Clears out what's been in the trash longer than it's kept, as something else is put there: no schedule does it. */
 export const emptyOldTrash: CollectionAfterChangeHook = async ({ collection, doc, previousDoc, req }) => {

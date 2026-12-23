@@ -34,6 +34,7 @@ import {
   TOP_LEVEL_CONTEXTS,
 } from './helpers'
 import { generateBannerImages } from './images'
+import { seedBusiness } from './business'
 import { seedMaps } from './maps'
 
 /**
@@ -508,6 +509,7 @@ async function seed(payload: Payload): Promise<void> {
   // ── 9. Azania Maps ────────────────────────────────────────────────────────
   // Towns come from the live Rulercraft map; casi is GirlieTown's mayor.
   await seedMaps(payload, { admin: admin.id, casi: casi.id })
+  await seedBusiness(payload, admin.id, casi.id)
 
   // ── Summary ───────────────────────────────────────────────────────────────
   const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'

@@ -86,6 +86,8 @@ export interface Config {
     'draft-links': DraftLink;
     lists: List;
     'list-changes': ListChange;
+    companies: Company;
+    'company-ties': CompanyTie;
     invites: Invite;
     walks: Walk;
     'payload-kv': PayloadKv;
@@ -119,6 +121,8 @@ export interface Config {
     'draft-links': DraftLinksSelect<false> | DraftLinksSelect<true>;
     lists: ListsSelect<false> | ListsSelect<true>;
     'list-changes': ListChangesSelect<false> | ListChangesSelect<true>;
+    companies: CompaniesSelect<false> | CompaniesSelect<true>;
+    'company-ties': CompanyTiesSelect<false> | CompanyTiesSelect<true>;
     invites: InvitesSelect<false> | InvitesSelect<true>;
     walks: WalksSelect<false> | WalksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -699,6 +703,7 @@ export interface Place {
     | 'bar'
     | 'bakery'
     | 'shop'
+    | 'chestshop'
     | 'market'
     | 'bank'
     | 'hotel'
@@ -761,6 +766,22 @@ export interface Place {
    */
   ownerAsked?: string | null;
   /**
+   * What’s sold here: [{ "item": "Bread", "price": "$4 for 16" }, …].
+   */
+  wares?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * The company it belongs to.
+   */
+  company?: (number | null) | Company;
+  /**
    * Where the pin stands, in blocks.
    */
   point: {
@@ -813,6 +834,88 @@ export interface Place {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
+}
+/**
+ * The register at /business. New ones are answered at /business/desk.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "companies".
+ */
+export interface Company {
+  id: number;
+  name: string;
+  nameKey?: string | null;
+  /**
+   * Its address, /business/…. From its name if left empty.
+   */
+  slug: string;
+  state: 'asked' | 'registered' | 'refused' | 'closed' | 'struck';
+  /**
+   * Why it was refused or struck. Its keeper reads this.
+   */
+  reason?: string | null;
+  motto?: string | null;
+  about?: string | null;
+  trade:
+    | 'food'
+    | 'farming'
+    | 'mining'
+    | 'timber'
+    | 'building'
+    | 'tools'
+    | 'magic'
+    | 'goods'
+    | 'fashion'
+    | 'transport'
+    | 'press'
+    | 'leisure'
+    | 'services'
+    | 'holding'
+    | 'other';
+  awning: 'sea' | 'lamp' | 'sky' | 'deep' | 'coral' | 'blossom' | 'leaf' | 'clay' | 'plum';
+  sign:
+    | 'sun'
+    | 'bread'
+    | 'cup'
+    | 'wheat'
+    | 'fish'
+    | 'egg'
+    | 'pickaxe'
+    | 'gem'
+    | 'axe'
+    | 'log'
+    | 'brick'
+    | 'hammer'
+    | 'sword'
+    | 'shield'
+    | 'bottle'
+    | 'book'
+    | 'lantern'
+    | 'flower'
+    | 'thread'
+    | 'cart'
+    | 'chest'
+    | 'key';
+  /**
+   * The town it’s at home in, as the Rulercraft map writes it.
+   */
+  town?: string | null;
+  /**
+   * That town, by Towny’s id.
+   */
+  townKey?: string | null;
+  /**
+   * The account that looks after its page. Not shown to readers.
+   */
+  keeper?: (number | null) | User;
+  /**
+   * The player its keeper is handing it to, until they take it.
+   */
+  offeredTo?: string | null;
+  registeredAt?: string | null;
+  closedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Shown on Azeegle Maps (/maps) while upcoming, and kept afterwards.
@@ -1381,6 +1484,36 @@ export interface ListChange {
   createdAt: string;
 }
 /**
+ * Who owns a company, and who works there. Shown once whoever is named has agreed.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "company-ties".
+ */
+export interface CompanyTie {
+  id: number;
+  company: number | Company;
+  kind: 'owner' | 'staff';
+  /**
+   * By their name in the game. Empty when a company is the owner.
+   */
+  player?: string | null;
+  /**
+   * The company that owns it.
+   */
+  holder?: (number | null) | Company;
+  /**
+   * In per cent, if said.
+   */
+  share?: number | null;
+  /**
+   * “Founder”, “Head baker”.
+   */
+  role?: string | null;
+  agreed?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "walks".
  */
@@ -1505,6 +1638,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'list-changes';
         value: number | ListChange;
+      } | null)
+    | ({
+        relationTo: 'companies';
+        value: number | Company;
+      } | null)
+    | ({
+        relationTo: 'company-ties';
+        value: number | CompanyTie;
       } | null)
     | ({
         relationTo: 'invites';
@@ -1807,6 +1948,8 @@ export interface PlacesSelect<T extends boolean = true> {
   owner?: T;
   ownerOutside?: T;
   ownerAsked?: T;
+  wares?: T;
+  company?: T;
   point?:
     | T
     | {
@@ -2026,6 +2169,45 @@ export interface ListChangesSelect<T extends boolean = true> {
   note?: T;
   entries?: T;
   players?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "companies_select".
+ */
+export interface CompaniesSelect<T extends boolean = true> {
+  name?: T;
+  nameKey?: T;
+  slug?: T;
+  state?: T;
+  reason?: T;
+  motto?: T;
+  about?: T;
+  trade?: T;
+  awning?: T;
+  sign?: T;
+  town?: T;
+  townKey?: T;
+  keeper?: T;
+  offeredTo?: T;
+  registeredAt?: T;
+  closedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "company-ties_select".
+ */
+export interface CompanyTiesSelect<T extends boolean = true> {
+  company?: T;
+  kind?: T;
+  player?: T;
+  holder?: T;
+  share?: T;
+  role?: T;
+  agreed?: T;
   updatedAt?: T;
   createdAt?: T;
 }

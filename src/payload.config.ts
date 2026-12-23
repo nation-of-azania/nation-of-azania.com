@@ -9,6 +9,7 @@ import sharp from 'sharp'
 
 import { guardClearance } from './access/govsecSort'
 import { Articles } from './collections/Articles'
+import { Companies, CompanyTies } from './collections/Companies'
 import { Contexts } from './collections/Contexts'
 import { DraftLinks } from './collections/DraftLinks'
 import { Invites } from './collections/Invites'
@@ -129,6 +130,8 @@ export default buildConfig({
     DraftLinks,
     Lists,
     ListChanges,
+    Companies,
+    CompanyTies,
     Invites,
     Walks,
   ],

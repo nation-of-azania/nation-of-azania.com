@@ -1,0 +1,53 @@
+import type { Payload } from 'payload'
+
+import type { Company } from '../payload-types'
+
+/**
+ * Sample companies for a development database: made up, like the rest of the
+ * seed, and never on a live page. One belongs to another, one waits for the
+ * Government, and two have chest shops on the map. Idempotent, by name.
+ */
+export async function seedBusiness(payload: Payload, admin: number, mayor: number): Promise<void> {
+  const company = async (data: Partial<Company> & Pick<Company, 'name'>): Promise<{ id: number; made: boolean }> => {
+    const { docs } = await payload.find({ collection: 'companies', where: { name: { equals: data.name } }, limit: 1, depth: 0 })
+    if (docs[0]) return { id: docs[0].id, made: false }
+    const registered = { state: 'registered' as const, registeredAt: '2026-11-20T12:00:00.000Z' }
+    const { id } = await payload.create({ collection: 'companies', data: { ...registered, ...data } as Company, depth: 0 })
+    return { id, made: true }
+  }
+  const tie = (data: Record<string, unknown>) => payload.create({ collection: 'company-ties', data: { agreed: true, ...data } as never, depth: 0 })
+
+  const group = await company({
+    name: 'Sunstone Holdings', motto: 'We own things, gently.', trade: 'holding', awning: 'deep', sign: 'key', town: 'Oasis', keeper: admin,
+    about: 'Sunstone looks after a handful of small companies in the heartland.\n\nIt makes nothing itself and is proud of how well.',
+  })
+  const bakery = await company({
+    name: 'Sunwell Bakery', motto: 'Bread by sunrise.', trade: 'food', awning: 'lamp', sign: 'bread', town: 'Oasis', keeper: mayor,
+    about: 'Bread, pies and honey cake for hungry river diggers. The ovens are lit before the sun is.',
+  })
+  const picks = await company({ name: 'Deepcut Picks', motto: 'Sharpened while you wait.', trade: 'tools', awning: 'clay', sign: 'pickaxe', town: 'Oasis', keeper: admin })
+  const closed = await company({ name: 'Mudlark Boots', motto: 'Boots that kept the river out.', trade: 'fashion', awning: 'leaf', sign: 'thread', keeper: admin, state: 'closed', closedAt: '2026-12-10T12:00:00.000Z' })
+  await company({ name: 'Lamp & Wick', motto: 'A light for every window.', trade: 'goods', awning: 'sea', sign: 'lantern', town: 'Oasis', keeper: mayor, state: 'asked', registeredAt: null })
+
+  if (group.made) await tie({ company: group.id, kind: 'owner', player: 'IPaaat', role: 'Founder', share: 100 })
+  if (bakery.made) {
+    await tie({ company: bakery.id, kind: 'owner', player: 'DefinitelyCasi', role: 'Founder', share: 60 })
+    await tie({ company: bakery.id, kind: 'owner', holder: group.id, share: 40 })
+    await tie({ company: bakery.id, kind: 'staff', player: 'IPaaat', role: 'Taster' })
+  }
+  if (picks.made) await tie({ company: picks.id, kind: 'owner', holder: group.id, share: 100 })
+  if (closed.made) await tie({ company: closed.id, kind: 'owner', player: 'IPaaat', role: 'Founder' })
+
+  const shop = async (name: string, data: Record<string, unknown>) => {
+    const { totalDocs } = await payload.count({ collection: 'places', where: { name: { equals: name } } })
+    if (!totalDocs) await payload.create({ collection: 'places', data: { name, category: 'chestshop', ...data } as never, depth: 0 })
+  }
+  await shop('Sunwell Bakery, market stall', {
+    description: 'Six chests under the yellow awning.', hours: 'Always: the chests don’t sleep', company: bakery.id, point: { x: 3424, y: 66, z: 5096 },
+    wares: [{ item: 'Bread', price: '$4 for 16' }, { item: 'Pumpkin pie', price: '$6 for 8' }, { item: 'Golden carrot', price: '$20 for 16' }, { item: 'Cake', price: null }],
+  })
+  await shop('Deepcut Picks', {
+    company: picks.id, point: { x: 3404, y: 64, z: 5078 },
+    wares: [{ item: 'Diamond pickaxe', price: '$90' }, { item: 'Iron shovel', price: '$8' }],
+  })
+}

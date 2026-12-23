@@ -28,6 +28,7 @@ export const PLACE_CATEGORIES = {
   bar: { label: 'Bar or tavern', group: 'food' },
   bakery: { label: 'Bakery', group: 'food' },
   shop: { label: 'Shop', group: 'shopping' },
+  chestshop: { label: 'Chest shop', group: 'shopping' },
   market: { label: 'Market', group: 'shopping' },
   bank: { label: 'Bank', group: 'shopping' },
   hotel: { label: 'Hotel or inn', group: 'stay' },
