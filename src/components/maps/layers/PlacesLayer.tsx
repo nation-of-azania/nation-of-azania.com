@@ -20,6 +20,7 @@ import {
   type Projection,
   type Rect,
 } from './projection'
+import { shownName, type Target } from './PressLayer'
 
 type Props = {
   projection: Projection
@@ -27,7 +28,8 @@ type Props = {
   /** Where the plan put each place's name (./labels.ts); none without it. */
   labels?: Map<number, PlaceName>
   selected?: number | null
-  onSelect?: (place: MapPlace) => void
+  /** Whether its pins answer to a press (./PressLayer.tsx, by placeTargets). */
+  interactive?: boolean
 }
 
 /** Pixels across a cluster's cell: places closer than this merge from afar. */
@@ -118,6 +120,48 @@ export const pinRect = ({ x, y, scale }: PlacedPin): Rect => {
   return { x: x - r, y: y - r, width: r * 2, height: r * 2 }
 }
 
+/** What a press on the places opens: a pin or its name, its place; a cluster, the one that stands for it. */
+export const placeTargets = (pins: PlacedPin[], names: Map<number, PlaceName>): Target[] =>
+  pins.map(({ place, x, y, scale }) => {
+    const name = names.get(place.id)
+    return {
+      pick: { selection: { kind: 'place', id: place.id } },
+      mark: { x, y, r: PIN * scale },
+      name: name ? shownName({ ...name.box, live: name.live }) : null,
+    }
+  })
+
+/** From here in a building's outline is drawn. */
+const OUTLINED_FROM = 1
+
+/**
+ * The ground of the buildings drawn, which opens its place too: under the
+ * roads, whose own presses come first, and the smallest on top, so a stall
+ * in a market isn't lost to it.
+ */
+export function PlaceGrounds({ projection, places, onSelect }: { projection: Projection; places: MapPlace[]; onSelect: (place: MapPlace) => void }) {
+  if (projection.zoom < OUTLINED_FROM) return null
+  const span = ({ outline }: MapPlace) => {
+    const xs = outline!.map(([x]) => x)
+    const zs = outline!.map(([, z]) => z)
+    return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs))
+  }
+  return places
+    .filter((place) => place.outline && inBounds(projection.bounds, place.point))
+    .sort((a, b) => span(b) - span(a))
+    .map((place) => (
+      <path
+        className="az-hit"
+        d={pathOf(projection, place.outline!, true)}
+        fill="transparent"
+        key={place.id}
+        onClick={() => onSelect(place)}
+        stroke="none"
+        style={{ cursor: 'pointer' }}
+      />
+    ))
+}
+
 /**
  * Finds each place's name a spot beside its pin — to the right, else the
  * left, below or above — close in; part of the label plan (./labels.ts).
@@ -189,9 +233,8 @@ export function PlacePin({
  * and a building's outline drawn under it. A pin without a name shows it
  * on hover.
  */
-export function PlacesLayer({ projection, places, labels, selected, onSelect }: Props) {
+export function PlacesLayer({ projection, places, labels, selected, interactive = false }: Props) {
   const { zoom } = projection
-  const interactive = Boolean(onSelect)
   const pins = placePins(projection, places, selected)
   if (!pins) return null
   const fontSize = 12
@@ -204,7 +247,6 @@ export function PlacesLayer({ projection, places, labels, selected, onSelect }: 
             <g
               key={pin.place.id}
               className={interactive ? 'az-hit' : undefined}
-              onClick={onSelect ? () => onSelect(pin.place) : undefined}
               style={interactive ? { cursor: 'pointer' } : undefined}
             >
               <title>{pin.place.name}</title>
@@ -216,7 +258,6 @@ export function PlacesLayer({ projection, places, labels, selected, onSelect }: 
             <g
               key={`cluster-${pin.place.id}`}
               className={interactive ? 'az-hit' : undefined}
-              onClick={onSelect ? () => onSelect(pin.place) : undefined}
               style={interactive ? { cursor: 'pointer' } : undefined}
             >
               <title>{pin.group.map((member) => member.name).join(', ')}</title>
@@ -242,7 +283,7 @@ export function PlacesLayer({ projection, places, labels, selected, onSelect }: 
     )
   }
 
-  const outlined = zoom >= 1
+  const outlined = zoom >= OUTLINED_FROM
 
   return (
     <g className="az-places">
@@ -280,7 +321,6 @@ export function PlacesLayer({ projection, places, labels, selected, onSelect }: 
             key={place.id}
             className={interactive ? 'az-hit az-place' : 'az-place'}
             data-labelled={name ? '' : undefined}
-            onClick={onSelect ? () => onSelect(place) : undefined}
             style={interactive ? { cursor: 'pointer' } : undefined}
           >
             {!name ? <title>{place.name}</title> : null}

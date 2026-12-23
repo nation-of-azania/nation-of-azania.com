@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 
-import type { Bounds, Point } from '@/maps/geo'
+import type { Point } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
 import type { MapPosition, MapSelection } from '@/maps/url'
 
@@ -45,8 +45,6 @@ export type GlobePick = {
   selection?: MapSelection | null
   siege?: string
   target: LookTarget
-  /** For a click on a town's outpost, or on claims detached from it: their bounds, looked at rather than the town once its page lands. */
-  focus?: Bounds
 }
 
 /**

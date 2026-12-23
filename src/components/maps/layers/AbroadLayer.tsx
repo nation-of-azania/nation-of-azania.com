@@ -12,10 +12,10 @@ import {
   type AbroadNation,
   type AbroadTown,
 } from '@/maps/abroad'
-import { partFocus, type ClaimPart, type PartRole } from '@/maps/claims'
+import { type ClaimPart, type PartRole } from '@/maps/claims'
 import { spoken } from '@/maps/data'
 import type { Bounds, Outline, Point } from '@/maps/geo'
-import { FREE_TOWN, GROUND, NO_NATION, STANCE_COLOURS } from '@/maps/palette'
+import { FREE_TOWN, GROUND, NO_NATION, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
 import type { Stance } from '@/maps/registry'
 import { isSiteKind, siteLine, type SiteFacts } from '@/maps/sites'
 import { isServerKind, SERVER_INKS, SERVER_WORDS, type ServerKind } from '@/maps/trading'
@@ -40,6 +40,7 @@ import {
   type Rect,
 } from './projection'
 import { SITE_R, SiteMark, siteMarkRect } from './SiteMark'
+import { shownName, type Target } from './PressLayer'
 import { outpostName, outpostOf } from './TownsLayer'
 import { TRADING_R, TradingMark, tradingMarkRect, TradingPip } from './TradingMark'
 
@@ -77,8 +78,8 @@ import { TRADING_R, TradingMark, tradingMarkRect, TradingPip } from './TradingMa
  * each time the map settles, so the drawing is lean: the projection is
  * applied as the scale and shift it is rather than point by point, a
  * corner closer than a pixel to the last is dropped, a claim off the page
- * or smaller than a pixel is left out, and one click and one hover
- * handler serve every town (the element under the pointer says which).
+ * or smaller than a pixel is left out, and what a press opens is told by
+ * arithmetic (./PressLayer.tsx), not by a handler a town.
  */
 
 /**
@@ -100,7 +101,7 @@ export type NationStyle = {
   stance?: Stance | 'neutral'
 }
 
-/** Clicks further out than this open the nation; closer in, the town. */
+/** Further out than this only nations are named, and a press on the land opens its nation; closer in the land is the ground, and a town opens by its mark or its name. */
 export const NATIONS_BELOW = -4.5
 /** Every town's home is marked from here in; a capital's from further out. */
 const HOMES_FROM = -3.5
@@ -194,6 +195,10 @@ const onPage = (projection: Projection, town: AbroadTown) =>
 
 const sizePx = (b: Bounds, ppb: number) => Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * ppb
 
+/** Whether a town's claims are too small here to outline, and it's drawn as a dot, or of no nation as a speck; an open one is outlined as long as it can be. */
+const isDot = (town: AbroadTown, ppb: number, open: string | null): boolean =>
+  sizePx(town.bounds!, ppb) < (town.nation || town.slug === open ? DOT_BELOW : FREE_DOT_BELOW)
+
 /** A site's facts out of a town abroad; null for a players' town, and for the server's own places, which are no sites. */
 export const abroadSite = (town: Pick<AbroadTown, 'kind' | 'income' | 'resource'>): SiteFacts | null =>
   isSiteKind(town.kind) ? { kind: town.kind, income: town.income, resource: town.resource, note: null } : null
@@ -215,18 +220,27 @@ const edgeOf = (town: AbroadTown, styleOf: (nation: string | null) => NationStyl
 /** Whose a site is, in a word or two: its holder, or the server's own when nobody holds it. */
 const holderWords = (town: Pick<AbroadTown, 'nation'>): string => (town.nation ? spoken(town.nation) : 'the server’s')
 
-/** Which element of the layer an event fell on: a town's claims (and which part of them), a dot among a nation's, or nothing of ours. */
-function hitOf(event: MouseEvent | PointerEvent): { town: string | null; part: number | null; nation: string | null } | null {
-  const target = event.target as Element | null
-  const group = target?.closest?.('[data-nation]')
-  if (!group) return null
-  const part = Number(target?.closest?.('[data-part]')?.getAttribute('data-part') ?? Number.NaN)
-  return {
-    town: target?.closest?.('[data-town]')?.getAttribute('data-town') ?? null,
-    part: Number.isInteger(part) ? part : null,
-    nation: group.getAttribute('data-nation'),
-  }
-}
+/** The nation an event fell on, by name: on its claims far out, or on a mark or a name of its own. */
+const nationAt = (target: EventTarget | null): string | null =>
+  (target as Element | null)?.closest?.('[data-nation]')?.getAttribute('data-nation') || null
+
+/**
+ * Lights the nation under the pointer: over its land far out, where a press
+ * opens it, and over its name, its towns' marks and names. Mid-drag the map
+ * slides under a still pointer: what passes beneath it isn't hovered, and
+ * nothing restyles.
+ */
+const hoverOf = (hover: Store<string | null> | undefined) =>
+  hover
+    ? {
+        onPointerOver: (event: PointerEvent) => {
+          if (!event.buttons) hover.set(nationAt(event.target))
+        },
+        onPointerOut: (event: PointerEvent) => {
+          if (!event.buttons && !nationAt(event.relatedTarget)) hover.set(null)
+        },
+      }
+    : null
 
 /** A town's claims on the page part by part (src/maps/claims.ts), each path saying which part it is; parts not drawn left out. */
 type PartPath = { index: number; role: PartRole; d: string }
@@ -253,7 +267,7 @@ function PartShape({ part, width, opacity, pale, zoom }: { part: PartPath; width
     // Its detached claims are quieter as any town's are; its outposts need nothing more, being striped as it is.
     const quiet = role === 'detached' ? 0.65 : 1
     return (
-      <g data-part={index} data-role={role} strokeOpacity={opacity * quiet}>
+      <g data-role={role} strokeOpacity={opacity * quiet}>
         <path d={d} strokeWidth={width * quiet + 1.25} />
         <path d={d} fill="none" stroke={pale.ink} strokeDasharray={pale.dash} strokeWidth={width * quiet} />
       </g>
@@ -303,13 +317,16 @@ export function AbroadClaims({
   selected,
   onSelect,
   hover,
+  landOpens = false,
 }: {
   projection: Projection
   abroad: Abroad
   styleOf: (nation: string | null) => NationStyle
   selected: { town: string | null; nation: string | null }
-  /** A nation or a town clicked; `focus`, the bounds of the part of a town clicked when that's an outpost or detached, to look at instead of the town. */
-  onSelect?: (selection: MapSelection, focus?: Bounds) => void
+  /** Whether the land opens its nation: far out, and in the war view. Otherwise it's the ground, and a town opens by its mark or its name. */
+  landOpens?: boolean
+  /** A nation pressed, on its land. */
+  onSelect?: (selection: MapSelection) => void
   /** The nation under the pointer, by name, for whatever shows it. */
   hover?: Store<string | null>
 }) {
@@ -318,7 +335,7 @@ export function AbroadClaims({
   const cull = projection.bounds
   const merged = zoom < NATIONS_BELOW
   const groups = new Map<string, { paths: { town: AbroadTown; parts: PartPath[] }[]; all: string; dots: string }>()
-  const specks: { town: AbroadTown; d: string }[] = []
+  let specks = ''
   const server: { town: AbroadTown; kind: ServerKind; d: string }[] = []
   let picked: { town: AbroadTown; parts: PartPath[] } | null = null
   for (const town of abroad.towns) {
@@ -334,11 +351,11 @@ export function AbroadClaims({
     const key = town.nation ?? ''
     const group = groups.get(key) ?? { paths: [], all: '', dots: '' }
     groups.set(key, group)
-    if (sizePx(town.bounds!, ppb) < (key || town.slug === selected.town ? DOT_BELOW : FREE_DOT_BELOW)) {
+    if (isDot(town, ppb, selected.town)) {
       const centre = abroadCentre(town)
       if (centre && key) group.dots += dot(at(f, centre))
       // One of no nation is a speck of its own, there being no nation to open, or its mark alone where it has one.
-      else if (centre && !homeMark(zoom, town)) specks.push({ town, d: dot(at(f, centre)) })
+      else if (centre && !homeMark(zoom, town)) specks += dot(at(f, centre))
       continue
     }
     // A nation's towns are one shape far out; a town of no nation is always itself, there being no nation to open.
@@ -355,25 +372,11 @@ export function AbroadClaims({
   const pickedNation = selected.nation ? abroad.nationBySlug.get(selected.nation)?.name : null
 
   const click = (event: MouseEvent) => {
-    const hit = hitOf(event)
-    if (!hit || !onSelect) return
-    const town = hit.town ? abroad.townBySlug.get(hit.town) : null
-    const nation = hit.nation ? abroad.nationByName.get(hit.nation) : null
-    // Far out, the nations; closer in, the towns; a town of no nation is always itself.
-    if (nation && (zoom < NATIONS_BELOW || !town)) onSelect({ kind: 'nation', slug: nation.slug })
-    else if (town) {
-      // A click on an outpost, on claims detached from the town or on a site's piece apart from its mark looks at what was clicked.
-      onSelect({ kind: 'abroad', slug: town.slug }, partFocus(town.parts, hit.part))
-    }
+    const name = nationAt(event.target)
+    const nation = name ? abroad.nationByName.get(name) : null
+    if (nation) onSelect?.({ kind: 'nation', slug: nation.slug })
   }
-  // Mid-drag the map slides under a still pointer: the nations passing beneath it aren't hovered, and nothing restyles.
-  const over = (event: PointerEvent) => {
-    if (!event.buttons) hover?.set(hitOf(event)?.nation || null)
-  }
-  const out = (event: PointerEvent) => {
-    const next = event.relatedTarget as Element | null
-    if (!event.buttons && !next?.closest?.('.az-abroad [data-nation]')) hover?.set(null)
-  }
+  const pressable = landOpens && onSelect !== undefined
 
   // A nation at war with Azania is hatched in its stance's red, in the page's own pixels, so it reads the same at every zoom.
   const hatch = `${projection.id}-war-hatch`
@@ -381,11 +384,10 @@ export function AbroadClaims({
 
   return (
     <g
-      className="az-abroad az-hit"
-      onClick={onSelect ? click : undefined}
-      onPointerOut={hover ? out : undefined}
-      onPointerOver={hover ? over : undefined}
-      style={onSelect ? { cursor: 'pointer' } : undefined}
+      className={landOpens ? 'az-abroad az-hit' : 'az-abroad'}
+      onClick={pressable ? click : undefined}
+      style={pressable ? { cursor: 'pointer' } : undefined}
+      {...(landOpens ? hoverOf(hover) : null)}
     >
       {anyHatch ? (
         <defs>
@@ -419,21 +421,19 @@ export function AbroadClaims({
           >
             {group.all ? <path d={group.all} /> : null}
             {group.paths.map(({ town, parts }) => (
-              <g data-town={town.slug} key={town.slug}>
+              <g key={town.slug}>
                 {parts.map((part) => (
                   <PartShape key={part.index} opacity={style.pale?.opacity ?? (strong ? 1 : 0.75)} pale={style.pale} part={part} width={strong ? width + 0.75 : width} zoom={zoom} />
                 ))}
               </g>
             ))}
             {/* Too small for its edge, one of no nation is a pale speck in a dark rim. */}
-            {key
-              ? null
-              : specks.map(({ town, d }) => (
-                  <g data-town={town.slug} fill="none" key={town.slug} strokeLinecap="round">
-                    <path d={d} strokeWidth={zoom < -6 ? 3.6 : 4.6} />
-                    <path d={d} stroke={style.pale?.ink} strokeWidth={zoom < -6 ? 1.8 : 2.4} />
-                  </g>
-                ))}
+            {specks && !key ? (
+              <g fill="none" strokeLinecap="round">
+                <path d={specks} strokeWidth={zoom < -6 ? 3.6 : 4.6} />
+                <path d={specks} stroke={style.pale?.ink} strokeWidth={zoom < -6 ? 1.8 : 2.4} />
+              </g>
+            ) : null}
             {group.dots ? (
               <path
                 d={group.dots}
@@ -447,13 +447,12 @@ export function AbroadClaims({
           </g>
         )
       })}
-      {/* The server's own places: nobody's, so in no nation's group, never merged, a click always opening the place. */}
+      {/* The server's own places: nobody's, so in no nation's group, never merged; opened by their marks and names. */}
       {server.length ? (
-        <g data-nation="" strokeLinecap="round" strokeLinejoin="round">
+        <g strokeLinecap="round" strokeLinejoin="round">
           {server.map(({ town, kind, d }) => (
             <path
               d={d}
-              data-town={town.slug}
               fill={SERVER_INKS[kind].edge}
               fillOpacity={0.06}
               key={town.slug}
@@ -476,7 +475,6 @@ export function AbroadClaims({
             strokeWidth={width + 3.5}
           />
           <g
-            data-town={picked.town.slug}
             fill={(picked.town.nation || isServerKind(picked.town.kind) ? null : styleOf(null).pale?.ink) ?? edgeOf(picked.town, styleOf)}
             fillOpacity={isServerKind(picked.town.kind) ? 0.1 : 0.22}
             stroke={edgeOf(picked.town, styleOf)}
@@ -524,11 +522,11 @@ export type HomeNation = {
 /** A small town of no nation is marked and named where any town is. */
 const FREE_NEAR = { mark: HOMES_FROM, name: NAMES_FROM }
 
-/** The mark at a town's home: a dot, a capital's ringed, a touch larger and in two halves for one of no nation; null when it isn't shown at this zoom. */
+/** The mark at a town's home: a dot, a capital's ringed, a touch larger and in two halves for one of no nation, which has it as soon as it's outlined, the land opening nothing; null when it isn't shown at this zoom. */
 const homeMark = (zoom: number, town: AbroadTown): { r: number; ring: number } | null => {
   if (town.kind !== 'town' || !town.home) return null
   if (town.capital) return zoom >= CAPITALS_FROM ? { r: zoom >= -2 ? 3 : 2.5, ring: zoom >= -2 ? 5.5 : 4.5 } : null
-  if (!town.nation) return zoom >= freeTownFrom(town.chunks, FREE_NEAR).mark ? { r: zoom >= -2 ? 3.75 : zoom >= -4.5 ? 3.25 : 2.75, ring: 0 } : null
+  if (!town.nation) return zoom >= freeTownFrom(town.chunks, FREE_NEAR).mark || (town.bounds && !isDot(town, pixelsPerBlock(zoom), null)) ? { r: zoom >= -2 ? 3.75 : zoom >= -4.5 ? 3.25 : 2.75, ring: 0 } : null
   return zoom >= HOMES_FROM ? { r: zoom >= -2 ? 2.75 : 2.25, ring: 0 } : null
 }
 
@@ -797,7 +795,8 @@ export function AbroadMarks({
   home = null,
   mine = null,
   selected,
-  onSelect,
+  interactive = false,
+  hover,
 }: {
   projection: Projection
   abroad: Abroad
@@ -808,18 +807,19 @@ export function AbroadMarks({
   /** The viewer's own nation's address, when it's one of these: its name underscored, as Azania's is on an Azanian's map. */
   mine?: string | null
   selected: { town: string | null; nation: string | null }
-  /** A town clicked; `focus`, an outpost's bounds when it was the outpost's mark or name, to look at instead of the town. */
-  onSelect?: (selection: MapSelection, focus?: Bounds) => void
+  /** Whether the marks and names answer to a press (./PressLayer.tsx, by abroadTargets). */
+  interactive?: boolean
+  /** The nation under the pointer, by name, for whatever shows it. */
+  hover?: Store<string | null>
 }) {
   const { zoom } = projection
-  const interactive = Boolean(onSelect)
   const scale = siteScale(zoom)
   const hit = interactive ? 'az-hit' : undefined
   const cursor = interactive ? { cursor: 'pointer' } : undefined
   const visible = abroad.towns.filter((town) => town.home && onPage(projection, town))
   const ring = outpostRing(zoom)
   return (
-    <g className="az-abroad-marks">
+    <g className="az-abroad-marks" {...hoverOf(hover)}>
       {visible.map((town) => {
         const site = abroadSite(town)
         const server = isServerKind(town.kind) ? town.kind : null
@@ -838,8 +838,8 @@ export function AbroadMarks({
         return (
           <g
             className={hit}
+            data-nation={town.nation ?? undefined}
             key={town.slug}
-            onClick={onSelect ? () => onSelect({ kind: 'abroad', slug: town.slug }) : undefined}
             style={cursor}
           >
             <g {...upright(hx, hy)} {...(keep ? kept(projection, keep) : null)}>
@@ -921,7 +921,7 @@ export function AbroadMarks({
               const [x, y] = projection.project(part.centre)
               const isSelected = selected.town === town.slug
               return (
-                <g className={hit} key={key} onClick={onSelect ? () => onSelect({ kind: 'abroad', slug: town.slug }, part.bounds) : undefined} style={cursor}>
+                <g className={hit} data-nation={town.nation ?? undefined} key={key} style={cursor}>
                   <g {...upright(x, y)}>
                     <circle cx={x} cy={y} fill={GROUND.whitewash} r={ring} stroke={isSelected ? GROUND.ink : style.line} strokeWidth={1.25}>
                       <title>{outpostName(town.name, part.spawns[0]?.name ?? null)}</title>
@@ -972,7 +972,6 @@ export function AbroadMarks({
         const led = azania && Boolean(home?.led)
         const style = azania ? null : styleOf(nation?.name ?? null)
         const page = azania ? (home ? worldSlug(home.name) : null) : (nation?.slug ?? null)
-        const open = onSelect && page ? () => onSelect({ kind: 'nation', slug: page }) : undefined
         const underscore = led ? GROUND.saffron : slug && slug === mine ? style?.line : null
         const ink = style?.text ?? GROUND.sea800
         const loud = style?.voice === 'loud'
@@ -983,6 +982,7 @@ export function AbroadMarks({
         // Set across the heartland, it keeps its size about its own middle mid-zoom.
         return (
           <g
+            data-nation={nation?.name}
             key={slug || 'home'}
             {...upright(label.x + label.width / 2, label.y + label.height / 2)}
             {...named(projection, 'nation', slug || 'home', { box: label, live: label.live })}
@@ -993,11 +993,10 @@ export function AbroadMarks({
                 className={hit}
                 d={pennantPath(label.x + 3, label.y + (label.height - pennant.height) / 2, pennant.width, pennant.height)}
                 fill={label.mark}
-                onClick={open}
                 stroke={GROUND.whitewash}
                 strokeLinejoin="round"
                 strokeWidth={1.25}
-                style={open ? cursor : undefined}
+                style={cursor}
               />
             ) : null}
             <text
@@ -1006,13 +1005,12 @@ export function AbroadMarks({
               fontSize={label.fontSize}
               fontWeight={led || selected.nation === page || loud ? 700 : 500}
               letterSpacing={label.tracking}
-              onClick={open}
               opacity={
                 led || loud
                   ? 1
                   : label.opacity * (selected.nation && selected.nation !== page ? 0.7 : 1) * quiet
               }
-              style={open ? cursor : undefined}
+              style={cursor}
               textAnchor="middle"
               x={label.x + flag + (label.width - flag) / 2 + label.tracking / 2}
               y={label.y + label.fontSize}
@@ -1034,6 +1032,52 @@ export function AbroadMarks({
       })}
     </g>
   )
+}
+
+/**
+ * What a press on the world opens, where AbroadClaims and AbroadMarks draw
+ * it: a town by its mark, its speck or its name, an outpost by its own,
+ * looked at there, one of the server's places or a site the same, and a
+ * nation by its name. The land is no part of it.
+ */
+export function abroadTargets(projection: Projection, abroad: Abroad, labels: AbroadPlan, home: HomeNation | null, open: string | null): Target[] {
+  const { zoom, ppb } = projection
+  const ring = outpostRing(zoom)
+  const targets: Target[] = []
+  const marked = (town: AbroadTown): { at: Point; r: number } | null => {
+    if (town.home) {
+      if (isServerKind(town.kind)) {
+        const scale = serverScale(zoom, town.kind)
+        return scale ? { at: town.home, r: TRADING_R * scale } : town.kind === 'trading' ? { at: town.home, r: 3 } : null
+      }
+      if (abroadSite(town) && zoom >= SITES_FROM) return { at: town.home, r: SITE_R * siteScale(zoom) }
+      const mark = homeMark(zoom, town)
+      if (mark) return { at: town.home, r: Math.max(mark.r, mark.ring) }
+    }
+    const speck = !isServerKind(town.kind) && !town.nation && isDot(town, ppb, open) ? abroadCentre(town) : null
+    return speck ? { at: speck, r: 2.3 } : null
+  }
+  for (const town of abroad.towns) {
+    if (!onPage(projection, town)) continue
+    const mark = marked(town)
+    const name = shownName(labels.towns.get(town.slug))
+    const selection = { kind: 'abroad' as const, slug: town.slug }
+    if (mark || name) {
+      const [x, y] = mark ? projection.project(mark.at) : [0, 0]
+      targets.push({ pick: { selection }, mark: mark ? { x, y, r: mark.r } : null, name })
+    }
+    if (ring === null || !town.home) continue
+    for (const { part, index } of outpostsOn(projection, town)) {
+      const [x, y] = projection.project(part.centre)
+      targets.push({ pick: { selection, focus: part.bounds }, mark: { x, y, r: ring }, name: shownName(labels.outposts.get(`${town.slug}/${index}`)) })
+    }
+  }
+  for (const [slug, label] of labels.nations) {
+    const page = slug || (home ? worldSlug(home.name) : null)
+    const name = shownName(label)
+    if (page && name) targets.push({ pick: { selection: { kind: 'nation', slug: page } }, name, exact: true })
+  }
+  return targets
 }
 
 /** The home of a town of no nation: a disc half pale, half dark, as its edge is by turns; open, all dark. */

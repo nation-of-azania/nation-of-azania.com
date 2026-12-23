@@ -1,15 +1,28 @@
 'use client'
 
+import { useEffect } from 'react'
+
 import { useStore, type Store } from '../hooks'
+import { useLeaflet } from '../leaflet/canvas'
 import type { Projection } from './projection'
 import { NationReach, type Reach } from './ReachLayer'
 
 /**
  * What the live map shows of the nation under the pointer, apart from the
  * layers so nothing else is redrawn for a hover: its claims drawn
- * stronger, by a style rule of its own, and its reach.
+ * stronger, by a style rule of its own, and its reach. A zoom lets go of
+ * it: what lay under the pointer may be gone when it settles, or no longer
+ * answer to it, and would never say the pointer had left.
  */
 export function AbroadHover({ store }: { store: Store<string | null> }) {
+  const { map } = useLeaflet()
+  useEffect(() => {
+    const clear = () => store.set(null)
+    map.on('zoomstart', clear)
+    return () => {
+      map.off('zoomstart', clear)
+    }
+  }, [map, store])
   const nation = useStore(store)
   if (!nation) return null
   const group = `.az-abroad g[data-nation=${JSON.stringify(nation)}]`

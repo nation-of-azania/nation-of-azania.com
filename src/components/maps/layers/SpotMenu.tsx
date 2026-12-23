@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { SPRINT_BLOCKS_PER_S } from '@/maps/battle'
+import type { Abroad } from '@/maps/abroad'
+import { partAt, partFocus, type ClaimPart } from '@/maps/claims'
 import { spoken, type MapData } from '@/maps/data'
-import type { Point } from '@/maps/geo'
+import { inOutlines, type Bounds, type Outline, type Point } from '@/maps/geo'
 import { spawnRoute } from '@/maps/spawn'
 import { wrapPoint } from '@/maps/source'
+import type { MapSelection } from '@/maps/url'
 import type { Siege } from '@/maps/world'
 
 import { useMaps } from '../context'
@@ -17,19 +20,42 @@ import { Icon } from '../ui/icons'
 import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { clockOf } from '../warView'
 
+type Land = { slug: string; name: string; bounds: Bounds | null; claims: Outline[]; parts: ClaimPart[] }
+
+/** Whether a town's claims hold a block; its box is asked first, so few towns' corners are gone through. */
+const holds = ({ bounds: b, claims }: Land, [x, z]: Point): boolean =>
+  b !== null && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && inOutlines([x, z], claims)
+
 /**
  * A spot on the map, asked about: a right click (a long press on a phone)
  * opens a small card there with the block's coordinates, as F3 shows
  * them, to copy; the way there as a player has it, the nearest town's
  * `/t spawn` and the walk from it (src/maps/spawn.ts), to copy; in the war
  * view, how far the spot is from the banner of the siege the view is on,
- * and the sprint; and a way to centre the map there. It closes on a click
+ * and the sprint; whose land it is, which opens the town (a click on the land
+ * doesn't, so this is how a reader deep inside a town, its name off the
+ * page, gets to it), looked at in the part asked about; and a way to centre
+ * the map there. It closes on a click
  * on the map, a move, Escape or its ×. Over the world's edge, in an echo,
  * it's the same block of the real world, and the card opens where it was
  * asked for. The map's foot used to read the block under the pointer out
  * all the time; it's asked for now.
  */
-export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: Siege | null; watch?: string | null }) {
+export function SpotMenu({
+  data,
+  world,
+  siege,
+  watch = null,
+  onOpen,
+}: {
+  data: MapData
+  /** The world, while it's shown. */
+  world: Abroad | null
+  siege: Siege | null
+  watch?: string | null
+  /** Opens a town; none in the war view, where nothing opens and a press on the land chooses its nation. */
+  onOpen?: (selection: MapSelection, focus?: Bounds) => void
+}) {
   const { map } = useLeaflet()
   const { look } = useMaps()
   const motion = useMotion()
@@ -100,6 +126,13 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
   const { spot } = asked
   const [x, z] = spot
   const place = `${x} ${z}`
+  const own: Land | undefined = onOpen && data.towns.find((town) => holds(town, spot))
+  const land: Land | undefined = own ?? (onOpen && world?.towns.find((town) => holds(town, spot)))
+  const openLand = (town: Land) => {
+    const part = partAt(town.parts, town.claims, spot)
+    onOpen?.({ kind: own ? 'town' : 'abroad', slug: town.slug }, part ? partFocus(town.parts, town.parts.indexOf(part)) : undefined)
+    setAsked(null)
+  }
   const route = spawnRoute(spot, data.towns)
   const toBanner = siege ? Math.round(Math.hypot(x - siege.at[0], z - siege.at[1])) : null
   return (
@@ -138,6 +171,18 @@ export function SpotMenu({ data, siege, watch = null }: { data: MapData; siege: 
         </button>
       </div>
       <div className="mt-2 space-y-1.5 border-t border-sand-300/70 px-3 py-2 text-[14px] leading-snug text-ink-700">
+        {land ? (
+          <p>
+            <span className="text-ink-500">In </span>
+            <button
+              className="text-left font-semibold text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900 focus-visible:outline-saffron-500"
+              onClick={() => openLand(land)}
+              type="button"
+            >
+              {spoken(land.name)}
+            </button>
+          </p>
+        ) : null}
         {route ? (
           <p>
             <span className="text-ink-500">The way there: </span>
