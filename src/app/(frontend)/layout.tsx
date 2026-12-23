@@ -3,7 +3,6 @@ import {
   Alegreya,
   Archivo,
   Courier_Prime,
-  Fredoka,
   Grenze_Gotisch,
   IBM_Plex_Mono,
   IBM_Plex_Serif,
@@ -12,6 +11,7 @@ import {
   Source_Sans_3,
   Stick_No_Bills,
 } from 'next/font/google'
+import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 
 import { CARD, DESIGN_THEME } from '@/components/og/tokens'
@@ -98,12 +98,18 @@ const plexMono = IBM_Plex_Mono({
 // sans for GirlieTown's headlines and labels. Medium, SemiBold and Bold
 // only, so a design's regular-weight headline (the Gazette's) falls to
 // Medium, where Fredoka is bubbly rather than thin, and its black to Bold.
-// Not preloaded: a plain page never sets a glyph in it.
-const fredoka = Fredoka({
-  subsets: ['latin'],
+// Not preloaded: a plain page never sets a glyph in it. Its files are here
+// (the Latin of Google's v17, under the OFL beside them), not fetched as the
+// site is built like the others': on 22 and 23 December 2026 that fetch, of
+// this font alone, failed the whole build.
+const fredoka = localFont({
+  src: [
+    { path: './fonts/Fredoka-500.woff2', weight: '500' },
+    { path: './fonts/Fredoka-600.woff2', weight: '600' },
+    { path: './fonts/Fredoka-700.woff2', weight: '700' },
+  ],
   variable: '--font-fredoka',
   display: 'swap',
-  weight: ['500', '600', '700'],
   preload: false,
 })
 
