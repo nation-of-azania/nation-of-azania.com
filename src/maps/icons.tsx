@@ -16,7 +16,8 @@ export const ICONS: Record<PlaceCategory, { d: string; fill?: boolean }> = {
   shop: {
     d: 'M3 9l2-5h14l2 5M3 9h18M3 9a3 3 0 0 0 6 0a3 3 0 0 0 6 0a3 3 0 0 0 6 0M5 12v9h14v-9M10 21v-5h4v5',
   },
-  chestshop: { d: 'M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v9H3zM3 11h7M14 11h7M10 9h4v5h-4z' },
+  // A chest: the lid's curve, the line where it opens, and the latch as one stroke across it, which stays a latch at 12 px where a drawn one closes up.
+  chestshop: { d: 'M3 9a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10H3zM3 11h18M12 9.5v4' },
   market: { d: 'M2 9l3-5h14l3 5zM4 9v12M20 9v12M4 15h16M9 21v-6M15 21v-6' },
   bank: { d: 'M3 10h18M12 3l9 7H3zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18' },
   hotel: { d: 'M3 19V7M3 13h18v6M3 16h18M7 13V9h5v4' },
