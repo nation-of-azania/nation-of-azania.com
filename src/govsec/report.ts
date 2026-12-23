@@ -6,6 +6,7 @@ import { inOutlines, type Point } from '../maps/geo'
 import type { Stance } from '../maps/registry'
 import { SLOT_MINUTES, SLOTS, bitsOf, dayOf, hasSlot } from '../maps/slots'
 import type { World, WorldTown } from '../maps/world'
+import { companyOf, packTrail, stopsOf, tripsOf, type Fight, type Reading, type Tie, type Trail } from './company'
 import { middleOf, slotsRead, unpackSightings, type DaySightings } from './record'
 
 /**
@@ -14,7 +15,8 @@ import { middleOf, slotsRead, unpackSightings, type DaySightings } from './recor
  * (src/govsec/record.ts). When they're on, how many of a nation are on in
  * each battle session, and who has stopped turning up come from the one
  * Azeegle Maps keeps of who is online (src/lib/presence.ts), which is
- * longer, and has those the map hides. Every finding carries how many
+ * longer, and has those the map hides. Who keeps whose company, where people
+ * gather and how they get about: src/govsec/company.ts. Every finding carries how many
  * readings and days it rests on, and so how sure it is (sureOf). In-game
  * only: hours are the readings' own, in UTC, and nothing is inferred from
  * them about the person playing.
@@ -24,10 +26,16 @@ import { middleOf, slotsRead, unpackSightings, type DaySightings } from './recor
  * (src/access/govsec.ts). Pure; src/lib/govsec.ts runs it.
  */
 
-/** Together: this near each other at the same reading. */
-const TOGETHER_BLOCKS = 64
-/** Company counts from this many readings together, on two days at least. */
-const COMPANY_READINGS = 6
+/** Company counts from this many meetings and readings together, on two days at least, or from moving on together so often; a side in battle, from this many battles. */
+const COMPANY = { meetings: 2, readings: 4, days: 2, moved: 3, battles: 3 }
+/** Of company, of those fought beside and of those fought against, this many are told, from abroad and from Azania each. */
+const TIES_TOLD = 5
+/** A trail goes back this far, with this many stops at most. */
+const TRAIL = { ms: 3 * 86_400_000, stops: 32, least: 3 }
+/** A route is usual from this many trips on two days; a nation's, by two of its players at least. */
+const ROUTE = { trips: 3, days: 2, told: 6, nation: 12 }
+/** A place people gather at is told from two readings; so many for all, and for each nation. */
+const GATHERINGS = { readings: 2, told: 50, nation: 10, who: 8 }
 /** A gathering: this many of one nation, this near a town of Azania's, at one reading. */
 const GATHERING = { players: 3, blocks: 400 }
 /** Quiet: seen on this many days of the record, and not in the last `days`. */
@@ -84,6 +92,17 @@ export const chart = (values: (number | null)[]): Charted =>
 export const unchart = (charted: Charted, of = 1): (number | null)[] => [...charted].map((char) => (char === '-' ? null : parseInt(char, 36) / of))
 export const TOP_SHARE = TOP
 
+/**
+ * What someone is to a player: company they keep, someone they fight beside
+ * or against at sieges, or someone of a nation at odds with theirs they've
+ * been near, whether to fight or not being anyone's guess.
+ */
+export type TieKind = 'company' | 'beside' | 'against' | 'unclear'
+
+/** A trip made often, either way: between two places (a town's name, or null in open country), and whether it's mostly too fast for a horse. */
+export type Route = { from: End; to: End; trips: number; days: number; jump: boolean }
+type End = { town: string | null; near: string | null; at: Point }
+
 /** Azania's own, for a director's eyes. */
 type Ours = { ours?: true }
 
@@ -101,7 +120,13 @@ export type PlayerFile = Ours & Basis & {
   /** For each hour of the day (UTC), the share of its readings they were online in, 0–1; null where none was made. What it rests on is `online`. */
   hours: (number | null)[]
   online: Basis
-  with: (Ours & { name: string; nation: string | null; readings: number; days: number })[]
+  /** Those they have to do with: `readings` near one another on `days`; the rest (src/govsec/company.ts → Tie) and what it comes to are missing from a report made before they were told. */
+  with: (Ours & { name: string; nation: string | null; readings: number; days: number; sure?: Sure; as?: TieKind } & Partial<Omit<Tie, 'readings' | 'days'>>)[]
+  /** Battles they fought in. */
+  fought?: number
+  /** Where they've been these three days (src/govsec/company.ts → unpackTrail). */
+  trail?: Trail
+  routes?: Route[]
   /** The share (of TOP_SHARE) of the readings they were online in, by the hour of the week; for those with enough days. */
   week?: Charted
   /** The same day by day. */
@@ -131,6 +156,32 @@ export type NationFile = Ours & {
   daily?: Charted
   /** The most online at once in each battle session, day by day (the UTC day it began on). */
   history?: { hour: number; most: Charted }[]
+  /** The trips its players make most. */
+  routes?: (Route & { players: number })[]
+}
+
+/**
+ * A place three or more are often together at. `of` a nation counts its
+ * players alone; without one everybody is counted, from abroad only, or,
+ * marked `ours`, with Azania's.
+ */
+export type GatheringPlace = Ours & {
+  of: string | null
+  town: string | null
+  near: string | null
+  at: Point
+  /** In a siege's battle; enemies there and somebody hurt, more often than not, outside one; or neither. */
+  mood: 'battle' | 'clash' | 'calm'
+  readings: number
+  days: number
+  sure: Sure
+  most: number
+  last: number
+  /** How many of its readings fell in each hour (UTC). */
+  hours: number[]
+  /** How many different players, and those there most. */
+  people: number
+  who: (Ours & { name: string; nation: string | null; readings: number })[]
 }
 
 export type TownFile = Ours & {
@@ -178,6 +229,7 @@ export type Report = {
   online: { since: string | null; days: number; readings: number }
   /** What the charts' figures are counted along; missing from a report made before there were any, as are the figures themselves. */
   charts?: { days: string[] }
+  gatherings?: GatheringPlace[]
   findings: Finding[]
   players: PlayerFile[]
   towns: TownFile[]
@@ -217,6 +269,14 @@ function townFinder(towns: WorldTown[]) {
   }
 }
 
+/** How sure it is that two have to do with each other: by the days, and by what chance doesn't explain. */
+const sureOfTie = (as: TieKind, tie: Tie): Sure => {
+  if (as === 'unclear') return 'low'
+  if (as !== 'company') return tie[as] >= 10 ? 'good' : tie[as] >= 5 ? 'fair' : 'low'
+  const telling = tie.moved + 2 * (tie.places - 1)
+  return tie.days >= 8 && telling >= 6 ? 'good' : tie.days >= 3 && telling >= 2 ? 'fair' : 'low'
+}
+
 type Seen = { ms: number; day: string; at: Point; town: WorldTown | null }
 type Resident = { name: string; town: WorldTown }
 
@@ -224,6 +284,7 @@ export function reportOf({
   now,
   days,
   online = [],
+  fights = [],
   towns: census,
   world,
   ours,
@@ -232,6 +293,8 @@ export function reportOf({
   now: number
   days: RecordedDay[]
   online?: OnlineDay[]
+  /** The sieges' battles on record. */
+  fights?: Fight[]
   /** The towns as they were, by day: at least yesterday's and a week ago's, where kept. */
   towns: { day: string; towns: DayTowns }[]
   world: World
@@ -262,7 +325,7 @@ export function reportOf({
   // The readings, one after another: when, and who was where.
   const seen = new Map<string, Seen[]>()
   const names = new Map<string, string>()
-  const readings: { ms: number; day: string; here: { id: string; at: Point; town: WorldTown | null }[] }[] = []
+  const readings: Reading[] = []
   /** The last day someone was seen on, for days whose positions are gone. */
   const lastDay = new Map<string, number>()
   const recorded = [...days].sort((a, b) => a.day.localeCompare(b.day))
@@ -272,7 +335,7 @@ export function reportOf({
       for (const [name, count] of Object.entries(counts ?? {})) if (count) lastDay.set(key(name), start)
       continue
     }
-    const slots = new Map(slotsRead(read).map((slot) => [slot, { ms: start + slot * SLOT_MINUTES * 60_000, day, here: [] as (typeof readings)[number]['here'] }]))
+    const slots = new Map(slotsRead(read).map((slot) => [slot, { ms: start + slot * SLOT_MINUTES * 60_000, day, here: [] as Reading['here'] }]))
     for (const [name, packed] of Object.entries(sightings)) {
       const id = key(name)
       names.set(id, name)
@@ -283,12 +346,13 @@ export function reportOf({
         const at = middleOf(sighting)
         const town = findTown(at)
         list.push({ ms: reading.ms, day, at, town })
-        reading.here.push({ id, at, town })
+        reading.here.push({ id, at, town, ...(sighting.health !== undefined && { health: sighting.health }) })
       }
       seen.set(id, list)
     }
     readings.push(...slots.values())
   }
+  for (const { fighters } of fights) for (const { name } of fighters) if (!names.has(key(name))) names.set(key(name), name)
 
   // Who was online at each reading: Maps' record, and whoever the positions have besides. A slot with anybody in it was
   // read; Maps' record doesn't say which found nobody.
@@ -345,37 +409,84 @@ export function reportOf({
     }
   }
 
-  // Who's seen with whom, away from either's own town and from where everyone passes through (spawn, the trading outposts, a siege's crowd counts).
-  const company = new Map<string, Map<string, { readings: number; days: Set<string> }>>()
   const atHome = (id: string, town: WorldTown | null) => Boolean(town && homes.get(id)?.town === town)
-  for (const { day, here } of readings) {
-    const out = here.filter((one) => !one.town || (one.town.kind === 'town' && !atHome(one.id, one.town)))
-    out.forEach((one, i) => {
-      for (const other of out.slice(i + 1)) {
-        if (apart(one.at, other.at) > TOGETHER_BLOCKS) continue
-        for (const [a, b] of [[one.id, other.id], [other.id, one.id]]) {
-          const pairs = company.get(a) ?? new Map<string, { readings: number; days: Set<string> }>()
-          const pair = pairs.get(b) ?? { readings: 0, days: new Set<string>() }
-          pair.readings++
-          pair.days.add(day)
-          pairs.set(b, pair)
-          company.set(a, pairs)
-        }
-      }
-    })
-  }
-
   const isAzanian = (id: string) => {
     const home = homes.get(id)
     return Boolean(home && isOurs(home.town))
   }
   const nationOf = (id: string) => homes.get(id)?.town.nation ?? null
+  const company = companyOf({ readings, fights, nationOf, homeOf: (id) => homes.get(id)?.town ?? null })
 
   /** Those with the most readings: so many from abroad and so many of Azania's own, so that leaving these out shows in no list's length. */
   const mostOf = <T extends { readings: number }>(all: [string, T][], many: number): [string, T][] => {
     const sorted = all.sort((a, b) => b[1].readings - a[1].readings)
     const [ours, abroad] = [true, false].map((which) => sorted.filter(([id]) => isAzanian(id) === which).slice(0, many))
     return [...abroad, ...ours].sort((a, b) => b[1].readings - a[1].readings)
+  }
+
+  // Who has to do with whom: of the company they keep, of those they fight beside and of those they fight, the closest.
+  const ties = new Map<string, { other: string; tie: Tie; as: TieKind }[]>()
+  for (const [pair, tie] of company.ties) {
+    const [a, b] = pair.split('\n')
+    // At peace, for all that's known: what's left once the meetings of enemies are taken off.
+    const calm = tie.meetings - tie.clashes - tie.unclear
+    const as: TieKind | null =
+      calm * 2 > tie.meetings && (tie.moved >= COMPANY.moved || (calm >= COMPANY.meetings && tie.readings >= COMPANY.readings && tie.days >= COMPANY.days))
+        ? 'company'
+        : Math.max(tie.beside, tie.against) >= COMPANY.battles
+          ? tie.beside >= tie.against
+            ? 'beside'
+            : 'against'
+          : tie.clashes + tie.unclear >= COMPANY.meetings
+            ? 'unclear'
+            : null
+    if (as) for (const [id, other] of [[a, b], [b, a]]) ties.set(id, [...(ties.get(id) ?? []), { other, tie, as }])
+  }
+  /** How much there is to a tie, to rank it by: of battles, the share of both's that they had in common, so that it isn't only whoever fights most. */
+  const closeness = (id: string, { other, tie, as }: { other: string; tie: Tie; as: TieKind }): number =>
+    as === 'company' || as === 'unclear' ? tie.meetings + 2 * tie.moved + 2 * (tie.places - 1) + tie.beside : tie[as] ** 2 / Math.sqrt((company.fought.get(id) ?? 1) * (company.fought.get(other) ?? 1))
+  const withOf = (id: string): PlayerFile['with'] =>
+    (['company', 'beside', 'against', 'unclear'] as const).flatMap((as) => {
+      const sorted = (ties.get(id) ?? []).filter((one) => one.as === as).sort((a, b) => closeness(id, b) - closeness(id, a))
+      return [false, true]
+        .flatMap((which) => sorted.filter(({ other }) => isAzanian(other) === which).slice(0, TIES_TOLD))
+        .sort((a, b) => closeness(id, b) - closeness(id, a))
+        .map(({ other, tie }) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), ...tie, as, sure: sureOfTie(as, tie) }))
+    })
+
+  // How they get about: the trips each makes, and each nation's.
+  type Trips = { from: End; to: End; trips: number; jumps: number; days: Set<string>; players: Set<string> }
+  const nationTrips = new Map<string, Map<string, Trips>>()
+  const endOf = (at: Point): End & { id: string } => {
+    const town = findTown(at)
+    return { id: town ? (town.id ?? town.name) : `${Math.floor(at[0] / WILDS)},${Math.floor(at[1] / WILDS)}`, town: town?.name ?? null, near: town ? null : nearest(at), at }
+  }
+  const usual = (trips: Map<string, Trips> | undefined, many: number, players = 1) =>
+    [...(trips?.values() ?? [])]
+      .filter((one) => one.trips >= ROUTE.trips && one.days.size >= ROUTE.days && one.players.size >= players)
+      .sort((a, b) => b.trips - a.trips)
+      .slice(0, many)
+      .map(({ from, to, trips, jumps, days, players }) => ({ from, to, trips, days: days.size, jump: jumps * 2 > trips, players: players.size }))
+  const waysOf = (id: string): Pick<PlayerFile, 'trail' | 'routes'> => {
+    const stops = stopsOf(seen.get(id) ?? [])
+    const mine = new Map<string, Trips>()
+    const nation = nationOf(id)
+    if (nation && !nationTrips.has(nationKey(nation))) nationTrips.set(nationKey(nation), new Map())
+    for (const trip of tripsOf(stops)) {
+      const [{ id: a, ...from }, { id: b, ...to }] = [endOf(trip.from.at), endOf(trip.to.at)].sort((one, other) => one.id.localeCompare(other.id))
+      if (a === b) continue
+      for (const trips of nation ? [mine, nationTrips.get(nationKey(nation))!] : [mine]) {
+        const route = trips.get(`${a}|${b}`) ?? { from, to, trips: 0, jumps: 0, days: new Set<string>(), players: new Set<string>() }
+        route.trips++
+        if (trip.jump) route.jumps++
+        route.days.add(dayOf(trip.to.from))
+        route.players.add(id)
+        trips.set(`${a}|${b}`, route)
+      }
+    }
+    const recent = stops.filter((stop) => now - stop.to <= TRAIL.ms).slice(-TRAIL.stops)
+    const routes = usual(mine, ROUTE.told).map(({ players: _, ...route }) => route)
+    return { ...(recent.length >= TRAIL.least && { trail: packTrail(recent) }), ...(routes.length && { routes }) }
   }
 
   // Who's on when who else is: more than their hours, and more than the days they play, would have it.
@@ -459,10 +570,9 @@ export function reportOf({
         }),
       hours: times.hours.map((count, hour) => (readAt[hour] ? round(count / readAt[hour]) : null)),
       online: { readings: times.readings, days: times.days.size, sure: sureOf(times.readings, times.days.size) },
-      with: mostOf(
-        [...(company.get(id) ?? [])].filter(([, pair]) => pair.readings >= COMPANY_READINGS && pair.days.size >= 2),
-        5,
-      ).map(([other, pair]) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), readings: pair.readings, days: pair.days.size })),
+      with: withOf(id),
+      ...(company.fought.has(id) && { fought: company.fought.get(id)! }),
+      ...waysOf(id),
       ...(times.days.size >= CHART_DAYS && {
         week: chart(times.week.map((count, at) => (readInWeek[at] ? (count / readInWeek[at]) * TOP_SHARE : null))),
         daily: chart(times.daily.map((count, at) => (count / readOn[at]) * TOP_SHARE)),
@@ -601,7 +711,40 @@ export function reportOf({
       seen: players.filter((player) => sameNation(player.nation, nation.name)).length,
       ...strength(`nation:${nationKey(nation.name)}`),
       ...chartsOf(`nation:${nationKey(nation.name)}`),
+      routes: usual(nationTrips.get(nationKey(nation.name)), ROUTE.nation, 2),
     }))
+
+  // Where people gather, told anew for each who may be told: a nation's own, everyone from abroad, and, where Azania's were there too, everyone.
+  const placesOf = (of: string | null, among: (id: string) => boolean, many: number, ours = false): GatheringPlace[] =>
+    company
+      .gatherings(among)
+      .filter((place) => place.readings >= GATHERINGS.readings && (of !== null || !ours || place.who.some(([id]) => isAzanian(id))))
+      .sort((a, b) => b.readings - a.readings || b.most - a.most)
+      .slice(0, many)
+      .map(({ town, at, battle, clashes, readings, days, most, last, hours, who }) => ({
+        of,
+        ...(ours && { ours: true as const }),
+        town: town?.name ?? null,
+        near: town ? null : nearest(at),
+        at,
+        mood: battle ? 'battle' : clashes * 2 > readings ? 'clash' : 'calm',
+        readings,
+        days,
+        sure: sureOf(readings * 3, days * 2),
+        most,
+        last,
+        hours,
+        people: who.length,
+        who: who.slice(0, GATHERINGS.who).map(([id, count]) => ({ name: names.get(id)!, nation: nationOf(id), ...(isAzanian(id) && { ours: true as const }), readings: count })),
+      }))
+  const about = new Set([...seen.keys()].map((id) => nationOf(id)).filter((nation) => nation !== null).map(nationKey))
+  const gatheringPlaces = [
+    ...placesOf(null, (id) => !isAzanian(id), GATHERINGS.told),
+    ...placesOf(null, () => true, GATHERINGS.told, true),
+    ...world.nations
+      .filter((nation) => about.has(nationKey(nation.name)))
+      .flatMap((nation) => placesOf(nation.name, (id) => sameNation(nationOf(id), nation.name) && isAzanian(id) === sameNation(nation.name, homeNation), GATHERINGS.nation, sameNation(nation.name, homeNation))),
+  ]
 
   // What's new.
   const findings: Finding[] = []
@@ -698,6 +841,7 @@ export function reportOf({
     readings: readings.length,
     online: { since: onlineSince, days: new Set(onlineInOrder.map((reading) => reading.day)).size, readings: onlineInOrder.length },
     charts: { days: chartDays },
+    gatherings: gatheringPlaces,
     findings: told,
     players,
     towns,
@@ -712,12 +856,19 @@ export function reportOf({
  * another is named.
  */
 export function reportFor(report: Report, { nations, home }: Clearance): Report {
-  if (!nations && home) return report
   const cleared = nations && new Set(nations.map(nationKey))
   const abroad = (nation: string | null) => !cleared || (nation !== null && cleared.has(nationKey(nation)))
   const may = (one: { ours?: true; nation: string | null }) => (one.ours ? home : abroad(one.nation))
+  // With Azania's own counted, a place is told once, the fuller way.
+  const placeKey = (one: GatheringPlace) => `${one.of ?? ''}|${one.town ?? one.at.map((block) => Math.floor(block / 128)).join()}|${one.mood === 'battle'}`
+  const fuller = new Set(home ? report.gatherings?.filter((one) => one.ours && one.of === null).map(placeKey) : [])
+  const gatherings = report.gatherings?.filter((one) =>
+    one.of === null && cleared ? false : one.ours ? home : (one.of === null || abroad(one.of)) && !(one.of === null && fuller.has(placeKey(one))),
+  )
+  if (!nations && home) return { ...report, ...(gatherings && { gatherings }) }
   return {
     ...report,
+    ...(gatherings && { gatherings }),
     findings: report.findings.filter((finding) => may(finding) && (!cleared || finding.ours || finding.kind !== 'moved' || ((!finding.from || abroad(finding.from)) && (!finding.to || abroad(finding.to))))),
     players: report.players.filter(may).map((player) => ({ ...player, with: player.with.filter(may), ...(player.peers && { peers: player.peers.filter(may) }) })),
     towns: report.towns.filter(may).map((town) => ({ ...town, visitors: town.visitors.filter(may) })),
