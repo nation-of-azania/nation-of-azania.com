@@ -17,10 +17,12 @@ import { NoPlayer, PlayerCards } from '@/components/members/PlayerCards'
 import { PlayerNames } from '@/components/members/PlayerNames'
 import { TakenAway } from '@/components/members/TakenAway'
 import { Writing, type WritingGrant } from '@/components/members/Writing'
+import { Confirmed, YourPlayer } from '@/components/members/YourPlayer'
 import { articleHref, playerAvatar, resolveByline } from '@/components/site/format'
 import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
 import { findAbroad, getDrawn, getHoldings, getPlayer, getTrashed, townNames, unplaced, type Holdings as HoldingsOf } from '@/lib/playerPage'
+import { claimOf } from '@/lib/claims'
 import { getSiteTree } from '@/lib/site'
 import { signedIn } from '@/lib/signedIn'
 import { mayDraw } from '@/maps/cartography'
@@ -143,13 +145,22 @@ export default async function AccountPage() {
   const displayName = user.name ?? user.username ?? 'player'
 
   const asked = getPlayer(payload, user)
-  const [player, drawn, articles, press, trashed] = await Promise.all([
+  const [player, drawn, articles, press, trashed, waiting] = await Promise.all([
     asked,
     getDrawn(payload, user.id),
     getArticles(payload, user),
     getPressLine(payload, user),
     asked.then(({ rights }) => getTrashed(payload, user, rights)),
+    // For admins: how many accounts from an open invitation wait to be confirmed (src/lib/claims.ts).
+    maySetNames
+      ? payload
+          .count({ collection: 'users', where: { claimCode: { exists: true } } })
+          .then(({ totalDocs }) => totalDocs)
+          .catch(() => 0)
+      : 0,
   ])
+  // Nobody has proved or confirmed a player for this account, and walks are off: they say who they are, and post a code (YourPlayer).
+  const asksWho = !WALKS_ON && !maySetNames && player.names.length === 0
   // Not waited for: the names that live abroad arrive after the page (PlayerCards, MapRights).
   const abroad = findAbroad(payload, unplaced(player), player.ours)
   const holdings = getHoldings(payload, player)
@@ -178,18 +189,36 @@ export default async function AccountPage() {
         <h1 className="font-display text-4xl text-sea-950 [overflow-wrap:anywhere] md:text-5xl">Hello, {displayName}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-500">This is your page. Only you can see it.</p>
         <DoubleRule className="mt-6" />
+        {waiting > 0 ? (
+          <p className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-l-4 border-saffron-500 bg-saffron-100 px-4 py-3 text-[15px] leading-relaxed text-ink-700">
+            <span>
+              <strong className="font-semibold text-ink-900">{waiting === 1 ? 'One new account waits' : `${waiting} new accounts wait`}</strong> for
+              you to confirm who they are.
+            </span>
+            <LinkButton href="/confirm" prefetch={false} variant="primary">
+              Confirm players
+            </LinkButton>
+          </p>
+        ) : null}
 
         <section aria-labelledby="in-the-game">
           <SectionHeading eyebrow="On Rulercraft" id="in-the-game" rule={false} title="You in the game" />
-          <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
+          {player.names.length > 0 && !maySetNames ? (
+            <div className="mt-6">
+              <Confirmed names={player.names} />
+            </div>
+          ) : null}
+          <div className={`${player.names.length > 0 && !maySetNames ? '' : 'mt-6 '}grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[repeat(3,minmax(0,1fr))]`}>
             {player.names.length > 0 ? (
               <PlayerCards abroad={abroad} className="lg:col-span-2" homes={player.homes} names={player.names} />
+            ) : asksWho ? (
+              <YourPlayer claim={claimOf(user)} className="lg:col-span-2" />
             ) : (
               <NoPlayer className="lg:col-span-2" />
             )}
             <MapRights abroad={abroad} player={player} />
           </div>
-          <PlayerNames names={{ java: user.minecraftName ?? null, bedrock: user.bedrockName ?? null }} own={maySetNames} />
+          {asksWho ? null : <PlayerNames names={{ java: user.minecraftName ?? null, bedrock: user.bedrockName ?? null }} own={maySetNames} />}
         </section>
 
         <section aria-labelledby="your-places" className="mt-16">
@@ -268,7 +297,7 @@ export default async function AccountPage() {
                 {' '}
                 Your player names are{' '}
                 <a className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="#your-players">
-                  {WALKS_ON ? 'added by walking in the game' : 'added and changed by an admin'}
+                  {WALKS_ON ? 'added by walking in the game' : asksWho ? 'added once an admin has confirmed who you are' : 'added and changed by an admin'}
                 </a>
                 .{WALKS_ON ? ' If you can’t, an admin can set them for you.' : null}
               </>

@@ -33,6 +33,7 @@ import { UndoMapWork as UndoMapWork_b8a0d6e85ab599125f8fc3655e095c5e } from '../
 import { EntryNameField as EntryNameField_a9ecec755b61c2ec3f25bbb7dedbe594 } from '../../../components/admin/ListEntryFields'
 import { EntryClassesField as EntryClassesField_a9ecec755b61c2ec3f25bbb7dedbe594 } from '../../../components/admin/ListEntryFields'
 import { InviteLink as InviteLink_973e26fc2115b1ef89929cbb95e95fec } from '../../../components/admin/InviteLink'
+import { PlayersWaiting as PlayersWaiting_b5146feeed69981309a5f40a72f41478 } from '../../../components/admin/PlayersWaiting'
 import { RegistryIcon as RegistryIcon_d6e5a03ac347c0f3fe350c498c861719 } from '../../../components/admin/RegistryGraphics'
 import { RegistryLogo as RegistryLogo_d6e5a03ac347c0f3fe350c498c861719 } from '../../../components/admin/RegistryGraphics'
 import { LoginHelp as LoginHelp_d6e5a03ac347c0f3fe350c498c861719 } from '../../../components/admin/RegistryGraphics'
@@ -78,6 +79,7 @@ export const importMap = {
   "/components/admin/ListEntryFields#EntryNameField": EntryNameField_a9ecec755b61c2ec3f25bbb7dedbe594,
   "/components/admin/ListEntryFields#EntryClassesField": EntryClassesField_a9ecec755b61c2ec3f25bbb7dedbe594,
   "/components/admin/InviteLink#InviteLink": InviteLink_973e26fc2115b1ef89929cbb95e95fec,
+  "/components/admin/PlayersWaiting#PlayersWaiting": PlayersWaiting_b5146feeed69981309a5f40a72f41478,
   "/components/admin/RegistryGraphics#RegistryIcon": RegistryIcon_d6e5a03ac347c0f3fe350c498c861719,
   "/components/admin/RegistryGraphics#RegistryLogo": RegistryLogo_d6e5a03ac347c0f3fe350c498c861719,
   "/components/admin/RegistryGraphics#LoginHelp": LoginHelp_d6e5a03ac347c0f3fe350c498c861719,

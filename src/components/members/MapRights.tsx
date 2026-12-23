@@ -157,9 +157,9 @@ export function MapRights({ player, abroad, className }: { player: Player; abroa
               </>
             ) : (
               <>
-                Once an admin has added{' '}
+                Once an admin has confirmed{' '}
                 <a className={link} href="#your-players">
-                  your player
+                  which player you are
                 </a>
                 , you can draw in the town you live in, in any nation
               </>

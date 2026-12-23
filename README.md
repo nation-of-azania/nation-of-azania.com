@@ -179,8 +179,8 @@ account never write a word. In order:
    the town it lives in (or rules) and its nation, linked to their pages on
    Azeegle Maps, under a picture of the town's own ground; and what they may
    do on the map, in plain words; and **Your players**, the names on their
-   account, which an admin adds or changes (or they do, while walks are on:
-   *Sign-up*, below).
+   account, which an admin confirms or changes (or they add themselves, while
+   walks are on: *Sign-up*, below); until there's one, the code to post.
 2. **What you've drawn**: their places, roads and events, newest first, with
    the town, in any nation; and what's been taken off the map, of theirs or
    by them, to put back while it's kept.
@@ -254,10 +254,19 @@ someone from elsewhere otherwise, and that follows them when they move. An
 admin may still make someone a *Resident*, a member wherever they live.
 *May add photos* is ticked by hand, too (Users → Azeegle Maps).
 
-**An invitation without a name** is good for as many accounts as it says (a
-whole town, say). Each person tells their name in the game, which becomes the
-account's display name and nothing more: the player is theirs, and with it
-their town on the map, once an admin has entered the name under Users.
+**An open link** is an invitation with the name left empty, to post in public:
+good for as many accounts as it says (up to 500), until when it says, or until
+it's closed. Whoever uses it says which player they are, and can only look
+around until an admin confirms it. Their page shows a code of five characters
+to post, in the game or on Discord. The admin sees who posted it, opens the
+link in their message, or `/confirm`, where all who wait are listed, and
+presses once: then the player is on the account. The code is for that one
+account and that one name (another name gets another code), it opens nothing,
+and only admins can look it up; the name someone signs in with stays private,
+since five wrong passwords lock an account, though `/confirm` finds an account
+by it, too. In the game, the chat shows who's speaking; on Discord anyone can
+call themselves anything, so there it takes knowing whose account it is. All of
+it is in `src/lib/claims.ts`, and `pnpm test:standing` checks it.
 
 One account a player: nobody is invited, or gets in, whose player already has
 one. An invitation's places are counted in one step by the database

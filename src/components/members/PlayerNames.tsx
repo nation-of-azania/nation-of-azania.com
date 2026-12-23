@@ -56,10 +56,9 @@ export function PlayerNames({ names, own = false }: { names: Names; /** They're 
             </a>
             .
           </>
-        ) : names.java || names.bedrock ? (
-          'An admin adds and changes these, so nobody can pretend to be you. To add your other player or change a name, ask one in the game or on Discord.'
         ) : (
-          'An admin adds these, so nobody can pretend to be you. If yours isn’t here yet, ask one in the game or on Discord, and say which player you are.'
+          // Someone with no player at all doesn't come here: they're asked who they are instead (YourPlayer).
+          'An admin adds and changes these, so nobody can pretend to be you. To add your other player or change a name, ask one in the game or on Discord.'
         )}
       </p>
       <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">

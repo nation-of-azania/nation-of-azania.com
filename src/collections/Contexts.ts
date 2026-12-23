@@ -25,7 +25,7 @@ import { refreshOnChange, refreshOnDelete } from '../hooks/refreshSite'
 
 /** URL segments a top-level context can't take: routes the site already uses. */
 const RESERVED_TOP_SLUGS = new Set([
-  'admin', 'api', 'account', 'login', 'join', 'preview', 'draft', 'og', 'mapclip', 'maps', 'govsec', 'feeds', 'feed.xml', 'litematic', 'media', 'next', '_next',
+  'admin', 'api', 'account', 'login', 'join', 'confirm', 'preview', 'draft', 'og', 'mapclip', 'maps', 'govsec', 'feeds', 'feed.xml', 'litematic', 'media', 'next', '_next',
 ])
 /** `/<top>/articles/…` is each top-level context's article archive; `/<top>/sanctions/…`, its sanction lists. */
 const RESERVED_SECOND_SLUGS = new Set(['articles', 'sanctions'])

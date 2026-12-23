@@ -15,6 +15,7 @@ import { describe } from '../src/lib/describe'
 import { changeOwnership } from '../src/lib/ownership'
 import { worldReading } from '../src/lib/snapshot'
 import { undoWork } from '../src/lib/undoWork'
+import { claimants, confirmClaim, findClaimant, refuseClaim, sayWho } from '../src/lib/claims'
 import { acceptInvite } from '../src/lib/invites'
 import { arrive, beginWalk, finishJoin, finishLink, finishReset, type Tools } from '../src/lib/walk'
 import type { Point } from '../src/maps/geo'
@@ -259,12 +260,44 @@ try {
   check(await refused(inviteFor({ player: vouched.toLowerCase() })), 'nobody is invited who has an account, in any case')
   const phone = await inviteFor({ player: `.P${stamp}`.slice(0, 16) })
   check((await acceptInvite(payload, { code: phone.code!, ...mine, username: `phone-${stamp}` })).ok && (await accountCalled(`phone-${stamp}`))?.bedrockName === phone.player, 'a name with a dot goes on as the Bedrock one')
-  const open = await inviteFor({ note: `Open ${stamp}`, most: 2 })
+  const open = await inviteFor({ note: `Open ${stamp}`, most: 3 })
   const nameless = await acceptInvite(payload, { code: open.code!, ...mine, username: `open-${stamp}` })
   check(!nameless.ok && Boolean(nameless.errors?.name), 'an invitation that names nobody asks who they are')
   check((await acceptInvite(payload, { code: open.code!, ...mine, username: `open-${stamp}`, name: 'Says_So' })).ok, 'and makes an account')
   const saidSo = await accountCalled(`open-${stamp}`)
-  check(saidSo?.name === 'Says_So' && !saidSo.minecraftName && !saidSo.bedrockName, 'but only says the name: the player isn’t theirs until an admin adds it')
+  check(saidSo?.name === 'Says_So' && !saidSo.minecraftName && !saidSo.bedrockName, 'but only says the name: the player isn’t theirs until an admin confirms it')
+  const waits = async (username: string) => (await claimants(payload)).find((one) => one.username === username)
+  const first = await waits(`open-${stamp}`)
+  check(/^[2-9A-Z]{5}$/.test(first?.code ?? '') && first?.player === 'Says_So' && first.code === saidSo?.claimCode, 'it gets a code to post, and waits')
+  const everyone = await claimants(payload)
+  check(
+    [first!.code, first!.code.toLowerCase(), `I’m Says_So on Rulercraft: https://azania.example/confirm/${first!.code}`, `#${first!.code}.`, `open-${stamp}`].every((said) => findClaimant(everyone, said)?.id === first!.id),
+    'it’s found by the code in any message, or by the sign-in name alone',
+  )
+  check(!findClaimant(everyone, 'nobody here') && !findClaimant(everyone, '') && !findClaimant(everyone, `it’s open-${stamp} here`), 'and by nothing else')
+  const asSelf = { ...saidSo!, collection: 'users' as const }
+  await payload.update({ collection: 'users', id: saidSo!.id, data: { claim: 'Forged', claimCode: 'AAAAA', minecraftName: 'Forged' } as never, user: asSelf, overrideAccess: false })
+  const still = await accountCalled(`open-${stamp}`)
+  check(still?.claim === 'Says_So' && still.claimCode === first!.code && !still.minecraftName, 'nobody writes their own code, or puts the player on themselves')
+  check((await payload.find({ collection: 'users', where: { claimCode: { exists: true } }, user: asSelf, overrideAccess: false })).docs.every(({ id }) => id === saidSo!.id), 'nor sees who else waits')
+  check((await acceptInvite(payload, { code: open.code!, ...mine, username: `rival-${stamp}`, name: 'says_so' })).ok, 'two may say they’re the same player')
+  const rival = await accountCalled(`rival-${stamp}`)
+  // The form sent twice above said this name, too.
+  check((await waits(`rival-${stamp}`))?.rivals === 2 && (await waits(`open-${stamp}`))?.rivals === 2 && !(await waits(taken))?.taken, 'and the admin is told of it')
+  check(!(await sayWho(payload, rival!, 'no such name!')).ok && !(await sayWho(payload, rival!, vouched)).ok, 'nobody says a name no player could have, or one with an account')
+  check((await sayWho(payload, rival!, '.Pocket_1')).ok && (await accountCalled(`rival-${stamp}`))?.claimCode !== rival!.claimCode && !(await confirmClaim(payload, rival!.claimCode!)).ok, 'another name gets another code, and the one before is void')
+  check((await confirmClaim(payload, first!.code)).ok, 'an admin confirms the code')
+  const settled = await accountCalled(`open-${stamp}`)
+  check(settled?.minecraftName === 'Says_So' && !settled.claim && !settled.claimCode && !(await waits(`open-${stamp}`)), 'then the player is theirs, and nothing waits')
+  const late = await waits(taken)
+  check(late?.taken === true && late.rivals === 0 && !(await confirmClaim(payload, late.code)).ok, 'and nobody else can be confirmed as that player')
+  check(!(await confirmClaim(payload, first!.code)).ok && !(await sayWho(payload, settled!, 'Someone')).ok, 'once only, and the name isn’t theirs to change')
+  const pocket = await accountCalled(`rival-${stamp}`)
+  check((await refuseClaim(payload, pocket!.claimCode!)).ok && !(await waits(`rival-${stamp}`)) && (await accountCalled(`rival-${stamp}`))?.minecraftName == null, 'one turned down keeps the account, without a player')
+  await sayWho(payload, (await accountCalled(`rival-${stamp}`))!, '.Pocket_1')
+  await payload.update({ collection: 'users', id: pocket!.id, data: { bedrockName: 'Pocket_1' } })
+  const byHand = await accountCalled(`rival-${stamp}`)
+  check(byHand?.bedrockName === '.Pocket_1' && !byHand.claimCode && !byHand.claim, 'a name an admin enters by hand settles it, too')
   await payload.update({ collection: 'invites', id: open.id, data: { closed: true } })
   check(!(await acceptInvite(payload, { code: open.code!, ...mine, username: `late-${stamp}`, name: 'Says_So' })).ok, 'a closed one makes no more')
 

@@ -2,15 +2,17 @@ import type { Payload } from 'payload'
 
 import { MINECRAFT_NAME } from '../fields/minecraftName'
 
+import { BAD_NAME, hasAccount, newClaimCode } from './claims'
 import { accountsOf, nameField } from './playerAccounts'
 
 /**
  * Accounts by invitation (src/collections/Invites.ts). An admin who names
  * the player on an invitation vouches for them: whoever has the link makes
  * the account, and the name is on it from the start. One that names nobody
- * makes accounts without a player, which own nothing in the game until an
- * admin adds the name, or, while walks are on (src/maps/walk.ts), asks its
- * player to walk (src/lib/walk.ts).
+ * is a link to post anywhere: it makes accounts without a player, which own
+ * nothing in the game until an admin confirms who they are by the code they
+ * post (src/lib/claims.ts), or, while walks are on (src/maps/walk.ts), asks
+ * its player to walk (src/lib/walk.ts).
  *
  * Whether someone counts as Azania's own isn't asked: a player's account is
  * a member's while the player lives in one of its towns, and not when they
@@ -74,17 +76,15 @@ export async function giveBack(payload: Payload, invite: number): Promise<void> 
 
 const CLOSED: FinishAnswer = { ok: false, message: 'This invitation has been used or has run out. Ask whoever sent it for a new one.' }
 
-/** A new account from an invitation: for the player it names, else for whoever they say they are, whose name an admin then adds. */
+/** A new account from an invitation: for the player it names, else for whoever they say they are, which an admin then confirms. */
 export async function acceptInvite(payload: Payload, { code, name, ...signIn }: SignIn & { code: string; name?: string }): Promise<FinishAnswer> {
   const invite = await openInvite(payload, code)
   if (!invite) return CLOSED
   const says = invite.player ?? (name ?? '').trim()
   const errors = await signInErrors(payload, signIn, says)
-  if (!MINECRAFT_NAME.test(says)) errors.name = 'Your name in the game: 3 to 16 letters, digits or underscores, with a dot in front if you play on Bedrock.'
+  if (!MINECRAFT_NAME.test(says)) errors.name = BAD_NAME
   if (Object.keys(errors).length) return { ok: false, errors }
-  if (invite.player && (await accountsOf(payload, invite.player)).length) {
-    return { ok: false, message: `${invite.player} already has an account. If it’s yours and you’ve lost the password, ask an administrator for a new one.` }
-  }
+  if ((await accountsOf(payload, says)).length) return { ok: false, message: hasAccount(says) }
   if (!(await takePlace(payload, invite.id))) return CLOSED
   const username = signIn.username.trim().toLowerCase()
   try {
@@ -95,7 +95,7 @@ export async function acceptInvite(payload: Payload, { code, name, ...signIn }: 
         password: signIn.password,
         name: says.replace(/^\./, ''),
         role: 'player',
-        ...(invite.player ? nameField(invite.player) : {}),
+        ...(invite.player ? nameField(invite.player) : { claim: says, claimCode: newClaimCode() }),
         invite: invite.id,
       },
       depth: 0,

@@ -117,8 +117,9 @@ export function NewAccount({ send, lead, askName = false, onMade, onOver, classN
       ) : null}
       {askName ? (
         <p className="border-l-4 border-saffron-500 bg-saffron-100 px-4 py-3 text-sm leading-relaxed text-ink-700">
-          <strong className="font-semibold text-ink-900">The name isn’t yours here straight away.</strong> An admin adds it to your account first.
-          Until then you can sign in and look around; drawing on the map in your town starts once it’s added.
+          <strong className="font-semibold text-ink-900">One more step after this.</strong> You’ll get a short code to post in the game or on
+          Discord, so an admin can see it’s really you. Until they’ve confirmed it you can sign in and look around; drawing in your town
+          starts after.
         </p>
       ) : null}
       <Field

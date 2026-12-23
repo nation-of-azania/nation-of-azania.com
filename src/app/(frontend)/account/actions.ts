@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache'
 import { headers as nextHeaders } from 'next/headers'
 import { getPayload, ValidationError } from 'payload'
 
+import { sayWho, type ClaimAnswer } from '@/lib/claims'
+
 /**
  * Self-service account settings for everyone with an account, residents
  * included, so nobody needs the admin panel to manage themselves. Every change
@@ -141,4 +143,11 @@ export async function changePassword(
     })
   }
   return { ok: true, message: 'Password changed. Any other devices have been signed out.' }
+}
+
+/** Someone without a player says which one they are, for an admin to confirm (src/lib/claims.ts). */
+export async function sayWhoIAm(name: string): Promise<ClaimAnswer> {
+  const { payload, user } = await currentUser()
+  if (!user) return { ok: false, message: 'Your session has ended. Sign in again to continue.' }
+  return sayWho(payload, user, String(name ?? '').slice(0, 20))
 }

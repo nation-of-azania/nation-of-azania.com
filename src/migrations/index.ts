@@ -62,6 +62,7 @@ import * as migration_20261223_142007_azeegle_news from './20261223_142007_azeeg
 import * as migration_20261223_142100_open_azeegle_news from './20261223_142100_open_azeegle_news';
 import * as migration_20261223_151021_invite_names from './20261223_151021_invite_names';
 import * as migration_20261223_152000_accounts_by_name from './20261223_152000_accounts_by_name';
+import * as migration_20261223_152555_player_claims from './20261223_152555_player_claims';
 
 export const migrations = [
   {
@@ -383,5 +384,10 @@ export const migrations = [
     up: migration_20261223_152000_accounts_by_name.up,
     down: migration_20261223_152000_accounts_by_name.down,
     name: '20261223_152000_accounts_by_name',
+  },
+  {
+    up: migration_20261223_152555_player_claims.up,
+    down: migration_20261223_152555_player_claims.down,
+    name: '20261223_152555_player_claims'
   },
 ];
