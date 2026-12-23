@@ -5,7 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/blocks/components/shared'
 
 /**
- * Tells the lamps in the windows (./Coast.tsx) where the pointer is, as a
+ * Tells the lamps in the windows (./Townscape.tsx) where the pointer is, as a
  * fraction of the scene's own box in two CSS properties; azeegle.css turns
  * each lamp towards it. One listener writing one style a frame, whatever
  * the number of windows, and nothing leaves the page. A reader who asked

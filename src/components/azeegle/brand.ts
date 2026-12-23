@@ -15,8 +15,8 @@ export const AZEEGLE_ICONS = {
   apple: { url: '/azeegle/apple-icon.png', sizes: '180x180' },
 }
 
-/** The brand's sea (globals.css → --color-azeegle-sea). */
+/** The brand's blue (globals.css → --color-azeegle-sea). */
 export const AZEEGLE_THEME = '#0f5f93'
 
-/** The front page's preview: the coast, drawn once from the page itself. */
+/** The front page's preview: the town, drawn once from the page itself. */
 export const AZEEGLE_CARD = { url: '/azeegle/card.png', ...CARD, alt: 'Azeegle. We keep Azania.' }

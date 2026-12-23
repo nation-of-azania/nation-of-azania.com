@@ -51,7 +51,7 @@
   }
 }
 
-/* The light on the point comes on, once, as the page opens. */
+/* The light over the town comes on, once, as the page opens. */
 @media (prefers-reduced-motion: no-preference) {
   .az-beam {
     animation: az-light 1.8s 0.25s cubic-bezier(0.3, 0, 0.2, 1) backwards;
