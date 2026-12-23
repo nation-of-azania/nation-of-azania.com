@@ -223,10 +223,18 @@
   left: var(--az-nib, 50%);
   transform: translateX(-50%) rotate(-45deg);
 }
-/* A siege's card is kept within the map's height; its nib points at the banner wherever the card sits. */
+/* A siege's card is kept within the map's height, a player's within what a phone leaves of it; the nib points at the banner or the head wherever the card sits. */
+.az-player-card[data-side='right']::before,
+.az-player-card[data-side='left']::before,
 .az-siege-card[data-side='right']::before,
 .az-siege-card[data-side='left']::before {
   top: var(--az-nib-y, 50%);
+}
+/* On a phone the map's notes (a siege of ours, a layer's key) lie where a player's card opens: they stand aside until it closes. */
+@media (max-width: 1023.98px) {
+  .az-maps:has(.az-player-card) .az-map-notes {
+    visibility: hidden;
+  }
 }
 /* While a tool is in hand, the features step aside so clicks reach the map; the editor's own marks (a view's highlights, to pick) don't. */
 .az-maps[data-tool] .az-overlay .az-hit,

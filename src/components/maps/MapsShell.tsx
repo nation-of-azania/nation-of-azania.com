@@ -121,6 +121,10 @@ import { useWorld } from './world'
 
 import './maps.css'
 
+/** The height a player's head and the card hung from it take, and the map's width from which the card fits beside the head (layers/PlayersLayer.tsx → placeCard). */
+const PLAYER_CARD_ROOM = 290
+const CARD_BESIDE_FROM = 564
+
 /**
  * The map's JavaScript (Leaflet and the scene) is loaded only in the
  * browser, only on /maps, and never with any other page's bundle.
@@ -593,8 +597,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
    * winning.
    */
   const look = useCallback(
-    (target: LookTarget, how?: { stay?: boolean }) => {
-      if (!globeHost.current?.look(target, Boolean(how?.stay))) flatLook(target)
+    (target: LookTarget, how?: { stay?: boolean; cover?: Insets }) => {
+      if (!globeHost.current?.look(target, Boolean(how?.stay))) flatLook(target, how?.cover)
     },
     [flatLook],
   )
@@ -718,13 +722,36 @@ export function MapsShell({ data: served, children }: ShellProps) {
   // A player picked from the list (ui/PlayersList.tsx): in the war view the sidebar takes them; otherwise the map
   // flies to them and their card opens beside their head.
   const pickStore = useMemo(() => createStore<{ name: string } | null>(null), [])
+  const controlsRef = useRef<HTMLDivElement>(null)
+  /** What covers the map on a phone: the search and the row of controls at its head, the sheet, as far up as it rests, at its foot. */
+  const covered = useCallback(
+    (at: SheetState = sheet): Insets | null =>
+      wide
+        ? null
+        : {
+            top: controlsRef.current?.getBoundingClientRect().bottom ?? 104,
+            bottom: at === 'peek' ? 76 : at === 'half' ? window.innerHeight * 0.5 : window.innerHeight - 72,
+          },
+    [wide, sheet],
+  )
   const pickOnline = useCallback(
     (player: LivePlayer) => {
       if (warRef.current) return focusWar({ kind: 'player', name: player.name })
       pickStore.set({ name: player.name })
-      look({ centre: playerPoint(player), zoom: 1, minZoom: true })
+      const target = { centre: playerPoint(player), zoom: 1, minZoom: true }
+      let cover = covered()
+      if (!cover) return look(target)
+      // The sheet steps down where the head and its card wouldn't both show over it.
+      if (window.innerHeight - cover.top - cover.bottom < PLAYER_CARD_ROOM) {
+        setSheet('peek')
+        cover = covered('peek') ?? cover
+      }
+      // On a narrow map the card hangs below the head, so the head comes to rest that much higher.
+      const free = window.innerHeight - cover.top - cover.bottom
+      const hung = window.innerWidth < CARD_BESIDE_FROM ? Math.max(0, Math.min(240, free - 60)) : 0
+      look(target, { cover: { top: cover.top, bottom: cover.bottom + hung } })
     },
-    [warRef, focusWar, pickStore, look],
+    [warRef, focusWar, pickStore, look, covered],
   )
   const followBroken = useCallback(() => setFollowing(false), [])
   const watched = warFocus?.kind === 'player' ? warFocus.name : null
@@ -1888,6 +1915,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
                 sieges={war.sieges}
                 onSiege={onSiegeMark}
                 pickStore={pickStore}
+                covered={covered}
                 govsec={govsec?.on && govsec.status === 'ready' ? (govsec.chunk?.Layer ?? null) : null}
                 onPull={globeSupport && !editor ? onPull : undefined}
                 capitals={war.capitals}
@@ -1936,7 +1964,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
           {(ourSieges.length && !warOn && !toldInFront) || extras.diplomacy || govsec?.on ? (
             <div
               className={cn(
-                'pointer-events-none absolute z-10 flex flex-col items-start gap-2',
+                'pointer-events-none az-map-notes absolute z-10 flex flex-col items-start gap-2',
                 // Clear of the controls: beside their column on a wide map; on a phone, where their row takes the
                 // width under the search, beneath that row and beside the zoom's column.
                 wide
@@ -2011,9 +2039,16 @@ export function MapsShell({ data: served, children }: ShellProps) {
               return (
                 // On a phone, the controls in a row under the search, the zoom beneath; the box lets presses
                 // through to the map (it spans the map's top corner, where a road's lane may lie under a finger).
-                <div className="pointer-events-none absolute right-3 top-16 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+                // The box itself takes no layer: the row has its own, which rises over the search and the sheet while
+                // one of its panels is open. Seven buttons close up on the narrowest phone; large text wraps them.
+                <div className="pointer-events-none absolute left-3 right-3 top-16 flex flex-col items-end gap-2 [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-10">
                   {notes}
-                  <div className="flex items-start gap-2">{controls}</div>
+                  <div
+                    className="flex flex-wrap items-start justify-end gap-2 has-[[aria-expanded=true]]:z-40 max-[22rem]:has-[>:nth-child(7)]:gap-x-0.5"
+                    ref={controlsRef}
+                  >
+                    {controls}
+                  </div>
                   {zoom}
                 </div>
               )

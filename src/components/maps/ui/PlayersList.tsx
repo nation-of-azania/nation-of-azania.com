@@ -11,7 +11,7 @@ import { spoken } from '@/maps/data'
 import type { LivePlayer } from '@/maps/players'
 import type { Siege, WorldTown } from '@/maps/world'
 
-import { useStore, type Store } from '../hooks'
+import { useMediaQuery, useStore, type Store } from '../hooks'
 import type { LiveState } from '../live'
 import { EYEBROW, FIELD, Popover } from './chrome'
 import { Head } from './Head'
@@ -151,6 +151,8 @@ export function PlayersList({
   const live = useStore(store)
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
+  const findable = live.players.length > 6
+  const keyed = useMediaQuery('(pointer: fine)', false)
   // By nation: the viewer's own first, then the rest by how many are on, then those of no town the map knows.
   const groups = useMemo(() => {
     const byNation = new Map<string, LivePlayer[]>()
@@ -171,8 +173,9 @@ export function PlayersList({
     .filter((group) => group.players.length)
 
   return (
-    <div className="flex max-h-[min(70vh,40rem)] flex-col">
-      <div className="px-1 pb-2 pt-1">
+    // On a phone the popover is what scrolls, the field staying at its top; elsewhere the names scroll under the head.
+    <div className="flex max-h-[var(--az-own,min(70vh,40rem))] flex-col">
+      <div className={cn('px-1 pt-1', !findable && 'pb-2')}>
         <p className="flex items-baseline justify-between gap-3">
           <span className="text-[15px] font-semibold text-ink-900">
             {live.status === 'live'
@@ -194,21 +197,25 @@ export function PlayersList({
               : 'Choose a siege to see its sides'}
           </p>
         ) : null}
-        {live.players.length > 6 ? (
-          <label className="relative mt-2 block">
+      </div>
+      {findable ? (
+        <div className="shrink-0 px-1 py-2 max-lg:sticky max-lg:-top-2 max-lg:z-10 max-lg:bg-sand-50">
+          <label className="relative block">
             <span className="sr-only">Find a player</span>
             <Icon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" name="search" />
             <input
-              autoFocus
-              className={cn(FIELD, 'py-1.5 pl-9 text-[15px]')}
+              // Not under a finger, where it would bring the keyboard up over the list.
+              autoFocus={keyed}
+              // Sixteen pixels under a finger: Safari zooms the page into any smaller field.
+              className={cn(FIELD, 'py-1.5 pl-9 text-[15px] pointer-coarse:text-[max(1rem,16px)]')}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Find a player"
               type="search"
               value={query}
             />
           </label>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {shown.length === 0 ? (
           <p className="px-1 pb-2 text-[14px] text-ink-500">

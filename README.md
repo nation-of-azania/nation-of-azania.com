@@ -808,7 +808,8 @@ column at the bottom right, their menus opening to the left (`PopoverSide` in
 closes what's open (`onClear` in `MapScene.tsx`, held back a moment so a
 mark's own opening or a double click's zoom wins), as Escape does. On a phone
 the name and search float over the map's top, the controls under them, and
-the sheet holds the panel. Scrollbars are thin, without arrows, and show only
+the sheet holds the panel; the controls' menus open over the sheet, within
+what the window shows, the keyboard up or not (`seat` in `ui/chrome.tsx`). Scrollbars are thin, without arrows, and show only
 while the pointer is over what scrolls (`maps.css`).
 
 - Azania's **towns**, read from Towny: their claims, names and facts; and the **sites** the server runs and the nation holds (see *Server sites* below).

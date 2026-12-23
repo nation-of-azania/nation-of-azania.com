@@ -146,6 +146,8 @@ export type SceneProps = {
   named: boolean
   /** A player picked from the list: their card opens beside their head. */
   pickStore: Store<{ name: string } | null>
+  /** What covers the map's head and foot on a phone, for a player's card to keep clear of; null on a wide screen. */
+  covered: () => Insets | null
   /** GovSec's layer of where players are usually seen, for a cleared reader who has it open (../govsec/map.tsx); null for everyone else. */
   govsec?: ComponentType | null
   /**
@@ -209,7 +211,7 @@ function nearby(target: LookTarget, near: number): LookTarget {
  * this turns it into the picture and sends back what the map says.
  */
 export function MapScene(props: SceneProps) {
-  const { initial, editor, onApi, onMove, onPointer, onEditor, live, liveStore, named, war, pickStore, data, mine, sides, people } = props
+  const { initial, editor, onApi, onMove, onPointer, onEditor, live, liveStore, named, war, pickStore, covered, data, mine, sides, people } = props
   const { world, sieges, siegeOpen, onSiege, govsec: GovSecLayer } = props
   const mapRef = useRef<L.Map | null>(null)
   const editorRef = useLatest(editor)
@@ -558,7 +560,7 @@ export function MapScene(props: SceneProps) {
           {/* The war view: the fighters off the edge of the map, marked on its border. */}
           {war ? <EdgeArrows allegiance={war.heads.allegiance} onPick={war.heads.onPick} store={liveStore} watch={war.heads.watch} /> : null}
           {/* The players online: Leaflet markers of their own, moved per frame, outside the overlay and its renders. */}
-          <PlayersLayer data={data} enabled={live} mine={mine} named={named} people={people} pick={pickStore} store={liveStore} war={war?.heads ?? null} />
+          <PlayersLayer covered={covered} data={data} enabled={live} mine={mine} named={named} people={people} pick={pickStore} store={liveStore} war={war?.heads ?? null} />
           {GovSecLayer ? <GovSecLayer /> : null}
         </>
       }

@@ -69,11 +69,6 @@ export function TextButton({
 }
 
 /**
- * A button that opens a small panel beneath it, closed by a click outside,
- * Escape, or choosing. The panel is a listbox, menu or plain group as the
- * caller says.
- */
-/**
  * Where a popover opens from its button: below it (the default, for a row of
  * buttons at the top of the map), or to its left, growing up from the
  * button's foot (for the column of buttons at the map's foot, on a wide
@@ -81,6 +76,52 @@ export function TextButton({
  */
 export const PopoverSide = createContext<'below' | 'left'>('below')
 
+/** A panel keeps this far from the window's edges, and this far from its button. */
+const EDGE = 12
+const GAP = 6
+/** With less room than this under its button (a phone on its side with the keyboard up), a panel goes up beside it instead. */
+const LEAST_ROOM = 180
+
+/**
+ * Seats a panel that opens below its button within what can be seen of the
+ * window: hung from the button, moved along where that would run it off an
+ * edge, and no taller than the room beneath. Where that's too little to
+ * read in, it takes the whole height, beside the button if it fits there,
+ * so the button can still close it, else over it, where a tap outside does.
+ * By the room alone, never by how much the panel holds, so a list doesn't
+ * jump about as it's searched.
+ */
+function seat(button: HTMLElement, panel: HTMLElement, align: 'left' | 'right') {
+  const at = button.getBoundingClientRect()
+  const wide = document.documentElement.clientWidth
+  // The keyboard leaves the window as it is and only shrinks what's seen of it, perhaps scrolled down (iOS). A page
+  // pinched larger is measured as if it weren't, or the panel would shrink and run after the fingers.
+  const seen = window.visualViewport
+  const pinched = (seen?.scale ?? 1) > 1.01
+  const head = (seen && !pinched ? seen.offsetTop : 0) + EDGE
+  const foot = head + (seen ? seen.height * seen.scale : window.innerHeight) - 2 * EDGE
+
+  panel.style.maxWidth = `${wide - 2 * EDGE}px`
+  const width = panel.offsetWidth
+  const hung = align === 'right' ? at.right - width : at.left
+  let x = Math.max(EDGE, Math.min(hung, wide - EDGE - width))
+  let y = Math.max(head, at.bottom + GAP)
+  if (foot - y < LEAST_ROOM) {
+    y = head
+    if (at.left - GAP - width >= EDGE) x = at.left - GAP - width
+    else if (at.right + GAP + width <= wide - EDGE) x = at.right + GAP
+  }
+  panel.style.left = `${x - at.left}px`
+  panel.style.top = `${y - at.top}px`
+  panel.style.maxHeight = `min(${foot - y}px, 40rem)`
+}
+
+/**
+ * A button that opens a small panel by it, closed by a click outside,
+ * Escape, or choosing. The panel is a listbox, menu or plain group as the
+ * caller says. The box the button stands in must rise over the sheet while
+ * a panel is open (../MapsShell.tsx, the phone's row of controls).
+ */
 export function Popover({
   icon,
   label,
@@ -106,16 +147,25 @@ export function Popover({
     if (!open || side !== 'left' || !ref.current) return
     setRoom(Math.max(160, ref.current.getBoundingClientRect().bottom - 12))
   }, [open, side])
-  // Opened below, it hangs from its button, moved along where that would run it off the page's edge (a phone's first buttons).
+  // Opened below (a phone), it is seated in the part of the window that can be seen, and again whenever that changes:
+  // the phone turned, the browser's bars, the keyboard come up.
   const panelRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const panel = panelRef.current
-    if (!open || side === 'left' || !panel) return
-    panel.style.translate = ''
-    const { left, right } = panel.getBoundingClientRect()
-    const over = left < 12 ? 12 - left : Math.min(0, window.innerWidth - 12 - right)
-    if (over) panel.style.translate = `${over}px 0`
-  }, [open, side])
+    if (!open || side === 'left') return
+    const fit = () => {
+      if (ref.current && panelRef.current) seat(ref.current, panelRef.current, align)
+    }
+    fit()
+    const seen = window.visualViewport
+    window.addEventListener('resize', fit)
+    seen?.addEventListener('resize', fit)
+    seen?.addEventListener('scroll', fit)
+    return () => {
+      window.removeEventListener('resize', fit)
+      seen?.removeEventListener('resize', fit)
+      seen?.removeEventListener('scroll', fit)
+    }
+  }, [open, side, align])
 
   useEffect(() => {
     if (!open) return
@@ -154,7 +204,8 @@ export function Popover({
             width,
             side === 'left'
               ? 'bottom-0 right-full mr-1.5 overflow-y-auto'
-              : cn('top-full mt-1.5', align === 'right' ? 'right-0' : 'left-0'),
+              : // The one thing that scrolls: what's in it drops any limit of its own (`--az-own`).
+                'overflow-y-auto overscroll-contain [--az-own:none]',
           )}
           id={id}
           ref={panelRef}
