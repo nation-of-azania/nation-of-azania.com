@@ -311,6 +311,11 @@
     color: var(--gz-coral);
   }
 
+  /* On a coloured paper the red is a shade deeper, or it would be just short of AA. */
+  .gz-styled:not(.gz-listed) .gz-force {
+    color: color-mix(in srgb, var(--gz-coral) 86%, #000);
+  }
+
   .gz-title {
     grid-column: 2;
     margin: 0;
