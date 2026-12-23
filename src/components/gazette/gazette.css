@@ -4,8 +4,10 @@
  * Every page has a painted strip down its left edge. It carries the number
  * of the entry beside it, and the paint says how the entry stands: red for
  * a decree in force, orange for what is on the record, yellow for who Azania
- * is. The three are the flag's, and every page begins with it: the masthead
- * red, the yellow below, and the sun on the line between them, in the strip's
+ * is. The three are the flag's, softened to be read beside: the orange is a
+ * light apricot, so that the red is the strongest thing on a page and the sun
+ * its only vivid orange. Every page begins with the flag: the masthead red,
+ * the yellow below, and the sun on the line between them, in the strip's
  * column. The rest is white, ink and one family of type, Encode Sans: a
  * little wide for titles, at its widest for the name and the numbers.
  *
@@ -34,12 +36,12 @@
     --gz-ink: #0a1b2a;
     --gz-soft: #3f5160;
     --gz-line: #b4c0c8;
-    /* The flag's three, exactly. */
-    --gz-red: var(--color-flag-red);
-    --gz-orange: var(--color-flag-orange);
-    --gz-yellow: var(--color-flag-yellow);
+    /* The flag's three, as the Gazette prints them (globals.css). */
+    --gz-red: var(--color-gazette-red);
+    --gz-orange: var(--color-gazette-orange);
+    --gz-yellow: var(--color-gazette-yellow);
     /* A number painted over, a strip not painted yet, and a paragraph opened by its link. */
-    --gz-over: #853b00;
+    --gz-over: var(--color-gazette-over);
     --gz-primer: #dde4e8;
     --gz-opened: #ffeeab;
 
@@ -50,6 +52,9 @@
     --pad-l: clamp(16px, 3.75vw, 48px);
     --pad-r: clamp(18px, 4.4vw, 56px);
     --inner: clamp(8px, 1.9vw, 24px);
+
+    /* Where an entry's paint begins on the strip: at the screen's edge, but on a wide screen (`.gz-paper`). */
+    --edge: 0px;
 
     /* The titles' sizes, which the figures on the strip hang from. */
     --t1: clamp(34px, 5.6vw, 70px);
@@ -144,7 +149,20 @@
   /* ---- The strip and the paper ---- */
 
   .gz-paper {
-    background: linear-gradient(90deg, var(--paint) var(--strip), var(--ground) var(--strip));
+    background: linear-gradient(90deg, var(--gz-orange) var(--edge), var(--paint) var(--edge) var(--strip), var(--ground) var(--strip));
+  }
+
+  /*
+   * On a wide screen the strip runs on to the screen's edge, 536 px at 1920.
+   * An entry's paint keeps to the 216 px beside the paper, and the rest is
+   * the record's orange, whatever the entry: the red of what is in force is a
+   * panel laid on the record, no larger there than on a laptop. From 1440 px,
+   * where the piece beside the panel is wide enough to look meant.
+   */
+  @media (min-width: 1440px) {
+    .gazette {
+      --edge: calc(var(--strip) - 216px);
+    }
   }
 
   .gz-red {
@@ -468,7 +486,7 @@
     cursor: default;
   }
 
-  /* ---- The masthead: the flag's red, and its sun on the horizon ---- */
+  /* ---- The masthead: the flag's red, and its sun on the horizon, in the flag's own orange ---- */
 
   /*
    * The strip's column is the sun's here as well: the links keep to the
@@ -620,6 +638,8 @@
   /* ---- The yellow band: who Azania is ---- */
 
   .gz-welcome {
+    /* The flag's yellow, from edge to edge. */
+    --edge: 0px;
     --ground: var(--gz-yellow);
     color: var(--gz-ink);
   }
@@ -1185,7 +1205,7 @@
 
   /* Opened by its link: the paragraph on a pale yellow, with its short form under it to copy. */
   .gz-lines:has(.gz-para:target) {
-    background: linear-gradient(90deg, var(--paint) var(--strip), var(--gz-opened) var(--strip));
+    background: linear-gradient(90deg, var(--gz-orange) var(--edge), var(--paint) var(--edge) var(--strip), var(--gz-opened) var(--strip));
     color: var(--gz-ink);
   }
 
@@ -2562,7 +2582,7 @@
       color: var(--gz-red);
     }
 
-    /* On white, a lighter orange is what looks covered. */
+    /* On white, a brighter orange is what looks covered. */
     .gz-over .gz-mark-figure {
       color: #d0650c;
     }

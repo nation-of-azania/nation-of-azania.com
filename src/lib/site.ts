@@ -1,11 +1,12 @@
 import { cache } from 'react'
 
-import { isDesign, type Design } from '@/contexts/designs'
+import { isDesign, isForeignDesign, type Design } from '@/contexts/designs'
 import { styleOfArticle, styleOfChain, type StyleId } from '@/contexts/styles'
 import { buildTree, type ContextTree } from '@/contexts/tree'
 import type { Article, Context, Media } from '@/payload-types'
 
 import { fromDatabase } from './database'
+import { isOpenBranch } from './press'
 
 /**
  * The site's shape, read from the context tree. Every public URL starts with
@@ -219,8 +220,18 @@ export type Route =
   /** A standing page — or, directly under the top, an article's old short URL. */
   | { kind: 'page'; top: Context; context: Context; chain: Context[]; slug: string }
 
-/** Resolves /<top>/<…rest> against the context tree; null when nothing can live there. */
+/**
+ * Resolves /<top>/<…rest> against the context tree; null when nothing can
+ * live there, or when it's a branch of Azeegle News with nothing published in
+ * it: its context is there, for the drafts, but it isn't open yet.
+ */
 export async function resolveRoute(topSlug: string, rest: string[] = []): Promise<Route | null> {
+  const route = await routeTo(topSlug, rest)
+  if (!route || !('chain' in route) || route.chain.length < 2 || !isForeignDesign(designOf(route.top))) return route
+  return (await isOpenBranch(route.chain[1].id)) ? route : null
+}
+
+async function routeTo(topSlug: string, rest: string[] = []): Promise<Route | null> {
   const tree = await getSiteTree()
   const top = tree.roots.find((root) => root.slug === topSlug)
   if (!top) return null

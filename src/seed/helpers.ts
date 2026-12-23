@@ -34,7 +34,7 @@ type ContextInput = {
   name: string
   slug: string
   parent?: number
-  design?: 'gazette' | 'times' | 'international'
+  design?: 'gazette' | 'times' | 'international' | 'hub'
   tagline?: string
   order?: number
   listed?: boolean

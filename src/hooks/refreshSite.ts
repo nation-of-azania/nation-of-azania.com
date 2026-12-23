@@ -13,7 +13,7 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 
 const published = (doc: unknown): boolean => (doc as { _status?: unknown } | null)?._status === 'published'
 
-function refresh(): void {
+export function refreshSite(): void {
   try {
     revalidatePath('/(frontend)/[top]', 'layout')
     revalidatePath('/')
@@ -24,17 +24,17 @@ function refresh(): void {
 
 /** For collections with drafts: only when the published version changes (published, changed, or taken down). */
 export const refreshWhenPublished: CollectionAfterChangeHook = ({ doc, previousDoc }) => {
-  if (published(doc) || published(previousDoc)) refresh()
+  if (published(doc) || published(previousDoc)) refreshSite()
   return doc
 }
 
 /** For collections without drafts: on every change. */
 export const refreshOnChange: CollectionAfterChangeHook = ({ doc }) => {
-  refresh()
+  refreshSite()
   return doc
 }
 
 export const refreshOnDelete: CollectionAfterDeleteHook = ({ doc }) => {
-  refresh()
+  refreshSite()
   return doc
 }

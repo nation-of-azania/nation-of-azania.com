@@ -49,13 +49,24 @@
   /*
    * The flag of Azania (src/components/site/Flag.tsx), by its own values:
    * red above, yellow below, and an orange sun on the line between them.
-   * For the flag itself, the ribbons over a page and the Gazette
-   * (src/components/gazette), whose paints they are. White reads on the red
-   * (5.7:1) and ink on the other two; white on orange or yellow never does.
+   * For the flag itself, its sun and the ribbons over a page: small things.
    */
   --color-flag-red: #ca1a0a;
   --color-flag-yellow: #ffce00;
   --color-flag-orange: #f9801d;
+
+  /*
+   * The Azania Gazette (src/components/gazette): the flag's three as they
+   * print over a large area, to be read beside. The red is a little quieter,
+   * the yellow a little lighter, and the orange thinned to the apricot of
+   * sunlight on a wall. White reads on the red (6.2:1) and ink on the other
+   * two; white on orange or yellow never does. `over` is a figure painted
+   * over with more of the orange (3.8:1 on it, for large figures alone).
+   */
+  --color-gazette-red: #b62e23;
+  --color-gazette-orange: #ffcb90;
+  --color-gazette-yellow: #ffd13a;
+  --color-gazette-over: #a0521b;
 
   /*
    * The Azanian Times (src/components/times) — a paper of record: cool
@@ -186,6 +197,19 @@
   --color-dc-link: #00a8fc;
   --color-dc-blurple: #5865f2;
   --color-dc-mention: #dee0fc;
+
+  /*
+   * Azeegle News (src/components/news): the hub is Azeegle's and wears its
+   * colours (above; `azeegle-mute` is its small print, AA on white and on
+   * `azeegle-haze`). The one thing on it that is the Government's is the
+   * stamp on an article it passed, in the ink of its own pad (`stamp`;
+   * `stamp-deep` for running text beside it), and a licence that is
+   * suspended is marked in `stamp-stop`.
+   */
+  --color-azeegle-mute: #47627a;
+  --color-stamp: #27478f;
+  --color-stamp-deep: #172c5c;
+  --color-stamp-stop: #a3271a;
 
   /* Headings and article titles: a warm, calligraphic serif. */
   --font-display: var(--font-alegreya), 'Alegreya', Georgia, 'Times New Roman', serif;

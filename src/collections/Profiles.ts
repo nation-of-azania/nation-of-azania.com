@@ -1,6 +1,7 @@
 import type {
   Access,
   CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
   FieldAccess,
@@ -9,6 +10,7 @@ import type {
 import { ValidationError } from 'payload'
 
 import { hasRole, isEditorOrAdminField } from '../access'
+import { isForeign, refusal } from '../access/press'
 import { can, contextIdsWith, getScope } from '../access/scope'
 import { askOfOpenProfiles } from '../access/unsigned'
 import { isUnsignedDesign } from '../contexts/designs'
@@ -74,6 +76,30 @@ const fillDefaults: CollectionBeforeValidateHook = async ({
   return data
 }
 
+/** Set by the server's own changes to a byline, such as following a player's new name (src/collections/Users.ts). */
+export const BY_SERVER = 'azaniaByServer'
+
+/**
+ * How a foreign firm's people sign is made with the licence, as the player
+ * they proved to be (src/collections/PressLicences.ts), and is staff's to
+ * change. A byline shows on every article already published, so a writer
+ * who could edit theirs could put any name and any words over a piece that
+ * was passed.
+ */
+const keepForeignBylines: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
+  if (!req.user || hasRole(req.user, 'editor', 'admin') || req.context[BY_SERVER]) return data
+  const scope = await getScope(req)
+  const contexts: unknown[] = [...(originalDoc?.contexts ?? []), ...(Array.isArray(data?.contexts) ? data.contexts : [])]
+  if (contexts.some((context) => isForeign(scope, idOf(context)))) throw refusal('A foreign firm’s bylines come with its licence. Ask Azania’s staff to change one.')
+  return data
+}
+
+const keepForeignBylinesThere: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  if (!req.user || hasRole(req.user, 'editor', 'admin')) return
+  const profile = await req.payload.findByID({ collection: 'profiles', id, depth: 0, disableErrors: true, req })
+  await keepForeignBylines({ data: {}, originalDoc: profile, req } as unknown as Parameters<CollectionBeforeValidateHook>[0])
+}
+
 /** The admin panel's label for a profile, e.g. "IPaaat · Co-Leader (Government)". */
 const setLabel: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
   const name = data.name ?? originalDoc?.name
@@ -113,8 +139,9 @@ export const Profiles: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [askOfOpenProfiles],
-    beforeValidate: [fillDefaults],
+    beforeValidate: [keepForeignBylines, fillDefaults],
     beforeChange: [setLabel],
+    beforeDelete: [keepForeignBylinesThere],
   },
   fields: [
     {

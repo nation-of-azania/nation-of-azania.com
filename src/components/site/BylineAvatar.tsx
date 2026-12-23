@@ -25,9 +25,10 @@ const HEAD_SOURCE_PX = 64
  * blackletter of its nameplate. The International registry files them like a
  * delegate's badge: a hairline graphite frame and a verdigris monogram in
  * the record serif. An underground paper has one ink to print them in, so a
- * head comes out violet.
+ * head comes out violet. Azeegle News shows them round and flat, with no
+ * frame of Azania's.
  */
-export type AvatarTone = 'gazette' | 'times' | 'international' | 'underground'
+export type AvatarTone = 'gazette' | 'times' | 'international' | 'underground' | 'hub'
 
 const TONE: Record<AvatarTone, { frame: string; mark: string }> = {
   gazette: {
@@ -46,6 +47,10 @@ const TONE: Record<AvatarTone, { frame: string; mark: string }> = {
     // The violet shows through wherever the picture is dark, as on the paper's photographs.
     frame: 'isolate bg-aniline-700 [&_img]:mix-blend-screen [&_img]:contrast-125 [&_img]:grayscale',
     mark: 'bg-aniline-700 font-stencil font-extrabold text-stock-canary',
+  },
+  hub: {
+    frame: 'bg-azeegle-haze',
+    mark: 'bg-azeegle-haze font-desk font-extrabold text-azeegle-ink',
   },
 }
 

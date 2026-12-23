@@ -36,7 +36,7 @@ const VOICES: Record<
   }
 > = {
   // Under a rule of ink, like a schedule set into the text. The warm tint and
-  // the alert's are a breath of the flag's yellow and red; the alert's rule is
+  // the alert's are a breath of the Gazette's yellow and red; the alert's rule is
   // the red of what is in force.
   gazette: {
     label: 'text-[17px] leading-normal font-bold text-(--ink)',
@@ -88,6 +88,18 @@ const VOICES: Record<
       cool: 'border-dashed border-aniline-700 bg-stock-onionskin',
       warm: 'border-dashed border-aniline-700 bg-stock-canary',
       alert: 'border-dashed border-aniline-700 bg-stock-salmon',
+    },
+  },
+  // Azeegle News: rounded, in Azeegle's own blues.
+  hub: {
+    label: 'font-body text-[15px] font-bold leading-normal text-azeegle-ink',
+    alert: 'text-stamp-stop!',
+    tints: {
+      plain: 'rounded-2xl border border-azeegle-sky',
+      neutral: 'rounded-2xl border-0 bg-azeegle-haze',
+      cool: 'rounded-2xl border-0 bg-[color-mix(in_srgb,#c9e2f0_40%,var(--color-azeegle-haze))]',
+      warm: 'rounded-2xl border-0 bg-[color-mix(in_srgb,#fbeebc_55%,var(--color-azeegle-haze))]',
+      alert: 'rounded-2xl border-0 border-l-4 border-stamp-stop bg-azeegle-haze',
     },
   },
 }
