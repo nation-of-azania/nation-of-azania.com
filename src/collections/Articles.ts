@@ -19,6 +19,7 @@ import { contentBlocks } from '../blocks/config'
 import { DESIGNS, defaultTypeOf, isDesign, isUnsignedDesign, TYPE_LABELS, typesOf } from '../contexts/designs'
 import { isStyle, STYLES, styleOptions, styleSupports } from '../contexts/styles'
 import { slugField } from '../fields/slug'
+import { gazetteYearOf, numberOf, type EntryNumber } from '../gazette/record'
 import { announceArticle } from '../lib/discord'
 import { articlePath, livePreview, previewButton } from '../lib/preview'
 import { refreshOnDelete, refreshWhenPublished } from '../hooks/refreshSite'
@@ -146,6 +147,50 @@ const markFirstPublication: CollectionBeforeChangeHook = async ({ data, original
   return data
 }
 
+/** The next free number of a year in the Gazette. Unpublished entries keep theirs, so they count. */
+async function nextNumber(req: PayloadRequest, year: number): Promise<EntryNumber> {
+  const { docs } = await req.payload.find({
+    collection: 'articles',
+    where: { gazetteYear: { equals: year } },
+    sort: '-gazetteNumber',
+    limit: 1,
+    pagination: false,
+    depth: 0,
+    select: { gazetteNumber: true },
+    req,
+  })
+  return { year, number: (docs[0]?.gazetteNumber ?? 0) + 1 }
+}
+
+/**
+ * The Gazette numbers its entries by the year. An article gets its number
+ * the first time it is published in the Gazette, by the year of its date,
+ * and keeps it through everything after: another date, a move to another
+ * office, being unpublished and published again. No request sets it (the
+ * fields can't be written), and a copy or an old version restored doesn't
+ * bring one along. Two published in the same moment can't share one either:
+ * the pair is unique in the database, and the second save says so.
+ */
+const numberEntry: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  const id = operation === 'update' ? idOf(originalDoc?.id) : undefined
+  const published = data._status === 'published' && (data.design ?? originalDoc?.design) === 'gazette'
+  let entry = id != null ? numberOf(originalDoc) : null
+  // The version being edited may be older than the number: the stored row decides. A draft never published has none to look for.
+  if (!entry && id != null && (published || originalDoc?.announcedAt)) {
+    entry = numberOf(
+      await req.payload.db.findOne<{ id: number; gazetteYear?: number | null; gazetteNumber?: number | null }>({
+        collection: 'articles',
+        where: { id: { equals: id } },
+        req,
+      }),
+    )
+  }
+  if (!entry && published) entry = await nextNumber(req, gazetteYearOf(data.publishedAt ?? new Date()))
+  data.gazetteYear = entry?.year ?? null
+  data.gazetteNumber = entry?.number ?? null
+  return data
+}
+
 const announceFirstPublication: CollectionAfterChangeHook = async ({ doc, req }) => {
   const queued = req.context[ANNOUNCE] as Set<string> | undefined
   if (doc._status === 'published' && queued?.delete(doc.slug)) await announceArticle(req.payload, doc)
@@ -259,6 +304,12 @@ const canSeeAuthor: FieldAccess = async ({ req, doc }) => {
   return idOf(doc.author) === req.user.id || can(await getScope(req), idOf(doc.context), 'publish')
 }
 
+/** Field access: nobody's to write. */
+const never: FieldAccess = () => false
+
+/** Admin condition: fields only the Gazette's entries have. */
+const inTheGazette = (data: { design?: unknown } | null | undefined): boolean => data?.design === 'gazette'
+
 export const Articles: CollectionConfig = {
   slug: 'articles',
   admin: {
@@ -332,10 +383,12 @@ export const Articles: CollectionConfig = {
     },
     maxPerDoc: 30,
   },
+  // One entry to a number in the Gazette (numberEntry).
+  indexes: [{ fields: ['gazetteYear', 'gazetteNumber'], unique: true }],
   hooks: {
     beforeOperation: [askOfSignedArticles],
     beforeValidate: [applyContext, applyDefaultByline],
-    beforeChange: [enforcePublishing, stampPublishedAt, markFirstPublication],
+    beforeChange: [enforcePublishing, stampPublishedAt, markFirstPublication, numberEntry],
     afterChange: [announceFirstPublication, refreshWhenPublished],
     afterDelete: [refreshOnDelete],
   },
@@ -428,6 +481,38 @@ export const Articles: CollectionConfig = {
         date: { pickerAppearance: 'dayAndTime' },
         description: 'Set automatically on first publish; can be backdated.',
       },
+    },
+    {
+      // An entry's place in the Gazette's record: 2026/2 is No. 2 of 2026. Given by numberEntry, never written by hand.
+      type: 'row',
+      admin: { position: 'sidebar', condition: inTheGazette },
+      fields: [
+        {
+          name: 'gazetteYear',
+          type: 'number',
+          label: 'Gazette year',
+          admin: { readOnly: true, width: '50%', description: 'Given when it is first published.' },
+          access: { create: never, update: never },
+        },
+        {
+          name: 'gazetteNumber',
+          type: 'number',
+          label: 'Gazette No.',
+          admin: { readOnly: true, width: '50%', description: 'It never changes after that.' },
+          access: { create: never, update: never },
+        },
+      ],
+    },
+    {
+      name: 'withdrawnOn',
+      type: 'date',
+      admin: {
+        position: 'sidebar',
+        date: { pickerAppearance: 'dayOnly' },
+        condition: (data) => inTheGazette(data) && data?.type === 'decree',
+        description: 'The day this decree stops being in force. It keeps its place and its number, and says so over its title.',
+      },
+      access: { create: canPublishHere, update: canPublishHere },
     },
     {
       // When it first went live, whatever publishedAt says; set by markFirstPublication.

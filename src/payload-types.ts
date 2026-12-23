@@ -237,6 +237,18 @@ export interface Article {
    * Set automatically on first publish; can be backdated.
    */
   publishedAt?: string | null;
+  /**
+   * Given when it is first published.
+   */
+  gazetteYear?: number | null;
+  /**
+   * It never changes after that.
+   */
+  gazetteNumber?: number | null;
+  /**
+   * The day this decree stops being in force. It keeps its place and its number, and says so over its title.
+   */
+  withdrawnOn?: string | null;
   announcedAt?: string | null;
   author?: (number | null) | User;
   /**
@@ -1550,6 +1562,9 @@ export interface ArticlesSelect<T extends boolean = true> {
   style?: T;
   design?: T;
   publishedAt?: T;
+  gazetteYear?: T;
+  gazetteNumber?: T;
+  withdrawnOn?: T;
   announcedAt?: T;
   author?: T;
   byline?: T;

@@ -55,6 +55,7 @@ import * as migration_20261222_220739_accounts_for_all from './20261222_220739_a
 import * as migration_20261222_232344_owner_outside from './20261222_232344_owner_outside';
 import * as migration_20261222_235000_emperor from './20261222_235000_emperor';
 import * as migration_20261223_003000_no_harbour from './20261223_003000_no_harbour';
+import * as migration_20261223_020000_gazette_numbers from './20261223_020000_gazette_numbers';
 
 export const migrations = [
   {
@@ -330,7 +331,7 @@ export const migrations = [
   {
     up: migration_20261222_232344_owner_outside.up,
     down: migration_20261222_232344_owner_outside.down,
-    name: '20261222_232344_owner_outside'
+    name: '20261222_232344_owner_outside',
   },
   {
     up: migration_20261222_235000_emperor.up,
@@ -341,5 +342,10 @@ export const migrations = [
     up: migration_20261223_003000_no_harbour.up,
     down: migration_20261223_003000_no_harbour.down,
     name: '20261223_003000_no_harbour',
+  },
+  {
+    up: migration_20261223_020000_gazette_numbers.up,
+    down: migration_20261223_020000_gazette_numbers.down,
+    name: '20261223_020000_gazette_numbers',
   },
 ];
