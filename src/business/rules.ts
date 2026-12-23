@@ -78,12 +78,11 @@ export const isAwning = (value: unknown): value is Awning => typeof value === 's
 export const isSign = (value: unknown): value is Sign => typeof value === 'string' && Object.hasOwn(SIGNS, value)
 
 /**
- * `asked`: sent to the Government, which registers or refuses it; `refused`:
- * its keeper may change it and ask again; `registered`: public; `closed`: out
- * of business, by its keeper, and still in the register; `struck`: taken out
- * of the register by the Government, and nobody sees it any more.
+ * `registered`: public, from the moment it's founded; `closed`: out of
+ * business, by its keeper, and still in the register; `struck`: taken out of
+ * the register by the Government, and nobody sees it any more.
  */
-export const STATES = ['asked', 'registered', 'refused', 'closed', 'struck'] as const
+export const STATES = ['registered', 'closed', 'struck'] as const
 export type State = (typeof STATES)[number]
 export const isPublic = (state: unknown): state is 'registered' | 'closed' => state === 'registered' || state === 'closed'
 
@@ -92,13 +91,16 @@ export const MOTTO_MAX = 90
 export const ABOUT_MAX = 900
 export const ROLE_MAX = 40
 export const REASON_MAX = 300
-/** Applications someone may have waiting, and companies they may keep. */
-export const WAITING_MAX = 3
+/** Companies someone may found in a day, and keep in all. */
+export const FOUNDED_MAX = 3
 export const KEPT_MAX = 10
+/** How long a new company is still wet ink: its keeper may change its name or take it out of the register again. */
+export const FRESH_MS = 86_400_000
+export const isFresh = (registeredAt: string | null | undefined): boolean => Boolean(registeredAt && Date.now() - Date.parse(registeredAt) < FRESH_MS)
 /** Owners and people of one company together. */
 export const TIES_MAX = 30
 
-/** What a keeper writes of a company. The name is the register's: once registered, only the Government changes it. */
+/** What a keeper writes of a company. The name is the register's: after its first day only the Government changes it. */
 export type CompanyWords = {
   name: string
   motto: string | null
@@ -139,6 +141,9 @@ export function readWords(sent: Record<string, unknown>): { words: CompanyWords 
 
 /** A name as two companies may not share it: "Sun-Well Bakery" and "sunwell bakery" are one. */
 export const nameKey = (name: string): string => name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/** Names that would pass for Azeegle's, the Government's or one of their papers': nobody reads a name before it's registered, so only staff give one. */
+export const isReserved = (name: string): boolean => /azeegle|govsec|government|chancell|gazette|azaniantimes|nationofazania|empireofazania|^(the)?azania$/.test(nameKey(name).replace(/\p{M}/gu, ''))
 
 /** The desk and its like stand where a company of that name would. */
 const TAKEN = new Set(['desk', 'new', 'act', 'mine', 'register', 'feed'])

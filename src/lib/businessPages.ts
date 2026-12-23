@@ -2,7 +2,7 @@ import { cache } from 'react'
 import type { Payload } from 'payload'
 
 import { hasRole } from '@/access'
-import { isPublic, readWares, type Awning, type CompanyMark, type Sign, type State, type Trade, type Ware } from '@/business/rules'
+import { isFresh, isPublic, readWares, type Awning, type CompanyMark, type Sign, type State, type Trade, type Ware } from '@/business/rules'
 import { worldSlug } from '@/maps/abroad'
 import { playerNames } from '@/maps/cartography'
 import { mapPhoto, spoken, type MapPhoto } from '@/maps/data'
@@ -182,6 +182,9 @@ export async function getCompany(slug: string): Promise<CompanyPage | null> {
 export type DeskTie = { id: number; kind: 'owner' | 'staff'; player: string | null; company: CompanyMark | null; share: number | null; role: string | null; agreed: boolean; /** The account's own player, or a company it keeps. */ mine: boolean }
 export type DeskCompany = CompanyMark & {
   state: State
+  /** In its first day: its keeper may still change its name, or take it out of the register. */
+  fresh: boolean
+  /** Why it was struck. */
   reason: string | null
   motto: string | null
   about: string | null
@@ -190,6 +193,8 @@ export type DeskCompany = CompanyMark & {
   ties: DeskTie[]
   shops: { id: number; name: string; href: string }[]
 }
+/** A company as the staff's list has it: whose it is, who founded or keeps it, and since when. */
+export type LedgerLine = CompanyMark & { state: State; reason: string | null; owners: string[]; keeper: string | null; since: string }
 export type Desk = {
   names: string[]
   staff: boolean
@@ -201,8 +206,8 @@ export type Desk = {
   offered: CompanyMark[]
   /** Where they're named already, in companies someone else keeps: they may leave. */
   named: { tie: number; company: CompanyMark; kind: 'owner' | 'staff'; as: string; share: number | null; role: string | null }[]
-  /** For staff: those waiting to be registered, oldest first, with who asks. */
-  waiting: (DeskCompany & { askedBy: string | null; askedAt: string })[]
+  /** For staff: every company someone else keeps, struck ones too, the newest first. */
+  ledger: LedgerLine[]
 }
 
 export async function getDesk(payload: Payload, user: User): Promise<Desk> {
@@ -221,6 +226,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
   const deskCompany = (company: Company): DeskCompany => ({
     ...markOf(company),
     state: company.state,
+    fresh: isFresh(company.registeredAt),
     reason: company.reason ?? null,
     motto: company.motto ?? null,
     about: company.about ?? null,
@@ -253,12 +259,12 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
       : []
   })
   // Asked of the asker in a company of their own: they named a player of theirs under another spelling. Nothing to answer.
-  const waiting = staff ? all.docs.filter(({ state }) => state === 'asked') : []
-  const askers = new Map(
-    waiting.length
-      ? (await payload.find({ collection: 'users', where: { id: { in: waiting.flatMap(({ keeper }) => idOf(keeper) ?? []) } }, ...ALL })).docs.map((account) => [
+  const theirs = staff ? all.docs.filter(({ id }) => !ownIds.has(id)).reverse() : []
+  const keepers = new Map(
+    theirs.length
+      ? (await payload.find({ collection: 'users', where: { id: { in: theirs.flatMap(({ keeper }) => idOf(keeper) ?? []) } }, ...ALL })).docs.map((account) => [
           account.id,
-          playerNames(account as Parameters<typeof playerNames>[0])[0] ?? account.name,
+          playerNames(account as Parameters<typeof playerNames>[0])[0] ?? account.name ?? account.username ?? null,
         ])
       : [],
   )
@@ -269,6 +275,15 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
     asked: others.filter(({ agreed }) => !agreed).map(({ line }) => line),
     offered: all.docs.filter((company) => company.state === 'registered' && isMe(company.offeredTo)).map(markOf),
     named: others.filter(({ agreed }) => agreed).map(({ line }) => line),
-    waiting: waiting.map((company) => ({ ...deskCompany(company), askedBy: askers.get(idOf(company.keeper) ?? -1) ?? null, askedAt: company.createdAt })),
+    ledger: theirs.map((company) => ({
+      ...markOf(company),
+      state: company.state,
+      reason: company.reason ?? null,
+      owners: ties.docs
+        .filter((tie) => tie.kind === 'owner' && tie.agreed && idOf(tie.company) === company.id)
+        .flatMap((tie) => tie.player ?? byId.get(idOf(tie.holder) ?? -1)?.name ?? []),
+      keeper: keepers.get(idOf(company.keeper) ?? -1) ?? null,
+      since: company.registeredAt ?? company.createdAt,
+    })),
   }
 }

@@ -42,18 +42,19 @@ export type OwnPiece = {
   id: number
   title: string
   /**
-   * `draft`: with the writer. `submitted`: waiting to be read, closed to changes.
-   * `returned`: sent back with `note`. `published`: passed and up, as it stands.
+   * `draft`: with the writer, and with a `href` a change to what's up.
+   * `returned`: taken down by the Government, with `note`; only staff put it
+   * back. `published`: up, as it stands.
    */
-  state: 'draft' | 'submitted' | 'returned' | 'published'
+  state: 'draft' | 'returned' | 'published'
   note: string | null
   /** When it got to where it is. */
   at: string
   /** Where readers find it, if they can; for a published one with newer changes too. */
   href: string | null
   editHref: string
-  /** To take it back, while it's submitted. */
-  submission: number | null
+  /** To take it down again, while it's up. */
+  publication: number | null
 }
 
 /** A link of theirs, for a firm that publishes on its own website. */
@@ -62,8 +63,9 @@ export type OwnLink = {
   title: string
   line: string | null
   url: string
-  state: LinkState
-  /** Why it was sent back or taken down. */
+  /** Shown, or taken down by the Government, with `note`; one they took down themselves isn't listed. */
+  state: Exclude<LinkState, 'withdrawn'>
+  /** Why it was taken down. */
   note: string | null
   at: string
 }
@@ -82,7 +84,7 @@ export type PressOffice = {
   links: OwnLink[]
   /** Where a new article is begun, for a firm that publishes with Azeegle; null while nothing may be written. */
   writeHref: string | null
-  /** Whether they may hand in links now. */
+  /** Whether they may put up links now. */
   mayLink: boolean
 }
 
@@ -101,8 +103,8 @@ export async function getPressOffice(payload: Payload, user: User): Promise<Pres
   const [pieces, links, branches] = await Promise.all([
     contexts.length ? getPieces(payload, as, user, contexts) : [],
     licences.some((licence) => licence.outlet === 'website')
-      ? // Nobody but staff may search links by who handed them in, so this asks as the site, for their own alone.
-        payload.find({ collection: 'news-links', where: { submittedBy: { equals: user.id } }, sort: '-createdAt', depth: 0, pagination: false, limit: 0 }).then(({ docs }) => docs.map(ownLink))
+      ? // Nobody but staff may search links by who put them up, so this asks as the site, for their own alone.
+        payload.find({ collection: 'news-links', where: { and: [{ submittedBy: { equals: user.id } }, { state: { not_equals: 'withdrawn' } }] }, sort: '-createdAt', depth: 0, pagination: false, limit: 0 }).then(({ docs }) => docs.map(ownLink))
       : [],
     contexts.length ? getBranches() : [],
   ])
@@ -152,14 +154,30 @@ export async function getPressOffice(payload: Payload, user: User): Promise<Pres
   }
 }
 
+/**
+ * Whoever published an article (by its record), or put up a link, takes it
+ * down again; whether there was one of theirs to take down. As the site,
+ * since they may change nothing else of a record; it stays, as withdrawn.
+ */
+export async function withdraw(payload: Payload, user: User, collection: 'press-submissions' | 'news-links', id: number): Promise<boolean> {
+  const { docs } = await payload.update({
+    collection,
+    where: { and: [{ id: { equals: id } }, { submittedBy: { equals: user.id } }, { state: { equals: 'passed' } }] },
+    data: { state: 'withdrawn' },
+    user,
+    depth: 0,
+  })
+  return docs.length > 0
+}
+
 const ownLink = (link: NewsLink): OwnLink => ({
   id: link.id,
   title: link.title,
   line: link.line ?? null,
   url: link.url,
-  state: link.state,
+  state: link.state === 'passed' ? 'passed' : 'removed',
   note: link.note ?? null,
-  at: link.state === 'submitted' ? link.createdAt : (link.decidedAt ?? link.updatedAt),
+  at: link.state === 'passed' ? (link.publishedAt ?? link.createdAt) : (link.decidedAt ?? link.updatedAt),
 })
 
 async function getPieces(payload: Payload, as: { overrideAccess: false; user: User; depth: 0; pagination: false; limit: 0 }, user: User, contexts: number[]): Promise<OwnPiece[]> {
@@ -179,17 +197,16 @@ async function getPieces(payload: Payload, as: { overrideAccess: false; user: Us
   return drafts.map((article): OwnPiece => {
     const entry = last.get(article.id)
     const published = up.get(article.id)
-    const state: OwnPiece['state'] =
-      entry?.state === 'submitted' ? 'submitted' : entry?.state === 'returned' ? 'returned' : article._status === 'published' ? 'published' : 'draft'
+    const state: OwnPiece['state'] = entry?.state === 'returned' ? 'returned' : article._status === 'published' ? 'published' : 'draft'
     return {
       id: article.id,
       title: article.title || 'Untitled',
       state,
       note: state === 'returned' ? (entry?.note ?? null) : null,
-      at: state === 'submitted' ? entry!.createdAt : state === 'returned' ? (entry!.decidedAt ?? entry!.updatedAt) : state === 'published' ? (article.publishedAt ?? article.updatedAt) : article.updatedAt,
+      at: state === 'returned' ? (entry!.decidedAt ?? entry!.updatedAt) : state === 'published' ? (entry?.createdAt ?? article.publishedAt ?? article.updatedAt) : article.updatedAt,
       href: published ? articleHref(published) : null,
       editHref: `/admin/collections/articles/${article.id}`,
-      submission: state === 'submitted' ? entry!.id : null,
+      publication: published && entry?.state === 'passed' ? entry.id : null,
     }
   })
 }

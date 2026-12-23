@@ -3,11 +3,18 @@
  * database: what a licence can be, what may follow what, and what a firm may
  * call itself. A firm from another nation appears in Azeegle News (the `hub`
  * design), either with articles in its nation's branch or with links to its
- * own website; Azania's staff grant its licence
- * (src/collections/PressLicences.ts) and pass each article
- * (src/collections/PressSubmissions.ts) or link (src/collections/NewsLinks.ts)
- * before it appears.
+ * own website. Azania's staff grant its licence
+ * (src/collections/PressLicences.ts); from then on it publishes itself, each
+ * article (src/collections/PressSubmissions.ts) and link
+ * (src/collections/NewsLinks.ts) at once, and staff may take one down after.
  */
+
+/**
+ * What whoever publishes in Azeegle News confirms, each time: nobody reads it
+ * first, and the house it appears in is Azeegle's. The server takes nothing
+ * without it.
+ */
+export const VOW = 'I confirm that this says nothing negative about Azeegle directly.'
 
 /** Where a firm publishes. */
 export const OUTLETS = {
@@ -18,7 +25,7 @@ export type Outlet = keyof typeof OUTLETS
 
 export const LICENCE_STATES = {
   applied: 'Applied: waiting for a decision',
-  granted: 'Granted: the firm may write, and hand in for publication',
+  granted: 'Granted: the firm writes and publishes',
   refused: 'Refused',
   suspended: 'Suspended: nothing new is published; what was published stays up, with a notice',
   withdrawn: 'Withdrawn: its articles and links are taken down',
@@ -46,27 +53,18 @@ export const isOpen = (state: unknown): state is 'granted' | 'suspended' => stat
 export const holdsPlace = (state: LicenceState): boolean => state === 'applied' || isOpen(state)
 
 export const SUBMISSION_STATES = {
-  submitted: 'Handed in: waiting to be read',
-  returned: 'Sent back to the writer',
-  passed: 'Passed for publication',
+  passed: 'Published',
+  returned: 'Taken down by the Government',
+  withdrawn: 'Taken down by its writer',
 } as const
 export type SubmissionState = keyof typeof SUBMISSION_STATES
 
 export const LINK_STATES = {
-  submitted: 'Handed in: waiting to be read',
-  returned: 'Sent back to the firm',
-  passed: 'Passed: shown in Azeegle News',
-  removed: 'Taken down',
+  passed: 'Shown in Azeegle News',
+  removed: 'Taken down by the Government',
+  withdrawn: 'Taken down by the firm',
 } as const
 export type LinkState = keyof typeof LINK_STATES
-
-const NEXT_LINK: Record<LinkState, readonly LinkState[]> = {
-  submitted: ['passed', 'returned'],
-  returned: [],
-  passed: ['removed'],
-  removed: ['passed'],
-}
-export const linkMayBecome = (from: LinkState, to: LinkState): boolean => from === to || NEXT_LINK[from].includes(to)
 
 /**
  * An address as it is kept and shown, or null when it isn't one a reader
@@ -99,11 +97,11 @@ export const LINK_LENGTHS = { title: [5, 140], line: [0, 240], url: [12, 500] } 
 export const LIMITS = {
   /** Applications by one account in 30 days. */
   applications: 3,
-  /** Articles waiting to be read, by one writer. */
-  waiting: 5,
   /** New articles begun in a day, by one writer. */
   articles: 10,
-  /** Links handed in within a day, by one firm's writer. */
+  /** Articles published in a day, by one writer, changes to a published one counted: each remakes pages. */
+  published: 10,
+  /** Links put up in a day, by one firm's writer. */
   links: 10,
   /** Pictures uploaded in a day, by one writer, and the size of each. */
   pictures: 20,

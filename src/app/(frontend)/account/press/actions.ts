@@ -5,11 +5,14 @@ import { revalidatePath } from 'next/cache'
 import { headers as nextHeaders } from 'next/headers'
 import { APIError, getPayload, ValidationError } from 'payload'
 
+import { withdraw } from '@/lib/pressOffice'
+
 /**
- * What a firm does from its own page: apply for a licence, hand an article
- * in, take one back. Each runs as the person signed in with access control
- * on, so the collections' own rules decide (src/collections/PressLicences.ts,
- * PressSubmissions.ts), and their own words are shown when they refuse.
+ * What a firm does from its own page: apply for a licence, publish an
+ * article or put up a link, and take one down again. Each runs as the person
+ * signed in, so the collections' own rules decide
+ * (src/collections/PressLicences.ts, PressSubmissions.ts, NewsLinks.ts), and
+ * their own words are shown when they refuse.
  */
 
 export type PressFormState = {
@@ -56,40 +59,36 @@ export async function applyForLicence(_: PressFormState, formData: FormData): Pr
   return { ok: true, message: 'Your application is with the Government.' }
 }
 
-/** For a firm with its own website: a headline, a line and an address there. */
-export async function handLinkIn(_: PressFormState, formData: FormData): Promise<PressFormState> {
+/** For a firm with its own website: a headline, a line and an address there, shown at once. */
+export async function putLinkUp(_: PressFormState, formData: FormData): Promise<PressFormState> {
   const { payload, user } = await asked()
   if (!user) return signedOut
   const typed = Object.fromEntries(LINK_FIELDS.map((key) => [key, String(formData.get(key) ?? '').slice(0, 1000)])) as Record<(typeof LINK_FIELDS)[number], string>
   try {
-    await payload.create({ collection: 'news-links', data: { ...typed, state: 'submitted' }, overrideAccess: false, user, depth: 0 })
+    await payload.create({ collection: 'news-links', data: { ...typed, vow: formData.get('vow') === 'on', state: 'passed' }, overrideAccess: false, user, depth: 0 })
   } catch (error) {
     return { ...refused(error), typed }
   }
   revalidatePath('/account/press')
-  return { ok: true, message: 'Your link is with the Government.' }
+  return { ok: true, message: 'It’s in Azeegle News now.' }
 }
 
-export async function takeLinkBack(_: PressFormState, formData: FormData): Promise<PressFormState> {
+export async function takeLinkDown(_: PressFormState, formData: FormData): Promise<PressFormState> {
   const { payload, user } = await asked()
   if (!user) return signedOut
-  // As the site, since nobody but staff may search links by who handed them in; the conditions are the collection's own.
-  const { docs } = await payload.delete({
-    collection: 'news-links',
-    where: { and: [{ id: { equals: Number(formData.get('link')) || -1 } }, { submittedBy: { equals: user.id } }, { state: { equals: 'submitted' } }] },
-    depth: 0,
-  })
+  const down = await withdraw(payload, user, 'news-links', Number(formData.get('link')) || -1)
   revalidatePath('/account/press')
-  return docs.length ? { ok: true, message: 'It’s back with you.' } : { ok: false, message: 'It has been answered already.' }
+  return down ? { ok: true, message: 'It’s down.' } : { ok: false, message: 'It’s down already.' }
 }
 
-export async function handArticleIn(_: PressFormState, formData: FormData): Promise<PressFormState> {
+/** The article as it was last saved, up at once. */
+export async function publishArticle(_: PressFormState, formData: FormData): Promise<PressFormState> {
   const { payload, user } = await asked()
   if (!user) return signedOut
   try {
     await payload.create({
       collection: 'press-submissions',
-      data: { article: Number(formData.get('article')) || undefined, message: String(formData.get('message') ?? '').trim().slice(0, 500) || undefined, state: 'submitted' },
+      data: { article: Number(formData.get('article')) || undefined, vow: formData.get('vow') === 'on', state: 'passed' },
       overrideAccess: false,
       user,
       depth: 0,
@@ -98,19 +97,13 @@ export async function handArticleIn(_: PressFormState, formData: FormData): Prom
     return refused(error)
   }
   revalidatePath('/account/press')
-  return { ok: true, message: 'Handed in.' }
+  return { ok: true, message: 'Published.' }
 }
 
-export async function takeArticleBack(_: PressFormState, formData: FormData): Promise<PressFormState> {
+export async function takeArticleDown(_: PressFormState, formData: FormData): Promise<PressFormState> {
   const { payload, user } = await asked()
   if (!user) return signedOut
-  const { docs } = await payload.delete({
-    collection: 'press-submissions',
-    where: { and: [{ id: { equals: Number(formData.get('submission')) || -1 } }, { submittedBy: { equals: user.id } }, { state: { equals: 'submitted' } }] },
-    overrideAccess: false,
-    user,
-    depth: 0,
-  })
+  const down = await withdraw(payload, user, 'press-submissions', Number(formData.get('publication')) || -1)
   revalidatePath('/account/press')
-  return docs.length ? { ok: true, message: 'It’s back with you.' } : { ok: false, message: 'It has been answered already.' }
+  return down ? { ok: true, message: 'It’s down, and a draft again.' } : { ok: false, message: 'It’s down already.' }
 }

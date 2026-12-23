@@ -1,12 +1,13 @@
 import type { Payload } from 'payload'
 
-import { AZEEGLE } from '../business/azeegle'
+import { HOLDING, SUBSIDIARIES } from '../business/azeegle'
 import type { Company } from '../payload-types'
 
 /**
  * Sample companies for a development database: made up, like the rest of the
- * seed, and never on a live page. One belongs to another, one waits for the
- * Government, and two have shops on the map. Idempotent, by name.
+ * seed, and never on a live page: one belongs to another, one was struck, and
+ * two have shops on the map. Then Azeegle's own, as the live site has them.
+ * Idempotent, by name.
  */
 export async function seedBusiness(payload: Payload, admin: number, mayor: number): Promise<void> {
   // Oasis by Towny's id, where the map answered: its page lists the companies at home there.
@@ -30,9 +31,15 @@ export async function seedBusiness(payload: Payload, admin: number, mayor: numbe
   })
   const picks = await company({ name: 'Deepcut Picks', motto: 'Sharpened while you wait.', trade: 'tools', awning: 'clay', sign: 'pickaxe', town: 'Oasis', keeper: admin })
   const closed = await company({ name: 'Mudlark Boots', motto: 'Boots that kept the river out.', trade: 'fashion', awning: 'leaf', sign: 'thread', keeper: admin, state: 'closed', closedAt: '2026-12-10T12:00:00.000Z' })
-  await company({ name: 'Lamp & Wick', motto: 'A light for every window.', trade: 'goods', awning: 'sea', sign: 'lantern', town: 'Oasis', keeper: mayor, state: 'asked', registeredAt: null })
+  await company({ name: 'Lamp & Wick', motto: 'A light for every window.', trade: 'goods', awning: 'sea', sign: 'lantern', town: 'Oasis', keeper: mayor, state: 'struck', reason: 'Sold matches next to the hay.' })
 
-  await company({ ...AZEEGLE, keeper: null, town: null })
+  // Azeegle's own, as a migration writes them on the live site (src/migrations/20261223_*_azeegle_holding.ts).
+  const own = ({ at: _, ...words }: (typeof SUBSIDIARIES)[number] | typeof HOLDING) => company({ ...words, keeper: null, town: null })
+  const holding = await own(HOLDING)
+  for (const words of SUBSIDIARIES) {
+    const { id, made } = await own(words)
+    if (made) await tie({ company: id, kind: 'owner', holder: holding.id, share: 100 })
+  }
 
   if (group.made) await tie({ company: group.id, kind: 'owner', player: 'IPaaat', role: 'Founder', share: 100 })
   if (bakery.made) {

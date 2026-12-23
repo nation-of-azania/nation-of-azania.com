@@ -1,19 +1,19 @@
-import { APIError, type PayloadRequest, type Where } from 'payload'
+import { APIError, type PayloadRequest } from 'payload'
 
 import { isForeignDesign } from '../contexts/designs'
 import type { ContextTree } from '../contexts/tree'
 import { playerNames } from '../maps/cartography'
 import { playerKey, type Roster } from '../lists/resolve'
 import { isOpen, LIMITS } from '../press/licence'
-import type { PressLicence, User } from '../payload-types'
+import type { PressLicence, PressSubmission, User } from '../payload-types'
 import { hasRole } from './index'
 import { contextIdsWith, getScope, type Scope } from './scope'
 
 /**
  * Foreign press on the server: which branch of Azeegle News something is in,
- * under what licence, whose articles are with the Government, and whether anyone
- * behind a firm is on a sanction list. The collections' hooks ask here
- * (PressLicences, PressSubmissions, Articles, Media, Profiles, DraftLinks).
+ * under what licence, how an article stands, and whether anyone behind a firm
+ * is on a sanction list. The collections' hooks ask here (PressLicences,
+ * PressSubmissions, Articles, Media, Profiles, DraftLinks).
  */
 
 export const idOf = (value: unknown): number | undefined =>
@@ -54,30 +54,29 @@ export const peopleOf = (licence: Pick<PressLicence, 'holder' | 'writers'>): num
   ...new Set([licence.holder, ...(licence.writers ?? [])].map(idOf).filter((id): id is number => id != null)),
 ]
 
-/** Whether the asker writes for a foreign firm and publishes nowhere: then what they upload is held until an article with it is passed. */
+/** Whether the asker writes for a foreign firm and publishes nowhere: then what they upload is held until an article with it is published. */
 export async function writesFromAbroad(req: PayloadRequest): Promise<boolean> {
   if (!req.user || hasRole(req.user, 'editor', 'admin')) return false
   const scope = await getScope(req)
   return contextIdsWith(scope, 'write').some((id) => isForeign(scope, id)) && contextIdsWith(scope, 'publish').length === 0
 }
 
-/** The articles of the asker's that are with the Government, and so not theirs to change until they're read or taken back. */
-export async function handedIn(req: PayloadRequest, where: Where = {}): Promise<number[]> {
-  if (!req.user) return []
+/** How an article of a firm stands: the record of its last publication, null for one never published. */
+export async function lastPublication(req: PayloadRequest, article: number): Promise<PressSubmission | null> {
   const { docs } = await req.payload.find({
     collection: 'press-submissions',
-    where: { and: [{ state: { equals: 'submitted' } }, { submittedBy: { equals: req.user.id } }, where] },
+    where: { article: { equals: article } },
+    sort: '-id',
+    limit: 1,
     pagination: false,
-    limit: 0,
     depth: 0,
-    select: { article: true },
     req,
   })
-  return docs.map((doc) => idOf(doc.article)).filter((id): id is number => id != null)
+  return docs[0] ?? null
 }
 
 /** How many of something an account made since a moment ago. */
-export async function madeSince(req: PayloadRequest, collection: 'articles' | 'media' | 'news-links' | 'press-licences', by: string, ms: number): Promise<number> {
+export async function madeSince(req: PayloadRequest, collection: 'articles' | 'media' | 'news-links' | 'press-licences' | 'press-submissions', by: string, ms: number): Promise<number> {
   const { totalDocs } = await req.payload.count({
     collection,
     where: { and: [{ [by]: { equals: req.user?.id ?? -1 } }, { createdAt: { greater_than: new Date(Date.now() - ms).toISOString() } }] },

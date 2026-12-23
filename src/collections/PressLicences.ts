@@ -8,7 +8,6 @@ import {
   type CollectionConfig,
   type FieldAccess,
   type PayloadRequest,
-  type Where,
 } from 'payload'
 
 import { hasRole, isEditorOrAdmin, isEditorOrAdminField, type Role } from '../access'
@@ -20,6 +19,7 @@ import { refreshSite } from '../hooks/refreshSite'
 import { playerNames } from '../maps/cartography'
 import { holdsPlace, LENGTHS, LICENCE_STATES, LIMITS, mayBecome, NAME, nameTrouble, needsReason, OUTLETS, webAddress, type LicenceState } from '../press/licence'
 import type { PressLicence, User } from '../payload-types'
+import { PRESS_AT_WORK } from './PressSubmissions'
 
 /**
  * Licences for foreign press: a firm from another nation, run by a player
@@ -232,7 +232,7 @@ async function settleBylines(req: PayloadRequest, branch: number, people: number
   }
 }
 
-/** Takes down what the firm published, and sends back whatever was waiting. Its articles stay as drafts, its links as records. */
+/** Takes down what the firm published. Its articles stay as drafts, which it may publish again itself once it has a licence again; its links stay as records. */
 async function takeDown(req: PayloadRequest, firm: number, reason: string): Promise<void> {
   const all = { pagination: false, limit: 0, depth: 0, req } as const
   const { docs: articles } = await req.payload.find({
@@ -241,14 +241,16 @@ async function takeDown(req: PayloadRequest, firm: number, reason: string): Prom
     select: { title: true },
     ...all,
   })
-  for (const { id } of articles) await req.payload.update({ collection: 'articles', id, data: { _status: 'draft' }, depth: 0, req })
-  const waiting: Where = { and: [{ firm: { equals: firm } }, { state: { equals: 'submitted' } }] }
-  const { docs: handedIn } = await req.payload.find({ collection: 'press-submissions', where: waiting, ...all })
-  for (const { id } of handedIn) await req.payload.update({ collection: 'press-submissions', id, data: { state: 'returned', note: reason }, depth: 0, req })
-  const { docs: links } = await req.payload.find({ collection: 'news-links', where: { and: [{ firm: { equals: firm } }, { state: { in: ['submitted', 'passed'] } }] }, ...all })
-  for (const { id, state } of links) {
-    await req.payload.update({ collection: 'news-links', id, data: { state: state === 'passed' ? 'removed' : 'returned', note: reason }, depth: 0, req })
+  try {
+    for (const { id } of articles) {
+      req.context[PRESS_AT_WORK] = id
+      await req.payload.update({ collection: 'articles', id, data: { _status: 'draft' }, depth: 0, req })
+    }
+  } finally {
+    req.context[PRESS_AT_WORK] = undefined
   }
+  const { docs: links } = await req.payload.find({ collection: 'news-links', where: { and: [{ firm: { equals: firm } }, { state: { equals: 'passed' } }] }, ...all })
+  for (const { id } of links) await req.payload.update({ collection: 'news-links', id, data: { state: 'removed', note: reason }, depth: 0, req })
 }
 
 const carryOut: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
@@ -281,7 +283,7 @@ export const PressLicences: CollectionConfig = {
     useAsTitle: 'name',
     defaultColumns: ['name', 'state', 'publisher', 'home', 'updatedAt'],
     description:
-      'Firms from abroad that appear, or ask to appear, in Azeegle News: with articles in their nation’s branch, or with links to their own website. Nothing of theirs appears until staff pass it.',
+      'Firms from abroad that appear, or ask to appear, in Azeegle News: with articles in their nation’s branch, or with links to their own website. A licence is the one thing you decide: from then on a firm publishes itself.',
     hidden: ({ user }) => !hasRole(user as { role?: Role | null }, 'admin', 'editor'),
   },
   access: {

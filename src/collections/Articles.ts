@@ -14,7 +14,7 @@ import {
 import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 import { hasRole, isEditorOrAdminField, type Role } from '../access'
-import { branchOf, DAY_MS, handedIn, isForeign, licenceFor, LIMITS, madeSince, refusal, writesFromAbroad } from '../access/press'
+import { branchOf, DAY_MS, isForeign, lastPublication, licenceFor, LIMITS, madeSince, refusal, writesFromAbroad } from '../access/press'
 import { can, contextIdsWith, getScope, type Scope } from '../access/scope'
 import { askOfSignedArticles } from '../access/unsigned'
 import { contentBlocks } from '../blocks/config'
@@ -26,7 +26,7 @@ import { announceArticle } from '../lib/discord'
 import { articlePath, livePreview, previewButton } from '../lib/preview'
 import { refreshOnDelete, refreshWhenPublished } from '../hooks/refreshSite'
 import { mediaIn } from '../press/licence'
-import { PASSING } from './PressSubmissions'
+import { PRESS_AT_WORK } from './PressSubmissions'
 
 const idOf = (value: unknown): number | undefined =>
   typeof value === 'number' ? value : (value as { id?: number } | null | undefined)?.id
@@ -93,6 +93,8 @@ const applyContext: CollectionBeforeValidateHook = async ({ data, originalDoc, r
 }
 
 const DRAFT_SAVE = 'azaniaDraftSave'
+/** The article of a foreign firm that staff are unpublishing in this save. */
+const TAKEN_DOWN = 'azaniaTakenDown'
 
 /** Notes whether a save is of a draft, beside what is published, or of the published article itself: the hooks aren't told. */
 const noteDraftSave: CollectionBeforeOperationHook = ({ args, operation, req }) => {
@@ -115,6 +117,8 @@ const signAsSelf: CollectionBeforeValidateHook = ({ data, operation, req }) => {
  */
 const enforcePublishing: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   if (!req.user) return data
+  // A licensed firm's own article, published by its writer through its record, which has checked it (PressSubmissions.ts).
+  if (operation === 'update' && req.context[PRESS_AT_WORK] === idOf(originalDoc?.id)) return data
   const scope = await getScope(req)
   // `originalDoc` is the latest draft: whether the article is up is on its own row.
   if (operation === 'update' && !scope.staff && !req.context[DRAFT_SAVE]) {
@@ -144,11 +148,11 @@ const enforcePublishing: CollectionBeforeChangeHook = async ({ data, operation, 
  * Azeegle News, the branches where foreign firms write
  * (src/collections/PressLicences.ts). Only a licensed firm's own people
  * write there, while its licence is in force, and every article is under
- * that licence, which readers see on it; what they
- * have handed in, or had published, they can't change behind the readers'
- * backs, only hand in anew; and staff publish nothing the firm hasn't
- * handed in. That nobody but staff publishes there at all follows from the
- * scope (src/access/scope.ts). A trusted call without a user is exempt.
+ * that licence, which readers see on it. They publish through its record
+ * alone, where they confirm what that asks (PressSubmissions.ts): from the
+ * scope (src/access/scope.ts) they have only drafts there. Staff publish
+ * nothing the firm hasn't published itself before, so they can only put
+ * back what was taken down. A trusted call without a user is exempt.
  */
 const keepPressRules: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   if (!req.user) return data
@@ -158,11 +162,6 @@ const keepPressRules: CollectionBeforeChangeHook = async ({ data, operation, ori
   const id = operation === 'update' ? idOf(originalDoc?.id) : undefined
   if (operation === 'create' && !scope.staff && (await writesFromAbroad(req)) && (await madeSince(req, 'articles', 'author', DAY_MS)) >= LIMITS.articles) {
     throw refusal(`${LIMITS.articles} new articles in a day is the most. Go on with one you’ve begun.`, 429)
-  }
-  if (!isForeign(scope, from) && !isForeign(scope, to)) return data
-
-  if (!scope.staff && id != null) {
-    if ((await handedIn(req, { article: { equals: id } })).length > 0) throw refusal('This article is handed in. Take it back to change it.')
   }
   if (!isForeign(scope, to)) return data
 
@@ -181,18 +180,20 @@ const keepPressRules: CollectionBeforeChangeHook = async ({ data, operation, ori
   if (!licence) throw fieldError(req, 'context', 'Only the people of a firm licensed for this branch write in it.')
   data.licence = licence.id
   if (!scope.staff) {
-    if (licence.state !== 'granted') throw refusal(`The licence of ${licence.name} isn’t in force.`)
-    // The date is the day it's passed, or as staff set it.
+    // Taking down what's up is theirs also while the licence is suspended.
+    const goesDown = req.context[PRESS_AT_WORK] === id && id != null && data._status === 'draft'
+    if (licence.state !== 'granted' && !goesDown) throw refusal(`The licence of ${licence.name} isn’t in force.`)
+    // The date is the day it's published, or as staff set it.
     data.publishedAt = originalDoc?.publishedAt ?? null
   }
   if (data._status === 'published') {
     if (licence.state !== 'granted') throw refusal(`The licence of ${licence.name} is ${licence.state}, so nothing of it is published.`, 400)
-    const { totalDocs } = await req.payload.count({
-      collection: 'press-submissions',
-      where: { and: [{ article: { equals: id ?? -1 } }, { state: { in: ['submitted', 'passed'] } }] },
-      req,
-    })
-    if (totalDocs === 0) throw refusal(`${licence.name} hasn’t handed this article in yet.`, 400)
+    const last = await lastPublication(req, id ?? -1)
+    if (!last || last.state === 'withdrawn') throw refusal(`${licence.name} hasn’t published this article. That’s its writer’s to do.`, 400)
+  } else if (id != null && !req.context[DRAFT_SAVE] && !req.context[PRESS_AT_WORK]) {
+    // Staff unpublish it with its own buttons: whether it's up now is on its own row, not on its latest draft.
+    const stored = await req.payload.db.findOne<{ id: number; _status?: string }>({ collection: 'articles', where: { id: { equals: id } }, req })
+    if (stored?._status === 'published') req.context[TAKEN_DOWN] = id
   }
   return data
 }
@@ -211,9 +212,20 @@ const keepHeldPictures: CollectionBeforeChangeHook = async ({ data, req }) => {
   return data
 }
 
-/** Published: a foreign firm's article is passed, and pictures held until then (src/collections/Media.ts) are held no longer. */
+/**
+ * Published: pictures held until then (src/collections/Media.ts) are held no
+ * longer. And the record of a foreign firm's article (PressSubmissions.ts)
+ * says how it stands, also when staff take the article down or put it back
+ * with its own buttons: what they took down, its writer doesn't put back.
+ */
 const settlePress: CollectionAfterChangeHook = async ({ doc, req }) => {
-  if (doc._status !== 'published') return doc
+  if (doc._status !== 'published') {
+    if (req.context[TAKEN_DOWN] === doc.id) {
+      req.context[TAKEN_DOWN] = undefined
+      await settleRecord(req, doc.id, 'returned')
+    }
+    return doc
+  }
   const pictures = [...mediaIn(doc.content), idOf(doc.featuredImage)].filter((id): id is number => id != null)
   if (pictures.length > 0) {
     const { docs } = await req.payload.find({
@@ -227,19 +239,19 @@ const settlePress: CollectionAfterChangeHook = async ({ doc, req }) => {
     })
     for (const { id } of docs) await req.payload.db.updateOne({ collection: 'media', id, data: { held: false }, req, returning: false })
   }
-  if (!isForeignDesign(doc.design)) return doc
-  const { docs: waiting } = await req.payload.find({
-    collection: 'press-submissions',
-    where: { and: [{ article: { equals: doc.id } }, { state: { equals: 'submitted' } }] },
-    pagination: false,
-    limit: 0,
-    depth: 0,
-    req,
-  })
-  req.context[PASSING] = true
-  for (const { id } of waiting) await req.payload.update({ collection: 'press-submissions', id, data: { state: 'passed' }, depth: 0, req })
-  req.context[PASSING] = false
+  if (isForeignDesign(doc.design) && !req.context[PRESS_AT_WORK]) await settleRecord(req, doc.id, 'passed')
   return doc
+}
+
+async function settleRecord(req: PayloadRequest, article: number, state: 'passed' | 'returned'): Promise<void> {
+  const last = await lastPublication(req, article)
+  if (!last || last.state === state) return
+  req.context[PRESS_AT_WORK] = article
+  try {
+    await req.payload.update({ collection: 'press-submissions', id: last.id, data: { state, note: null }, depth: 0, req })
+  } finally {
+    req.context[PRESS_AT_WORK] = undefined
+  }
 }
 
 const ANNOUNCE = 'azaniaAnnounce'
@@ -483,9 +495,7 @@ export const Articles: CollectionConfig = {
       const scope = await getScope(req)
       if (scope.staff) return true
       const writable = contextIdsWith(scope, 'write')
-      // What they've handed in to be read is closed to them until it's answered or taken back.
-      const closed = writable.some((id) => isForeign(scope, id)) ? await handedIn(req) : []
-      const theirs: Where = {
+      return {
         or: [
           {
             and: [
@@ -499,7 +509,6 @@ export const Articles: CollectionConfig = {
           { context: { in: anyOf(contextIdsWith(scope, 'publish')) } },
         ],
       }
-      return closed.length ? { and: [theirs, { id: { not_in: closed } }] } : theirs
     },
     delete: async ({ req }): Promise<AccessResult> => {
       if (!req.user) return false
@@ -776,7 +785,7 @@ export const Articles: CollectionConfig = {
       ],
     },
     {
-      // Handing an article in, and answering one, in Azeegle News (src/collections/PressSubmissions.ts).
+      // Publishing an article in Azeegle News, and taking one down (src/collections/PressSubmissions.ts).
       name: 'pressDesk',
       type: 'ui',
       admin: {
