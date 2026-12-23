@@ -78,7 +78,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
               We keep Azania.
             </h1>
             <p className="mt-5 max-w-[30rem] text-lg leading-relaxed md:text-xl md:leading-relaxed">
-              The light on Founders’ Point, the maps, the presses, the post. If it works, it’s probably ours.
+              The lamps, the maps, the presses, the post. If it works, it’s probably ours.
             </p>
             <div className="mt-8 flex flex-wrap gap-2.5 sm:gap-3">
               <Link className={`${PILL} bg-azeegle-sea text-white hover:bg-azeegle-deep`} href="/maps" prefetch={false}>
@@ -115,9 +115,9 @@ export function Front({ papers, towns, rebels }: FrontProps) {
               <h2 className={H2} id="company">
                 It started with a lamp.
               </h2>
-              <p className="mt-6 text-lg leading-relaxed">
-                Somebody had to keep the light on Founders’ Point, so we did. Then somebody had to chart the coast, and
-                run the presses, and see that the harbour opened on time.
+              <p className="mt-6 text-pretty text-lg leading-relaxed">
+                Somebody had to keep a light on that first night, so we did. Then somebody had to draw the map, and run
+                the presses, and see that the sun came up on time.
               </p>
               <p className="mt-4 text-lg leading-relaxed">Nobody has ever asked us to stop. We would remember.</p>
             </div>

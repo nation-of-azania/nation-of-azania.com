@@ -54,6 +54,7 @@ import * as migration_20261222_214453_govsec_director from './20261222_214453_go
 import * as migration_20261222_220739_accounts_for_all from './20261222_220739_accounts_for_all';
 import * as migration_20261222_232344_owner_outside from './20261222_232344_owner_outside';
 import * as migration_20261222_235000_emperor from './20261222_235000_emperor';
+import * as migration_20261223_003000_no_harbour from './20261223_003000_no_harbour';
 
 export const migrations = [
   {
@@ -335,5 +336,10 @@ export const migrations = [
     up: migration_20261222_235000_emperor.up,
     down: migration_20261222_235000_emperor.down,
     name: '20261222_235000_emperor',
+  },
+  {
+    up: migration_20261223_003000_no_harbour.up,
+    down: migration_20261223_003000_no_harbour.down,
+    name: '20261223_003000_no_harbour',
   },
 ];

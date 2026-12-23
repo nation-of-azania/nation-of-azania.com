@@ -21,7 +21,7 @@ import { SITE_FEED_HREF, SITE_FEED_TITLE } from '@/lib/site'
 import './globals.css'
 
 // Headings and article titles: a warm, calligraphic serif with a ledger-book
-// feel — the voice of a trading coast's gazette.
+// feel — the voice of a small nation's gazette.
 const alegreya = Alegreya({
   subsets: ['latin'],
   variable: '--font-alegreya',

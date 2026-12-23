@@ -16,7 +16,8 @@ import {
  * small proud nation on the Rulercraft realm.
  *
  * The lore here is a placeholder (a coastal trading nation with a harbour
- * capital and a lighthouse) meant to be replaced with Azania's own. The About
+ * capital and a lighthouse) and none of it is true of Azania, whose own
+ * story is in docs/CONTRACT.md. Never copy from here into a live page. The About
  * page is the exception: it also seeds production, so it sticks to facts.
  */
 

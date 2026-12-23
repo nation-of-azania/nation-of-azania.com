@@ -127,7 +127,7 @@ export function FrontMasthead({ nav, edition }: { nav: SiteNav; edition: number 
 
       <p className="-mx-[18px] flex justify-between gap-x-6 bg-cinnabar px-[18px] py-[7px] text-[13.5px] font-semibold text-white md:mx-0 md:px-3.5 md:py-2 md:text-[14px]">
         <span>{nav.top.tagline || 'Independent of the Chancellery'}</span>
-        <span className="hidden md:inline">The free press of Port Azania</span>
+        <span className="hidden md:inline">The free press of Azania</span>
         {edition > 0 ? <span className="whitespace-nowrap">No. {edition}</span> : null}
       </p>
 

@@ -37,7 +37,7 @@ export function HarbourNotice() {
     <>
       <div aria-hidden="true" className="hn-flag" />
       <main>
-        <p className="hn-eyebrow">Harbour notice</p>
+        <p className="hn-eyebrow">Notice</p>
         <h1>This page couldn’t be opened just now.</h1>
         <p>
           The trouble is at our end, and it nearly always passes within seconds. Nothing has been

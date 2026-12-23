@@ -40,10 +40,9 @@ export function Footer({ nav }: { nav: SiteNav }) {
               </div>
             </div>
             <p className="mt-6 text-sm leading-relaxed text-sand-200/80">
-              Azania is a nation of the Rulercraft realm — a trading coast of sailors and
-              builders, kept in order by the Chancellery and the Council, and in memory by this
-              Gazette. Its motto, <span className="italic">portus omnibus</span>: a harbour for
-              all.
+              Azania is a nation of the Rulercraft realm, in the heart of southern Africa, founded by
+              people who had lost their homes. Its record is kept in this Gazette. Its motto,{' '}
+              <span className="italic">portus omnibus</span>: a haven for all.
             </p>
           </div>
           <div className="flex flex-wrap gap-x-16 gap-y-10">

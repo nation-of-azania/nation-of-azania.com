@@ -30,14 +30,13 @@ export function Home({ top, sections, pages, pinned, latest, sanctions = [] }: H
             The Nation of Azania
           </p>
           <h1 className="mt-4 max-w-3xl text-balance font-display text-5xl leading-[1.05] text-sea-950 md:text-6xl">
-            A harbour nation, kept in good record.
+            A haven for all, kept in good record.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-700">
-            Azania was founded on the Rulercraft realm by sailors and builders who raised a
-            lighthouse on Founders’ Point and a city around the harbour beneath it. Governed by
-            the Emperor and the Council and bound by the Charter, the nation publishes its
-            decrees, dispatches and works openly in this Gazette. Builders and traders of good
-            standing are always welcome.
+            Azania is a nation in the heart of southern Africa, founded by Condorians and
+            Canadians who were driven from their homes and started again together. Led by the
+            Emperor and the Co-Leader, the nation publishes its decrees, dispatches and works
+            openly in this Gazette. Builders and traders of good standing are always welcome.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <LinkButton href={archive} variant="primary">

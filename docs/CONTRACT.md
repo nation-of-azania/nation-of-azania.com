@@ -111,9 +111,25 @@ must look right on the sand background without external wrappers.
   layout is every page's, so only the faces of the site's base dress are
   preloaded.
 
-Voice: official gazette of a small proud harbour nation — restrained,
+Voice: official gazette of a small proud nation — restrained,
 typographic, lightly heraldic (hairline double rules, small-caps eyebrows, a
 seal motif), sun-bleached rather than gilded. Not a startup landing page.
+
+## Azania's story
+
+What live pages may say about the nation. Everything else in the repository's
+sample content (`src/seed/`) is invented: Port Azania, the harbour, the
+lighthouse on Founders' Point, the sailors, the Charter, the Council.
+
+- Azania lies inland in southern Africa, about level with Lesotho. It isn't a
+  coastal or a harbour nation. Its capital is Oasis.
+- It was founded by two peoples driven from their homes by Imperial Avalonia
+  and the American Syndicate: the Condorians of South America and the Canadians
+  of North America. The Times tells it in "From the Ashes to Azania".
+- "Harbour" fits only as a refuge, which is how the motto is read: *portus
+  omnibus*, a haven for all.
+- The nation is built around the sun, its main theme. A great river is being dug.
+- It is led by Emperor Ravellen, with IPaaat as Co-Leader.
 
 ## Model3D block requirements (Stream B)
 
