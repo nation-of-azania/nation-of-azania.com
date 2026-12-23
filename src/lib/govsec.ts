@@ -88,7 +88,7 @@ async function letGo(payload: Payload, now: number): Promise<void> {
   }
 }
 
-const FIGHTS_KEY = 'govsec:fights'
+const FIGHTS_KEY = 'govsec:fights:2'
 
 /**
  * The battles on record, each with only who fought when on which side: kept
@@ -126,9 +126,9 @@ async function recentFights(payload: Payload, now: number): Promise<Fight[]> {
 export async function workGovSec(payload: Payload, now = Date.now()): Promise<void> {
   await flushSightings(payload)
   const last = await payload.findGlobal({ slug: 'govsec', depth: 0, select: { madeAt: true, report: true } })
-  // A report of another shape can't be shown (savedReport), and one from before gathering places were told is half of one: neither puts the next off.
+  // A report of another shape can't be shown (savedReport), and one from before nations' ties were told is half of one: neither puts the next off.
   const saved = last.report as Report | null | undefined
-  const usable = saved?.version === REPORT_VERSION && Boolean(saved.gatherings)
+  const usable = saved?.version === REPORT_VERSION && Boolean(saved.between)
   if (usable && last.madeAt && now - Date.parse(last.madeAt) < REPORT_EVERY_MS) return
   await letGo(payload, now)
   const world = await getWorld()
