@@ -240,7 +240,7 @@ function Why({ office }: { office: PressOffice }) {
       <p className={box}>
         A licence is given to a player, and your account has none yet.{' '}
         <Link className={textLink} href="/account#your-players">
-          {WALKS_ON ? 'Add the player you play as' : 'Have an admin add the player you play as'}
+          {WALKS_ON ? 'Add the player you play as' : 'Say which player you are and have an admin confirm it'}
         </Link>
         , then come back here to apply.
       </p>

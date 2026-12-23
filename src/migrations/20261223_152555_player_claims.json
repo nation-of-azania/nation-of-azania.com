@@ -4174,6 +4174,18 @@
           "notNull": false,
           "default": false
         },
+        "claim": {
+          "name": "claim",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claim_code": {
+          "name": "claim_code",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "invite_id": {
           "name": "invite_id",
           "type": "integer",
@@ -4259,6 +4271,21 @@
         }
       },
       "indexes": {
+        "users_claim_code_idx": {
+          "name": "users_claim_code_idx",
+          "columns": [
+            {
+              "expression": "claim_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "users_invite_idx": {
           "name": "users_invite_idx",
           "columns": [
@@ -5254,18 +5281,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "wares": {
-          "name": "wares",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "point_x": {
           "name": "point_x",
           "type": "numeric",
@@ -5368,21 +5383,6 @@
         }
       },
       "indexes": {
-        "places_company_idx": {
-          "name": "places_company_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "places_town_idx": {
           "name": "places_town_idx",
           "columns": [
@@ -5505,19 +5505,6 @@
         }
       },
       "foreignKeys": {
-        "places_company_id_companies_id_fk": {
-          "name": "places_company_id_companies_id_fk",
-          "tableFrom": "places",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "places_town_id_towns_id_fk": {
           "name": "places_town_id_towns_id_fk",
           "tableFrom": "places",
@@ -5769,18 +5756,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_wares": {
-          "name": "version_wares",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_company_id": {
-          "name": "version_company_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version_point_x": {
           "name": "version_point_x",
           "type": "numeric",
@@ -5900,21 +5875,6 @@
           "columns": [
             {
               "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "_places_v_version_version_company_idx": {
-          "name": "_places_v_version_version_company_idx",
-          "columns": [
-            {
-              "expression": "version_company_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -6083,19 +6043,6 @@
           "tableTo": "places",
           "columnsFrom": [
             "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "_places_v_version_company_id_companies_id_fk": {
-          "name": "_places_v_version_company_id_companies_id_fk",
-          "tableFrom": "_places_v",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "version_company_id"
           ],
           "columnsTo": [
             "id"
@@ -9447,459 +9394,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.companies": {
-      "name": "companies",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "slug": {
-          "name": "slug",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "enum_companies_state",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'asked'"
-        },
-        "reason": {
-          "name": "reason",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "motto": {
-          "name": "motto",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "about": {
-          "name": "about",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trade": {
-          "name": "trade",
-          "type": "enum_companies_trade",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'other'"
-        },
-        "awning": {
-          "name": "awning",
-          "type": "enum_companies_awning",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sea'"
-        },
-        "sign": {
-          "name": "sign",
-          "type": "enum_companies_sign",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sun'"
-        },
-        "town": {
-          "name": "town",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "town_key": {
-          "name": "town_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "keeper_id": {
-          "name": "keeper_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "offered_to": {
-          "name": "offered_to",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "registered_at": {
-          "name": "registered_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "companies_name_key_idx": {
-          "name": "companies_name_key_idx",
-          "columns": [
-            {
-              "expression": "name_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "companies_slug_idx": {
-          "name": "companies_slug_idx",
-          "columns": [
-            {
-              "expression": "slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "companies_state_idx": {
-          "name": "companies_state_idx",
-          "columns": [
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "companies_town_key_idx": {
-          "name": "companies_town_key_idx",
-          "columns": [
-            {
-              "expression": "town_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "companies_keeper_idx": {
-          "name": "companies_keeper_idx",
-          "columns": [
-            {
-              "expression": "keeper_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "companies_updated_at_idx": {
-          "name": "companies_updated_at_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "companies_created_at_idx": {
-          "name": "companies_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "companies_keeper_id_users_id_fk": {
-          "name": "companies_keeper_id_users_id_fk",
-          "tableFrom": "companies",
-          "tableTo": "users",
-          "columnsFrom": [
-            "keeper_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.company_ties": {
-      "name": "company_ties",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "enum_company_ties_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'owner'"
-        },
-        "player": {
-          "name": "player",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "holder_id": {
-          "name": "holder_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "share": {
-          "name": "share",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "role": {
-          "name": "role",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "agreed": {
-          "name": "agreed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "company_ties_company_idx": {
-          "name": "company_ties_company_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_ties_player_idx": {
-          "name": "company_ties_player_idx",
-          "columns": [
-            {
-              "expression": "player",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_ties_holder_idx": {
-          "name": "company_ties_holder_idx",
-          "columns": [
-            {
-              "expression": "holder_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_ties_agreed_idx": {
-          "name": "company_ties_agreed_idx",
-          "columns": [
-            {
-              "expression": "agreed",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_ties_updated_at_idx": {
-          "name": "company_ties_updated_at_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "company_ties_created_at_idx": {
-          "name": "company_ties_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "company_ties_company_id_companies_id_fk": {
-          "name": "company_ties_company_id_companies_id_fk",
-          "tableFrom": "company_ties",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "company_ties_holder_id_companies_id_fk": {
-          "name": "company_ties_holder_id_companies_id_fk",
-          "tableFrom": "company_ties",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "holder_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.invites": {
       "name": "invites",
       "schema": "",
@@ -10573,18 +10067,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "companies_id": {
-          "name": "companies_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "company_ties_id": {
-          "name": "company_ties_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "invites_id": {
           "name": "invites_id",
           "type": "integer",
@@ -10974,36 +10456,6 @@
           "method": "btree",
           "with": {}
         },
-        "payload_locked_documents_rels_companies_id_idx": {
-          "name": "payload_locked_documents_rels_companies_id_idx",
-          "columns": [
-            {
-              "expression": "companies_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payload_locked_documents_rels_company_ties_id_idx": {
-          "name": "payload_locked_documents_rels_company_ties_id_idx",
-          "columns": [
-            {
-              "expression": "company_ties_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "payload_locked_documents_rels_invites_id_idx": {
           "name": "payload_locked_documents_rels_invites_id_idx",
           "columns": [
@@ -11328,32 +10780,6 @@
           "tableTo": "list_changes",
           "columnsFrom": [
             "list_changes_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "payload_locked_documents_rels_companies_fk": {
-          "name": "payload_locked_documents_rels_companies_fk",
-          "tableFrom": "payload_locked_documents_rels",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "companies_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "payload_locked_documents_rels_company_ties_fk": {
-          "name": "payload_locked_documents_rels_company_ties_fk",
-          "tableFrom": "payload_locked_documents_rels",
-          "tableTo": "company_ties",
-          "columnsFrom": [
-            "company_ties_id"
           ],
           "columnsTo": [
             "id"
@@ -12832,7 +12258,6 @@
         "bar",
         "bakery",
         "shop",
-        "chestshop",
         "market",
         "bank",
         "hotel",
@@ -12897,7 +12322,6 @@
         "bar",
         "bakery",
         "shop",
-        "chestshop",
         "market",
         "bank",
         "hotel",
@@ -13048,89 +12472,6 @@
         "world"
       ]
     },
-    "public.enum_companies_state": {
-      "name": "enum_companies_state",
-      "schema": "public",
-      "values": [
-        "asked",
-        "registered",
-        "refused",
-        "closed",
-        "struck"
-      ]
-    },
-    "public.enum_companies_trade": {
-      "name": "enum_companies_trade",
-      "schema": "public",
-      "values": [
-        "food",
-        "farming",
-        "mining",
-        "timber",
-        "building",
-        "tools",
-        "magic",
-        "goods",
-        "fashion",
-        "transport",
-        "press",
-        "leisure",
-        "services",
-        "holding",
-        "other"
-      ]
-    },
-    "public.enum_companies_awning": {
-      "name": "enum_companies_awning",
-      "schema": "public",
-      "values": [
-        "sea",
-        "lamp",
-        "sky",
-        "deep",
-        "coral",
-        "blossom",
-        "leaf",
-        "clay",
-        "plum"
-      ]
-    },
-    "public.enum_companies_sign": {
-      "name": "enum_companies_sign",
-      "schema": "public",
-      "values": [
-        "sun",
-        "bread",
-        "cup",
-        "wheat",
-        "fish",
-        "egg",
-        "pickaxe",
-        "gem",
-        "axe",
-        "log",
-        "brick",
-        "hammer",
-        "sword",
-        "shield",
-        "bottle",
-        "book",
-        "lantern",
-        "flower",
-        "thread",
-        "cart",
-        "chest",
-        "key"
-      ]
-    },
-    "public.enum_company_ties_kind": {
-      "name": "enum_company_ties_kind",
-      "schema": "public",
-      "values": [
-        "owner",
-        "staff"
-      ]
-    },
     "public.enum_walks_purpose": {
       "name": "enum_walks_purpose",
       "schema": "public",
@@ -13171,6 +12512,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "ed5d2e0a-706d-4aa2-8cf0-664b6501aade",
+  "id": "50a90c4a-b23d-44ee-a921-347bba13cb73",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

@@ -502,6 +502,11 @@ export interface User {
    */
   diplomat?: boolean | null;
   /**
+   * Not confirmed yet. Do it at /confirm once they’ve posted the code, or enter the name above.
+   */
+  claim?: string | null;
+  claimCode?: string | null;
+  /**
    * The invitation they signed up with.
    */
   invite?: (number | null) | Invite;
@@ -637,7 +642,7 @@ export interface Town {
   createdAt: string;
 }
 /**
- * Links that let a player of Rulercraft make an account, whether from Azania or any other nation. Name the player, save, then send them the link.
+ * Links that let players of Rulercraft make an account, whether from Azania or any other nation. For one player, enter their Minecraft name and send them the link. For everyone, leave the name empty and post the link where you like: each of them gets a code to post, and you confirm who they are.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invites".
@@ -645,15 +650,15 @@ export interface Town {
 export interface Invite {
   id: number;
   /**
-   * Who you’re inviting: you vouch that the link goes to them, and the account they make has this name on it. If the name lives in one of Azania’s towns they count as Azania’s own, else as a player from elsewhere; that follows them when they move. Leave it empty for a link several people may use: their accounts start without a player, and you add each name under Users.
+   * Who you’re inviting: you vouch that the link goes to them, and the account they make has this name on it. If the name lives in one of Azania’s towns they count as Azania’s own, else as a player from elsewhere; that follows them when they move. Leave it empty for an open link to post in public: whoever uses it can only look around until you confirm them at /confirm.
    */
   player?: string | null;
   /**
-   * To know which is which (“Brasil’s mayors”). Only admins see it. With a name above, it may stay empty.
+   * To know which is which (“Open sign-up on Discord”). Only admins see it. With a name above, it may stay empty.
    */
   note?: string | null;
   /**
-   * With a name above, always one.
+   * With a name above, always one. For an open link, as many accounts as you’d allow, up to 500.
    */
   most: number;
   expiresAt: string;
@@ -2089,6 +2094,8 @@ export interface UsersSelect<T extends boolean = true> {
   mapBarred?: T;
   photographer?: T;
   diplomat?: T;
+  claim?: T;
+  claimCode?: T;
   invite?: T;
   walkedAt?: T;
   clearance?: T;

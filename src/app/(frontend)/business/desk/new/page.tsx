@@ -46,7 +46,10 @@ export default async function NewCompanyPage() {
           <div className="rounded-[1.1rem] border-2 border-azeegle-lamp bg-azeegle-glow p-5">
             <h2 className="font-azeegle text-xl font-medium">Your account has no player on it yet</h2>
             <p className="mt-1.5 leading-relaxed">
-              A company belongs to someone on Rulercraft, so founding one needs the player you play as on your account. An administrator can add it: ask one, then come back.
+              A company belongs to someone on Rulercraft, so founding one needs the player you play as on your account. Say who you are on{' '}
+              <Link className="font-medium text-azeegle-deep underline underline-offset-4" href="/account" prefetch={false}>
+                your account page
+              </Link>, and once an admin has confirmed it, come back.
             </p>
             <p className="mt-4">
               <Link className={PILL} href={DESK_PATH} prefetch={false}>

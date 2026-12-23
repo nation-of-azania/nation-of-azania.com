@@ -104,8 +104,8 @@ export default buildConfig({
         Logo: '/components/admin/RegistryGraphics#RegistryLogo',
         Icon: '/components/admin/RegistryGraphics#RegistryIcon',
       },
-      // What waits for staff in the foreign press; nothing for anyone else.
-      beforeDashboard: ['/components/admin/PressWaiting#PressWaiting'],
+      // Who waits to be confirmed, and what waits in the foreign press; nothing for anyone else.
+      beforeDashboard: ['/components/admin/PlayersWaiting#PlayersWaiting', '/components/admin/PressWaiting#PressWaiting'],
       afterLogin: ['/components/admin/RegistryGraphics#LoginHelp'],
       views: {
         // People without admin access go to their account page, decided from

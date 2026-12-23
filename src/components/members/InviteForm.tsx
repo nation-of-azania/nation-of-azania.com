@@ -7,7 +7,8 @@ import { NewAccount } from './NewAccount'
 /**
  * A new account from an invitation, with no walk (src/lib/invites.ts): for
  * the player an admin named on it, or, when it names nobody, for whoever
- * says which player they are, whose name an admin then adds.
+ * says which player they are, which an admin then confirms by the code they
+ * post (src/lib/claims.ts).
  */
 export function InviteForm({ code, named }: { code: string; named: boolean }) {
   return (

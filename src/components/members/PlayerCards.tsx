@@ -224,7 +224,7 @@ export function PlayerCards({ names, homes, abroad, className }: Props) {
   )
 }
 
-/** No player name on record: what one brings, and the way to one (a walk, or while walks are off an admin). */
+/** An admin with no player name yet: they set their own, under Settings. Everyone else is asked who they are (YourPlayer). */
 export function NoPlayer({ className }: { className?: string }) {
   return (
     <div className={cn('flex min-w-0 flex-col border border-sand-300 bg-sand-50', className)}>
@@ -232,20 +232,17 @@ export function NoPlayer({ className }: { className?: string }) {
       <div className="px-5 py-6 sm:px-6">
         <p className="font-display text-2xl leading-tight text-sea-950">{WALKS_ON ? 'Which player are you?' : 'No player on your account yet'}</p>
         <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-500">
+          There’s no player on your account yet. With one, your town and nation appear here, whichever nation that is, and you can draw in
+          your town.{' '}
           {WALKS_ON ? (
-            <>
-              There’s no player on your account yet. With one, your town and nation appear here, whichever nation that is, and you can draw in
-              your town.{' '}
-              <a className={textLink} href="#your-players">
-                Show us who you are
-              </a>
-            </>
+            <a className={textLink} href="#your-players">
+              Show us who you are
+            </a>
           ) : (
             <>
-              You can look around as you are. Once an admin has added your player’s name, your town and nation appear here, whichever nation that
-              is, and you can draw in your town. If it’s been a while,{' '}
-              <a className={textLink} href="#your-players">
-                ask an admin
+              As an admin you add yours under{' '}
+              <a className={textLink} href="#your-account">
+                Settings
               </a>
               .
             </>

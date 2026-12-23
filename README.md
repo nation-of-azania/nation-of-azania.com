@@ -179,8 +179,8 @@ account never write a word. In order:
    the town it lives in (or rules) and its nation, linked to their pages on
    Azeegle Maps, under a picture of the town's own ground; and what they may
    do on the map, in plain words; and **Your players**, the names on their
-   account, which an admin adds or changes (or they do, while walks are on:
-   *Sign-up*, below).
+   account, which an admin confirms or changes (or they add themselves, while
+   walks are on: *Sign-up*, below); until there's one, the code to post.
 2. **What you've drawn**: their places, roads and events, newest first, with
    the town, in any nation; and what's been taken off the map, of theirs or
    by them, to put back while it's kept.
@@ -254,10 +254,19 @@ someone from elsewhere otherwise, and that follows them when they move. An
 admin may still make someone a *Resident*, a member wherever they live.
 *May add photos* is ticked by hand, too (Users → Azeegle Maps).
 
-**An invitation without a name** is good for as many accounts as it says (a
-whole town, say). Each person tells their name in the game, which becomes the
-account's display name and nothing more: the player is theirs, and with it
-their town on the map, once an admin has entered the name under Users.
+**An open link** is an invitation with the name left empty, to post in public:
+good for as many accounts as it says (up to 500), until when it says, or until
+it's closed. Whoever uses it says which player they are, and can only look
+around until an admin confirms it. Their page shows a code of five characters
+to post, in the game or on Discord. The admin sees who posted it, opens the
+link in their message, or `/confirm`, where all who wait are listed, and
+presses once: then the player is on the account. The code is for that one
+account and that one name (another name gets another code), it opens nothing,
+and only admins can look it up; the name someone signs in with stays private,
+since five wrong passwords lock an account, though `/confirm` finds an account
+by it, too. In the game, the chat shows who's speaking; on Discord anyone can
+call themselves anything, so there it takes knowing whose account it is. All of
+it is in `src/lib/claims.ts`, and `pnpm test:standing` checks it.
 
 One account a player: nobody is invited, or gets in, whose player already has
 one. An invitation's places are counted in one step by the database
@@ -2133,27 +2142,53 @@ can be set side by side (`#compare/nation/…/…`). The charts (`charts.tsx`,
 `explore.tsx`, `Web.tsx`) are SVG drawn from the report's figures, worked out
 in `figures.ts`, and answer to the pointer, a tap and the keyboard; one whose
 figures a report lacks isn't drawn. A player's last three days are a line of
-time to step along, drag or play (`Trail.tsx`), with a sketch of the country
-beside it (`Sketch.tsx`, drawn from the towns the report itself knows, so
-nothing more is asked for). It goes from sighting to sighting and never
+time to step along, drag or play (`Trail.tsx`), with a still map
+beside it (`Sketch.tsx`): the live map's one picture of the world, quietened,
+and, looked at closely, at most fifteen tiles straight from the Rulercraft map,
+so no function runs for it; the names on it are of the towns the report itself
+knows. It goes from sighting to sighting and never
 between them: lines are straight joins, a teleport or a flight is dashed, and
-where nobody looked there's none. Whom a player has to do with (`Ties.tsx`) is
-told apart as company, sides in battle and unclear, each with what it rests
-on; gatherings and usual trips are in `Ground.tsx`. Azania's own can be at a
+where nobody looked there's none. Friends and opponents are told for the
+nations together (`Relations.tsx`, worked out in `sides.ts`): who fights
+side by side, who fights each other and whose players spend time together, with
+a picture in which those who fight together stand together; a nation chosen
+there, or opened as a file, has its own. A player's (`Ties.tsx`) begin with the
+nations they fought for and against, then the people: company, sides in battle
+and unclear, each with what it rests on, and two who fought each other before
+they came to be of one nation apart from opponents. Being online at the same
+time is only in a player's file, since it says nothing of friendship.
+Gatherings and usual trips are in `Ground.tsx`, on the same still map: marks
+that would lie on one another are one with a number, which looks closer, and
+the one chosen opens on the live map. Azania's own can be at a
 gathering abroad, where a director sees them marked. To anyone not cleared
 `/govsec` is an unknown address, status and title included; an account that is
 gets a link to it before its name in the government's masthead
 (`src/components/site/AccountLink.tsx`), from the answer that brings the name.
 
-On Azeegle Maps, `gate.tsx` is all that everyone's bundle carries: a cleared
-account gets a button, and only when they first press it do the rest
-(`map.tsx`) and `/govsec/report` come, once, kept in the page's memory and
-never polled. While the layer is open the address leaves out where the map
-stands. An hour chosen on the layer marks where the map had each player at that
-hour, weighed by how often they're online then; whoever it hasn't shown is
-counted and listed, without a mark. The key turns the layer to gatherings or to
-usual routes, and, with a player picked, to their trail or their trips
-(`ways.tsx`).
+On Azeegle Maps, GovSec is a layer over whatever is open there; it has no
+selection of its own. `gate.tsx` is all that everyone's bundle carries: a
+cleared account gets a button, and only when they first press it, a "From
+GovSec" row, "Open file" on a player's card or "Look in GovSec's record" in the
+search do the rest (`map.tsx`) and `/govsec/report` come, once, kept in the
+page's memory and never polled. While the layer is open the address leaves out
+where the map stands.
+
+- What the layer shows follows the page: a nation's players on its page and its
+  towns' (the town's own mark ringed), Azania's own on Azania's, for directors,
+  and everyone abroad with nothing open. Where the report has nothing it says
+  so and marks nobody. The key's menu of nations opens their pages.
+- With the layer on, "From GovSec" stands first on the page, unfolded; without
+  it, it's one row further down.
+- A player's file, a list, a gathering or a route lies over the page, which
+  stays as it was beneath. Close, Escape and the back button all return to it:
+  the step in the history says only that something was over the page, never who
+  or what. Selecting anything else puts it away.
+- An hour chosen on the key marks where the map had each player at that hour,
+  weighed by how often they're online then; whoever it hasn't shown is counted
+  and listed, without a mark. The key turns the layer to gatherings or to usual
+  routes, and, with a player's file open, to their trail or their trips
+  (`ways.tsx`). On a phone it's one line until it's unfolded.
+- The war view puts the layer aside until it's left.
 
 What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
 positions and at most 1 MB of towns by day in the database.

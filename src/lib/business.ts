@@ -279,7 +279,7 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
   const staff = hasRole(user, 'editor', 'admin')
   // An account kept from the map is kept from this too.
   const names = staff ? playerNames(user as Parameters<typeof playerNames>[0]) : actingNames(user as Parameters<typeof actingNames>[0])
-  if (!names.length && !staff) throw refuse('There’s no player on your account yet, and a company belongs to someone in the game. An administrator can add yours.')
+  if (!names.length && !staff) throw refuse('There’s no player on your account yet, and a company belongs to someone in the game. Say who you are on your account page, and an admin confirms it.')
   const asker: Known = { req, me: user.id, names, staff }
 
   // The world's towns are looked up before anything is held up for it.

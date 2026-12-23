@@ -981,103 +981,217 @@
   }
 }
 
-/* Who's on together: names down a line, a curve between each two, and what the one looked at comes to. */
-.gs-arcs {
+/* The nations' friends and opponents (./Relations.tsx): solid and blue side by side, dashed and red against each other, dotted for company. */
+.gs-relations {
   display: grid;
-  gap: 1rem 3rem;
+  gap: 2rem 3rem;
 }
-.gs-arcs-chart {
-  display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
-  max-width: 40rem;
+.gs-camps {
+  position: relative;
+  aspect-ratio: 340 / 420;
 }
-.gs-arcs-chart li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-  font-size: 15px;
-}
-.gs-arcs-chart li[data-dim] > * {
-  opacity: 0.55;
-}
-.gs-arcs-chart li[data-on] {
-  background: var(--color-sand-200);
-}
-.gs-arcs-chart button {
-  display: flex;
-  width: 2.25rem;
-  height: 100%;
-  flex: none;
-  align-items: center;
-  justify-content: flex-end;
-}
-.gs-arcs-chart button i {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--gs-bar);
-  border-radius: 50%;
-}
-.gs-arcs-chart button:is(:hover, [aria-pressed='true']) i,
-.gs-arcs-chart li[data-on] button i {
-  background: var(--gs-bar);
-}
-.gs-arcs-chart button:focus-visible {
-  outline: 2px solid var(--gs-lamp);
-  outline-offset: -2px;
-}
-.gs-arcs-chart svg {
+.gs-camps > svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
 }
-.gs-arcs-chart path {
+.gs-camps path,
+.gs-stroke path {
   fill: none;
-  stroke: var(--gs-bar);
-  opacity: 0.45;
   vector-effect: non-scaling-stroke;
 }
-.gs-arcs-chart path[data-state='on'] {
-  opacity: 1;
+.gs-stroke {
+  flex: none;
 }
-.gs-arcs-chart path[data-state='off'] {
-  opacity: 0.1;
+path[data-kind='beside'],
+path[data-kind='both'] {
+  stroke: var(--gs-calm);
 }
-.gs-arcs-tied {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 0.6rem;
-  font-size: 15px;
-  line-height: 1.35;
+path[data-kind='against'],
+path[data-kind='over'] {
+  stroke: var(--gs-battle);
+  stroke-dasharray: 8 6;
+}
+path[data-kind='company'] {
+  stroke: var(--gs-clash);
+  stroke-dasharray: 0.1 8;
+  stroke-linecap: round;
+}
+.gs-camps path[data-off] {
+  opacity: 0.12;
+}
+.gs-camps button {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--color-ink-700);
+  border-radius: 1.2rem;
+  background: var(--color-sand-50);
+  padding: 0.2rem 0.75rem;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--color-ink-900);
+}
+.gs-camps button > span {
+  max-width: 7.2rem;
+  text-wrap: balance;
+}
+@media (max-width: 59.99rem) {
+  .gs-camps[data-round] button > span {
+    max-width: 5rem;
+  }
+}
+.gs-camps button[data-off] {
+  border-color: var(--color-sand-300);
+  color: var(--color-ink-500);
+}
+.gs-camps button:is(:hover, [data-on]) {
+  z-index: 4;
+  background: var(--color-sea-100);
+}
+.gs-camps button[aria-pressed='true'] {
+  border-color: var(--color-sea-700);
+  background: var(--color-sea-700);
+  color: var(--color-sand-50);
+}
+.gs-camps button:focus-visible {
+  outline: 3px solid var(--gs-lamp);
+  outline-offset: 2px;
+}
+.gs-camps-count {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--color-sand-50);
+  padding: 0.15rem 0.4rem;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-900);
+  pointer-events: none;
 }
 @media (min-width: 60rem) {
-  .gs-arcs {
-    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+  .gs-relations {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
-  .gs-arcs-detail {
+  .gs-relations > div:first-child {
     position: sticky;
     top: 7rem;
     align-self: start;
   }
-}
-/* On a phone what's said of a name stays in sight under the names. */
-@media (max-width: 59.99rem) {
-  .gs-arcs-chart {
-    grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
-  }
-  .gs-arcs-detail {
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
-    max-height: 36svh;
-    overflow-y: auto;
-    border-top: 1px solid var(--color-sand-300);
-    background: var(--color-sand-50);
-    padding: 0.75rem 0;
+  .gs-camps {
+    aspect-ratio: 1.35;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .gs-arcs-chart path {
+  .gs-camps path {
     transition: opacity 120ms ease-out;
   }
+}
+.gs-answers {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.gs-more > .gs-answers {
+  margin-top: 0.5rem;
+}
+.gs-session[data-side='against'] {
+  --gs-bar: var(--gs-battle);
+}
+.gs-session[data-side='company'] {
+  --gs-bar: var(--gs-clash);
+}
+/* Battles against to the left of the line, and beside to its right. */
+.gs-sides,
+.gs-sides-head {
+  display: grid;
+  max-width: 26rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gs-sides {
+  margin-top: 0.3rem;
+}
+.gs-sides > span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-right: 1.6rem;
+}
+.gs-sides > [data-side='against'] {
+  flex-direction: row-reverse;
+  padding: 0 0 0 1.6rem;
+  border-right: 2px solid var(--color-ink-900);
+}
+.gs-sides i {
+  height: 0.8rem;
+  flex: none;
+  background: var(--gs-calm);
+}
+.gs-sides [data-side='against'] i {
+  background: repeating-linear-gradient(115deg, var(--gs-battle) 0 5px, color-mix(in srgb, var(--gs-battle) 62%, var(--color-sand-50)) 5px 8px);
+}
+.gs-sides i[data-sure='low'] {
+  border: 1.5px dashed var(--gs-calm);
+  background: none;
+}
+.gs-sides [data-side='against'] i[data-sure='low'] {
+  border-color: var(--gs-battle);
+  background: none;
+}
+.gs-sides b {
+  margin: 0 -1.4rem 0 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-900);
+}
+.gs-sides [data-side='against'] b {
+  margin: 0 0 0 -1.4rem;
+}
+.gs-sides > span > .gs-none {
+  margin: 0 0.4rem;
+  font-weight: 400;
+  color: var(--color-ink-500);
+}
+.gs-sides-head {
+  margin-top: 0.6rem;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--color-ink-500);
+}
+.gs-sides-head > span {
+  padding-left: 0.4rem;
+}
+.gs-sides-head > [data-side='against'] {
+  padding: 0 0.4rem 0 0;
+  text-align: right;
+}
+.gs-facings {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+.gs-facing-groups {
+  display: grid;
+  gap: 1.75rem 3.5rem;
+}
+@media (min-width: 60rem) {
+  .gs-wide .gs-facing-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.gs-friends > ul {
+  margin: 0.4rem 0 0.5rem;
+  border-left: 3px solid var(--color-sand-300);
+  padding-left: 0.85rem;
 }
 
 .gs-picked {
@@ -1114,7 +1228,23 @@
   overflow: hidden;
   border: 1px solid var(--color-sand-300);
   border-radius: 0.5rem;
-  background: var(--color-sand-100);
+  background: var(--color-sand-50);
+}
+/* The land, quietened: marks and names are what's read. */
+.gs-land {
+  position: absolute;
+  inset: 0;
+  opacity: 0.42;
+  filter: saturate(0.8) brightness(1.35);
+}
+@media (prefers-color-scheme: dark) {
+  .gs-land {
+    opacity: 0.34;
+  }
+}
+.gs-land img {
+  position: absolute;
+  max-width: none;
 }
 .gs-sketch-ground > svg {
   position: absolute;
@@ -1122,19 +1252,23 @@
   width: 100%;
   height: 100%;
 }
-.gs-sketch-ground path {
+.gs-sketch-ground > svg path {
   fill: none;
   stroke: var(--gs-bar);
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-.gs-sketch-ground path[data-kind='jump'] {
+.gs-sketch-ground > svg path[data-casing] {
+  stroke: var(--color-sand-50);
+  opacity: 0.75;
+}
+.gs-sketch-ground > svg path[data-kind='jump'] {
   stroke-dasharray: 1 7;
 }
-.gs-sketch-ground path[data-state='later'] {
+.gs-sketch-ground > svg path[data-state='later'] {
   opacity: 0.35;
 }
-.gs-sketch-ground path[data-state='on'] {
+.gs-sketch-ground > svg path[data-state='on'] {
   stroke: var(--gs-lamp);
   stroke-width: 4;
 }
@@ -1144,7 +1278,7 @@
   height: 0;
   font-size: 13px;
   line-height: 1;
-  color: var(--color-ink-500);
+  color: var(--color-ink-900);
   white-space: nowrap;
 }
 .gs-sketch-town i {
@@ -1152,33 +1286,46 @@
   width: 5px;
   height: 5px;
   margin: -2.5px;
-  border: 1.5px solid var(--color-ink-500);
-  background: var(--color-sand-100);
+  border: 1.5px solid var(--color-ink-900);
+  background: var(--color-sand-50);
 }
-.gs-sketch-town > span {
+.gs-sketch-town > span,
+.gs-sketch-nation > span {
   position: absolute;
-  top: -0.5em;
-  left: var(--gs-off);
   z-index: 3;
+  transform: translate(0, -50%);
+}
+.gs-sketch-ground [data-side='end'] {
+  transform: translate(-100%, -50%);
+}
+.gs-sketch-ground [data-side='middle'] {
+  transform: translate(-50%, -50%);
+}
+.gs-sketch-town > span,
+.gs-sketch-nation > span,
+.gs-sketch-bar span {
   text-shadow:
-    0 0 3px var(--color-sand-100),
-    0 0 3px var(--color-sand-100),
-    0 0 3px var(--color-sand-100);
+    0 0 2px var(--color-sand-50),
+    0 0 3px var(--color-sand-50),
+    0 0 4px var(--color-sand-50),
+    0 0 5px var(--color-sand-50);
 }
-.gs-sketch-town[data-left] > span {
-  right: var(--gs-off);
-  left: auto;
-}
-@container (max-width: 40rem) {
-  .gs-sketch-town [data-wide] {
-    display: none;
-  }
+.gs-sketch-nation {
+  position: absolute;
+  width: 0;
+  height: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-900);
+  white-space: nowrap;
 }
 .gs-sketch-bar {
   position: absolute;
   bottom: 0.6rem;
   left: 0.75rem;
-  border-bottom: 2px solid var(--color-ink-500);
+  border-bottom: 2px solid var(--color-ink-900);
   pointer-events: none;
 }
 .gs-sketch-bar span {
@@ -1187,14 +1334,12 @@
   padding-bottom: 2px;
   font-size: 12px;
   line-height: 1;
-  color: var(--color-ink-500);
+  color: var(--color-ink-900);
   white-space: nowrap;
 }
 .gs-sketch-zoom {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.5rem;
-  z-index: 6;
+  display: block;
+  margin: 0.5rem 0 0 auto;
   min-height: 2.25rem;
   border: 1px solid var(--color-ink-400);
   border-radius: 999px;
@@ -1377,7 +1522,7 @@
   transform: translate(-50%, -50%);
   border: 2px solid var(--gs-calm);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--color-sand-50) 86%, transparent);
+  background: var(--color-sand-50);
 }
 .gs-gather::after {
   position: absolute;
@@ -1396,6 +1541,61 @@
 .gs-gather .gs-mood {
   width: min(1.25rem, 70%);
   height: auto;
+}
+/* Several on one spot: a number, to look closer at. */
+.gs-several {
+  width: auto;
+  min-width: var(--gs-size);
+  padding: 0 2px;
+  gap: 2px;
+  border-radius: 999px;
+  border-style: double;
+  border-width: 5px;
+  background: var(--color-sand-50);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-900);
+}
+.gs-several > .gs-mood {
+  width: 0.85rem;
+}
+.gs-several[data-has] {
+  outline: 3px solid var(--gs-lamp);
+  outline-offset: 1px;
+}
+.gs-sketch-ground > .contents > .gs-leader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: var(--color-ink-900);
+  stroke-width: 1.5;
+  fill: var(--color-ink-900);
+}
+.gs-live {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin: 0 0 1.25rem;
+  border-radius: 999px;
+  background: var(--color-sea-700);
+  padding: 0 1.25rem;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-sand-50);
+}
+.gs-live:hover {
+  background: var(--color-sea-900);
+}
+.gs-live:focus-visible,
+.gs-gather:focus-visible,
+.gs-sketch-zoom:focus-visible {
+  outline: 3px solid var(--gs-lamp);
+  outline-offset: 2px;
 }
 .gs-gather:hover {
   z-index: 4;
@@ -1510,15 +1710,11 @@
   flex: none;
   color: var(--gs-bar);
 }
-.gs-tie-mark[data-kind='against'] {
+.gs-tie-mark:is([data-kind='against'], [data-kind='formerly']) {
   color: var(--gs-battle);
 }
 .gs-tie-mark[data-kind='unclear'] {
   color: var(--color-ink-500);
-}
-.gs-arcs-chart svg[data-bond='against'] path {
-  stroke: var(--gs-battle);
-  stroke-dasharray: 7 4;
 }
 
 /* What the layer draws, and of a player picked. */
@@ -1538,6 +1734,72 @@
 .gs-tab[aria-pressed='true'] {
   border-color: var(--color-sea-800);
   color: var(--color-ink-900);
+}
+/* Whom the layer is about, and the nations it can turn to. */
+.gs-scope {
+  display: flex;
+  border: 1.5px solid var(--color-sea-700);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.gs-scope button {
+  display: flex;
+  min-width: 2.75rem;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-sea-900);
+}
+.gs-scope button:first-child {
+  min-width: 0;
+  flex: 1;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+  font-size: 16px;
+  font-weight: 600;
+}
+.gs-scope button + button {
+  border-left: 1px solid var(--color-sand-300);
+}
+.gs-scope button:hover {
+  background: var(--color-sand-100);
+}
+.gs-scope button:focus-visible {
+  outline-offset: -4px;
+}
+.gs-nations {
+  max-height: min(22rem, 45dvh);
+  margin: 0.5rem -0.75rem -0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--color-sand-300);
+}
+.gs-nations button {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1.1rem 0 1.6rem;
+  font-size: 15px;
+  text-align: left;
+}
+.gs-nations button:hover {
+  background: var(--color-sand-100);
+}
+.gs-nations button:focus-visible {
+  outline-offset: -3px;
+}
+.gs-nations button[aria-pressed='true'] {
+  box-shadow: inset 4px 0 var(--gs-lamp);
+  background: var(--color-sand-100);
+  font-weight: 600;
+}
+/* Under the search, which floats over the panel's head. */
+.gs-here {
+  outline: none;
+  scroll-margin-top: 5rem;
 }
 .gs-mark b {
   display: inline-flex;

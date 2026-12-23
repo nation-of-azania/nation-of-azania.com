@@ -37,6 +37,12 @@ const followMinecraftName: CollectionAfterChangeHook = async ({ doc, operation, 
   return doc
 }
 
+/** Once there's a player on an account, whoever put it there, nothing waits to be confirmed (src/lib/claims.ts). */
+const claimSettled: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  const { minecraftName, bedrockName } = { ...originalDoc, ...data } as User
+  return minecraftName || bedrockName ? { ...data, claim: null, claimCode: null } : data
+}
+
 const idOf = (value: unknown): number | undefined =>
   typeof value === 'number' ? value : (value as { id?: number } | null | undefined)?.id
 
@@ -110,7 +116,7 @@ export const Users: CollectionConfig = {
     },
   },
   hooks: {
-    beforeChange: [refuseNationalGrants],
+    beforeChange: [refuseNationalGrants, claimSettled],
     afterChange: [followMinecraftName],
   },
   fields: [
@@ -297,6 +303,33 @@ export const Users: CollectionConfig = {
             description:
               'Set where Azania stands with other nations (allied, at war, …) from their panels on Azeegle Maps. Admins can always.',
           },
+        },
+      ],
+    },
+    {
+      // Who they say they are, and the code they post for an admin to confirm it by (src/lib/claims.ts), never by hand.
+      type: 'row',
+      fields: [
+        {
+          name: 'claim',
+          type: 'text',
+          label: 'Says they are',
+          access: { create: () => false, update: () => false },
+          admin: {
+            readOnly: true,
+            width: '50%',
+            description: 'Not confirmed yet. Do it at /confirm once they’ve posted the code, or enter the name above.',
+            condition: (data) => Boolean(data?.claim),
+          },
+        },
+        {
+          name: 'claimCode',
+          type: 'text',
+          label: 'Code',
+          unique: true,
+          index: true,
+          access: { create: () => false, update: () => false },
+          admin: { readOnly: true, width: '50%', condition: (data) => Boolean(data?.claimCode) },
         },
       ],
     },
