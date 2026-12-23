@@ -1,8 +1,8 @@
-import type { Abroad } from '@/maps/abroad'
+import { freeTownFrom, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import { spoken, townCentre, type MapTown } from '@/maps/data'
 import { toLonLat, type LonLat } from '@/maps/globe'
-import { GROUND, NO_NATION } from '@/maps/palette'
+import { FREE_TOWN, GROUND, NO_NATION } from '@/maps/palette'
 import type { LivePlayer } from '@/maps/players'
 import type { SiegeOnMap } from '@/maps/sieges'
 import { isServerKind, serverLine } from '@/maps/trading'
@@ -15,7 +15,8 @@ import { rgbOf } from './palette'
  * point apiece, each with its look written out in a few numbers. They are
  * the flat map's own far-out marks, small: a trading outpost a pip of the
  * lagoon as it is on the flat map at the scale of the world (TradingPip), a
- * landmark a whitewash dot rimmed in grey, a siege a disc of whitewash with
+ * landmark a whitewash dot rimmed in grey, a town of no nation, where it's
+ * large, a dark dot with a pale heart, a siege a disc of whitewash with
  * a coral heart (a battle on, the other way about), Azania's own sieges a
  * size up in a saffron ring; under them, Azania's towns as the soft saffron
  * discs the flat map glows them with far out (HomeGlow); over them, the
@@ -48,6 +49,9 @@ export type MarkHit = { spot: LonLat; radius: number; pick: MarkPick; name: stri
 /** A player's mark, which only says who it is when the pointer passes over. */
 export type PlayerHit = { spot: LonLat; radius: number; name: string; line: string }
 
+/** The flat map's zoom whose marks for the towns of no nation the globe wears: as near as it comes to it (−5). */
+const FREE_MARKS_AT = -5
+
 type Rgba = [number, number, number, number]
 
 const rgba = (css: string, alpha = 1): Rgba => [...rgbOf(css), Math.round(alpha * 255)]
@@ -63,6 +67,8 @@ const INK = {
   glow: rgba(GROUND.saffronLight, 0.5),
   glowRim: rgba(GROUND.saffron, 0.6),
   sea: rgba(GROUND.sea800),
+  freeDark: rgba(FREE_TOWN.line),
+  freePale: rgba(FREE_TOWN.pale),
 }
 
 type Mark = {
@@ -171,6 +177,20 @@ export function buildMarks({
         name: spoken(town.name),
         line: serverLine({ kind: town.kind, name: town.name, home: town.home }),
       })
+    }
+  }
+
+  // The larger towns of no nation, with the world: no nation's name says they're there. The rest are their edge alone, but for one that's open.
+  if (showWorld && world) {
+    for (const town of world.towns) {
+      if (town.kind !== 'town' || town.nation || !town.home) continue
+      const open = picked('abroad', town.slug)
+      if (!open && freeTownFrom(town.chunks, { mark: 0, name: 0 }).mark > FREE_MARKS_AT) continue
+      const spot = toLonLat(town.home)
+      base.push(
+        chosen({ spot, size: 7, shape: 0, rim: 1, core: 2.5, gap: 0, fill: INK.freeDark, rimInk: INK.freePale, coreInk: INK.freePale, ringInk: NONE }, open),
+      )
+      hits.push({ spot, radius: 3.5, pick: { kind: 'abroad', slug: town.slug }, name: spoken(town.name), line: 'Town · no nation' })
     }
   }
 

@@ -10,7 +10,7 @@ import type { Insets } from '@/maps/globe'
 import type { TownRef } from '@/maps/homes'
 import { siegesOnMap } from '@/maps/besieged'
 import { azaniaSide, type HomeSide } from '@/maps/sieges'
-import { DIPLOMACY_VEIL, GROUND, nationInk, NO_NATION, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
+import { DIPLOMACY_VEIL, FREE_TOWN, GROUND, nationInk, pixelsPerBlock, STANCE_COLOURS } from '@/maps/palette'
 import type { MapLayer, Stance, ViewAspect } from '@/maps/registry'
 import { clampToWorld, copyNearest, WORLD_WIDTH, wrapPoint } from '@/maps/source'
 import type { EventPhase } from '@/maps/time'
@@ -974,8 +974,9 @@ function useNationStyles(abroad: Abroad | null, relations: Relation[] | null): (
       (abroad?.nations ?? []).map((nation) => [nation.name, styleOf(nation.name, nation.colour)]),
     )
     const none: NationStyle = relations
-      ? { ...STANCE_COLOURS.neutral, dash: '3 2', stance: 'neutral' }
-      : { line: NO_NATION.line, text: NO_NATION.text, fill: 0.05, dash: '3 2' }
+      ? // The same look in the neutral grey, well back: on the veil the dark would be the loudest line there.
+        { line: STANCE_COLOURS.neutral.text, text: STANCE_COLOURS.neutral.text, fill: 0.08, pale: { ink: FREE_TOWN.pale, dash: FREE_TOWN.dash, opacity: 0.6 }, stance: 'neutral' }
+      : { line: FREE_TOWN.line, text: FREE_TOWN.text, fill: FREE_TOWN.fill, pale: { ink: FREE_TOWN.pale, dash: FREE_TOWN.dash, opacity: 0.95 } }
     return (nation) => (nation ? (styles.get(nation) ?? styleOf(nation, null)) : none)
   }, [abroad, relations])
 }

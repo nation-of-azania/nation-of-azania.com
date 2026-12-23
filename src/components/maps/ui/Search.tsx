@@ -244,7 +244,7 @@ export function Search({
           selection: { kind: 'abroad', slug: town.slug },
           title: outpost.name,
           subtitle: `Outpost of ${spoken(town.name)}${town.nation ? ` · ${spoken(town.nation)}` : ''}`,
-          icon: <Swatch colour={nation?.colour ?? null} round />,
+          icon: <Swatch colour={nation?.colour ?? null} free={!town.nation} round />,
           focus: outpost.bounds,
         })
       }
@@ -260,7 +260,7 @@ export function Search({
         icon: site ? (
           <SiteBadge className="h-5 w-5" facts={site} ring={nation ? nationInk(nation.colour).line : NO_NATION.line} />
         ) : (
-          <Swatch colour={nation?.colour ?? null} round />
+          <Swatch colour={nation?.colour ?? null} free={!town.nation} round />
         ),
       })
     }

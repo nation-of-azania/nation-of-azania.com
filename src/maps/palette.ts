@@ -186,8 +186,18 @@ const hsl = (h: number, s: number, l: number): string =>
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/** A town of no nation: the grey of a map's unclaimed ground, and a dashed edge. */
+/** The grey of a map's unclaimed ground: for what has no colour of its own (a nation Towny gives none, a landmark, a chart's remainder). */
 export const NO_NATION = { line: '#7c828d', text: GROUND.inkSoft } as const
+
+/**
+ * A town of no nation: an edge in turns dark and pale, as a map's own
+ * border is ruled, so one or the other shows on any ground, from forest to
+ * snow, and no nation's plain line can be taken for it; `line` is the dark
+ * and `pale` the dashes over it, `dash` as long as the gaps between. The
+ * ground inside is washed pale (`fill`), and its mark is a disc half pale,
+ * half dark. Kept apart from NO_NATION, which is a plain grey for much else.
+ */
+export const FREE_TOWN = { line: '#262b34', pale: GROUND.whitewash, text: GROUND.ink, fill: 0.2, dash: '4 4' } as const
 
 /**
  * The colours a nation's cultures and religions are charted in

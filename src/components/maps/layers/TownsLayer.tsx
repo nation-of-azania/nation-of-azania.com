@@ -313,8 +313,8 @@ export function placeTownNames(
  * How a part of a town is edged, as against the town itself. The town
  * keeps the strong, whole edge. An outpost's is striped: its dash drawn
  * over a casing of whitewash, so the line stays whole, in the town's own
- * colour, and still plainly isn't the town's own edge; a dashed edge
- * alone is a town of no nation's. Detached claims are edged quietly, in
+ * colour, and still plainly isn't the town's own edge; one striped
+ * dark and pale is a town of no nation's. Detached claims are edged quietly, in
  * the same colour, the line thinner than the town's (never under a
  * hairline, or a lone chunk would vanish) and fainter: the town's, on
  * their own, and nothing more said of them.

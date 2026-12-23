@@ -114,7 +114,7 @@ export function AbroadTownPanel({
     </span>
   ) : (
     <span className="inline-flex items-center gap-2">
-      <Swatch colour={nation?.colour} round />
+      <Swatch colour={nation?.colour} free={!town.nation} round />
       {town.capital ? 'Capital' : 'Town'}
       <span aria-hidden="true">·</span>
       {nation ? <HeadNation nation={nation} /> : <span>of no nation</span>}

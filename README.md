@@ -1071,7 +1071,7 @@ carries what's already drawn into place until the fresh render lands.
   detached; the piece holding its mark is the one fitted, and a click on
   another looks at that one. Every part keeps its owner's colour and only its edge says
   which it is: the town's whole and strong, an outpost's striped (its dash
-  over a whitewash casing; a dash alone is a town of no nation's), and
+  over a whitewash casing; one striped dark and pale is a town of no nation's), and
   detached claims' thinner and fainter. From the scale of the nation in,
   an outpost is marked at its spawn (a hollow lozenge for Azania's, a
   hollow dot abroad) and named after every town, as its town named it
@@ -1328,7 +1328,12 @@ which the routes insist on, so every viewer shares one copy.
   (`layers/AbroadLayer.tsx`): a thin edge and a faint fill in the nation's
   Towny colour, tempered so a web red or yellow doesn't shout (the hue is
   kept, the saturation reined in; `nationInk` in `src/maps/palette.ts`),
-  and the towns of no nation in grey with a dashed edge. Azania stays the
+  and the towns of no nation in an edge by turns dark and pale over a pale
+  wash (`FREE_TOWN`), which shows on forest, sand, snow and sea alike and is
+  no nation's. Their mark is a disc half pale, half dark; too small to
+  outline, one is a pale speck in a dark rim. No nation's name lies across
+  them, so the largest are marked and named from far out, the rest where
+  every town is (`freeTownFrom` in `src/maps/abroad.ts`). Azania stays the
   one in full colour, and glows saffron among the others: soft discs about
   its towns far out, a casing about its claims nearer. Far out the world
   is nations: their names in spaced capitals across their heartlands (the

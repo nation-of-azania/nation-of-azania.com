@@ -107,6 +107,7 @@ in vec2 vNormal;
 
 const vec3 SEA = vec3(15.0, 38.0, 56.0) / 255.0;            // GROUND.sea, #0f2638
 const vec3 WHITEWASH = vec3(251.0, 248.0, 241.0) / 255.0;   // GROUND.whitewash, #fbf8f1
+const vec3 FREE_DARK = vec3(38.0, 43.0, 52.0) / 255.0;      // FREE_TOWN.line, #262b34
 const vec3 SAFFRON_LIGHT = vec3(232.0, 182.0, 92.0) / 255.0; // GROUND.saffronLight, #e8b65c
 const vec3 HAZE = vec3(195.0, 211.0, 223.0) / 255.0;        // sea-200, #c3d3df
 
@@ -233,7 +234,9 @@ void main() {
     edge = max(edge, 0.8 * min(near + far, 1.0));
   }
   // Right at the limb a pixel spans too much ground to say where an edge is: the edges fade into the haze there.
-  colour = mix(colour, own.rgb, edge * more.r * shown * uOverlay * smoothstep(0.02, 0.12, facing));
+  // A town of no nation's edge goes by turns pale and dark along the ground (4 on, 4 off), as the flat map's does.
+  vec3 line = id == 2 && mod(uRadius * ((uv.x - 0.5) * TAU * cos(lat) - lat), 8.0) < 4.0 ? FREE_DARK : own.rgb;
+  colour = mix(colour, line, edge * more.r * shown * uOverlay * smoothstep(0.02, 0.12, facing));
 
   // Azania's halo, beyond its own claims: a warm band hugging their edge, and a fainter light
   // screened over the ground further out, both from the share of the patch about each pixel that is Azania's.

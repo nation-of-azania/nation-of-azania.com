@@ -226,6 +226,20 @@ export const farWords = (blocks: number): string =>
 export const namedFrom = (zoom: number): number => (zoom <= -6.5 ? 6000 : zoom <= -5.5 ? 2500 : zoom <= -4.5 ? 600 : 0)
 
 /**
+ * The zooms from which a town of no nation has its mark and its name. No
+ * nation's name lies across it, so the greatest speak for themselves from
+ * nearly as far out as nations do, and the middling in turn; the many small
+ * ones wait until every town has its own (`near`), so the far view isn't
+ * filled with them.
+ */
+export function freeTownFrom(chunks: number, near: { mark: number; name: number }): { mark: number; name: number } {
+  if (chunks >= 1000) return { mark: -7.5, name: -5.5 }
+  if (chunks >= 400) return { mark: -5.5, name: -4.5 }
+  if (chunks >= 150) return { mark: -4.5, name: -3.75 }
+  return near
+}
+
+/**
  * The size a nation's name is set in, in px: by how much ground it holds,
  * a little smaller far out (from −6), Azania's own (`home`) a size apart.
  */

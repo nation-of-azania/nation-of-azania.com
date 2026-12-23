@@ -1,6 +1,6 @@
 import { relationWith, type AbroadNation } from '@/maps/abroad'
 import type { Relation } from '@/maps/data'
-import { GLOBE_STANCE_FILL, GROUND, nationInk, NO_NATION, STANCE_COLOURS } from '@/maps/palette'
+import { FREE_TOWN, GLOBE_STANCE_FILL, GROUND, nationInk, STANCE_COLOURS } from '@/maps/palette'
 import { NUMBER } from '@/maps/raster'
 import { SERVER_INKS } from '@/maps/trading'
 
@@ -11,7 +11,8 @@ import { SERVER_INKS } from '@/maps/trading'
  * strength and whether the number shows at all; row 2 the wash's colour.
  * The same inks as the flat map's (src/components/maps/layers/AbroadLayer.tsx):
  * each nation in its own colour tempered (nationInk), or with the diplomacy
- * layer on in where Azania stands with it; the towns of no nation in grey;
+ * layer on in where Azania stands with it; the towns of no nation washed
+ * pale, their edge by turns pale and dark (./shaders.ts dashes it);
  * the server's places in the lagoon; Azania in its saffron, edged boldly.
  * Turning a layer or the diplomacy on and off rewrites these few bytes and
  * nothing else.
@@ -109,8 +110,7 @@ export function paletteBytes({
     return { line: ink.line, lineAlpha: stance === 'neutral' ? 0.5 : 0.95, wash: ink.line, washAlpha: ink.fill * GLOBE_STANCE_FILL }
   }
   put(NUMBER.azania, home ? AZANIA : AZANIA_AMONG, true)
-  const stateless = relations ? STANCE_COLOURS.neutral.line : NO_NATION.line
-  put(NUMBER.stateless, { line: stateless, lineAlpha: relations ? 0.4 : 0.7, wash: stateless, washAlpha: relations ? 0.03 : 0.06 }, showWorld)
+  put(NUMBER.stateless, { line: FREE_TOWN.pale, lineAlpha: relations ? 0.5 : 0.95, wash: FREE_TOWN.pale, washAlpha: relations ? 0.08 : 0.25 }, showWorld)
   put(NUMBER.server, { line: SERVER_INKS.trading.edge, lineAlpha: 0.8, wash: SERVER_INKS.trading.edge, washAlpha: 0.12 }, showWorld)
   for (let number = NUMBER.first; number < NUMBER.past; number++) {
     const each = nations[number]

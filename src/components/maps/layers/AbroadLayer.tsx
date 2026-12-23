@@ -1,8 +1,9 @@
-import type { MouseEvent, PointerEvent } from 'react'
+import type { MouseEvent, PointerEvent, ReactNode } from 'react'
 
 import {
   abroadCentre,
   abroadHomeBounds,
+  freeTownFrom,
   namedFrom,
   nationFontSize,
   sameNation,
@@ -14,7 +15,7 @@ import {
 import { partFocus, type ClaimPart, type PartRole } from '@/maps/claims'
 import { spoken } from '@/maps/data'
 import type { Bounds, Outline, Point } from '@/maps/geo'
-import { GROUND, STANCE_COLOURS } from '@/maps/palette'
+import { FREE_TOWN, GROUND, NO_NATION, STANCE_COLOURS } from '@/maps/palette'
 import type { Stance } from '@/maps/registry'
 import { isSiteKind, siteLine, type SiteFacts } from '@/maps/sites'
 import { isServerKind, SERVER_INKS, SERVER_WORDS, type ServerKind } from '@/maps/trading'
@@ -47,12 +48,16 @@ import { TRADING_R, TradingMark, tradingMarkRect, TradingPip } from './TradingMa
  * nation's towns and the towns of no nation, drawn quietly under the
  * nation's own layers — each in its nation's colour as the Rulercraft map
  * paints it (tempered, src/maps/palette.ts → nationInk), a thin edge and a
- * faint fill, the towns of no nation in grey with a dashed edge — so
- * Azania, in its sea and saffron, stays the one in full colour.
+ * faint fill, the towns of no nation in no colour but in an edge by turns
+ * dark and pale — so Azania, in its sea and saffron, stays the one in full
+ * colour.
  *
  * Far out the world is nations: their names are set across their
  * heartlands in spaced capitals, a town too small to draw is a dot, and a
- * click opens the nation. Coming in, the capitals' names appear, then
+ * click opens the nation. A town of no nation has no such name to speak for
+ * it, so the largest have their own marks and names out there, by the
+ * ground they hold (src/maps/abroad.ts → freeTownFrom), and a click opens
+ * the town at any zoom. Coming in, the capitals' names appear, then
  * every town's, smaller and quieter than Azania's and placed after them;
  * a click opens the town. A town's outposts and any claims detached from
  * it (src/maps/claims.ts) are edged as Azania's own are (./TownsLayer.tsx
@@ -77,8 +82,9 @@ import { TRADING_R, TradingMark, tradingMarkRect, TradingPip } from './TradingMa
  */
 
 /**
- * How a nation is drawn: its edge and fill, the ink of its names, a dash
- * for the towns of no nation, a hatch for a nation at war with Azania, and
+ * How a nation is drawn: its edge and fill, the ink of its names, for the
+ * towns of no nation the pale dashes over their dark edge (`pale`, which
+ * they're washed in too), a hatch for a nation at war with Azania, and
  * how loudly its name is set — the diplomacy layer sets Azania's friends
  * and foes in bold, with a pennant in their stance's colour before the
  * name, and lets the neutral recede; `stance` is where Azania stands with
@@ -88,7 +94,7 @@ export type NationStyle = {
   line: string
   text: string
   fill: number
-  dash?: string
+  pale?: { ink: string; dash: string; opacity: number }
   hatch?: boolean
   voice?: 'loud' | 'quiet'
   stance?: Stance | 'neutral'
@@ -120,6 +126,8 @@ const LANDMARKS_FROM = -4.5
 const NAME_FROM: Record<ServerKind, number> = { trading: SITE_NAMES_FROM, landmark: NAMES_FROM }
 /** A town drawn smaller than this, in px, is a dot. */
 const DOT_BELOW = 3
+/** And one of no nation: its broken edge needs a length to be read along, and about a smaller claim is only specks. */
+const FREE_DOT_BELOW = 16
 /**
  * For the live map mid-gesture (leaflet/placing.ts): the nations' names,
  * and Azania's own, are kept in reserve while the drawn zoom is at or
@@ -231,21 +239,31 @@ const outpostDash = (zoom: number) => (zoom <= -3 ? '3 2' : '5 3')
  * (./TownsLayer.tsx → partEdge): the town itself a plain path; an
  * outpost's dashed over a casing of whitewash, so its edge reads striped,
  * whole still and in its nation's colour, and plainly not the town's own
- * (a dash alone is a town of no nation's, which keeps its dash on its
- * outposts); detached claims quieter, the same colour, the line thinner
+ * (one striped dark and pale, whatever the part, is a town of no nation's);
+ * detached claims quieter, the same colour, the line thinner
  * than the town's (never under a hairline) and fainter, on their own.
  * The colour and the width (`width`, with the group's stroke opacity,
  * `opacity`) come from the group above, so a nation hovered or open
  * restyles its outposts with the rest. Each path says which part it is,
  * so a click on an outpost can say it was one.
  */
-function PartShape({ part, width, opacity, dash, zoom }: { part: PartPath; width: number; opacity: number; dash?: string; zoom: number }) {
+function PartShape({ part, width, opacity, pale, zoom }: { part: PartPath; width: number; opacity: number; pale?: NationStyle['pale']; zoom: number }) {
   const { index, role, d } = part
+  if (pale) {
+    // Its detached claims are quieter as any town's are; its outposts need nothing more, being striped as it is.
+    const quiet = role === 'detached' ? 0.65 : 1
+    return (
+      <g data-part={index} data-role={role} strokeOpacity={opacity * quiet}>
+        <path d={d} strokeWidth={width * quiet + 1.25} />
+        <path d={d} fill="none" stroke={pale.ink} strokeDasharray={pale.dash} strokeWidth={width * quiet} />
+      </g>
+    )
+  }
   if (role === 'outpost')
     return (
       <g data-part={index} data-role={role}>
         <path d={d} fill="none" stroke={GROUND.whitewash} strokeDasharray="none" strokeOpacity={0.9} />
-        <path d={d} strokeDasharray={dash ?? outpostDash(zoom)} />
+        <path d={d} strokeDasharray={outpostDash(zoom)} />
       </g>
     )
   if (role === 'detached')
@@ -300,6 +318,7 @@ export function AbroadClaims({
   const cull = projection.bounds
   const merged = zoom < NATIONS_BELOW
   const groups = new Map<string, { paths: { town: AbroadTown; parts: PartPath[] }[]; all: string; dots: string }>()
+  const specks: { town: AbroadTown; d: string }[] = []
   const server: { town: AbroadTown; kind: ServerKind; d: string }[] = []
   let picked: { town: AbroadTown; parts: PartPath[] } | null = null
   for (const town of abroad.towns) {
@@ -315,12 +334,15 @@ export function AbroadClaims({
     const key = town.nation ?? ''
     const group = groups.get(key) ?? { paths: [], all: '', dots: '' }
     groups.set(key, group)
-    if (sizePx(town.bounds!, ppb) < DOT_BELOW) {
+    if (sizePx(town.bounds!, ppb) < (key || town.slug === selected.town ? DOT_BELOW : FREE_DOT_BELOW)) {
       const centre = abroadCentre(town)
-      if (centre) group.dots += dot(at(f, centre))
+      if (centre && key) group.dots += dot(at(f, centre))
+      // One of no nation is a speck of its own, there being no nation to open, or its mark alone where it has one.
+      else if (centre && !homeMark(zoom, town)) specks.push({ town, d: dot(at(f, centre)) })
       continue
     }
-    if (merged) {
+    // A nation's towns are one shape far out; a town of no nation is always itself, there being no nation to open.
+    if (merged && key) {
       group.all += claimsPath(town, f, cull, ppb)
       continue
     }
@@ -387,29 +409,36 @@ export function AbroadClaims({
           <g
             data-hatch={style.hatch ? '' : undefined}
             data-nation={key}
-            fill={style.hatch ? `url(#${hatch})` : style.line}
+            fill={style.hatch ? `url(#${hatch})` : (style.pale?.ink ?? style.line)}
             fillOpacity={style.hatch ? 1 : strong ? Math.max(0.16, style.fill * 2) : style.fill}
             key={key}
             stroke={style.line}
-            strokeDasharray={style.dash}
             strokeLinejoin="round"
-            strokeOpacity={strong ? 1 : 0.75}
+            strokeOpacity={style.pale?.opacity ?? (strong ? 1 : 0.75)}
             strokeWidth={strong ? width + 0.75 : width}
           >
             {group.all ? <path d={group.all} /> : null}
             {group.paths.map(({ town, parts }) => (
               <g data-town={town.slug} key={town.slug}>
                 {parts.map((part) => (
-                  <PartShape dash={style.dash} key={part.index} opacity={strong ? 1 : 0.75} part={part} width={strong ? width + 0.75 : width} zoom={zoom} />
+                  <PartShape key={part.index} opacity={style.pale?.opacity ?? (strong ? 1 : 0.75)} pale={style.pale} part={part} width={strong ? width + 0.75 : width} zoom={zoom} />
                 ))}
               </g>
             ))}
+            {/* Too small for its edge, one of no nation is a pale speck in a dark rim. */}
+            {key
+              ? null
+              : specks.map(({ town, d }) => (
+                  <g data-town={town.slug} fill="none" key={town.slug} strokeLinecap="round">
+                    <path d={d} strokeWidth={zoom < -6 ? 3.6 : 4.6} />
+                    <path d={d} stroke={style.pale?.ink} strokeWidth={zoom < -6 ? 1.8 : 2.4} />
+                  </g>
+                ))}
             {group.dots ? (
               <path
                 d={group.dots}
                 fill="none"
                 stroke={style.hatch ? `url(#${hatch})` : style.line}
-                strokeDasharray="none"
                 strokeLinecap="round"
                 strokeOpacity={0.9}
                 strokeWidth={zoom < -6 ? 2.6 : 3.2}
@@ -448,13 +477,13 @@ export function AbroadClaims({
           />
           <g
             data-town={picked.town.slug}
-            fill={edgeOf(picked.town, styleOf)}
+            fill={(picked.town.nation || isServerKind(picked.town.kind) ? null : styleOf(null).pale?.ink) ?? edgeOf(picked.town, styleOf)}
             fillOpacity={isServerKind(picked.town.kind) ? 0.1 : 0.22}
             stroke={edgeOf(picked.town, styleOf)}
             strokeWidth={width + 1}
           >
             {picked.parts.map((part) => (
-              <PartShape key={part.index} opacity={1} part={part} width={width + 1} zoom={zoom} />
+              <PartShape key={part.index} opacity={1} pale={picked.town.nation || isServerKind(picked.town.kind) ? undefined : styleOf(null).pale} part={part} width={width + 1} zoom={zoom} />
             ))}
           </g>
         </g>
@@ -492,10 +521,14 @@ export type HomeNation = {
   led: boolean
 }
 
-/** The mark at a town's home: a dot, a capital's ringed; null when it isn't shown at this zoom. */
+/** A small town of no nation is marked and named where any town is. */
+const FREE_NEAR = { mark: HOMES_FROM, name: NAMES_FROM }
+
+/** The mark at a town's home: a dot, a capital's ringed, a touch larger and in two halves for one of no nation; null when it isn't shown at this zoom. */
 const homeMark = (zoom: number, town: AbroadTown): { r: number; ring: number } | null => {
   if (town.kind !== 'town' || !town.home) return null
   if (town.capital) return zoom >= CAPITALS_FROM ? { r: zoom >= -2 ? 3 : 2.5, ring: zoom >= -2 ? 5.5 : 4.5 } : null
+  if (!town.nation) return zoom >= freeTownFrom(town.chunks, FREE_NEAR).mark ? { r: zoom >= -2 ? 3.75 : zoom >= -4.5 ? 3.25 : 2.75, ring: 0 } : null
   return zoom >= HOMES_FROM ? { r: zoom >= -2 ? 2.75 : 2.25, ring: 0 } : null
 }
 
@@ -587,9 +620,22 @@ export function placeHomeName(projection: Projection, home: HomeNation, placer: 
 /** From here out, Azania's name outranks its own towns' names, which crowd at the scale of the world. */
 export const HOME_NAME_FIRST = -5.5
 
-/** The zoom from which a town abroad is named: a capital's from further out than a town's, a site's and the server's places' as their marks ask. */
-const nameFrom = (town: AbroadTown): number =>
-  isServerKind(town.kind) ? NAME_FROM[town.kind] : town.kind !== 'town' ? SITE_NAMES_FROM : town.capital ? CAPITAL_NAMES_FROM : NAMES_FROM
+/**
+ * The zoom from which a town abroad is named: a capital's from further out
+ * than a town's, a large one of no nation from further still, a site's and
+ * the server's places' as their marks ask. With the diplomacy drawn
+ * (`stances`) the far names are the nations' alone.
+ */
+const nameFrom = (town: AbroadTown, stances: boolean): number =>
+  isServerKind(town.kind)
+    ? NAME_FROM[town.kind]
+    : town.kind !== 'town'
+      ? SITE_NAMES_FROM
+      : town.capital
+        ? CAPITAL_NAMES_FROM
+        : town.nation || stances
+          ? NAMES_FROM
+          : freeTownFrom(town.chunks, FREE_NEAR).name
 
 /**
  * Finds the world's names a spot, after Azania's own have had theirs; part
@@ -662,8 +708,11 @@ export function placeAbroadNames(
   }
 
   const townsReservable = reserve && LIVE_CLOSE_IN
+  const stances = Boolean(styleOf)
+  // The few named from far out among the nations are kept in reserve as the nations are, a level ahead, so a zoom brings them in.
+  const farReservable = (town: AbroadTown) => reserve && !town.nation && nameFrom(town, stances) < NAMES_FROM && zoom + 1 >= nameFrom(town, stances)
   const order = visible
-    .filter((town) => town.home && zoom + (townsReservable ? TOWN_RESERVE_REACH : 0) >= nameFrom(town))
+    .filter((town) => town.home && (zoom + (townsReservable ? TOWN_RESERVE_REACH : 0) >= nameFrom(town, stances) || farReservable(town)))
     .sort((a, b) => Number(b.capital) - Number(a.capital) || b.residents - a.residents || b.chunks - a.chunks)
   let reserves = 0
   for (const town of order) {
@@ -693,15 +742,16 @@ export function placeAbroadNames(
     const box = (cx: number, top: number): AbroadName => ({ x: cx - width / 2, y: top, width, height, fontSize, tracking, text, sub, server })
     const candidates = spotsAbout(x, y, width, height, clear, box)
     const rank = placer.rank()
-    const spot = zoom >= nameFrom(town) ? placer.tryPlace(candidates) : null
+    const from = nameFrom(town, stances)
+    const spot = zoom >= from ? placer.tryPlace(candidates) : null
     if (!live) {
       if (spot) towns.set(town.slug, spot)
       continue
     }
-    if (spot) towns.set(town.slug, { ...spot, live: liveOf(candidates, candidates.indexOf(spot), rank, [nameFrom(town), 99], 2) })
-    else if (townsReservable && reserves < TOWN_RESERVES) {
+    if (spot) towns.set(town.slug, { ...spot, live: liveOf(candidates, candidates.indexOf(spot), rank, [from, 99], 2) })
+    else if (farReservable(town) || (townsReservable && reserves < TOWN_RESERVES)) {
       reserves++
-      towns.set(town.slug, { ...candidates[0], live: liveOf(candidates, 0, rank, [nameFrom(town), 99], 2, { reserve: true }) })
+      towns.set(town.slug, { ...candidates[0], live: liveOf(candidates, 0, rank, [from, 99], 2, { reserve: true }) })
     }
   }
 
@@ -802,9 +852,13 @@ export function AbroadMarks({
                   <title>{title}</title>
                 </TradingPip>
               ) : site && zoom >= SITES_FROM ? (
-                <SiteMark facts={site} ring={style.line} scale={scale} selected={isSelected} x={hx} y={hy}>
+                <SiteMark facts={site} ring={town.nation ? style.line : NO_NATION.line} scale={scale} selected={isSelected} x={hx} y={hy}>
                   <title>{`${spoken(town.name)} · ${holderWords(town)}`}</title>
                 </SiteMark>
+              ) : mark && style.pale ? (
+                <FreeMark ink={style.line} open={isSelected} opacity={style.pale.opacity} r={mark.r} x={hx} y={hy}>
+                  <title>{`${spoken(town.name)} · no nation`}</title>
+                </FreeMark>
               ) : mark ? (
                 <>
                   {mark.ring ? <circle cx={hx} cy={hy} fill={GROUND.whitewash} r={mark.ring} stroke={style.line} strokeWidth={1.25} /> : null}
@@ -978,6 +1032,17 @@ export function AbroadMarks({
           </g>
         )
       })}
+    </g>
+  )
+}
+
+/** The home of a town of no nation: a disc half pale, half dark, as its edge is by turns; open, all dark. */
+export function FreeMark({ x, y, r, ink = FREE_TOWN.line, opacity = 1, open = false, children }: { x: number; y: number; r: number; ink?: string; opacity?: number; open?: boolean; children?: ReactNode }) {
+  return (
+    <g opacity={opacity}>
+      {children}
+      <circle cx={x} cy={y} fill={ink} r={r + 1} stroke={FREE_TOWN.pale} strokeWidth={1} />
+      {open ? null : <path d={`M${x.toFixed(1)} ${(y - r).toFixed(1)}a${r} ${r} 0 0 0 0 ${2 * r}Z`} fill={FREE_TOWN.pale} />}
     </g>
   )
 }

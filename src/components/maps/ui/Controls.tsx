@@ -4,7 +4,7 @@ import { useId, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import { PlaceIcon } from '@/maps/icons'
-import { GROUP_COLOURS, GROUND, nationInk, NO_NATION, ROAD_STYLES } from '@/maps/palette'
+import { FREE_TOWN, GROUP_COLOURS, GROUND, nationInk, ROAD_STYLES } from '@/maps/palette'
 import {
   MAP_LAYERS,
   PLACE_CATEGORIES,
@@ -19,6 +19,7 @@ import type { Appearance } from '../hooks'
 import { CAPITAL_WAR_RADIUS } from '@/maps/world'
 
 import { useStore, type Store } from '../hooks'
+import { FreeMark } from '../layers/AbroadLayer'
 import { EventMark } from '../layers/EventsLayer'
 import { SiegeMarkGlyph } from '../layers/SiegesLayer'
 import { SiteMark } from '../layers/SiteMark'
@@ -453,10 +454,13 @@ export function Legend({ globe }: { globe: boolean }) {
             }
           />
           <LegendRow
+            hint="The larger are marked and named from far out, having no nation’s name across them."
             label="A town of no nation"
             sample={
               <svg aria-hidden="true" className="h-4 w-12 shrink-0" viewBox="0 0 48 16">
-                <rect fill={NO_NATION.line} fillOpacity={0.08} height={12} stroke={NO_NATION.line} strokeDasharray="3 2" strokeWidth={1} width={40} x={4} y={2} />
+                <rect fill={FREE_TOWN.pale} fillOpacity={0.6} height={11} stroke={FREE_TOWN.line} strokeWidth={2.5} width={40} x={4} y={2.5} />
+                <rect fill="none" height={11} stroke={FREE_TOWN.pale} strokeDasharray={FREE_TOWN.dash} strokeWidth={1.25} width={40} x={4} y={2.5} />
+                <FreeMark r={2.5} x={24} y={8} />
               </svg>
             }
           />

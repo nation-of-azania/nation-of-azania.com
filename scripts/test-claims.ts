@@ -3,7 +3,8 @@
  * browser: the town itself and what lies within reach of it, its outposts
  * and what lies within reach of them, and what's detached; the outposts
  * read off the Rulercraft map's markers; the nations named about their
- * towns alone, however far an outpost lies.
+ * towns alone, however far an outpost lies; and how far out a town of no
+ * nation is marked and named.
  *
  *   pnpm test:claims
  */
@@ -11,7 +12,7 @@ import { readFileSync } from 'node:fs'
 
 import { worldOf } from '../src/lib/world'
 import type { MarkerFile } from '../src/lib/dynmap'
-import { abroadOf } from '../src/maps/abroad'
+import { abroadOf, freeTownFrom } from '../src/maps/abroad'
 import { CLAIM_REACH, claimParts, mainBounds, partAt, partFocus, type OutpostSpawn } from '../src/maps/claims'
 import { mapTown, townFit } from '../src/maps/data'
 import type { Outline, Point } from '../src/maps/geo'
@@ -218,6 +219,15 @@ if (live) {
   )
   check(world.towns.every((town) => town.kind === 'town' || town.parts.every((part) => part.role !== 'detached')), 'and no site has anything detached')
   check(world.towns.every((town) => town.parts.reduce((sum, part) => sum + part.claims.length, 0) === town.claims.length), 'and every claim is in one part')
+}
+
+// ── The towns of no nation, from further out the larger they are ─────────────
+{
+  const near = { mark: -3.5, name: -3 }
+  const from = [56, 150, 400, 1000, 3250].map((size) => freeTownFrom(size, near))
+  check(from[0] === near, 'a small town of no nation waits until every town has its mark and name')
+  check(from.every((now, i) => !i || (now.mark <= from[i - 1].mark && now.name <= from[i - 1].name)), 'the more ground one holds, the further out it’s seen')
+  check(from.every((now) => now.mark <= now.name), 'and its mark comes no later than its name')
 }
 
 if (failed) {
