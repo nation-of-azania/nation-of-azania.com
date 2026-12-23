@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type { PlayerFile } from '@/govsec/report'
-import type { Bounds, Point } from '@/maps/geo'
+import type { Point } from '@/maps/geo'
 import { WORLD_WIDTH } from '@/maps/source'
 
 import { useMaps } from '../maps/context'
 import { useStore } from '../maps/hooks'
 import { L, OVERLAY_PADDING, useLeaflet } from '../maps/leaflet/canvas'
 import { latLngIn, worldNearest, worldOf } from '../maps/leaflet/copies'
+import type { LookTarget } from '../maps/MapScene'
 import { around } from './places'
 import { useTrail, type Cursor } from './Trail'
 import { timeWords } from './words'
@@ -26,10 +27,17 @@ const EDGE = '#fbf8f1'
 /** The way to the stop looked at, as its pin. */
 const HERE_INK = '#b86f00'
 
-/** On a phone, how far down the map the key reaches (px): it lies across the whole of it there, over what the map looks at. */
-const keyDepth = () => (window.matchMedia('(min-width: 1024px)').matches ? 0 : (document.querySelector('.gs-key')?.getBoundingClientRect().bottom ?? 0))
-/** Bounds with as much again above them on a phone, where the key takes the upper half of what the sheet leaves. */
-export const clearOfKey = (bounds: Bounds): Bounds => (keyDepth() ? { ...bounds, minZ: 2 * bounds.minZ - bounds.maxZ } : bounds)
+/** The map sent to look at something; on a phone, between the key, which lies across the map, and the sheet. */
+export function useLook() {
+  const { look } = useMaps()
+  return useCallback(
+    (target: LookTarget) => {
+      const key = window.matchMedia('(min-width: 1024px)').matches ? null : document.querySelector('.gs-key')
+      look(target, key ? { cover: { top: key.getBoundingClientRect().bottom, bottom: key.hasAttribute('data-room') ? 76 : window.innerHeight / 2 } } : undefined)
+    },
+    [look],
+  )
+}
 
 export type MapLine = { key: string; from: Point; to: Point; ink: string; weight: number; dash: boolean; faint?: boolean; tip?: string; pick?: () => void }
 export type MapDot = { key: string; at: Point; ink: string; size: number; faint?: boolean; pick?: () => void }
@@ -88,7 +96,7 @@ export function useLines(lines: MapLine[], dots: MapDot[]) {
 /** The trail of the player picked, as far as the stop looked at (./Trail.tsx), with a pin there that says when. */
 export function TrailOnMap({ player, ink, cursor }: { player: PlayerFile; ink: string; cursor: Cursor }) {
   const { map, version } = useLeaflet()
-  const { look } = useMaps()
+  const look = useLook()
   const trail = useTrail(player)
   const chosen = useStore(cursor)
   const last = trail ? trail.stops.length - 1 : 0
@@ -112,7 +120,7 @@ export function TrailOnMap({ player, ink, cursor }: { player: PlayerFile; ink: s
   // All of it in view to begin with.
   useEffect(() => {
     const bounds = trail && around(trail.stops.map((stop) => stop.at))
-    if (bounds) lookRef.current({ bounds: clearOfKey(bounds) })
+    if (bounds) lookRef.current({ bounds })
   }, [trail])
 
   const pin = useRef<L.Marker | null>(null)
@@ -146,10 +154,7 @@ export function TrailOnMap({ player, ink, cursor }: { player: PlayerFile; ink: s
     const page = map.getContainer().getBoundingClientRect()
     // Under anything of the map's own (the key, a panel, a phone's sheet) is as good as off the page.
     const hidden = [y, y - 32].some((at) => !map.getContainer().contains(document.elementFromPoint(page.left + x, page.top + at)))
-    if (hidden || !map.getBounds().pad(-0.05).contains(spot)) {
-      const up = map.containerPointToLatLng([0, 0]).lat - map.containerPointToLatLng([0, keyDepth() / 2]).lat
-      lookRef.current({ centre: [stop.at[0], stop.at[1] + up], zoom: map.getZoom() })
-    }
+    if (hidden || !map.getBounds().pad(-0.05).contains(spot)) lookRef.current({ centre: stop.at, zoom: map.getZoom() })
   }, [map, trail, chosen, at])
   return null
 }

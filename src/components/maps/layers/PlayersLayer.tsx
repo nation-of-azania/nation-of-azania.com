@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { BEDROCK_SVG } from '@/components/site/BedrockMark'
-import { GovSecSlot } from '@/components/govsec/gate'
+import { GovSecPlayer } from '@/components/govsec/gate'
 import { minecraftHeadUrl } from '@/components/site/format'
 import { cn } from '@/blocks/components/shared'
-import { sameNation } from '@/maps/abroad'
+import { homeNationOf, sameNation } from '@/maps/abroad'
 import { captureEndsAt, townOfName, type Captures } from '@/maps/battle'
 import { spoken, type MapData } from '@/maps/data'
 import type { Point } from '@/maps/geo'
@@ -905,7 +905,7 @@ function PlayerCard({
             </p>
           ) : null}
         </div>
-        <GovSecSlot className="mx-3 mb-2.5" ours={Boolean(town)} subject={{ kind: 'player', name }} />
+        <GovSecPlayer className="mx-3 mb-2.5" name={name} onOpened={onClose} ours={Boolean(town?.nation && sameNation(town.nation, homeNationOf(data.towns)))} />
       </div>
     </div>
   )

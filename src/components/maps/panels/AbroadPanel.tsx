@@ -186,6 +186,8 @@ export function AbroadTownPanel({
         ) : null}
       </div>
 
+      {site ? null : <GovSecSlot lead subject={{ kind: 'town', name: town.name }} />}
+
       <TownSiege townyId={town.id} />
       {town.id ? <WaitingAsks town={{ id: null, key: town.id }} /> : null}
 
@@ -325,6 +327,8 @@ export function NationPanel({
           photos={photos}
         />
       </div>
+
+      <GovSecSlot lead subject={{ kind: 'nation', name: nation.name }} />
 
       <div className="mt-4 px-4">
         <Facts

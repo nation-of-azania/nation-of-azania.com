@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react'
 import type { Abroad } from '@/maps/abroad'
 import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapViewData, Relation, rightsOver } from '@/maps/data'
 import type { Bounds, Outline } from '@/maps/geo'
+import type { Insets } from '@/maps/globe'
 import type { TownRef } from '@/maps/homes'
 import type { AbroadOwner } from '@/maps/photos'
 import type { LivePlayer } from '@/maps/players'
@@ -58,7 +59,8 @@ export type MapsActions = {
   now: number
   /** Opens a page; `focus`, where to look once it lands instead of at it: a town's outpost, or its detached claims, clicked. */
   select: (selection: MapSelection | null, focus?: Bounds) => void
-  look: (target: LookTarget) => void
+  /** `cover`: what lies over the map, where that isn't half a phone's sheet. */
+  look: (target: LookTarget, how?: { cover?: Insets }) => void
   edit: (editor: Editor) => void
   closeEditor: () => void
   /** Show an article's view on the map: framed on it, with its highlights. */
