@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers as nextHeaders } from 'next/headers'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getPayload, type Payload } from 'payload'
 import { Suspense } from 'react'
@@ -16,7 +17,7 @@ import { NoPlayer, PlayerCards } from '@/components/members/PlayerCards'
 import { PlayerNames } from '@/components/members/PlayerNames'
 import { TakenAway } from '@/components/members/TakenAway'
 import { Writing, type WritingGrant } from '@/components/members/Writing'
-import { playerAvatar, resolveByline } from '@/components/site/format'
+import { articleHref, playerAvatar, resolveByline } from '@/components/site/format'
 import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
 import { findAbroad, getDrawn, getHoldings, getPlayer, getTrashed, townNames, unplaced, type Holdings as HoldingsOf } from '@/lib/playerPage'
@@ -24,6 +25,7 @@ import { getSiteTree } from '@/lib/site'
 import { signedIn } from '@/lib/signedIn'
 import { mayDraw } from '@/maps/cartography'
 import type { Article, Profile, User } from '@/payload-types'
+import { holdsPlace, type LicenceState } from '@/press/licence'
 
 export const metadata: Metadata = { title: 'Your account' }
 // Reads the session cookie, so it must never be statically cached.
@@ -41,13 +43,17 @@ const idOf = (value: number | { id: number } | null | undefined) =>
   value == null ? undefined : typeof value === 'number' ? value : value.id
 
 /**
- * Their articles, drafts among them. As themselves (overrideAccess: false),
- * so Payload's own access rules decide: only what's theirs comes back.
+ * Their articles as they last saved them, drafts among them, with where
+ * readers find the ones that are published. As themselves (overrideAccess:
+ * false), so Payload's own access rules decide: only what's theirs comes
+ * back. The latest version is read, so a title changed since publication
+ * shows as it now is; a second, small read says which of them are up.
  */
-async function getArticles(payload: Payload, user: User): Promise<{ docs: Article[]; totalDocs: number }> {
+async function getArticles(payload: Payload, user: User): Promise<{ docs: Article[]; totalDocs: number; live: Map<number, string> }> {
   try {
-    return await payload.find({
+    const found = await payload.find({
       collection: 'articles',
+      draft: true,
       where: { author: { equals: user.id } },
       sort: '-updatedAt',
       depth: 1,
@@ -55,9 +61,52 @@ async function getArticles(payload: Payload, user: User): Promise<{ docs: Articl
       overrideAccess: false,
       user,
     })
+    const ids = found.docs.map((article) => article.id)
+    const { docs: up } = ids.length
+      ? await payload.find({
+          collection: 'articles',
+          where: { and: [{ id: { in: ids } }, { _status: { equals: 'published' } }] },
+          select: { slug: true, context: true },
+          depth: 1,
+          limit: ids.length,
+          pagination: false,
+          overrideAccess: false,
+          user,
+        })
+      : { docs: [] }
+    return { docs: found.docs, totalDocs: found.totalDocs, live: new Map(up.map((article) => [article.id, articleHref(article)])) }
   } catch {
-    return { docs: [], totalDocs: 0 }
+    return { docs: [], totalDocs: 0, live: new Map() }
   }
+}
+
+/** Their application or licence for a foreign press firm, if they have one: its name and how it stands, for the way in to its page. */
+async function getPressLine(payload: Payload, user: User): Promise<{ name: string; state: LicenceState } | null> {
+  try {
+    const { docs } = await payload.find({
+      collection: 'press-licences',
+      where: { or: [{ holder: { equals: user.id } }, { writers: { in: [user.id] } }] },
+      sort: '-createdAt',
+      select: { name: true, state: true },
+      depth: 0,
+      limit: 5,
+      pagination: false,
+      overrideAccess: false,
+      user,
+    })
+    const licence = docs.find((doc) => holdsPlace(doc.state)) ?? docs[0]
+    return licence ? { name: licence.name, state: licence.state } : null
+  } catch {
+    return null
+  }
+}
+
+const PRESS_WORDS: Record<LicenceState, string> = {
+  applied: 'waiting for a decision',
+  granted: 'granted',
+  refused: 'refused',
+  suspended: 'suspended',
+  withdrawn: 'withdrawn',
 }
 
 /** Their byline profiles. depth 1 populates an uploaded avatar, so the credit shows as it does on an article. */
@@ -93,10 +142,11 @@ export default async function AccountPage() {
   const displayName = user.name ?? user.username ?? 'player'
 
   const asked = getPlayer(payload, user)
-  const [player, drawn, articles, trashed] = await Promise.all([
+  const [player, drawn, articles, press, trashed] = await Promise.all([
     asked,
     getDrawn(payload, user.id),
     getArticles(payload, user),
+    getPressLine(payload, user),
     asked.then(({ rights }) => getTrashed(payload, user, rights)),
   ])
   // Not waited for: the names that live abroad arrive after the page (PlayerCards, MapRights).
@@ -185,10 +235,26 @@ export default async function AccountPage() {
               count={articles.totalDocs}
               grants={grants}
               hasDesk={hasDesk}
+              live={articles.live}
               profiles={profiles}
               self={self}
               user={user}
             />
+          </section>
+        ) : null}
+
+        {press ? (
+          <section aria-labelledby="your-press" className="mt-16">
+            <SectionHeading eyebrow="Foreign press" id="your-press" title="Your press licence" />
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border border-sand-300 bg-sand-100/50 px-6 py-5">
+              <p className="min-w-0 text-[15px] leading-relaxed text-ink-700">
+                <span className="font-semibold text-ink-900 [overflow-wrap:anywhere]">{press.name}</span>: {PRESS_WORDS[press.state]}.
+                Decisions and notes about your articles are read on its page; there’s no email.
+              </p>
+              <LinkButton href="/account/press" prefetch={false} variant="outline">
+                Open your press page
+              </LinkButton>
+            </div>
           </section>
         ) : null}
 
@@ -219,6 +285,15 @@ export default async function AccountPage() {
             />
             <PasswordForm username={user.username} />
           </div>
+          {press || user.role === 'admin' || user.role === 'editor' ? null : (
+            <p className="mt-8 text-sm leading-relaxed text-ink-500">
+              Do you run a press firm in another nation?{' '}
+              <Link className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="/account/press" prefetch={false}>
+                Apply for a licence to publish in Azania
+              </Link>
+              .
+            </p>
+          )}
         </section>
       </main>
     </div>

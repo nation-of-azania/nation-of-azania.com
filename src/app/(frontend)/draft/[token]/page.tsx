@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import { cache } from 'react'
 
+import { hasRole } from '@/access'
 import { DESIGN_VIEWS } from '@/components/designs'
 import { DraftLinkExpired, DraftLinkNote } from '@/components/DraftLink'
 import { articleHref } from '@/components/site/format'
+import { isForeignDesign } from '@/contexts/designs'
 import { DRAFT_TOKEN } from '@/lib/draftLinks'
 import { articleStyle, designOf, getSiteNav, getSiteTree } from '@/lib/site'
 import type { Article } from '@/payload-types'
@@ -60,6 +62,12 @@ const load = cache(async (token: string): Promise<Loaded | null> => {
     disableErrors: true,
   })
   if (!article || idOf(article.context) == null) return null
+  // A foreign firm's draft is shown to nobody by its own people, wherever it was when the link was made (DraftLinks → prepare).
+  if (isForeignDesign(article.design)) {
+    const maker = idOf(link.createdBy)
+    const account = maker == null ? null : await payload.findByID({ collection: 'users', id: maker, depth: 0, disableErrors: true })
+    if (!hasRole(account, 'editor', 'admin')) return null
+  }
   return { state: 'open', article, expiresAt: link.expiresAt }
 })
 

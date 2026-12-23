@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 
 import { GazetteCard } from './gazette'
 import { GenericCard } from './generic'
+import { HubCard } from './hub'
 import { InternationalCard } from './international'
 import { MapsCard } from './maps'
 import type { Card } from './model'
@@ -27,6 +28,8 @@ export function renderCard(card: Card): ReactElement {
       return <InternationalCard card={card} />
     case 'underground':
       return <UndergroundCard card={card} />
+    case 'hub':
+      return <HubCard card={card} />
     default:
       return <GazetteCard card={card} />
   }

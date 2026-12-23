@@ -75,6 +75,18 @@ const VOICES: Record<
     rule: 'mt-3 h-1.5 w-12 bg-(--accent)',
     stage: 'border-b-2 border-aniline-700 sm:border-r-2 sm:border-b-0',
   },
+  // Azeegle News shows it plainly, in its own blues.
+  hub: {
+    caption: 'mt-2.5 text-lg leading-[1.42] text-azeegle-ink',
+    card: 'rounded-2xl bg-azeegle-haze',
+    eyebrow: 'font-body text-[13px] font-bold leading-normal text-azeegle-mute',
+    hint: 'font-body text-[13px] text-azeegle-mute',
+    link: 'font-body text-[15px] text-azeegle-ink underline underline-offset-2 hover:decoration-2',
+    name: 'mt-1 [overflow-wrap:anywhere] font-azeegle text-[30px] leading-[1.05] font-bold text-azeegle-ink',
+    plate: 'px-5 py-5 sm:px-7',
+    rule: null,
+    stage: '',
+  },
 }
 
 /**

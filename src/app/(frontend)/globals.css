@@ -187,6 +187,19 @@
   --color-dc-blurple: #5865f2;
   --color-dc-mention: #dee0fc;
 
+  /*
+   * Azeegle News (src/components/news): the hub is Azeegle's and wears its
+   * colours (above; `azeegle-mute` is its small print, AA on white and on
+   * `azeegle-haze`). The one thing on it that is the Government's is the
+   * stamp on an article it passed, in the ink of its own pad (`stamp`;
+   * `stamp-deep` for running text beside it), and a licence that is
+   * suspended is marked in `stamp-stop`.
+   */
+  --color-azeegle-mute: #47627a;
+  --color-stamp: #27478f;
+  --color-stamp-deep: #172c5c;
+  --color-stamp-stop: #a3271a;
+
   /* Headings and article titles: a warm, calligraphic serif. */
   --font-display: var(--font-alegreya), 'Alegreya', Georgia, 'Times New Roman', serif;
   /* Wordmark and small inscriptions: an inscriptional Roman capital. */
