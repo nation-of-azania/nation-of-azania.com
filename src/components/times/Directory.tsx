@@ -1,10 +1,9 @@
-import Link from 'next/link'
-
 import { cn } from '@/blocks/components/shared'
+import { Link } from '@/components/site/Link'
 import { archiveHref, contextHref, feedHref } from '@/lib/site'
 import type { Context } from '@/payload-types'
 
-type Entry = { href: string; name: string; line: string | null | undefined; feed?: boolean; prefetch?: boolean }
+type Entry = { href: string; name: string; line: string | null | undefined; feed?: boolean }
 
 const ENTRY =
   'border-b border-news-300 pb-3 pt-3.5 transition-colors md:pb-3.5 md:pt-4 hover:text-cinnabar'
@@ -17,7 +16,7 @@ const ENTRY =
 export function Directory({ top, desks }: { top: Context; desks: Context[] }) {
   const entries: Entry[] = [
     ...desks.map((desk) => ({ href: contextHref(desk), name: desk.name, line: desk.tagline })),
-    { href: archiveHref(top), name: 'Archive', line: 'Every story since the first issue', prefetch: false },
+    { href: archiveHref(top), name: 'Archive', line: 'Every story since the first issue' },
     { href: feedHref(top), name: 'By wire', line: 'The paper as an RSS feed', feed: true },
   ]
   const across = entries.length < 4 ? entries.length : entries.length % 3 === 0 ? 3 : 4
@@ -49,7 +48,7 @@ export function Directory({ top, desks }: { top: Context; desks: Context[] }) {
             {words}
           </a>
         ) : (
-          <Link className={className} href={entry.href} key={entry.href} prefetch={entry.prefetch}>
+          <Link className={className} href={entry.href} key={entry.href}>
             {words}
           </Link>
         )

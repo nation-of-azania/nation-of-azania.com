@@ -1,9 +1,8 @@
-import Link from 'next/link'
-
 import { archiveHref, feedHref, type SiteNav } from '@/lib/site'
 
 import { Crest } from './Crest'
 import { FeedLink } from './FeedLink'
+import { Link } from './Link'
 
 /**
  * Deep-sea colophon with the crest, the national motto and site links. The
@@ -13,7 +12,7 @@ import { FeedLink } from './FeedLink'
  */
 export function Footer({ nav }: { nav: SiteNav }) {
   const record = [
-    { href: archiveHref(nav.top), label: 'The Gazette', prefetch: false },
+    { href: archiveHref(nav.top), label: 'The Gazette' },
     ...nav.sections,
     ...nav.pages,
   ]
@@ -41,10 +40,9 @@ export function Footer({ nav }: { nav: SiteNav }) {
               </div>
             </div>
             <p className="mt-6 text-sm leading-relaxed text-sand-200/80">
-              Azania is a nation of the Rulercraft realm — a trading coast of sailors and
-              builders, kept in order by the Chancellery and the Council, and in memory by this
-              Gazette. Its motto, <span className="italic">portus omnibus</span>: a harbour for
-              all.
+              Azania is a nation of the Rulercraft realm, in the heart of southern Africa, founded by
+              people who had lost their homes. Its record is kept in this Gazette. Its motto,{' '}
+              <span className="italic">portus omnibus</span>: a haven for all.
             </p>
           </div>
           <div className="flex flex-wrap gap-x-16 gap-y-10">
@@ -53,7 +51,7 @@ export function Footer({ nav }: { nav: SiteNav }) {
               <ul className="mt-4 space-y-2.5 text-sm">
                 {record.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} prefetch={link.prefetch} className={linkClass}>
+                    <Link href={link.href} className={linkClass}>
                       {link.label}
                     </Link>
                   </li>

@@ -91,7 +91,8 @@ one in the panel (Users → edit → New Password).
 
 `pnpm seed` creates a demo nation with placeholder lore: a coastal trading
 nation with a harbour capital, Port Azania, and a lighthouse on Founders'
-Point. It includes twelve contexts (the three top-level ones, two Government
+Point. None of it is Azania's real story (that is in `docs/CONTRACT.md` →
+Azania's story), so never carry it over into a live page. It includes twelve contexts (the three top-level ones, two Government
 offices and GirlieTown, two Times desks and the GirlieTea column, and
 International's Transport Catalogue › Road Initiative › Case Studies, four
 levels deep), six accounts, nine byline profiles (IPaaat as Co-Leader in

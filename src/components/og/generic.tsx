@@ -20,7 +20,7 @@ export function GenericCard() {
         </Caps>
         <Caps font={FACE.sourceSans} size={17} tracking={0.26} color="rgba(235,226,205,0.78)" style={{ marginTop: 22 }}>
           <FlagTick height={14} />
-          <span style={{ marginLeft: 14 }}>A harbour nation on the Rulercraft realm</span>
+          <span style={{ marginLeft: 14 }}>A haven for all on the Rulercraft realm</span>
         </Caps>
       </div>
       <div

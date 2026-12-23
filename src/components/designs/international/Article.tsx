@@ -1,5 +1,4 @@
 import Image from 'next/image'
-import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
 import { PreviewTools } from '@/components/PreviewTools'
@@ -8,6 +7,7 @@ import { IntlByline } from '@/components/intl/IntlByline'
 import { bylineLabelOf, dateLabelOf, recordRef } from '@/components/intl/IntlRecord'
 import { ArticleLocations, locationChips } from '@/components/site/ArticleLocations'
 import { Breadcrumb } from '@/components/site/Breadcrumb'
+import { Link } from '@/components/site/Link'
 import { formatDate, resolveByline, resolveImage } from '@/components/site/format'
 import { archiveHref, contextHref } from '@/lib/site'
 
@@ -192,7 +192,6 @@ export function Article({ article, chain, draft }: ArticleProps) {
             ) : null}
             <Link
               href={top ? archiveHref(top) : '/'}
-              prefetch={false}
               className="text-verdigris-700 transition-colors hover:text-verdigris-800"
             >
               The Register

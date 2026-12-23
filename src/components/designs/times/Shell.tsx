@@ -22,6 +22,8 @@ const VOICE = {
   '--design-accent': 'var(--color-cinnabar)',
   '--design-link': 'var(--color-cinnabar)',
   '--seal-ink': 'var(--color-cinnabar)',
+  // Square, as the mark that ends a story.
+  '--design-leader': 'linear-gradient(90deg, transparent 2px, currentColor 2px 5px, transparent 5px) 0 / 7px round',
   '--font-label': 'var(--font-desk)',
 } as CSSProperties
 

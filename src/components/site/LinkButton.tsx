@@ -1,5 +1,6 @@
-import Link from 'next/link'
 import type { ComponentProps } from 'react'
+
+import { Link } from './Link'
 
 const VARIANTS = {
   /** Solid sea — the main call to action on sand. */

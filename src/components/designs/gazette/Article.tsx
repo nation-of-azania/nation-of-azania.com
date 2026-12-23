@@ -1,5 +1,4 @@
 import Image from 'next/image'
-import Link from 'next/link'
 
 import { cn } from '@/blocks/components/shared'
 import { PreviewTools } from '@/components/PreviewTools'
@@ -8,6 +7,7 @@ import { RichText } from '@/components/RichText'
 import { Crest } from '@/components/site/Crest'
 import { FlagTick } from '@/components/site/FlagTick'
 import { GazetteByline, GazetteSignature } from '@/components/site/GazetteByline'
+import { Link } from '@/components/site/Link'
 import { Seal } from '@/components/site/Seal'
 import { DoubleRule } from '@/components/site/SectionHeading'
 import {
@@ -179,7 +179,6 @@ export function Article({ article, chain, style, draft }: ArticleProps) {
         ) : null}
         <Link
           href={top ? archiveHref(top) : '/'}
-          prefetch={false}
           className="text-sea-700 transition-colors hover:text-sea-600"
         >
           {section ? 'The Gazette' : '← The Gazette'}

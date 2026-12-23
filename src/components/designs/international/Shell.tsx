@@ -17,6 +17,8 @@ const VOICE = {
   '--design-muted': 'var(--color-graphite-500)',
   '--design-accent': 'var(--color-verdigris-700)',
   '--design-link': 'var(--color-verdigris-700)',
+  // The broken line of a form, where something is to be filled in.
+  '--design-leader': 'linear-gradient(90deg, transparent 1px, currentColor 1px 6px, transparent 6px) 0 100% / 7px 2px round no-repeat',
 } as CSSProperties
 
 /**

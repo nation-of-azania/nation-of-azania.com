@@ -19,6 +19,9 @@ const VOICE = {
   '--design-muted': 'var(--color-aniline-900)',
   '--design-accent': 'var(--color-aniline-700)',
   '--design-link': 'var(--color-aniline-700)',
+  // A full stop struck under every letter, one after another, as on a typewriter.
+  '--design-leader': 'radial-gradient(circle closest-side, currentColor 90%, transparent) 0 / 1ch 3px',
+  '--design-leader-pace': 'steps(14)',
 } as CSSProperties
 
 /**

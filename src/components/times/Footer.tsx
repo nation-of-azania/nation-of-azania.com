@@ -1,6 +1,5 @@
-import Link from 'next/link'
-
 import { FeedLink } from '@/components/site/FeedLink'
+import { Link } from '@/components/site/Link'
 import { archiveHref, contextHref, feedHref, type SiteNav } from '@/lib/site'
 
 import { COLUMN } from './Masthead'
@@ -44,7 +43,7 @@ export function FrontFooter({ nav }: { nav: SiteNav }) {
                 </Link>
               </li>
               <li className="hidden md:block">
-                <Link className={LINK} href={archiveHref(nav.top)} prefetch={false}>
+                <Link className={LINK} href={archiveHref(nav.top)}>
                   Archive
                 </Link>
               </li>

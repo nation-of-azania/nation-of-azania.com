@@ -18,7 +18,7 @@ export function Nav({ nav }: { nav: SiteNav }) {
   const home = contextHref(nav.top)
   const links = [
     { href: home, label: 'Home', exact: true },
-    { href: archiveHref(nav.top), label: 'Gazette', exact: false, prefetch: false },
+    { href: archiveHref(nav.top), label: 'Gazette', exact: false },
     ...nav.sections.map((link) => ({ ...link, exact: false })),
     ...nav.pages.map((link) => ({ ...link, exact: true })),
   ]
@@ -69,7 +69,6 @@ export function Nav({ nav }: { nav: SiteNav }) {
               <NavLink
                 href={link.href}
                 exact={link.exact}
-                prefetch={link.prefetch}
                 className="block border-b-2 border-transparent py-2.5 text-[12px] font-medium uppercase tracking-[0.18em] text-sand-200 transition-colors hover:text-saffron-200 focus-visible:outline-saffron-300 aria-[current]:border-saffron-400 aria-[current]:text-sand-50"
               >
                 {link.label}

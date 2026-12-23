@@ -1,7 +1,6 @@
-import Link from 'next/link'
-
 import { cn } from '@/blocks/components/shared'
 import { RecordList } from '@/components/intl/IntlRecord'
+import { Link } from '@/components/site/Link'
 import { Pagination } from '@/components/site/Pagination'
 import { TYPE_LABELS } from '@/contexts/designs'
 import { archiveHref } from '@/lib/site'
@@ -33,7 +32,6 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
                 <li key={option ?? 'all'}>
                   <Link
                     href={archiveHref(top, option)}
-                    prefetch={false}
                     aria-current={option === type ? 'page' : undefined}
                     className={cn(
                       'inline-flex items-center border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors',
@@ -78,7 +76,7 @@ export function Archive({ top, result, page, type, types }: ArchiveProps) {
           </p>
           <p className="mt-2 text-sm text-graphite-500">
             {totalDocs > 0 ? (
-              <Link href={archiveHref(top, type)} prefetch={false} className="text-verdigris-700 hover:text-verdigris-800">
+              <Link href={archiveHref(top, type)} className="text-verdigris-700 hover:text-verdigris-800">
                 Return to the first page →
               </Link>
             ) : (

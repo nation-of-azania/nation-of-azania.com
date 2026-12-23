@@ -53,7 +53,7 @@ export function Masthead({ nav }: { nav: SiteNav }) {
   const links = [
     { href: home, label: 'The board', exact: true },
     ...nav.sections.map((link) => ({ ...link, exact: false })),
-    { href: archiveHref(top), label: 'Back issues', exact: false, prefetch: false },
+    { href: archiveHref(top), label: 'Back issues', exact: false },
     ...nav.pages.map((link) => ({ ...link, exact: true })),
   ]
   return (
@@ -117,7 +117,6 @@ export function Masthead({ nav }: { nav: SiteNav }) {
               <NavLink
                 href={link.href}
                 exact={link.exact}
-                prefetch={link.prefetch}
                 className="block px-2.5 py-1.5 underline decoration-aniline-500/50 underline-offset-4 first:-ml-2.5 hover:decoration-aniline-700 hover:decoration-2 aria-[current]:bg-aniline-700 aria-[current]:text-white aria-[current]:no-underline"
               >
                 {link.label}

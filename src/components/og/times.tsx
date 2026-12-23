@@ -333,7 +333,7 @@ function FrontPage({ card }: { card: PlaceCard }) {
         }}
       >
         <Independence>{card.top.tagline || 'Independent of the Chancellery'}</Independence>
-        <Independence>The free press of Port Azania</Independence>
+        <Independence>The free press of Azania</Independence>
       </div>
       <div style={{ ...row, alignItems: 'stretch', gap: 28, height: 222, padding: `28px ${GUTTER}px 40px`, flexShrink: 0 }}>
         <Ear title="Independent">The Chancellery reads this paper when you do.</Ear>
