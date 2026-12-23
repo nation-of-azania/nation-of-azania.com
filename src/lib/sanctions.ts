@@ -156,3 +156,10 @@ export async function getListChanges(listId: number, { name, limit = 30 }: { nam
       .slice(0, limit)
   }, [])
 }
+
+/** When a list last changed, from its changelog, newest first. The roster is checked far more often than it changes, so rosterAt only stands in while nothing is recorded. */
+export const lastChangeOf = (list: Pick<SanctionList, 'rosterAt' | 'updatedAt'>, changes: ListChangeView[]): string =>
+  changes[0]?.at ?? list.rosterAt ?? list.updatedAt
+
+/** The same, for a front page that shows none of the changes themselves. */
+export const getLastChange = async (list: SanctionList): Promise<string> => lastChangeOf(list, await getListChanges(list.id, { limit: 5 }))

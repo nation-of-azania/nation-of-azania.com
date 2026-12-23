@@ -327,6 +327,42 @@
   opacity: 0.9;
 }
 
+/*
+ * A snapshot, stuck in rather than printed: glossy paper with a white edge,
+ * a hair off straight. It doesn't answer to the pointer, since it leads
+ * nowhere. If the picture never comes, the print keeps its shape and has the
+ * description on it.
+ */
+.snapshot {
+  --tilt: 1.1deg;
+  --pin: 46%;
+  position: relative;
+  max-width: 28rem;
+  padding: 10px;
+  background: #fdfcf8;
+  box-shadow:
+    0 0 0 1px rgb(36 20 63 / 0.1),
+    3px 4px 0 rgb(36 20 63 / 0.22);
+  transform: rotate(var(--tilt));
+}
+.snapshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 960 / 1036;
+  background: #c9b9a6;
+  font-size: 13px;
+  line-height: 1.5;
+}
+/* The same tape, gone yellow: on paper this pale it would not show. */
+.snapshot .tape {
+  top: -16px;
+  width: 104px;
+  height: 30px;
+  margin-left: -52px;
+  background: rgb(233 213 150 / 0.72);
+}
+
 /* A name struck out before it went to press: two words' worth of ink. */
 .struck {
   display: inline-block;

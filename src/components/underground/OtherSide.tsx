@@ -1,13 +1,16 @@
 import { cn } from '@/blocks/components/shared'
 import { AzeegleWordmark } from '@/components/azeegle/Wordmark'
 
+import large from './azeegle-form.webp'
+import small from './azeegle-form-small.webp'
 import css from './press.module.css'
 
 /**
- * The other side of the sheet. Paper is hard to come by, so the underground
- * prints on the back of Azeegle's paperwork, of which there is no end: a
- * daily return on how content one is, filled in beforehand. It is printed
- * matter, not a form: nothing in it can be typed in, ticked or sent.
+ * What the underground prints on the back of. Paper is hard to come by, and
+ * of Azeegle's paperwork there is no end: a daily return on how content one
+ * is, filled in beforehand. A reader sees it twice, as a photograph at the
+ * foot of the page and faintly from behind in the margin of a long article,
+ * and never as something to fill in.
  */
 const QUESTIONS: { asks: string; answers: { text: string; ticked: boolean }[] }[] = [
   {
@@ -59,6 +62,37 @@ export function AzeegleForm({ className }: { className?: string }) {
         ))}
       </ol>
       <p className="mt-4 text-xs">Thank you for choosing Azeegle. There was nobody else.</p>
+    </div>
+  )
+}
+
+/**
+ * A snapshot of the form on a kitchen table, one corner curled over so that
+ * the violet on its back shows. It was developed, not printed, so it keeps
+ * its colours where every other picture here comes off the drum in one ink
+ * (`.photo`), and blue on one side and violet on the other is the point of
+ * it. How it was made: README → Underground.
+ */
+export function FormSnapshot() {
+  return (
+    <div className={css.snapshot}>
+      <span aria-hidden="true" className={css.tape} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- as it is: Next's optimiser has a small monthly allowance */}
+      <img
+        alt="A flash photograph of a creased Azeegle form on a checked tablecloth, beside an open tin of violet ink. One corner has curled over, and its back is printed in violet, like the sheets lying under it."
+        decoding="async"
+        height={large.height}
+        loading="lazy"
+        sizes="(min-width: 480px) 428px, calc(100vw - 52px)"
+        src={large.src}
+        srcSet={`${small.src} ${small.width}w, ${large.src} ${large.width}w`}
+        width={large.width}
+      />
+      {/* What can be read in the picture, for whoever has it read to them. */}
+      <div className="sr-only">
+        <p>The form says:</p>
+        <AzeegleForm />
+      </div>
     </div>
   )
 }

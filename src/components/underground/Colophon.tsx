@@ -3,15 +3,15 @@ import { Link } from '@/components/site/Link'
 import { archiveHref, contextHref, feedHref, type SiteNav } from '@/lib/site'
 
 import { Fold } from './Marks'
-import { AzeegleForm } from './OtherSide'
+import { FormSnapshot } from './OtherSide'
 
 const LINK =
   'underline decoration-aniline-500/50 underline-offset-4 hover:decoration-aniline-700 hover:decoration-2'
 
 /**
- * The foot of the page is the sheet turned over: the Azeegle form it was
- * printed on the back of, in Azeegle's own cheerful blue, and beside it, in
- * the paper's violet, what the paper has to say for itself.
+ * The foot of the page: a snapshot of the Azeegle form these papers are
+ * printed on the back of, taped in, and beside it what the paper has to say
+ * for itself.
  */
 export function Colophon({ nav }: { nav: SiteNav }) {
   const { top } = nav
@@ -27,11 +27,10 @@ export function Colophon({ nav }: { nav: SiteNav }) {
       <div className="bg-stock-back">
         <div className="mx-auto grid max-w-6xl gap-x-16 gap-y-12 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <figure>
-            {/* Azeegle's own ink, on Azeegle's own paper: the only thing here not printed at night. */}
-            <AzeegleForm className="text-[#3f5f9e]" />
-            <figcaption className="mt-5 max-w-md text-[13px] leading-normal">
-              The other side of this sheet. Azeegle prints so many of these that nobody misses a few
-              thousand.
+            <FormSnapshot />
+            <figcaption className="mt-6 max-w-md text-[13px] leading-normal">
+              A snapshot of Azeegle’s daily form, in a kitchen we’d rather not name. We print on the
+              backs: Azeegle makes so many that nobody misses a few thousand.
             </figcaption>
           </figure>
           <div>
