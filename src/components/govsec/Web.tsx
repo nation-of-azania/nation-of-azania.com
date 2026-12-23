@@ -6,12 +6,13 @@ import { cn } from '@/blocks/components/shared'
 import type { PlayerFile, Report } from '@/govsec/report'
 import { spoken } from '@/maps/data'
 
-import { NATION_PAIRS, nationWeb, playerWeb, type Web } from './figures'
+import { NATION_PAIRS, nationWeb, playerWeb, type Bond, type Web } from './figures'
 import { LINK, Named } from './marks'
 import { count } from './words'
 
 /**
- * Who's often on at the same time, as arcs: everyone on one line, in an
+ * Who goes with whom, by one tie at a time (on at the same time, company, a
+ * side in battle), as arcs: everyone on one line, in an
  * order that keeps the tied near each other, and a curve between each two.
  * Drawn as a net, some six hundred ties between a hundred and seventy
  * players are a ball of wool; this way every name can be read, and is a
@@ -21,8 +22,9 @@ import { count } from './words'
 
 const ROW = 30
 
-function Arcs<T>({ web, name, id, detail, start }: {
+function Arcs<T>({ web, bond, name, id, detail, start }: {
   web: Web<T>
+  bond: Bond
   /** A row's name, which opens its file. */
   name: (row: T) => ReactNode
   /** What a row is called, for its button. */
@@ -55,13 +57,13 @@ function Arcs<T>({ web, name, id, detail, start }: {
               style={{ height: ROW }}
             >
               <span className="min-w-0 truncate">{name(row)}</span>
-              <button aria-label={`Show who ${id(row)} is often on with`} aria-pressed={chosen === index} onClick={() => setChosen(chosen === index ? null : index)} type="button">
+              <button aria-label={`Show whom ${id(row)} is tied to`} aria-pressed={chosen === index} onClick={() => setChosen(chosen === index ? null : index)} type="button">
                 <i />
               </button>
             </li>
           ))}
         </ul>
-        <svg aria-hidden="true" height={rows.length * ROW} preserveAspectRatio="none" viewBox={`0 0 100 ${rows.length * ROW}`}>
+        <svg aria-hidden="true" data-bond={bond} height={rows.length * ROW} preserveAspectRatio="none" viewBox={`0 0 100 ${rows.length * ROW}`}>
           {ties.map(({ a, b, weight }) => {
             const [from, to] = [Math.min(a, b), Math.max(a, b)].map((row) => (row + 0.5) * ROW)
             // As far out as it is long, by the square root, so that the short ones can be told apart too.
@@ -86,33 +88,64 @@ function Arcs<T>({ web, name, id, detail, start }: {
 const Lead = ({ children }: { children: ReactNode }) => <p className="text-[17px] font-semibold leading-snug text-ink-900">{children}</p>
 const Small = ({ children }: { children: ReactNode }) => <p className="mt-2 text-[14px] leading-snug text-ink-500">{children}</p>
 
-const CAVEAT = 'Often on at the same time means more than their usual hours and days would have it by chance. It says nothing of where anyone was.'
+const BONDS: Record<Bond, { chip: string; lead: string; pairs: string; is: string; caveat: string; thicker: string }> = {
+  online: { chip: 'On at the same time', lead: 'Which nations’ players are on at the same time.', pairs: 'often on at the same time', is: 'is often on with', caveat: 'Often on at the same time means more than their usual hours and days would have it by chance. It says nothing of where anyone was.', thicker: 'readings' },
+  company: { chip: 'Company', lead: 'Which nations’ players keep company.', pairs: 'that keep company', is: 'keeps company with', caveat: 'Worked out from the map: near each other more than once, calmly, or moving on together. Near isn’t always together.', thicker: 'meetings' },
+  beside: { chip: 'Same side', lead: 'Which nations’ players fight on the same side.', pairs: 'that fight on the same side', is: 'fights beside', caveat: 'From the battle record: three battles or more on the same side.', thicker: 'battles' },
+  against: { chip: 'Opposite sides', lead: 'Which nations’ players fight on opposite sides.', pairs: 'that fight on opposite sides', is: 'fights against', caveat: 'From the battle record: three battles or more on opposite sides.', thicker: 'battles' },
+}
+const ALL: Bond[] = ['online', 'company', 'beside', 'against']
+const hasBond = (player: PlayerFile, bond: Bond) =>
+  bond === 'online' ? Boolean(player.peers?.length) : player.with.some((tie) => (bond === 'company' ? (tie.as ?? bond) === bond : (tie[bond] ?? 0) >= 3))
+const bondsOf = (players: PlayerFile[]) => ALL.filter((bond) => players.some((player) => hasBond(player, bond)))
 
-/** The players of a nation often on together, and those from elsewhere often on with two of them or more. */
+/** Which tie is drawn, of those there are. */
+function Bonds({ bonds, bond, onPick }: { bonds: Bond[]; bond: Bond; onPick: (bond: Bond) => void }) {
+  if (bonds.length < 2) return null
+  return (
+    <div aria-label="Tied by" className="mb-4 flex flex-wrap gap-2" role="group">
+      {bonds.map((one) => (
+        <button aria-pressed={one === bond} className="gs-filter" key={one} onClick={() => onPick(one)} type="button">
+          {BONDS[one].chip}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The players of a nation, and those from elsewhere tied to them, by whichever tie is chosen. */
 export function PlayersWeb({ report, players }: { report: Report; players: PlayerFile[] }) {
-  const web = useMemo(() => playerWeb(report, players), [report, players])
-  if (!web.ties.length) return <p className="text-[15px] text-ink-700">No two of its players are on together often enough to tell.</p>
+  const bonds = useMemo(() => bondsOf(players), [players])
+  const [chosen, setChosen] = useState<Bond | null>(null)
+  const bond = chosen ?? bonds[0] ?? 'online'
+  return (
+    <>
+      <Bonds bond={bond} bonds={bonds} onPick={setChosen} />
+      <PlayerArcs bond={bond} key={bond} players={players} report={report} />
+    </>
+  )
+}
+
+function PlayerArcs({ report, players, bond }: { report: Report; players: PlayerFile[]; bond: Bond }) {
+  const web = useMemo(() => playerWeb(report, players, bond), [report, players, bond])
+  const { pairs, is, caveat, thicker } = BONDS[bond]
+  if (!web.ties.length) return <p className="text-[15px] text-ink-700">No two of its players are tied so, as far as anyone can tell.</p>
   const pairOf = (a: string, b: string) => web.pairs.find((pair) => (pair.a.name === a && pair.b.name === b) || (pair.a.name === b && pair.b.name === a))!
   return (
     <Arcs
+      bond={bond}
       detail={({ player }, tied) => (
         <>
           <Lead>
-            <Named kind="player" name={player.name} /> is often on with {count(tied.length, 'of these', 'of these')}.
+            <Named kind="player" name={player.name} /> {is} {count(tied.length, 'of these', 'of these')}.
           </Lead>
           <ul className="gs-arcs-tied">
-            {tied.map(({ row }) => {
-              const { readings, days, lift } = pairOf(player.name, row.player.name)
-              return (
-                <li key={row.player.name}>
-                  <Named kind="player" name={row.player.name} />
-                  <span className="text-[14px] text-ink-500">
-                    {' '}
-                    {lift} times as often as by chance, {count(readings, 'reading')} over {count(days, 'day')}
-                  </span>
-                </li>
-              )
-            })}
+            {tied.map(({ row }) => (
+              <li key={row.player.name}>
+                <Named kind="player" name={row.player.name} />
+                <span className="text-[14px] text-ink-500"> {pairOf(player.name, row.player.name).words}</span>
+              </li>
+            ))}
           </ul>
         </>
       )}
@@ -125,9 +158,13 @@ export function PlayersWeb({ report, players }: { report: Report; players: Playe
       )}
       start={
         <>
-          <Lead>{count(web.ties.length, 'pair')} often on at the same time.</Lead>
-          <Small>{CAVEAT}</Small>
-          <Small>A curve joins each two, thicker for more readings. Choose a dot for one player’s.{web.rows.some((row) => row.from) ? ' Those from elsewhere are here if they’re often on with two or more.' : ''}</Small>
+          <Lead>
+            {count(web.ties.length, 'pair')} {pairs}.
+          </Lead>
+          <Small>{caveat}</Small>
+          <Small>
+            A curve joins each two, thicker for more {thicker}. Choose a dot for one player’s.{web.least > 1 && web.rows.some((row) => row.from) ? ' Those from elsewhere are here if they’re tied to two or more.' : ''}
+          </Small>
         </>
       }
       web={web}
@@ -137,19 +174,24 @@ export function PlayersWeb({ report, players }: { report: Report; players: Playe
 
 /** The briefing's: the nations, or the players of the one chosen. Never Azania's own. */
 export function DashboardWeb({ report }: { report: Report }) {
+  const abroad = useMemo(() => report.players.filter((player) => !player.ours), [report])
+  const bonds = useMemo(() => bondsOf(abroad), [abroad])
+  const [bond, setBond] = useState<Bond>(bonds[0] ?? 'online')
   const [nation, setNation] = useState('')
-  const web = useMemo(() => nationWeb(report), [report])
+  const web = useMemo(() => nationWeb(report, bond), [report, bond])
   const names = useMemo(() => {
-    const withPeers = new Set(report.players.filter((player) => !player.ours && player.peers?.length).map((player) => player.nation))
-    return report.nations.filter((one) => !one.ours && withPeers.has(one.name)).map((one) => one.name).sort((a, b) => a.localeCompare(b))
-  }, [report])
-  const players = useMemo(() => report.players.filter((player) => !player.ours && player.nation === nation), [report, nation])
+    const tied = new Set(abroad.filter((player) => hasBond(player, bond)).map((player) => player.nation))
+    return report.nations.filter((one) => !one.ours && (tied.has(one.name) || one.name === nation)).map((one) => one.name).sort((a, b) => a.localeCompare(b))
+  }, [report, abroad, bond, nation])
+  const players = useMemo(() => abroad.filter((player) => player.nation === nation), [abroad, nation])
+  const { lead, caveat } = BONDS[bond]
   return (
     <div>
+      <Bonds bond={bond} bonds={bonds} onPick={setBond} />
       <label className="inline-flex flex-wrap items-center gap-2 text-[15px] text-ink-700">
         Show
         <select className="gs-select" onChange={(event) => setNation(event.target.value)} value={nation}>
-          {web.ties.length ? <option value="">nation by nation</option> : <option value="">choose a nation</option>}
+          {web.rows.length ? <option value="">nation by nation</option> : <option value="">choose a nation</option>}
           {names.map((name) => (
             <option key={name} value={name}>
               the players of {spoken(name)}
@@ -159,9 +201,10 @@ export function DashboardWeb({ report }: { report: Report }) {
       </label>
       <div className="mt-4">
         {nation ? (
-          <PlayersWeb key={nation} players={players} report={report} />
-        ) : web.ties.length ? (
+          <PlayerArcs bond={bond} key={`${nation} ${bond}`} players={players} report={report} />
+        ) : web.rows.length ? (
           <Arcs
+            bond={bond}
             detail={(row, tied) => (
               <>
                 <Lead>
@@ -184,12 +227,13 @@ export function DashboardWeb({ report }: { report: Report }) {
               </>
             )}
             id={(row) => spoken(row.nation)}
+            key={bond}
             name={(row) => <Named kind="nation" name={row.nation} />}
             start={
               <>
-                <Lead>Which nations’ players are on at the same time.</Lead>
-                <Small>{CAVEAT}</Small>
-                <Small>A curve joins two nations with {NATION_PAIRS} pairs of such players or more, thicker for more. Choose a dot for one nation’s.</Small>
+                <Lead>{lead}</Lead>
+                <Small>{caveat}</Small>
+                <Small>A curve joins two nations with {bond === 'online' ? `${NATION_PAIRS} such pairs of players or more` : 'such a pair of players'}, thicker for more. Choose a dot for one nation’s.</Small>
               </>
             }
             web={web}
@@ -200,5 +244,5 @@ export function DashboardWeb({ report }: { report: Report }) {
   )
 }
 
-/** Whether there's anything to draw: only those with a file and enough days have peers. */
-export const hasWeb = (players: PlayerFile[]) => players.some((player) => player.peers?.length)
+/** Whether there's anything to draw. */
+export const hasWeb = (players: PlayerFile[]) => bondsOf(players).length > 0

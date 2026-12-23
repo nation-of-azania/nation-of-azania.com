@@ -1,6 +1,6 @@
 import Head from 'next/head'
 
-import { HARBOUR_LOOK, HARBOUR_TITLE, HarbourNotice } from '@/components/site/HarbourNotice'
+import { NOTICE_LOOK, NOTICE_TITLE, PlainNotice } from '@/components/site/PlainNotice'
 
 /**
  * What a reader is given when a page kept in the cache can't be made and
@@ -20,12 +20,12 @@ export const config = { maxDuration: 5, unstable_runtimeJS: false }
 
 export default function ServerError() {
   return (
-    <div className="hn">
+    <div className="pn">
       <Head>
-        <title>{HARBOUR_TITLE}</title>
-        <style dangerouslySetInnerHTML={{ __html: HARBOUR_LOOK }} />
+        <title>{NOTICE_TITLE}</title>
+        <style dangerouslySetInnerHTML={{ __html: NOTICE_LOOK }} />
       </Head>
-      <HarbourNotice />
+      <PlainNotice />
     </div>
   )
 }

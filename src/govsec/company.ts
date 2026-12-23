@@ -233,12 +233,13 @@ export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Re
           for (let j = left.length - 1; j >= 0; j--) if (apart(group[i].at, left[j].at) <= NEAR) group.push(...left.splice(j, 1))
         if (group.length < GATHERED) continue
         const middle = group.reduce((best, one) => (sumApart(one, group) < sumApart(best, group) ? one : best))
-        const id = `${middle.fight ? 'battle' : ''}|${middle.town ? (middle.town.id ?? middle.town.name) : squareOf(middle.at)}`
+        // A siege's battles are one place, its banner's, however far about it they range.
+        const id = middle.fight ? `battle|${middle.fight.at.join()}` : middle.town ? `town|${middle.town.id ?? middle.town.name}` : squareOf(middle.at)
         let sum = all.get(id)
         if (!sum)
           all.set(
             id,
-            (sum = { battle: Boolean(middle.fight), town: middle.town, at: middle.at, readings: 0, days: 0, most: 0, last: 0, hours: new Array<number>(24).fill(0), clashes: 0, who: [], spots: new Map(), on: new Set(), people: new Map() }),
+            (sum = { battle: Boolean(middle.fight), town: middle.town, at: middle.fight?.at ?? middle.at, readings: 0, days: 0, most: 0, last: 0, hours: new Array<number>(24).fill(0), clashes: 0, who: [], spots: new Map(), on: new Set(), people: new Map() }),
           )
         const spot = sum.spots.get(middle.at.join()) ?? { at: middle.at, count: 0 }
         spot.count++
@@ -257,7 +258,7 @@ export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Re
     }
     return [...all.values()].map(({ spots, on, people, ...sum }) => ({
       ...sum,
-      at: [...spots.values()].sort((a, b) => b.count - a.count)[0].at,
+      at: sum.battle ? sum.at : [...spots.values()].sort((a, b) => b.count - a.count)[0].at,
       days: on.size,
       who: [...people].sort((a, b) => b[1] - a[1]),
     }))

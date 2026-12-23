@@ -1103,3 +1103,479 @@
 .gs-picked a:last-child:hover {
   color: var(--color-ink-900);
 }
+
+/* A sketch of the country (./Sketch.tsx), everything on it placed by share of its width. */
+.gs-sketch {
+  container-type: inline-size;
+}
+.gs-sketch-ground {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--color-sand-300);
+  border-radius: 0.5rem;
+  background: var(--color-sand-100);
+}
+.gs-sketch-ground > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gs-sketch-ground path {
+  fill: none;
+  stroke: var(--gs-bar);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.gs-sketch-ground path[data-kind='jump'] {
+  stroke-dasharray: 1 7;
+}
+.gs-sketch-ground path[data-state='later'] {
+  opacity: 0.35;
+}
+.gs-sketch-ground path[data-state='on'] {
+  stroke: var(--gs-lamp);
+  stroke-width: 4;
+}
+.gs-sketch-town {
+  position: absolute;
+  width: 0;
+  height: 0;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--color-ink-500);
+  white-space: nowrap;
+}
+.gs-sketch-town i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border: 1.5px solid var(--color-ink-500);
+  background: var(--color-sand-100);
+}
+.gs-sketch-town > span {
+  position: absolute;
+  top: -0.5em;
+  left: var(--gs-off);
+  z-index: 3;
+  text-shadow:
+    0 0 3px var(--color-sand-100),
+    0 0 3px var(--color-sand-100),
+    0 0 3px var(--color-sand-100);
+}
+.gs-sketch-town[data-left] > span {
+  right: var(--gs-off);
+  left: auto;
+}
+@container (max-width: 40rem) {
+  .gs-sketch-town [data-wide] {
+    display: none;
+  }
+}
+.gs-sketch-bar {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 0.75rem;
+  border-bottom: 2px solid var(--color-ink-500);
+  pointer-events: none;
+}
+.gs-sketch-bar span {
+  display: block;
+  width: 0;
+  padding-bottom: 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--color-ink-500);
+  white-space: nowrap;
+}
+.gs-sketch-zoom {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 6;
+  min-height: 2.25rem;
+  border: 1px solid var(--color-ink-400);
+  border-radius: 999px;
+  background: var(--color-sand-50);
+  padding: 0 0.8rem;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink-900);
+}
+
+/* A trail: the line of time, its steps, and what was seen at the one looked at. */
+.gs-trail-both {
+  display: grid;
+  gap: 1rem 2.5rem;
+}
+.gs-track {
+  height: 2.5rem;
+  touch-action: pan-y;
+}
+.gs-track-line {
+  display: flex;
+  height: 100%;
+  align-items: center;
+}
+.gs-track-line b {
+  min-width: 3px;
+  flex-basis: 0;
+  height: 1.25rem;
+  background: var(--gs-s2);
+}
+.gs-track-line b[data-past] {
+  background: var(--gs-bar);
+}
+.gs-track-line b[data-on] {
+  position: relative;
+  z-index: 1;
+  min-width: 7px;
+  height: 100%;
+  background: var(--gs-lamp);
+  outline: 2px solid var(--color-ink-900);
+}
+.gs-track-line i {
+  min-width: 2px;
+  flex-basis: 0;
+  height: 3px;
+  background: var(--gs-s2);
+}
+.gs-track-line i[data-past] {
+  background: var(--gs-bar);
+}
+.gs-track-line i[data-leg='jump'] {
+  background: repeating-linear-gradient(90deg, var(--gs-bar) 0 2px, transparent 2px 4px);
+}
+.gs-track-line i[data-leg='gap'] {
+  height: 1.25rem;
+  background: repeating-linear-gradient(135deg, var(--gs-hatch) 0 1px, transparent 1px 4px);
+}
+.gs-track-times {
+  display: flex;
+  height: 1.1rem;
+  font-size: 12px;
+  line-height: 1.1rem;
+  color: var(--color-ink-500);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gs-track-times span {
+  width: 0;
+  flex-basis: 0;
+}
+.gs-trail-steps {
+  display: flex;
+  flex: none;
+}
+.gs-trail-steps button {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-sand-300);
+  margin-left: -1px;
+  color: var(--color-sea-700);
+}
+.gs-trail-steps button:hover:enabled {
+  background: var(--color-sand-200);
+}
+.gs-trail-steps button:disabled {
+  color: var(--color-ink-400);
+  opacity: 0.5;
+}
+.gs-trail-said {
+  min-width: 0;
+  min-height: 5.6em;
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.gs-stop {
+  position: absolute;
+  z-index: 2;
+  width: var(--gs-size);
+  height: var(--gs-size);
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--color-sand-100);
+  border-radius: 50%;
+  background: var(--gs-bar);
+  cursor: pointer;
+}
+.gs-stop::after {
+  position: absolute;
+  inset: -7px;
+  content: '';
+}
+.gs-stop[data-state='later'] {
+  background: var(--gs-s2);
+}
+.gs-stop-here {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--gs-lamp);
+  border-radius: 5px;
+  outline: 1.5px solid var(--color-ink-900);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gs-stop-here[data-slide] {
+    transition:
+      left 500ms ease-in-out,
+      top 500ms ease-in-out;
+  }
+}
+
+/* Gatherings: a mark for each mood, never its colour alone. */
+.gs-page,
+.gs,
+.gs-mark {
+  --gs-battle: #a93a26;
+  --gs-clash: #8a5a00;
+  --gs-calm: #2c6b93;
+}
+@media (prefers-color-scheme: dark) {
+  .gs-page {
+    --gs-battle: #f08b74;
+    --gs-clash: #f0b84a;
+    --gs-calm: #6fb1e2;
+  }
+}
+.az-maps[data-theme='dark'] .gs {
+  --gs-battle: #f08b74;
+  --gs-clash: #f0b84a;
+  --gs-calm: #6fb1e2;
+}
+.gs-mood {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  color: var(--gs-calm);
+}
+.gs-mood[data-mood='battle'] {
+  color: var(--gs-battle);
+}
+.gs-mood[data-mood='clash'] {
+  color: var(--gs-clash);
+}
+[aria-pressed='true'] > .gs-mood {
+  color: inherit;
+}
+.gs-gather {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  width: var(--gs-size);
+  height: var(--gs-size);
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--gs-calm);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-sand-50) 86%, transparent);
+}
+.gs-gather::after {
+  position: absolute;
+  inset: -4px;
+  content: '';
+}
+.gs-gather[data-mood='battle'] {
+  border-color: var(--gs-battle);
+}
+.gs-gather[data-mood='clash'] {
+  border-color: var(--gs-clash);
+}
+.gs-gather[data-low] {
+  border-style: dashed;
+}
+.gs-gather .gs-mood {
+  width: min(1.25rem, 70%);
+  height: auto;
+}
+.gs-gather:hover {
+  z-index: 4;
+}
+.gs-gather[aria-pressed='true'] {
+  z-index: 4;
+  outline: 3px solid var(--gs-lamp);
+  outline-offset: 1px;
+}
+.gs-gather[aria-pressed='true'] > .gs-mood[data-mood='battle'] {
+  color: var(--gs-battle);
+}
+.gs-gather[aria-pressed='true'] > .gs-mood[data-mood='clash'] {
+  color: var(--gs-clash);
+}
+.gs-gather[aria-pressed='true'] > .gs-mood[data-mood='calm'] {
+  color: var(--gs-calm);
+}
+.gs-ground {
+  display: grid;
+  gap: 1.5rem 3rem;
+}
+@media (min-width: 60rem) {
+  .gs-trail-both,
+  .gs-ground {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .gs-ground-said {
+    position: sticky;
+    top: 7rem;
+    align-self: start;
+  }
+}
+/* On a phone the one chosen is told right under the sketch it was chosen on. */
+@media (max-width: 59.99rem) {
+  .gs-ground > div:first-child {
+    display: contents;
+  }
+  .gs-ground-said {
+    order: 1;
+  }
+  .gs-ground > div:first-child > div:last-child:not(.gs-sketch) {
+    order: 2;
+  }
+}
+.gs-row {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0.35rem;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.gs-row:hover {
+  background: var(--color-sand-100);
+}
+.gs-row[aria-pressed='true'] {
+  background: var(--color-sea-100);
+  box-shadow: inset 4px 0 var(--gs-lamp);
+  padding-left: 0.85rem;
+}
+.gs .gs-row[aria-pressed='true'] {
+  background: var(--color-sand-200);
+}
+.gs-row[aria-pressed='true'] > .gs-mood[data-mood='battle'] {
+  color: var(--gs-battle);
+}
+.gs-row[aria-pressed='true'] > .gs-mood[data-mood='clash'] {
+  color: var(--gs-clash);
+}
+.gs-row[aria-pressed='true'] > .gs-mood[data-mood='calm'] {
+  color: var(--gs-calm);
+}
+.gs-unfold > summary {
+  list-style: none;
+}
+.gs-unfold > summary::-webkit-details-marker {
+  display: none;
+}
+.gs-unfold > summary::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0.3rem 0.3rem 0 0;
+  transform: rotate(45deg);
+  border: solid var(--color-ink-500);
+  border-width: 0 2px 2px 0;
+  content: '';
+}
+.gs-unfold[open] > summary::after {
+  transform: rotate(225deg);
+  margin-top: 0.55rem;
+}
+.gs-route-bar[data-jump] > i {
+  background: repeating-linear-gradient(90deg, var(--gs-bar) 0 4px, transparent 4px 7px);
+}
+
+/* Whom they have to do with, by the kind of tie. */
+.gs-ties {
+  display: grid;
+  gap: 1.75rem 3.5rem;
+}
+@media (min-width: 60rem) {
+  .gs-page .gs-ties {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.gs-tie-mark {
+  flex: none;
+  color: var(--gs-bar);
+}
+.gs-tie-mark[data-kind='against'] {
+  color: var(--gs-battle);
+}
+.gs-tie-mark[data-kind='unclear'] {
+  color: var(--color-ink-500);
+}
+.gs-arcs-chart svg[data-bond='against'] path {
+  stroke: var(--gs-battle);
+  stroke-dasharray: 7 4;
+}
+
+/* What the layer draws, and of a player picked. */
+.gs-tab {
+  min-height: 2.25rem;
+  flex: 1;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-ink-500);
+}
+.gs-tab:hover {
+  color: var(--color-ink-900);
+}
+.gs-tab[aria-pressed='true'] {
+  border-color: var(--color-sea-800);
+  color: var(--color-ink-900);
+}
+.gs-mark b {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.gs-mark b svg {
+  width: 14px;
+  height: 14px;
+  color: var(--gs-ink);
+}
+.gs-pin {
+  position: absolute;
+  bottom: 9px;
+  transform: translateX(-50%);
+  padding: 4px 7px;
+  background: #f6a81f;
+  color: #16191f;
+  font: 700 13px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px #16191f;
+}
+.gs-pin::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #16191f;
+  border-bottom: 0;
+  content: '';
+}
+.leaflet-tooltip.gs-tip {
+  border: 0;
+  border-radius: 0;
+  background: #fbf8f1;
+  color: #16191f;
+  font: 400 13px/1.35 var(--font-body);
+  box-shadow: 0 2px 8px rgba(22, 25, 31, 0.3);
+}

@@ -205,6 +205,8 @@ check(tie(peace, 'RedKing', 'BlueKing')?.as === 'company', 'enemies who stay an 
 // By the banner, while the battle is on.
 const noon = [1, 2, 3, 4].map((d) => siege(d, 12))
 const battle = made((_, i) => (i < 4 ? [{ name: 'RedKing', x: 20_100, z: 100 }, { name: 'Red2', x: 20_100, z: 100 }, { name: 'BlueKing', x: 20_110, z: 100 }] : []), noon)
+const spread = made((_, i) => (i < 4 ? [0, 10, 20].map((dx, n) => ({ name: ['RedKing', 'Red2', 'BlueKing'][n], x: (i % 2 ? 19_920 : 20_150) + dx, z: 150 })) : []), noon)
+check(spread.gatherings!.filter((one) => one.of === null && one.mood === 'battle').map((one) => `${one.at} ${one.readings}`).join() === '20032,32 16', 'a siege’s battle is one place, wherever about the banner they are')
 check(tie(battle, 'RedKing', 'Red2')?.as === 'beside' && tie(battle, 'RedKing', 'BlueKing')?.as === 'against' && tie(battle, 'BlueKing', 'RedKing')?.against === 4, 'who fights beside whom, and against whom')
 // The fifth day's reading had no battle on.
 check(tie(battle, 'RedKing', 'BlueKing')!.readings === 4, 'being near each other in a battle is no meeting')

@@ -1941,7 +1941,15 @@ at the next session and by who went quiet, and two or three nations or players
 can be set side by side (`#compare/nation/…/…`). The charts (`charts.tsx`,
 `explore.tsx`, `Web.tsx`) are SVG drawn from the report's figures, worked out
 in `figures.ts`, and answer to the pointer, a tap and the keyboard; one whose
-figures a report lacks isn't drawn. To anyone not cleared
+figures a report lacks isn't drawn. A player's last three days are a line of
+time to step along, drag or play (`Trail.tsx`), with a sketch of the country
+beside it (`Sketch.tsx`, drawn from the towns the report itself knows, so
+nothing more is asked for). It goes from sighting to sighting and never
+between them: lines are straight joins, a teleport or a flight is dashed, and
+where nobody looked there's none. Whom a player has to do with (`Ties.tsx`) is
+told apart as company, sides in battle and unclear, each with what it rests
+on; gatherings and usual trips are in `Ground.tsx`. Azania's own can be at a
+gathering abroad, where a director sees them marked. To anyone not cleared
 `/govsec` is an unknown address, status and title included; an account that is
 gets a link to it before its name in the government's masthead
 (`src/components/site/AccountLink.tsx`), from the answer that brings the name.
@@ -1952,7 +1960,9 @@ account gets a button, and only when they first press it do the rest
 never polled. While the layer is open the address leaves out where the map
 stands. An hour chosen on the layer marks where the map had each player at that
 hour, weighed by how often they're online then; whoever it hasn't shown is
-counted and listed, without a mark.
+counted and listed, without a mark. The key turns the layer to gatherings or to
+usual routes, and, with a player picked, to their trail or their trips
+(`ways.tsx`).
 
 What it adds a month, estimated: under two minutes of CPU, about 0.5 MB of
 positions and at most 1 MB of towns by day in the database.

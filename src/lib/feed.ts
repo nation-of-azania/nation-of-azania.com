@@ -122,7 +122,7 @@ const BLURBS: Record<Design, { top: string; below: (name: string, top: string) =
     below: (name) => `Dispatches and documents from ${name}, an office of the Nation of Azania.`,
   },
   times: {
-    top: 'The independent paper of the Azanian coast.',
+    top: 'The free press of Azania.',
     below: (name, top) => `Stories from the ${name} desk of ${top}.`,
   },
   international: {

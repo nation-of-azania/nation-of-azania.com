@@ -1735,7 +1735,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
    * its code comes and it opens, a tap is still the flat map's, and the line says the globe is on its way.
    */
   const peek =
-    (govsecPick ? { kind: 'GovSec', title: govsecPick.kind === 'player' ? govsecPick.name : 'Usually on the map' } : null) ??
+    (govsecPick ? { kind: 'GovSec', title: govsecPick.kind === 'player' ? govsecPick.name : govsecPick.kind === 'gathering' || govsecPick.kind === 'gatherings' ? 'Where people gather' : govsecPick.kind === 'routes' ? 'Usual trips' : 'Usually on the map' } : null) ??
     described ??
     (globe
       ? {

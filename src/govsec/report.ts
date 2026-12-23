@@ -860,7 +860,7 @@ export function reportFor(report: Report, { nations, home }: Clearance): Report 
   const abroad = (nation: string | null) => !cleared || (nation !== null && cleared.has(nationKey(nation)))
   const may = (one: { ours?: true; nation: string | null }) => (one.ours ? home : abroad(one.nation))
   // With Azania's own counted, a place is told once, the fuller way.
-  const placeKey = (one: GatheringPlace) => `${one.of ?? ''}|${one.town ?? one.at.map((block) => Math.floor(block / 128)).join()}|${one.mood === 'battle'}`
+  const placeKey = (one: GatheringPlace) => (one.mood === 'battle' ? `battle|${one.at.join()}` : (one.town ?? one.at.map((block) => Math.floor(block / 128)).join()))
   const fuller = new Set(home ? report.gatherings?.filter((one) => one.ours && one.of === null).map(placeKey) : [])
   const gatherings = report.gatherings?.filter((one) =>
     one.of === null && cleared ? false : one.ours ? home : (one.of === null || abroad(one.of)) && !(one.of === null && fuller.has(placeKey(one))),

@@ -93,8 +93,8 @@ export function StanceTag({ stance }: { stance: Stance | null }) {
 /** One of Azania's own, among others or at the head of its own part: only a director meets it. */
 export const OursTag = ({ children = 'Azania', className }: { children?: ReactNode; className?: string }) => <span className={cn('gs-ours-tag', className)}>{children}</span>
 
-/** How sure, and what it rests on: three dots, the word, the count. `was`, for a player's own: what they were in so many readings, online or on the map. */
-export function SureMark({ sure, readings, days, was, className }: Basis & { was?: 'online' | 'on the map'; className?: string }) {
+/** How sure, and what it rests on: three dots, the word, the count. `was`, for a player's own: what they were in so many readings, online or on the map; `said`, for what doesn't rest on readings. */
+export function SureMark({ sure, readings, days, was, said, className }: Basis & { was?: 'online' | 'on the map'; said?: string; className?: string }) {
   const lit = { low: 1, fair: 2, good: 3 }[sure]
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink-500', className)}>
@@ -105,8 +105,7 @@ export function SureMark({ sure, readings, days, was, className }: Basis & { was
       </svg>
       <span className={cn('font-semibold', sure === 'low' ? 'italic' : 'text-ink-700')}>{SURE_WORDS[sure]}</span>
       <span>
-        {was ? `${was} in ` : ''}
-        {count(readings, 'reading')} over {count(days, 'day')}
+        {said ?? `${was ? `${was} in ` : ''}${count(readings, 'reading')} over ${count(days, 'day')}`}
       </span>
     </span>
   )
@@ -118,9 +117,10 @@ export const topOf = (most: number, share: boolean) => (share ? ([0.1, 0.25, 0.5
 /**
  * The day in twenty-four hours, UTC: a player's as the share of readings
  * they were online in, a town's or a nation's as how many of its people
- * were. Hovered, an hour says its own figure under the strip.
+ * were, a gathering's as in how many readings it was seen. Hovered, an
+ * hour says its own figure under the strip.
  */
-export function HourStrip({ hours, sure, unit, now, children }: { hours: (number | null)[]; sure: Sure; unit: 'share' | 'people'; now: number; children?: ReactNode }) {
+export function HourStrip({ hours, sure, unit, now, children }: { hours: (number | null)[]; sure: Sure; unit: 'share' | 'people' | 'times'; now: number; children?: ReactNode }) {
   const [over, setOver] = useState<number | null>(null)
   const share = unit === 'share'
   const most = Math.max(0, ...hours.map((value) => value ?? 0))
@@ -130,13 +130,14 @@ export function HourStrip({ hours, sure, unit, now, children }: { hours: (number
     const value = hours[hour]
     const at = `${hourWords(hour)} to ${hourWords(hour + 1)}`
     if (value === null || value === undefined) return `${at}: no reading`
+    if (unit === 'times') return `${at}: ${count(value, 'reading')}`
     return share ? `${at}: online in ${figure(value)} of readings` : `${at}: ${figure(value)} online, on average`
   }
   const unread = hours.flatMap((value, hour) => (value === null ? [hour] : []))
   const peak = peakOf(hours)
   const here = new Date(now).getUTCHours()
   const words = [
-    peak ? `Most from ${spanWords(peak)} UTC, up to ${share ? `${figure(most)} of readings` : figure(most)}.` : 'Not online at any hour.',
+    peak ? `Most from ${spanWords(peak)} UTC, up to ${share ? `${figure(most)} of readings` : unit === 'times' ? count(most, 'reading') : figure(most)}.` : 'Not online at any hour.',
     unread.length ? `No reading at ${listedHours(unread)}.` : null,
   ]
     .filter(Boolean)

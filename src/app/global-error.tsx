@@ -1,6 +1,6 @@
 'use client'
 
-import { HARBOUR_LOOK, HARBOUR_TITLE, HarbourNotice } from '@/components/site/HarbourNotice'
+import { NOTICE_LOOK, NOTICE_TITLE, PlainNotice } from '@/components/site/PlainNotice'
 
 /**
  * The page of last resort, drawn in the browser when a root layout fails or
@@ -14,12 +14,12 @@ export default function GlobalError() {
   return (
     <html lang="en">
       <head>
-        <title>{HARBOUR_TITLE}</title>
+        <title>{NOTICE_TITLE}</title>
         <meta content="width=device-width, initial-scale=1" name="viewport" />
-        <style dangerouslySetInnerHTML={{ __html: HARBOUR_LOOK }} />
+        <style dangerouslySetInnerHTML={{ __html: NOTICE_LOOK }} />
       </head>
-      <body className="hn">
-        <HarbourNotice />
+      <body className="pn">
+        <PlainNotice />
       </body>
     </html>
   )
