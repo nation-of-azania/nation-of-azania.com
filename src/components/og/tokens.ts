@@ -35,27 +35,27 @@ export const FACE = {
 } as const
 
 export const COLOR = {
-  // Ground: whitewash and coral-stone sand.
+  // Ground: whitewash, and dry earth bleached by the sun.
   sand50: '#fbf8f1',
   sand100: '#f5efe2',
   sand200: '#ebe2cd',
   sand300: '#d6c9ab',
-  // Text: squid ink.
+  // Text: printer’s ink.
   ink900: '#16191f',
   ink700: '#353a44',
   ink500: '#555c6a',
   ink400: '#666e7d',
-  // Primary: the deep water off Founders' Point.
+  // Primary: the highland’s indigo.
   sea950: '#0a1b2a',
   sea900: '#0f2638',
   sea800: '#14334b',
   sea700: '#1a4461',
-  // Accent: saffron.
+  // Accent: the sun’s saffron.
   saffron600: '#96600f',
   saffron400: '#d8962c',
   saffron300: '#e8b65c',
   saffron200: '#f2d59a',
-  // Seal: reef coral.
+  // Seal: the red of roof tiles and sealing wax.
   coral700: '#a63727',
   coral600: '#bb4631',
   // The Azanian Times: black ink and cinnabar on newsprint.
@@ -99,7 +99,7 @@ export const COLOR = {
   airmail500: '#46567e',
   airmail200: '#e3ecfa',
   airmailCream: '#fcf5e4',
-  // Azeegle: the maps' maker, whose sea their masthead is, and the lamp and sky in its name.
+  // Azeegle: the maps' maker, whose blue their masthead is, and the lamp and sky in its name.
   azeegleSea: '#0f5f93',
   azeegleLamp: '#f6a81f',
   azeegleSky: '#cfe6f3',
@@ -131,7 +131,7 @@ export const DRUM_COLOR: Record<Drum, string> = {
 
 /**
  * The colour a design is known by: what Discord paints down the side of an
- * embed (`theme-color`). The Gazette's sea, the Times' cinnabar, the
+ * embed (`theme-color`). The Gazette's indigo, the Times' cinnabar, the
  * registry's verdigris, the underground's violet.
  */
 export const DESIGN_THEME: Record<Design, string> = {

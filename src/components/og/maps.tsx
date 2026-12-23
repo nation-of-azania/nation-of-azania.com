@@ -62,7 +62,7 @@ function Masthead() {
   )
 }
 
-/** The gazette's double rule: the sea wall over the sunlit water. */
+/** The gazette's double rule: a dark one over a fine saffron one. */
 function DoubleRule() {
   return (
     <div style={{ ...col, width: '100%', flexShrink: 0 }}>

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 /**
  * The gazette's signature double rule: a 3px sea bar directly above a 1px
- * saffron hairline — the sea wall and the sunlit water. Used under page
+ * saffron hairline. Used under page
  * titles and above section heads. The hairline is the accent slot, so under
  * a style it takes the style's colour (src/components/styles/slots.ts).
  */

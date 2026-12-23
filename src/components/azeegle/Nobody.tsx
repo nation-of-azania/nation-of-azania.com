@@ -5,17 +5,17 @@ import { inkVars } from '@/components/underground/inks'
 import { contextHref } from '@/lib/site'
 import type { Context } from '@/payload-types'
 
-import { HEIGHT, SPARE_WINDOW, WIDTH } from './Coast'
+import { HEIGHT, SPARE_WINDOW, WIDTH } from './Townscape'
 
 /**
- * The one window in the town that isn't watching (./Coast.tsx leaves it
+ * The one window in the town that isn't watching (./Townscape.tsx leaves it
  * out, and this draws it in its place). Its lamp is painted on a blind,
  * and behind the blind is the rebel press (src/components/underground):
  * a link to the first of its papers. The company hasn't noticed, so
  * nothing else on the page may mention it.
  *
  * Laid over the picture, which is decorative and under the words, so that
- * it can be reached: `className` is the coast's own place.
+ * it can be reached: `className` is the picture's own place.
  */
 
 /** The drawing's side, in the scene's units, with the window (26 by 13) in the middle of it. */
@@ -64,7 +64,7 @@ export function Nobody({ className, context }: { className?: string; context: Co
               </g>
             </g>
           </g>
-          {/* The blind, in the same pane as every other window's (./Coast.tsx). */}
+          {/* The blind, in the same pane as every other window's (./Townscape.tsx). */}
           <g clipPath="url(#az-pane)">
             <g className="az-blind">
               <path className="fill-azeegle-ink" d="M-13 -14H13V0H-13Z" />

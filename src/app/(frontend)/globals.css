@@ -2,24 +2,26 @@
 
 /*
  * Azania design tokens — "official gazette of a small proud nation".
- * Sun-bleached sand and whitewash grounds, deep-water sea indigo primary,
- * saffron (sunset ochre) accent, coral seal. Referenced as Tailwind
- * utilities: bg-sand-50, text-sea-800, border-saffron-400, font-display, …
+ * Sun-bleached sand and whitewash grounds, a deep indigo primary, saffron
+ * (the sun) accent, coral seal. Referenced as Tailwind utilities:
+ * bg-sand-50, text-sea-800, border-saffron-400, font-display, …
+ * `sea` and `coral` are only names, from before anyone had asked where
+ * Azania is: it lies high inland, and no colour here stands for a coast.
  */
 @theme {
-  /* Ground: whitewash and coral-stone sand. */
+  /* Ground: whitewash, and dry earth bleached by the sun. */
   --color-sand-50: #fbf8f1;
   --color-sand-100: #f5efe2;
   --color-sand-200: #ebe2cd;
   --color-sand-300: #d6c9ab;
 
-  /* Text: squid ink — cool, near-black. */
+  /* Text: printer’s ink — cool, near-black. */
   --color-ink-900: #16191f;
   --color-ink-700: #353a44;
   --color-ink-500: #555c6a;
   --color-ink-400: #666e7d;
 
-  /* Primary: the deep water off Founders' Point. */
+  /* Primary: indigo, from the highland’s night sky (950) to its far mountains (200, 100). */
   --color-sea-950: #0a1b2a;
   --color-sea-900: #0f2638;
   --color-sea-800: #14334b;
@@ -29,7 +31,7 @@
   --color-sea-200: #c3d3df;
   --color-sea-100: #dde7ee;
 
-  /* Accent: saffron from the spice market, sunset over the mole. */
+  /* Accent: the sun, which the nation is built around, from noon (300) to late light on the ground (600). */
   --color-saffron-600: #96600f;
   --color-saffron-500: #b2761a;
   --color-saffron-400: #d8962c;
@@ -37,7 +39,7 @@
   --color-saffron-200: #f2d59a;
   --color-saffron-100: #f8ead0;
 
-  /* Seal: reef coral — pinned documents, warnings, the wax seal. */
+  /* Seal: the red of roof tiles and sealing wax — pinned documents, warnings, the wax seal. */
   --color-coral-700: #a63727;
   --color-coral-600: #bb4631;
   --color-coral-500: #cb5a44;
@@ -45,9 +47,9 @@
   --color-coral-300: #f08b74;
 
   /*
-   * National colours — the Azanian tricolour: sea #14334b, saffron #d8962c
-   * and coral #bb4631 (the deep water, the sun, the reef). Used for the flag
-   * tick on the Gazette and the ribbon over the dark masthead.
+   * National colours — the Azanian tricolour: indigo #14334b, saffron
+   * #d8962c and red #bb4631, the sun in the middle. Used for the flag tick
+   * on the Gazette and the ribbon over the dark masthead.
    */
   --color-flag-sea: #14334b;
   --color-flag-saffron: #d8962c;
@@ -149,9 +151,9 @@
    * Azeegle — the company that keeps Azania (src/components/azeegle): the
    * nation's own colours on a cloudless day, as a company would have them.
    * `sea` is the name's ink and the brand's one strong colour (AA on white
-   * and on the sky), `lamp` the light in it, `deep` the water at the foot
-   * of the coast and `ink` its text; `sky` and `haze` are grounds, `glow`
-   * the lamp's beam.
+   * and on the sky), `lamp` the light in it, `deep` the ground under
+   * the town in its picture and `ink` its text; `sky` and `haze` are
+   * grounds, `glow` the lamp's beam and the light around the sun.
    */
   --color-azeegle-ink: #0b2a40;
   --color-azeegle-deep: #0b3a5b;
@@ -308,7 +310,7 @@
  * (src/components/site/Leaders.tsx). A row of dots under the link's words,
  * in the link's own ink: set from left to right, then lit in passing, with
  * one light always somewhere in the row. They come after 150 ms, so a quick
- * page shows none. Round, like lamps along a harbour wall, unless the design
+ * page shows none. Round, like lamps along a street, unless the design
  * says otherwise (its shell's `--design-leader`, a background, and
  * `--design-leader-pace`, how it moves).
  */

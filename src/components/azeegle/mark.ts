@@ -2,10 +2,11 @@ import { setWord } from './letters'
 
 /**
  * Azeegle's mark, as drawn: monoline letters with round ends, on one
- * baseline. Two things in it are Azania's. The eye of each middle "e" has
- * the sun on the horizon, half up over the bar (or, seen the other way,
- * the name is looking at you), and the A is the lighthouse of the nation's
- * crest, a domed tower on two feet with its lamp room lit. Data only, so
+ * baseline. One thing in it is Azania's and one is the company's. The eye
+ * of each middle "e" has the nation's sun on the horizon, half up over the
+ * bar (or, seen the other way, the name is looking at you). The A is the
+ * lamp it all started with: a domed tower on two feet, its lamp room lit,
+ * kept over the town since the first night. Data only, so
  * the site's components (./Wordmark.tsx) and the link-preview cards, which
  * no stylesheet reaches (src/components/og), draw the same letters.
  *

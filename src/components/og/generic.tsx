@@ -4,7 +4,7 @@ import { COLOR, FACE } from './tokens'
 /**
  * The card for everything that is not a page of a publication — sign-in,
  * a missing page, a path a crawler made up: the nation itself, crest and
- * wordmark on the deep water under the national ribbon, as the Gazette's
+ * wordmark on dark blue under the national ribbon, as the Gazette's
  * masthead has it. Nothing here comes from the database, so it also stands
  * in when the database cannot be reached.
  */

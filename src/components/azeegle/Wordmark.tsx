@@ -5,7 +5,7 @@ import { halfSun, lockup, SYMBOL, WORDMARK } from './mark'
 /**
  * Azeegle's name and symbol (./mark.ts), as inline SVG. The letters are in
  * `currentColor`, so they take the ink of wherever they stand (the brand's
- * own sea on its pages, the Times' in its footer); the suns are the
+ * own blue on its pages, the Times' in its footer); the suns are the
  * brand's lamp, or `currentColor` too with `plain`, for a page whose
  * colours are its own.
  */
@@ -53,7 +53,7 @@ export function AzeegleWordmark({ className, product, productClassName = 'text-i
   )
 }
 
-/** The symbol: the A as a lighthouse, its lamp room lit. Decorative; the name goes beside it. */
+/** The symbol: the A as the company’s first lamp tower, its lamp room lit. Decorative; the name goes beside it. */
 export function AzeegleSymbol({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
@@ -62,7 +62,7 @@ export function AzeegleSymbol({ className }: { className?: string }) {
   )
 }
 
-/** The symbol's shapes on its 64 grid, for a drawing that has more in it (./Coast.tsx). */
+/** The symbol's shapes on its 64 grid, for a drawing that has more in it (./Townscape.tsx). */
 export const SymbolShapes = () => (
   <>
     <path className="fill-azeegle-lamp" d={SYMBOL.lamp} />

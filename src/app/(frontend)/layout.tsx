@@ -28,7 +28,7 @@ const alegreya = Alegreya({
   display: 'swap',
 })
 
-// The wordmark: inscriptional Roman capitals, as cut on the lighthouse plinth.
+// The wordmark: inscriptional Roman capitals, as cut in stone over a gate.
 const marcellus = Marcellus({
   subsets: ['latin'],
   variable: '--font-marcellus',
