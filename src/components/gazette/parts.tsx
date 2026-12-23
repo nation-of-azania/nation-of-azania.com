@@ -12,8 +12,9 @@ import {
   type ResolvedByline,
 } from '@/components/site/format'
 import { dress, type Dress } from '@/components/styles'
+import { setNumber } from '@/gazette/figures'
 import { numberOf, standingOf, type EntryNumber, type Standing } from '@/gazette/record'
-import { byYear, enteredAt, type RegisterEntry } from '@/gazette/register'
+import { byYear, enteredAt, standingWords, type RegisterEntry } from '@/gazette/register'
 import { articleStyle, contextHref, type SiteTree } from '@/lib/site'
 import type { Article } from '@/payload-types'
 
@@ -31,21 +32,6 @@ export const PAINT: Record<Standing, string> = {
   draft: 'gz-unpainted',
 }
 
-/**
- * The white to the right of each figure in Encode Sans at 800, in em, at its
- * widest and at its narrowest: taken back, so that a figure's ink ends on
- * the strip's margin whatever its last digit.
- */
-const BEARING = {
-  wide: [0.05, 0.077, 0.029, 0.036, 0.018, 0.03, 0.033, 0.029, 0.048, 0.055],
-  narrow: [0.035, 0.056, 0.022, 0.021, 0.013, 0.016, 0.019, 0.029, 0.03, 0.039],
-}
-
-const bearing = (number: number, narrow: boolean): string => String(BEARING[narrow ? 'narrow' : 'wide'][number % 10])
-
-/** How large a number of one, two, three or four figures is set beside a single one. */
-const SIZE = [1, 1, 0.715, 0.477, 0.36]
-
 /** The number on the strip, "No." over it and its year under it, read as one: No. 2, 2026. Without one, the line it will be written on. */
 export function Mark({ entry, small = false }: { entry: EntryNumber | null; small?: boolean }) {
   if (!entry) {
@@ -57,13 +43,10 @@ export function Mark({ entry, small = false }: { entry: EntryNumber | null; smal
       </p>
     )
   }
-  const figures = String(entry.number).length
-  const style = {
-    '--rsb': bearing(entry.number, figures > 1),
-    '--of': SIZE[Math.min(figures, 4)],
-  } as CSSProperties
+  const { size, narrow, edge } = setNumber(entry.number)
+  const style = { '--rsb': String(edge), '--of': size } as CSSProperties
   return (
-    <p className={cn('gz-mark', small && 'gz-small', figures > 1 && 'gz-narrow')} style={style}>
+    <p className={cn('gz-mark', small && 'gz-small', narrow && 'gz-narrow')} style={style}>
       <span className="gz-mark-no">No.</span> <span className="gz-mark-figure">{entry.number}</span>{' '}
       <span className="gz-mark-year">{entry.year}</span>
     </p>
@@ -74,28 +57,23 @@ export function Mark({ entry, small = false }: { entry: EntryNumber | null; smal
 export const titleSize = (title: string): string | false =>
   title.length > 110 ? 'gz-longer' : title.length > 64 && 'gz-long'
 
-const When = ({ at }: { at: string }) => <time dateTime={at}>{formatDate(at)}</time>
+const STANDS: Record<Standing, string | undefined> = {
+  'in-force': 'gz-force',
+  withdrawn: 'gz-withdrawn',
+  'on-record': undefined,
+  draft: undefined,
+}
 
 /** How an entry stands, in words and colour: "In force since …", "Withdrawn on …", its date, or that it is a draft. */
-export function StandingLine({ entry }: { entry: Parameters<typeof standingOf>[0] & Pick<Article, 'publishedAt' | 'createdAt' | 'withdrawnOn'> }) {
-  switch (standingOf(entry)) {
-    case 'draft':
-      return <span>Draft, not in the record</span>
-    case 'in-force':
-      return (
-        <span className="gz-force">
-          In force since <When at={enteredAt(entry)} />
-        </span>
-      )
-    case 'withdrawn':
-      return (
-        <span className="gz-withdrawn">
-          Withdrawn on <When at={entry.withdrawnOn!} />
-        </span>
-      )
-    default:
-      return <When at={enteredAt(entry)} />
-  }
+export function StandingLine({ entry }: { entry: Parameters<typeof standingWords>[0] }) {
+  const { words, at } = standingWords(entry)
+  return (
+    <span className={STANDS[standingOf(entry)]}>
+      {words}
+      {words && at ? ' ' : null}
+      {at ? <time dateTime={at}>{formatDate(at)}</time> : null}
+    </span>
+  )
 }
 
 /** The office an entry comes from, in its own style where it has one: GirlieTown, with its blossom. */
@@ -165,10 +143,10 @@ export function EntryRow({ entry, tree, home, heading: Heading = 'h3' }: { entry
   const worn = dress('gazette', style)
   const standing = standingOf(entry)
   const number = numberOf(entry)
-  const narrow = number !== null && number.number > 9
+  const { narrow, edge } = setNumber(number?.number ?? 0)
   return (
     <li className={cn('gz-row gz-item', PAINT[standing], standing !== 'on-record' && 'gz-paper', worn.wears && 'gz-own')} style={worn.wears ? worn.attrs.style : undefined}>
-      <p className={cn('gz-item-no', narrow && 'gz-narrow')} style={{ '--rsb': bearing(number?.number ?? 0, narrow) } as CSSProperties}>
+      <p className={cn('gz-item-no', narrow && 'gz-narrow')} style={{ '--rsb': String(edge) } as CSSProperties}>
         {number ? (
           <>
             <span className="sr-only">No. </span>

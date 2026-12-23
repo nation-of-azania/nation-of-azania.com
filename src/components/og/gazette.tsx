@@ -1,467 +1,297 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
-import { isStateDocument } from '@/components/site/format'
+import { setNumber } from '@/gazette/figures'
+import type { EntryNumber } from '@/gazette/record'
+import { CREED } from '@/gazette/words'
 
-import type { ArticleCard, CardByline, CardContext, PlaceCard } from './model'
+import type { ArticleCard, PlaceCard } from './model'
 import {
   Avatar,
   type AvatarTone,
   BlossomMark,
   Canvas,
-  Caps,
   CrestMark,
-  Dot,
   EmblemImage,
-  FlagTick,
   Picture,
-  SealMark,
   Standfirst,
-  WaxSeal,
-  Within,
-  breadcrumbOf,
   col,
-  fitSize,
   fitText,
   row,
   standfirstLines,
 } from './shared'
-import { COLOR, FACE, HEAD_PX } from './tokens'
+import { COLOR, FACE, HEAD_PX, PICTURE } from './tokens'
 
 /**
- * The Gazette's card: the deep-water masthead under the national ribbon,
- * then sand, with the kicker in saffron, the headline in Alegreya, the
- * standfirst under a short one, the double rule beneath, and the
- * signatory's head in a sand frame — a clipping of the official record. A
- * document of state is set as the instrument it is: letterhead, crest and
- * type under the seal, everything centred, and the signature with the Seal
- * of the Nation pressed beside a decree's. Cherry Blossom keeps all of that
- * and takes the style's rose for the saffron, its bubbly face for the
- * headline and labels, and its blossom where the seal would be, as the site
- * does (src/components/styles/blossom/gazette.ts).
+ * The Gazette's card: the name on the Government's blue over a yellow bar,
+ * and under it a page of the Gazette, the painted strip with the entry's
+ * number down the left and its title large beside it. Red paint is a decree
+ * in force, blue the record, yellow who Azania is, as on the site
+ * (src/components/gazette/gazette.css). The front page's own card is the
+ * masthead, as big as it goes. An office in a style keeps its paper, its
+ * inks and its title face: the strip stays the Government's.
  */
 
 type Dress = {
-  accentInk: string
+  ground: string
+  ink: string
+  quiet: string
   accent: string
-  wash: string
-  sealInk: string
-  seal: string
-  display: string
-  displayWeight: 400 | 500
-  /** The display face's average glyph width, for fitting headlines. */
-  ratio: number
-  label: string
-  labelWeight: 400 | 500
+  /** The titles' face, its weight, tracking and average glyph width. */
+  title: { font: string; weight: 600 | 800; tracking: number; ratio: number; leading: number }
   blossom: boolean
 }
 
 const PLAIN: Dress = {
-  accentInk: COLOR.saffron600,
-  accent: COLOR.saffron400,
-  wash: COLOR.sand100,
-  sealInk: COLOR.coral700,
-  seal: COLOR.coral600,
-  display: FACE.alegreya,
-  displayWeight: 400,
-  ratio: 0.46,
-  label: FACE.sourceSans,
-  labelWeight: 400,
+  ground: COLOR.white,
+  ink: COLOR.sea950,
+  quiet: COLOR.gazetteSoft,
+  accent: COLOR.sea950,
+  title: { font: FACE.encodeSansWide, weight: 800, tracking: -0.02, ratio: 0.535, leading: 1.05 },
   blossom: false,
 }
 
 const BLOSSOM: Dress = {
-  accentInk: COLOR.blossom700,
-  accent: COLOR.blossom400,
-  wash: COLOR.blossomPlank,
-  sealInk: COLOR.blossom700,
-  seal: COLOR.blossom400,
-  display: FACE.fredoka,
-  displayWeight: 500,
-  ratio: 0.52,
-  label: FACE.fredoka,
-  labelWeight: 500,
+  ground: COLOR.blossom100,
+  ink: COLOR.blossom900,
+  quiet: COLOR.blossomMauve,
+  accent: COLOR.blossom800,
+  title: { font: FACE.fredoka, weight: 600, tracking: 0, ratio: 0.52, leading: 1.1 },
   blossom: true,
 }
 
 const AVATAR: AvatarTone = {
-  frame: { background: COLOR.sand100, border: COLOR.sand300, padding: 4 },
-  mark: { background: COLOR.sea800, color: COLOR.sand100, font: FACE.alegreya, weight: 400 },
+  mark: { background: COLOR.sea800, color: COLOR.white, font: FACE.encodeSans, weight: 700 },
 }
 
-const WIDTH = 1200
-const GUTTER = 64
+const STRIP = 300
+const INNER = 32
+const PAD = { left: 48, right: 52, top: 42, bottom: 40 }
+const TOP = 98
+const ROOM = 630 - TOP - PAD.top - PAD.bottom
 
 export function GazetteCard({ card }: { card: ArticleCard | PlaceCard }) {
   const dress = card.style === 'blossom' ? BLOSSOM : PLAIN
+  if (card.kind === 'place' && card.what === 'home') return <Front />
   return (
-    <Canvas background={COLOR.sand50} fontFamily={FACE.sourceSans} color={COLOR.ink900}>
-      <Masthead top={card.top} />
-      {card.kind === 'article' ? (
-        isStateDocument(card) ? (
-          <Instrument card={card} dress={dress} />
-        ) : (
-          <Record card={card} dress={dress} />
-        )
-      ) : (
-        <Place card={card} dress={dress} />
-      )}
+    <Canvas background={dress.ground} fontFamily={FACE.encodeSans} color={dress.ink}>
+      <Masthead />
+      {card.kind === 'article' ? <Entry card={card} dress={dress} /> : <Place card={card} dress={dress} />}
     </Canvas>
   )
 }
 
-/** The national ribbon over the sea masthead: crest, wordmark and the Gazette's line. */
-function Masthead({ top }: { top: CardContext }) {
+const Name = ({ size, children = 'Azania Gazette', style }: { size: number; children?: string; style?: CSSProperties }) => (
+  <div
+    style={{
+      fontFamily: FACE.encodeSansWidest,
+      fontWeight: 900,
+      fontSize: size,
+      lineHeight: 1,
+      textTransform: 'uppercase',
+      whiteSpace: 'nowrap',
+      color: COLOR.white,
+      ...style,
+    }}
+  >
+    {children}
+  </div>
+)
+
+function Masthead() {
   return (
-    <div style={{ ...col, flexShrink: 0 }}>
-      <div style={{ height: 8, background: COLOR.saffron400 }} />
-      <div style={{ height: 3, background: COLOR.coral600 }} />
-      <div
-        style={{
-          ...row,
-          justifyContent: 'space-between',
-          height: 86,
-          padding: `0 ${GUTTER}px`,
-          background: COLOR.sea900,
-        }}
-      >
-        <div style={{ ...row, gap: 18 }}>
-          <CrestMark color={COLOR.saffron300} height={52} />
-          <div style={{ ...col, gap: 8 }}>
-            <Caps font={FACE.alegreya} size={28} tracking={0.3} color={COLOR.sand50}>
-              Azania
-            </Caps>
-            <Caps font={FACE.sourceSans} size={13} tracking={0.22} color="rgba(235,226,205,0.72)">
-              Official Gazette of the Nation
-            </Caps>
-          </div>
-        </div>
-        <Caps font={FACE.sourceSans} size={14} tracking={0.18} color="rgba(235,226,205,0.78)">
-          {top.tagline ?? top.name}
-        </Caps>
+    <div style={{ ...col, flexShrink: 0, height: TOP, background: COLOR.sea800 }}>
+      <div style={{ ...row, flex: 1, gap: 20, paddingLeft: 48 }}>
+        <CrestMark color={COLOR.white} height={54} />
+        <Name size={44} />
       </div>
+      <div style={{ height: 10, background: COLOR.saffron400 }} />
     </div>
   )
 }
 
-/** The gazette's double rule: the sea wall over the sunlit water. */
-function DoubleRule({ accent, width, style }: { accent: string; width?: number; style?: CSSProperties }) {
+/** The strip and the paper beside it. */
+function Sheet({ paint, side, children }: { paint: string; side: ReactNode; children: ReactNode }) {
   return (
-    <div style={{ ...col, width: width ?? '100%', flexShrink: 0, ...style }}>
-      <div style={{ height: 4, background: COLOR.sea800 }} />
-      <div style={{ height: 2, marginTop: 3, background: accent }} />
+    <div style={{ ...row, flex: 1, alignItems: 'stretch' }}>
+      <div style={{ ...col, width: STRIP, flexShrink: 0, alignItems: 'flex-end', padding: `${PAD.top}px ${INNER}px 0 0`, background: paint }}>
+        {side}
+      </div>
+      {children}
     </div>
   )
 }
 
-function Headline({
-  text,
-  width,
-  dress,
-  max,
-  centred,
-  lines = 3,
-  size = fitSize(text, { width, max, min: 40, lines, ratio: dress.ratio }),
-}: {
-  text: string
-  width: number
-  dress: Dress
-  max: number
-  centred?: boolean
-  lines?: number
-  size?: number
-}) {
+/** A line of the number, set by its ink: Encode Sans' figures are 0.75 em high, and stand 0.06 em into a line this tight. */
+const Figures = ({ children, size, font, edge, above = 0 }: { children: string; size: number; font: string; edge: number; above?: number }) => (
+  <div
+    style={{
+      fontFamily: font,
+      fontWeight: 800,
+      fontSize: size,
+      lineHeight: 0.81,
+      whiteSpace: 'nowrap',
+      marginTop: Math.round(above - size * 0.06),
+      marginRight: -Math.round(size * edge),
+    }}
+  >
+    {children}
+  </div>
+)
+
+function Mark({ entry, color }: { entry: EntryNumber; color: string }) {
+  const { size, narrow, edge } = setNumber(entry.number)
+  return (
+    <div style={{ ...col, alignItems: 'flex-end', color }}>
+      <Figures edge={0.037} font={FACE.encodeSansWidest} size={42}>
+        No.
+      </Figures>
+      <Figures above={34} edge={edge} font={narrow ? FACE.encodeSansNarrow : FACE.encodeSansWidest} size={Math.round(326 * size)}>
+        {String(entry.number)}
+      </Figures>
+      <Figures above={36} edge={0.033} font={FACE.encodeSansWidest} size={72}>
+        {String(entry.year)}
+      </Figures>
+    </div>
+  )
+}
+
+function Title({ children, size, dress, lines }: { children: string; size: number; dress: Dress; lines: number }) {
   return (
     <div
       style={{
-        fontFamily: dress.display,
-        fontWeight: dress.displayWeight,
+        // Satori clamps only a block.
+        display: 'block',
+        fontFamily: dress.title.font,
+        fontWeight: dress.title.weight,
         fontSize: size,
-        lineHeight: 1.08,
-        color: COLOR.sea950,
+        lineHeight: dress.title.leading,
+        letterSpacing: size * dress.title.tracking,
         textWrap: 'balance',
         lineClamp: lines,
-        textAlign: centred ? 'center' : 'left',
       }}
     >
-      {text}
+      {children}
     </div>
   )
 }
 
-/** "By Name" in the display serif, the office beneath as an eyebrow. */
-function Byline({ byline, dress }: { byline: CardByline; dress: Dress }) {
-  return (
-    <div style={{ ...row, gap: 18 }}>
-      <Avatar byline={byline} size={HEAD_PX} tone={AVATAR} />
-      <div style={{ ...col, gap: 9 }}>
-        <div
-          style={{
-            ...row,
-            fontFamily: dress.display,
-            fontWeight: dress.displayWeight,
-            fontSize: 30,
-            lineHeight: 1,
-            color: COLOR.sea950,
-          }}
-        >
-          <span style={{ color: COLOR.ink500, marginRight: 9 }}>By</span>
-          <span>{byline.name}</span>
-        </div>
-        {byline.title ? (
-          <Caps font={dress.label} weight={dress.labelWeight} size={15} tracking={0.18} color={dress.accentInk}>
-            {byline.title}
-          </Caps>
-        ) : null}
-      </div>
-    </div>
-  )
-}
+const PAINT = { 'in-force': COLOR.coral600, 'on-record': COLOR.sea800, withdrawn: COLOR.sea800, draft: COLOR.sea800 }
 
-/** A dispatch or an explanation: kicker, headline, standfirst, rule, byline, and its picture beside. */
-function Record({ card, dress }: { card: ArticleCard; dress: Dress }) {
-  const picture = card.image ? 400 : 0
-  const column = WIDTH - GUTTER * 2 - (picture ? picture + 44 : 0)
-  const headline = fitText(card.title, { width: column, max: picture ? 60 : 66, min: 40, lines: 3, ratio: dress.ratio })
-  // The room under the headline once the kicker, rule and byline have theirs.
-  const spare =
-    630 - 97 - 84 - (19 + 20 + Math.round(headline.lines * headline.size * 1.08) + 26 + 9 + (card.byline || card.pinned ? 26 + 74 : 0))
-  const standfirst = standfirstLines(card.excerpt, spare, 34)
+function Entry({ card, dress }: { card: ArticleCard; dress: Dress }) {
+  const picture = card.image ? PICTURE.gazette.width : 0
+  const width = 1200 - STRIP - PAD.left - (picture ? picture + 40 : PAD.right)
+  const max = picture ? 60 : 78
+  const title = fitText(card.title, { width, max, min: 34, lines: picture ? 7 : 4, ratio: dress.title.ratio })
+  const kind = 27
+  const foot = card.byline ? 28 + HEAD_PX : 0
+  // The kind and the office may take a line each beside a picture.
+  const spare = ROOM - (kind * 1.35 + (picture && card.section ? kind * 1.35 : 0)) - 10 - title.lines * title.size * dress.title.leading - foot
+  const standfirst = standfirstLines(card.excerpt, spare, 38, 16)
+  const over = card.standing === 'withdrawn' ? COLOR.gazetteOver : COLOR.white
   return (
-    <div style={{ ...row, flex: 1, alignItems: 'stretch', padding: `40px ${GUTTER}px 44px` }}>
-      <div style={{ ...col, flex: 1, justifyContent: 'center', minWidth: 0 }}>
-        <Caps font={dress.label} weight={dress.labelWeight} size={19} tracking={0.2} color={dress.accentInk}>
-          {card.section ? (
-            <>
-              <span style={{ color: COLOR.sea700 }}>{card.section.name}</span>
-              <Dot color={COLOR.sand300} />
-            </>
-          ) : null}
-          <span>{card.typeLabel}</span>
-          {card.date ? (
-            <>
-              <Dot color={COLOR.sand300} />
-              <span style={{ color: COLOR.ink400 }}>{card.date}</span>
-            </>
-          ) : null}
-        </Caps>
-        <div style={{ ...col, marginTop: 20 }}>
-          <Headline text={card.title} width={column} dress={dress} max={picture ? 60 : 66} size={headline.size} />
-        </div>
-        {standfirst ? (
-          <Standfirst lines={standfirst} size={25} color={COLOR.ink700} style={{ marginTop: 18 }}>
-            {card.excerpt}
-          </Standfirst>
-        ) : null}
-        <DoubleRule accent={dress.accent} style={{ marginTop: 26 }} />
-        {card.byline || card.pinned ? (
-          <div style={{ ...row, marginTop: 26, justifyContent: 'space-between' }}>
-            {card.byline ? <Byline byline={card.byline} dress={dress} /> : <div />}
-            {card.pinned ? (
-              <div style={{ ...row, gap: 10 }}>
-                <div style={{ width: 8, height: 8, borderRadius: 8, background: dress.seal }} />
-                <Caps font={dress.label} weight={dress.labelWeight} size={14} tracking={0.18} color={dress.sealInk}>
-                  Pinned document
-                </Caps>
+    <Sheet
+      paint={PAINT[card.standing ?? 'on-record']}
+      side={card.entry ? <Mark color={over} entry={card.entry} /> : <CrestMark color={COLOR.white} height={150} />}
+    >
+      <div style={{ ...col, flex: 1, justifyContent: 'space-between', padding: `${PAD.top - 6}px ${picture ? 40 : PAD.right}px ${PAD.bottom}px ${PAD.left}px`, minWidth: 0 }}>
+        <div style={{ ...col }}>
+          <div style={{ ...row, flexWrap: 'wrap', fontSize: kind, lineHeight: 1.35 }}>
+            <span style={{ fontWeight: 700, marginRight: 22 }}>{card.typeLabel}</span>
+            {card.stands ? (
+              <span
+                style={{
+                  marginRight: 22,
+                  fontWeight: card.standing === 'on-record' ? 400 : 700,
+                  color: card.standing === 'in-force' ? COLOR.coral600 : dress.ink,
+                }}
+              >
+                {card.stands}
+              </span>
+            ) : null}
+            {card.section ? (
+              <div style={{ ...row, gap: 10, color: dress.accent, fontFamily: dress.blossom ? FACE.fredoka : FACE.encodeSans, fontWeight: dress.blossom ? 600 : 400 }}>
+                {dress.blossom ? <BlossomMark color={dress.accent} size={25} /> : null}
+                <span>{card.section.name}</span>
               </div>
             ) : null}
           </div>
-        ) : null}
-      </div>
-      {card.image ? (
-        <div
-          style={{
-            ...col,
-            width: picture,
-            marginLeft: 44,
-            padding: 8,
-            background: COLOR.sand100,
-            border: `1.5px solid ${COLOR.sand300}`,
-          }}
-        >
-          <Picture src={card.image} />
+          <div style={{ ...col, marginTop: 10 }}>
+            <Title dress={dress} lines={title.lines + 1} size={title.size}>
+              {card.title}
+            </Title>
+          </div>
+          {standfirst ? (
+            <Standfirst color={dress.ink} lines={standfirst} size={28} style={{ marginTop: 16 }}>
+              {card.excerpt}
+            </Standfirst>
+          ) : null}
         </div>
-      ) : null}
-    </div>
-  )
-}
-
-/** A decree, a statement, a notice: the letterhead, the type under the seal, the signature. */
-function Instrument({ card, dress }: { card: ArticleCard; dress: Dress }) {
-  const decree = card.type === 'decree'
-  const Badge = dress.blossom ? BlossomMark : SealMark
-  const headline = fitText(card.title, { width: WIDTH - 192, max: 64, min: 40, lines: 3, ratio: dress.ratio })
-  // A three-line title has the crest and the gaps give way a little.
-  const tall = headline.lines >= 3
-  const gap = tall ? 14 : 22
-  // A one- or two-line instrument has room for its summary, as the page sets it under the title.
-  const standfirst = tall ? 0 : standfirstLines(card.excerpt, 90 - (headline.lines - 1) * 30, 30)
-  return (
-    <div
-      style={{
-        ...col,
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '18px 96px 22px',
-        overflow: 'hidden',
-      }}
-    >
-      <CrestMark color={COLOR.sea900} height={tall ? 52 : 72} />
-      <Caps
-        font={dress.label}
-        weight={dress.labelWeight}
-        size={16}
-        tracking={0.24}
-        color={COLOR.ink500}
-        style={{ marginTop: tall ? 12 : 18 }}
-      >
-        <FlagTick height={14} />
-        <span style={{ marginLeft: 12 }}>The Nation of Azania</span>
-        {card.section ? (
-          <>
-            <Dot color={COLOR.sand300} />
-            <span style={{ color: COLOR.sea700 }}>{card.section.name}</span>
-          </>
-        ) : null}
-      </Caps>
-      <Caps
-        font={dress.label}
-        weight={dress.labelWeight}
-        size={16}
-        tracking={0.24}
-        color={dress.sealInk}
-        style={{ marginTop: 11 }}
-      >
-        <Badge color={dress.sealInk} size={17} />
-        <span style={{ marginLeft: 11 }}>{card.typeLabel}</span>
-        {card.date ? (
-          <>
-            <Dot color={COLOR.sand300} />
-            <span style={{ color: COLOR.ink500 }}>{card.date}</span>
-          </>
-        ) : null}
-      </Caps>
-      <div style={{ ...col, marginTop: gap, width: '100%', alignItems: 'center' }}>
-        <Headline text={card.title} width={WIDTH - 192} dress={dress} max={64} size={headline.size} centred />
-      </div>
-      {standfirst ? (
-        <Standfirst lines={standfirst} size={22} color={COLOR.ink500} centred style={{ marginTop: 14, width: 760 }}>
-          {card.excerpt}
-        </Standfirst>
-      ) : null}
-      <DoubleRule accent={dress.accent} width={360} style={{ marginTop: gap }} />
-      {card.byline ? (
-        <div style={{ ...row, marginTop: gap, gap: 36 }}>
-          <div style={{ ...col, alignItems: 'center' }}>
-            <Caps font={dress.label} weight={dress.labelWeight} size={13} tracking={0.2} color={dress.accentInk}>
-              {decree ? 'Given under the hand of' : 'Issued by'}
-            </Caps>
-            <div style={{ ...row, marginTop: 12, gap: 16 }}>
-              <Avatar byline={card.byline} size={HEAD_PX} tone={AVATAR} />
-              <div style={{ ...col, alignItems: 'flex-start', gap: 8 }}>
-                <div
-                  style={{
-                    fontFamily: dress.display,
-                    fontWeight: dress.displayWeight,
-                    fontSize: 28,
-                    lineHeight: 1,
-                    color: COLOR.sea950,
-                  }}
-                >
-                  {card.byline.name}
-                </div>
-                {card.byline.title ? (
-                  <Caps font={dress.label} weight={dress.labelWeight} size={13} tracking={0.18} color={COLOR.ink500}>
-                    {card.byline.title}
-                  </Caps>
-                ) : null}
-              </div>
+        {card.byline ? (
+          <div style={{ ...row, gap: 18 }}>
+            <Avatar byline={card.byline} size={HEAD_PX} tone={AVATAR} />
+            <div style={{ ...col, gap: 7, lineHeight: 1 }}>
+              <span style={{ fontSize: 28, fontWeight: 700 }}>{card.byline.name}</span>
+              {card.byline.title ? <span style={{ fontSize: 23, color: dress.quiet }}>{card.byline.title}</span> : null}
             </div>
           </div>
-          {decree ? <WaxSeal size={76} /> : null}
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+      {card.image ? <Picture src={card.image} style={{ flex: 'none', width: picture }} /> : null}
+    </Sheet>
   )
 }
 
-/** The Gazette, an office of state, a standing page: emblem or crest, eyebrow, name, tagline, rule. */
+/** The register, an office, a standing page: its sign on the strip, its name, and what it is. A standing page has no line of its own, and says who Azania is, as its yellow does. */
 function Place({ card, dress }: { card: PlaceCard; dress: Dress }) {
-  const parent = card.chain.length > 1 ? card.chain[card.chain.length - 2] : null
-  const archive = card.what === 'archive'
-  const eyebrow =
-    card.what === 'home'
-      ? 'The Nation of Azania'
-      : card.what === 'section'
-        ? card.chain.length > 2 && parent
-          ? `Within ${parent}`
-          : 'An office of state'
-        : archive
-          ? 'Published by Authority of the Chancellery'
-          : breadcrumbOf(card.chain, 'The Nation of Azania')
-  const title = archive ? 'The Azania Gazette' : card.title
-  const tagline = archive
-    ? 'Decrees, dispatches and chronicles of the nation, newest first.'
-    : card.tagline
-  const frame = 200
-  const column = WIDTH - GUTTER * 2 - frame - 48
+  const page = card.what === 'page'
+  const register = card.what === 'archive'
+  const title = register ? 'Register' : card.title
+  const said = register ? 'Everything the Government of Azania has entered into the record, by year and number.' : page ? CREED : card.tagline
+  const width = 1200 - STRIP - PAD.left - PAD.right
+  const fitted = fitText(title, { width, max: 104, min: 48, lines: 3, ratio: dress.title.ratio })
+  const signs = card.sections.length && !page && !register ? card.sections.join(', ') : null
   return (
-    <div style={{ ...row, flex: 1, padding: `36px ${GUTTER}px 40px`, gap: 48 }}>
-      <div
-        style={{
-          ...row,
-          justifyContent: 'center',
-          width: frame,
-          height: frame,
-          flexShrink: 0,
-          padding: 12,
-          background: dress.wash,
-          border: `1.5px solid ${COLOR.sand300}`,
-        }}
-      >
-        {card.emblem ? (
-          <EmblemImage src={card.emblem} size={frame - 26} />
+    <Sheet
+      paint={page ? COLOR.saffron400 : COLOR.sea800}
+      side={
+        card.emblem ? (
+          <EmblemImage size={200} src={card.emblem} />
         ) : dress.blossom ? (
-          <BlossomMark color={dress.accentInk} size={104} />
+          <BlossomMark color={COLOR.white} size={190} />
         ) : (
-          <CrestMark color={dress.accentInk} height={128} />
-        )}
-      </div>
-      <div style={{ ...col, flex: 1, justifyContent: 'center', minWidth: 0 }}>
-        <Caps font={dress.label} weight={dress.labelWeight} size={18} tracking={0.22} color={dress.accentInk}>
-          <FlagTick height={15} />
-          <span style={{ marginLeft: 14 }}>{eyebrow}</span>
-        </Caps>
-        <div style={{ ...col, marginTop: 18 }}>
-          <Headline text={title} width={column} dress={dress} max={76} lines={2} />
-        </div>
-        {tagline ? (
-          <div
-            style={{
-              marginTop: 16,
-              fontSize: 29,
-              lineHeight: 1.3,
-              color: COLOR.ink500,
-              lineClamp: 2,
-            }}
-          >
-            {tagline}
-          </div>
-        ) : null}
-        <DoubleRule accent={dress.accent} style={{ marginTop: 24 }} />
-        {card.what === 'home' || card.what === 'section' ? (
-          <div style={{ ...col, marginTop: 18 }}>
-            <Within
-              label={card.what === 'home' ? 'Offices of state' : 'Within this office'}
-              names={card.sections}
-              font={dress.label}
-              weight={dress.labelWeight}
-              color={dress.accentInk}
-              nameColor={COLOR.sea700}
-            />
-          </div>
+          <CrestMark color={page ? COLOR.sea950 : COLOR.white} height={220} />
+        )
+      }
+    >
+      <div style={{ ...col, flex: 1, minWidth: 0, padding: `${PAD.top - 8}px ${PAD.right}px ${PAD.bottom}px ${PAD.left}px` }}>
+        <Title dress={dress} lines={fitted.lines + 1} size={fitted.size}>
+          {title}
+        </Title>
+        {said ? <div style={{ display: 'block', marginTop: 20, fontSize: 36, lineHeight: 1.35, lineClamp: 4 }}>{said}</div> : null}
+        {signs ? (
+          <div style={{ display: 'block', marginTop: 24, fontSize: 28, lineHeight: 1.4, color: dress.quiet, lineClamp: 2 }}>{signs}</div>
         ) : null}
       </div>
-    </div>
+    </Sheet>
+  )
+}
+
+/** The front page: the name in full, and who Azania is. */
+function Front() {
+  return (
+    <Canvas background={COLOR.sea800} fontFamily={FACE.encodeSans} color={COLOR.sea950}>
+      <div style={{ ...col, flex: 1, justifyContent: 'center', padding: '0 56px' }}>
+        <Name size={176} style={{ lineHeight: 0.9 }}>
+          Azania
+        </Name>
+        <Name size={176} style={{ lineHeight: 0.9 }}>
+          Gazette
+        </Name>
+      </div>
+      <div style={{ ...row, flexShrink: 0, gap: 48, height: 214, padding: '0 56px', background: COLOR.saffron400 }}>
+        <CrestMark color={COLOR.sea950} height={134} />
+        <div style={{ display: 'block', flex: 1, fontSize: 33, fontWeight: 700, lineHeight: 1.36 }}>{CREED}</div>
+      </div>
+    </Canvas>
   )
 }

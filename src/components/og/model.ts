@@ -1,5 +1,6 @@
 import type { Design } from '@/contexts/designs'
 import type { StyleId } from '@/contexts/styles'
+import type { EntryNumber, Standing } from '@/gazette/record'
 import type { Article } from '@/payload-types'
 
 /**
@@ -50,6 +51,10 @@ export type ArticleCard = {
   byline: CardByline | null
   /** The featured image, cropped for the card, as a data URI. */
   image: string | null
+  /** The Gazette's number for an entry, how it stands, and that in words: "In force since 29 October 2026". */
+  entry: EntryNumber | null
+  standing: Standing | null
+  stands: string | null
   /** A document number in the title ("RS-1"), for records that carry one. */
   number: string | null
   pinned: boolean

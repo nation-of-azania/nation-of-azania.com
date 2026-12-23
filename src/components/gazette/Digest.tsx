@@ -22,7 +22,7 @@ function words(entry: Article, { of, paragraphs, schedules, whole }: DigestOf): 
       : paragraphs.length
         ? `Read all ${counted(of, 'paragraph')}${after}`
         : `Read its ${counted(of, 'paragraph')}${after}`,
-    narrow: `Read its ${counted(of, 'paragraph')}${after}`,
+    narrow: `Read its ${counted(of, 'paragraph')}`,
   }
 }
 
@@ -49,7 +49,7 @@ export function Digest({
   return (
     <>
       {paragraphs.length ? (
-        <div className={cn('gz-digest', Boolean(entry.excerpt) && 'gz-from-tablet', paragraphs.length > 9 && 'gz-tens')}>
+        <div className={cn('gz-digest', entry.excerpt ? 'gz-from-tablet' : 'gz-first', paragraphs.length > 9 && 'gz-tens')}>
           {paragraphs.map(({ number, nodes }, index) => (
             <div className={number === null ? 'gz-lines-of' : 'gz-para'} key={index}>
               {number === null ? null : (

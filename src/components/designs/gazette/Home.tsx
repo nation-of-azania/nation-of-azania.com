@@ -14,6 +14,7 @@ import { typesOf } from '@/contexts/designs'
 import { digestOf } from '@/gazette/body'
 import { numberOf, standingOf } from '@/gazette/record'
 import { countTypes } from '@/gazette/register'
+import { CREED } from '@/gazette/words'
 import { FRONT_LIST } from '@/lib/gazette'
 import { archiveHref, articleStyle, getSiteTree, type NavLink, type SiteTree } from '@/lib/site'
 import type { Article, Context } from '@/payload-types'
@@ -29,10 +30,7 @@ function Welcome({ about }: { about: NavLink | undefined }) {
       </div>
       <div className="gz-main">
         <div className="gz-cols">
-          <p className="gz-creed">
-            Azania is a nation in the heart of southern Africa, founded by Condorians and Canadians who were driven from
-            their homes and started again together.
-          </p>
+          <p className="gz-creed">{CREED}</p>
           <div className="gz-invitation">
             <p>
               Builders and traders of good standing are always welcome. To settle here, speak with any resident.

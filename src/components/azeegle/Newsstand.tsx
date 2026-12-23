@@ -6,6 +6,8 @@ import { IntlMark } from '@/components/intl/IntlMark'
 import { Crest } from '@/components/site/Crest'
 import { articleHref, formatDate, kickerOf } from '@/components/site/format'
 import type { Design } from '@/contexts/designs'
+import { setNumber } from '@/gazette/figures'
+import { numberOf, standingOf } from '@/gazette/record'
 import type { Headline, Paper } from '@/lib/azeegle'
 
 /**
@@ -29,6 +31,9 @@ type Dress = {
   headline: string
   excerpt: string
   foot: string
+  /** Classes on the text, for a paper that keeps a margin; and what it prints there beside each article. */
+  text?: string
+  margin?: (article: Headline, lead: boolean) => ReactNode
 }
 
 /**
@@ -40,28 +45,31 @@ const DRESS: Partial<Record<Design, Dress>> = {
   gazette: {
     short: 'Gazette',
     relation: 'A public service, run by Azeegle Gov.',
+    // 93px tall like the others: the crest and the name on the Government's blue, over the yellow bar.
     nameplate: () => (
-      <span className="block">
-        <span aria-hidden="true" className="block h-1 bg-flag-saffron" />
-        <span aria-hidden="true" className="block h-px bg-flag-coral" />
-        <span className="flex h-[5.5rem] items-center gap-3.5 bg-sea-900 px-6 text-sand-50">
-          <Crest className="h-11 w-auto shrink-0 text-saffron-300" />
-          <span className="flex flex-col">
-            <span className="font-mark text-xl uppercase leading-none tracking-[0.3em]">Azania</span>
-            <span className="mt-2 text-[10px] uppercase leading-none tracking-[0.18em] text-sand-200/80">
-              Official Gazette of the Nation
-            </span>
+      <span className="block border-b-[9px] border-flag-saffron bg-flag-sea text-white">
+        <span className="flex h-[84px] items-center">
+          <span className="flex w-16 shrink-0 justify-center">
+            <Crest className="h-11 w-auto" />
+          </span>
+          <span className="whitespace-nowrap pl-4 font-encode text-[1.6rem] font-black uppercase leading-[0.95] font-stretch-expanded">
+            Azania
+            <br />
+            Gazette
           </span>
         </span>
       </span>
     ),
-    sheet: 'bg-sand-50 text-ink-900',
-    rule: 'border-sand-300',
-    kicker: 'uppercase tracking-[0.18em] text-saffron-600',
-    lead: 'font-display text-[1.75rem] leading-[1.14] text-sea-950 hover:text-sea-600',
-    headline: 'font-display text-lg leading-snug text-ink-900 hover:text-sea-600',
-    excerpt: 'text-ink-500',
-    foot: 'text-ink-500',
+    // The painted strip runs down the sheet as it does the paper, the number of each entry on it.
+    sheet: 'bg-linear-to-r from-flag-sea from-[4rem] to-white to-[4rem] font-encode text-sea-950',
+    text: 'pl-20! pr-5!',
+    margin: (article, lead) => <Numbered article={article} lead={lead} />,
+    rule: 'border-[#b4c0c8]',
+    kicker: 'text-[13px]! font-bold text-sea-950',
+    lead: 'text-[1.6rem] font-extrabold leading-[1.1] tracking-[-0.015em] font-stretch-semi-expanded text-sea-950 decoration-2 underline-offset-4 hover:underline',
+    headline: 'text-[17px] font-bold leading-snug text-sea-950 decoration-2 underline-offset-4 hover:underline',
+    excerpt: 'leading-[1.5]! text-sea-950',
+    foot: 'text-[#3f5160]',
   },
   times: {
     short: 'Times',
@@ -106,6 +114,30 @@ const DRESS: Partial<Record<Design, Dress>> = {
     excerpt: 'text-graphite-700',
     foot: 'text-graphite-500',
   },
+}
+
+/** An entry's number on the Gazette's strip, painted red beside a decree in force and painted over on one withdrawn. */
+function Numbered({ article, lead }: { article: Headline; lead: boolean }) {
+  const entry = numberOf(article)
+  const standing = standingOf(article)
+  if (!entry) return null
+  const { narrow, edge } = setNumber(entry.number)
+  return (
+    <span
+      className={cn(
+        'absolute -left-20 flex w-16 justify-end pr-2.5 font-extrabold leading-[0.81]',
+        lead ? '-top-6 bottom-[-1.5rem] pt-6 text-[52px]' : 'bottom-[-1rem] top-0 pt-4 text-[34px]',
+        narrow ? 'font-stretch-condensed' : 'font-stretch-expanded',
+        standing === 'in-force' ? 'bg-flag-coral' : 'bg-flag-sea',
+        standing === 'withdrawn' ? 'text-[#7089a0]' : 'text-white',
+      )}
+    >
+      <span style={{ marginRight: `${-edge}em` }}>
+        <span className="sr-only">No. </span>
+        {entry.number}
+      </span>
+    </span>
+  )
 }
 
 /** The papers Azeegle carries, with what each is called in a row of links. */
@@ -153,9 +185,10 @@ export function Sheet({ paper }: { paper: Paper }) {
           {dress.nameplate(paper)}
         </Link>
       </h3>
-      <div className="flex flex-1 flex-col px-6 pb-5 pt-6">
+      <div className={cn('flex flex-1 flex-col px-6 pb-5 pt-6', dress.text)}>
         {lead ? (
-          <article>
+          <article className="relative">
+            {dress.margin?.(lead, true)}
             <Kicker article={lead} className={dress.kicker} />
             <h4 className="mt-2.5 text-balance">
               <Link className={cn('transition-colors', dress.lead)} href={articleHref(lead)} prefetch={false}>
@@ -170,7 +203,8 @@ export function Sheet({ paper }: { paper: Paper }) {
           <p className={cn('text-[15px]', dress.excerpt)}>Nothing has been printed yet.</p>
         )}
         {rest.map((article, index) => (
-          <article className={cn('border-t pt-4', index ? 'mt-4' : 'mt-6', dress.rule)} key={article.id}>
+          <article className={cn('relative border-t pt-4', index ? 'mt-4' : 'mt-6', dress.rule)} key={article.id}>
+            {dress.margin?.(article, false)}
             <Kicker article={article} className={dress.kicker} />
             <h4 className="mt-1.5">
               <Link className={cn('transition-colors', dress.headline)} href={articleHref(article)} prefetch={false}>

@@ -1,4 +1,8 @@
-/** The Gazette's figures in words, and what its links say of a decree. Pure. */
+/** The Gazette's fixed words, figures in words, and what its links say of a decree. Pure. */
+
+/** Who Azania is: the first thing on the front page, and on its share card. Approved with the design, word for word. */
+export const CREED =
+  'Azania is a nation in the heart of southern Africa, founded by Condorians and Canadians who were driven from their homes and started again together.'
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 

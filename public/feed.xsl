@@ -28,16 +28,31 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Alegreya:ital@0;1&amp;family=Archivo:wght@400;700&amp;family=Courier+Prime:wght@400;700&amp;family=Fredoka:wght@500;600&amp;family=Grenze+Gotisch:wght@700&amp;family=IBM+Plex+Mono&amp;family=IBM+Plex+Serif:wght@500&amp;family=Newsreader:wght@400;700&amp;family=Source+Sans+3:wght@400;600&amp;family=Stick+No+Bills:wght@800&amp;display=swap"
+          href="https://fonts.googleapis.com/css2?family=Alegreya:ital@0;1&amp;family=Archivo:wght@400;700&amp;family=Courier+Prime:wght@400;700&amp;family=Encode+Sans:wdth,wght@75..125,100..900&amp;family=Fredoka:wght@500;600&amp;family=Grenze+Gotisch:wght@700&amp;family=IBM+Plex+Mono&amp;family=IBM+Plex+Serif:wght@500&amp;family=Newsreader:wght@400;700&amp;family=Source+Sans+3:wght@400;600&amp;family=Stick+No+Bills:wght@800&amp;display=swap"
         />
         <style>
           :root {
-            /* The Gazette's dress: the site's base, as in src/app/(frontend)/globals.css. */
+            /* The nation's own dress, for the feed of everything: the site's base, as in src/app/(frontend)/globals.css. */
             --ground: #fbf8f1; --panel: #f5efe2; --line: #d6c9ab; --ink: #16191f; --muted: #555c6a;
             --head: #0a1b2a; --accent: #96600f; --rule: #d8962c; --link: #1a4461; --bar: #14334b; --bar-text: #f5efe2;
             --display: 'Alegreya', Georgia, 'Times New Roman', serif; --display-weight: 400;
             --label: 'Source Sans 3', system-ui, sans-serif; --body: 'Source Sans 3', system-ui, sans-serif;
           }
+          /* The Azania Gazette: ink on white under the Government's blue and a yellow bar, in one family (src/components/gazette/gazette.css). */
+          .design-gazette {
+            --ground: #ffffff; --panel: #ffffff; --line: #b4c0c8; --ink: #0a1b2a; --muted: #3f5160;
+            --head: #0a1b2a; --accent: #0a1b2a; --rule: #d8962c; --link: #0a1b2a; --bar: #14334b; --bar-text: #ffffff;
+            --display: 'Encode Sans', Bahnschrift, Arial, sans-serif; --display-weight: 800;
+            --body: 'Encode Sans', Bahnschrift, Arial, sans-serif; --label: 'Encode Sans', Bahnschrift, Arial, sans-serif;
+            --label-size: 14px; --label-weight: 700; --label-spacing: 0; --label-case: none;
+            min-height: 100vh; background: var(--ground); color: var(--ink);
+          }
+          .design-gazette .strip { border-bottom-width: 10px; }
+          .design-gazette h1, .design-gazette h2 { font-stretch: 112%; letter-spacing: -0.02em; }
+          .design-gazette .subscribe { border: 2px solid var(--ink); }
+          .design-gazette .items li:last-child { border-bottom: 0; }
+          .design-gazette .colophon .rule { height: 10px; margin: 0 0 1.25rem; background: var(--bar); }
+          .design-gazette .colophon .hair { display: none; }
           /* The Times: black ink and one red on newsprint, its name in blackletter, its labels as they are written. */
           .design-times {
             --ground: #f3f4f2; --panel: #e8eae7; --line: #b9bdbb; --ink: #16181a; --muted: #4a4e52;
@@ -68,6 +83,11 @@
             --panel: #fbe7ee; --line: #f2b4cb; --accent: #9b2f5e; --rule: #e58fb3; --link: #9b2f5e;
             --display: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; --display-weight: 600;
             --label: 'Fredoka', system-ui, sans-serif;
+          }
+          /* In the Gazette, its pink paper with dark cherry on it. */
+          .style-blossom.design-gazette {
+            --ground: #fbe7ee; --panel: #fbe7ee; --line: #e58fb3; --ink: #3d0b24; --muted: #6e2a4b;
+            --head: #3d0b24; --accent: #7d2353; --link: #7d2353; --rule: #d8962c;
           }
           /* On the Times's desks, a sheet of its own: GirlieTea's pink, the guest column's envelope. */
           .style-blossom.design-times {
@@ -187,7 +207,10 @@
             <div class="hair"></div>
             The <xsl:value-of select="count(item)" /> newest articles of
             <a href="{link}"><xsl:value-of select="title" /></a>, newest first.
-            Published by the Nation of Azania on the Rulercraft realm.
+            <xsl:choose>
+              <xsl:when test="azania:design = 'gazette'"> Published by the Government of Azania.</xsl:when>
+              <xsl:otherwise> Published by the Nation of Azania on the Rulercraft realm.</xsl:otherwise>
+            </xsl:choose>
           </footer>
         </main>
       </body>

@@ -7,11 +7,12 @@ import { FACE } from '@/components/og/tokens'
  * Satori wants them: TTF buffers, one per weight. Static instances of the
  * site's own Google fonts, committed beside this file (see LICENSE.md), since
  * Satori reads neither woff2 nor next/font. Kept to the weights the cards
- * use: regular Alegreya for the Gazette's headlines, Grenze Gotisch for the
+ * use: Encode Sans in four widths for the Gazette, Grenze Gotisch for the
  * Times' nameplate over Newsreader and Archivo, Plex Serif Medium for the
  * registry's, Fredoka in the weights Cherry Blossom sets, Courier Prime for
  * Airmail's postmark (Bold) and the underground press, Stick No Bills for
- * that press's headlines, and the label faces beside them.
+ * that press's headlines, regular Alegreya for the nation's own card, and
+ * the label faces beside them.
  *
  * The files are referenced through `new URL(…, import.meta.url)`, which the
  * bundler resolves to the built output, so the route works from `next build`
@@ -20,11 +21,17 @@ import { FACE } from '@/components/og/tokens'
 export type CardFont = {
   name: string
   data: ArrayBuffer
-  weight: 400 | 500 | 600 | 700 | 800
+  weight: 400 | 500 | 600 | 700 | 800 | 900
   style: 'normal'
 }
 
 const FILES: { name: string; weight: CardFont['weight']; url: URL }[] = [
+  { name: FACE.encodeSans, weight: 400, url: new URL('./EncodeSans-Regular.ttf', import.meta.url) },
+  { name: FACE.encodeSans, weight: 700, url: new URL('./EncodeSans-Bold.ttf', import.meta.url) },
+  { name: FACE.encodeSansWide, weight: 800, url: new URL('./EncodeSans-SemiExpanded-ExtraBold.ttf', import.meta.url) },
+  { name: FACE.encodeSansWidest, weight: 800, url: new URL('./EncodeSans-Expanded-ExtraBold.ttf', import.meta.url) },
+  { name: FACE.encodeSansWidest, weight: 900, url: new URL('./EncodeSans-Expanded-Black.ttf', import.meta.url) },
+  { name: FACE.encodeSansNarrow, weight: 800, url: new URL('./EncodeSans-Condensed-ExtraBold.ttf', import.meta.url) },
   { name: FACE.alegreya, weight: 400, url: new URL('./Alegreya-Regular.ttf', import.meta.url) },
   { name: FACE.grenzeGotisch, weight: 700, url: new URL('./GrenzeGotisch-Bold.ttf', import.meta.url) },
   { name: FACE.newsreader, weight: 400, url: new URL('./Newsreader-Regular.ttf', import.meta.url) },

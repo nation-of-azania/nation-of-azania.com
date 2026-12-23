@@ -49,9 +49,8 @@ function Hand({ entry, byline }: { entry: Entry; byline: ResolvedByline | null }
   const at = enteredAt(entry)
   return (
     <section aria-label="Signature" className="gz-row gz-hand">
-      <div className="gz-side">
-        <Crest />
-      </div>
+      {/* A draft isn't sealed. */}
+      <div className="gz-side">{draft ? null : <Crest />}</div>
       <div className="gz-main">
         <div className="gz-rule">
           {byline ? (

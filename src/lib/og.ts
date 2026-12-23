@@ -18,7 +18,9 @@ import {
 import { sheetOf } from '@/components/underground/sheets'
 import { gistOf } from '@/components/underground/words'
 import type { Design } from '@/contexts/designs'
-import type { Context, Media } from '@/payload-types'
+import { numberOf, standingOf } from '@/gazette/record'
+import { standingWords } from '@/gazette/register'
+import type { Article, Context, Media } from '@/payload-types'
 
 import { loadMapCard } from './ogMaps'
 import { getArticleBySlug, getPageBySlug } from './queries'
@@ -100,6 +102,7 @@ export async function loadCard(segments: string[], origin: string): Promise<Load
       excerpt: gistOf(article)?.replace(/\s+/g, ' ').trim() || null,
       byline,
       image,
+      ...(design === 'gazette' ? recordOf(article) : { entry: null, standing: null, stands: null }),
       number: design === 'international' ? recordRef(article).number : null,
       pinned: Boolean(article.pinned),
     }
@@ -148,6 +151,16 @@ export async function loadCard(segments: string[], origin: string): Promise<Load
     emblem: await pictures.emblem(emblemOf(chain)),
   }
   return { card, complete: pictures.complete }
+}
+
+/** What the Gazette's record says of an entry, for its card. */
+function recordOf(article: Article): Pick<ArticleCard, 'entry' | 'standing' | 'stands'> {
+  const { words, at } = standingWords(article)
+  return {
+    entry: numberOf(article),
+    standing: standingOf(article),
+    stands: [words, at && formatDate(at)].filter(Boolean).join(' ') || null,
+  }
 }
 
 const contextOf = (context: Context): CardContext => ({

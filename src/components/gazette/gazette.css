@@ -749,6 +749,7 @@
     background: var(--ground);
     color: var(--ink);
     font: 400 16px/1.2 var(--gz-sans);
+    text-overflow: ellipsis;
     appearance: none;
   }
 
@@ -1498,19 +1499,20 @@
     margin-bottom: 6px !important;
   }
 
-  .gz-exhibit figcaption {
-    max-width: none;
-    margin-top: 10px;
-    font-size: 16px;
-    line-height: 1.5;
-    text-align: left;
+  /* The shared exhibits bring Tailwind's utilities, which only an important rule in this layer outranks. */
+  .gz-exhibit > figure > figcaption {
+    max-width: none !important;
+    margin: 10px 0 0 !important;
+    font-size: 16px !important;
+    line-height: 1.5 !important;
+    text-align: left !important;
   }
 
   /* No label in spaced capitals: the Gazette has none. */
   .gz-exhibit .uppercase {
-    font-size: 14px;
-    letter-spacing: 0;
-    text-transform: none;
+    font-size: 14px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
   }
 
   /* ---- A sanction list ---- */
@@ -2224,7 +2226,8 @@
       padding: 16px 0 14px;
     }
 
-    .gz-from-tablet {
+    .gz-from-tablet,
+    .gz-first > * + * {
       display: none;
     }
 
@@ -2275,6 +2278,7 @@
 
     .gz-note-label {
       padding: 0;
+      font-size: 13px;
       text-align: center;
     }
 

@@ -16,7 +16,18 @@ import { contextHref, designOf, getSiteTree, idsBelow } from './site'
 /** Everything a headline on the stand needs, and nothing it doesn't. */
 export type Headline = Pick<
   Article,
-  'id' | 'title' | 'slug' | 'context' | 'type' | 'excerpt' | 'publishedAt' | 'createdAt'
+  | 'id'
+  | 'title'
+  | 'slug'
+  | 'context'
+  | 'type'
+  | 'excerpt'
+  | 'publishedAt'
+  | 'createdAt'
+  | 'gazetteYear'
+  | 'gazetteNumber'
+  | 'withdrawnOn'
+  | '_status'
 >
 
 export type Paper = {
@@ -65,6 +76,10 @@ async function latestIn(contextIds: number[], limit: number): Promise<Headline[]
         excerpt: true,
         publishedAt: true,
         createdAt: true,
+        gazetteYear: true,
+        gazetteNumber: true,
+        withdrawnOn: true,
+        _status: true,
       },
       sort: '-publishedAt',
       limit,

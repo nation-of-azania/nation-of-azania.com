@@ -165,7 +165,7 @@ export const metadata: Metadata = {
     template: '%s · Azania',
   },
   description:
-    'The Nation of Azania on the Rulercraft realm — the Azania Gazette, official record of the Chancellery, and the independent Azanian Times.',
+    'The Nation of Azania on the Rulercraft realm — the Azania Gazette, official record of its Government, and the independent Azanian Times.',
   icons: { icon: '/favicon.ico' },
   // The site-wide feed, for pages outside a publication (sign-in, the
   // account); a publication's pages name their own feeds first.

@@ -12,7 +12,18 @@ import type { StyleId } from '@/contexts/styles'
 
 /** Font families, by the names the card fonts are registered under (src/app/(frontend)/og/fonts). */
 export const FACE = {
-  /** The Gazette's display serif. */
+  /**
+   * The Gazette's one family, in the widths it uses: Satori knows weights
+   * and no widths, so each width is a family of its own here. Regular and
+   * Bold for text, the wide cut (ExtraBold) for titles, the widest for the
+   * name (Black) and the number (ExtraBold), the narrow one (ExtraBold) for
+   * numbers of more than one figure.
+   */
+  encodeSans: 'Encode Sans',
+  encodeSansWide: 'Encode Sans SemiExpanded',
+  encodeSansWidest: 'Encode Sans Expanded',
+  encodeSansNarrow: 'Encode Sans Condensed',
+  /** The nation's own serif, on the card for everything that isn't a paper's. */
   alegreya: 'Alegreya',
   /** The Times' nameplate and desks: Bold. */
   grenzeGotisch: 'Grenze Gotisch',
@@ -20,7 +31,7 @@ export const FACE = {
   newsreader: 'Newsreader',
   /** The Times' small print: Bold for kickers and names, Regular for dates. */
   archivo: 'Archivo',
-  /** The body and label face of the Gazette, the registry and the maps. */
+  /** The body and label face of the registry and the maps. */
   sourceSans: 'Source Sans 3',
   /** The registry's record serif (Medium). */
   plexSerif: 'IBM Plex Serif',
@@ -35,6 +46,7 @@ export const FACE = {
 } as const
 
 export const COLOR = {
+  white: '#ffffff',
   // Ground: whitewash, and dry earth bleached by the sun.
   sand50: '#fbf8f1',
   sand100: '#f5efe2',
@@ -58,6 +70,9 @@ export const COLOR = {
   // Seal: the red of roof tiles and sealing wax.
   coral700: '#a63727',
   coral600: '#bb4631',
+  // The Azania Gazette: its quiet ink, and a number painted over (src/components/gazette/gazette.css).
+  gazetteSoft: '#3f5160',
+  gazetteOver: '#7089a0',
   // The Azanian Times: black ink and cinnabar on newsprint.
   cinnabar: '#a3271a',
   cinnabarLine: '#d98a80',
@@ -82,11 +97,13 @@ export const COLOR = {
   slateWash: '#edeef0',
   // Cherry Blossom: GirlieTown's roses, petals and cherry planks.
   blossom900: '#3d0b24',
+  blossom800: '#7d2353',
   blossom700: '#9b2f5e',
   blossom600: '#b24070',
   blossom400: '#e58fb3',
   blossom300: '#f2b4cb',
   blossom200: '#f8d3e0',
+  blossom100: '#fbe7ee',
   blossomPlank: '#f7e9e5',
   // GirlieTea's sheet in the Times: its ground, its kickers, its names and dates.
   blossomTea: '#fbe3ec',
@@ -162,7 +179,7 @@ export const HEAD_PX = 64
 
 /** The panel a featured image fills, by design; the loader crops to it so nothing is cropped twice. */
 export const PICTURE: Record<Design, { width: number; height: number }> = {
-  gazette: { width: 384, height: 434 },
+  gazette: { width: 330, height: 532 },
   times: { width: 430, height: 448 },
   international: { width: 348, height: 418 },
   underground: { width: 400, height: 404 },

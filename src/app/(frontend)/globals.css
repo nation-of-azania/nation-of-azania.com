@@ -204,6 +204,8 @@
   --font-story: var(--font-newsreader), 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-desk: var(--font-archivo), 'Archivo', 'Helvetica Neue', Arial, sans-serif;
   --font-nameplate: var(--font-grenze-gotisch), 'Grenze Gotisch', 'UnifrakturCook', Georgia, serif;
+  /* The Azania Gazette's one family, where it's set outside the Gazette's own pages (src/components/azeegle/Newsstand.tsx). */
+  --font-encode: var(--font-encode-sans), 'Encode Sans', Bahnschrift, Arial, sans-serif;
   /* International: a rational, low-contrast serif for record titles… */
   --font-record: var(--font-plex-serif), 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
   /* …and its mono sibling for document numbers, dates and labels (Tailwind's font-mono). */

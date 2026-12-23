@@ -315,19 +315,7 @@ async function seed(payload: Payload): Promise<void> {
     },
   })
 
-  await ensureArticle(payload, {
-    title: 'The Lighthouse on Founders’ Point, Relit',
-    data: {
-      excerpt: excerpts.lighthouse,
-      content: lighthouseContent(lighthouse.id),
-      context: top.gov,
-      type: 'dispatch',
-      author: editor.id,
-      publishedAt: '2026-07-02T14:00:00.000Z',
-      _status: 'published',
-    },
-  })
-
+  // In order of their dates, so that the numbers the Gazette gives follow them.
   await ensureArticle(payload, {
     title: 'Founding Day: How Azania Came To Be',
     data: {
@@ -352,6 +340,19 @@ async function seed(payload: Payload): Promise<void> {
       author: admin.id,
       featuredImage: harbourBanner.id,
       publishedAt: '2026-06-28T10:30:00.000Z',
+      _status: 'published',
+    },
+  })
+
+  await ensureArticle(payload, {
+    title: 'The Lighthouse on Founders’ Point, Relit',
+    data: {
+      excerpt: excerpts.lighthouse,
+      content: lighthouseContent(lighthouse.id),
+      context: top.gov,
+      type: 'dispatch',
+      author: editor.id,
+      publishedAt: '2026-07-02T14:00:00.000Z',
       _status: 'published',
     },
   })

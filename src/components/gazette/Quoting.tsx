@@ -10,7 +10,8 @@ import type { Article } from '@/payload-types'
 export function Quoting({ entry, number, paragraphs }: { entry: Article; number: EntryNumber; paragraphs: number }) {
   const cite = `Azania Gazette ${shortForm(number)}`
   const kind = typeLabel(entry)
-  const whole = `${cite}, ${kind} of ${formatDate(enteredAt(entry))}`
+  const date = formatDate(enteredAt(entry))
+  const whole = `${cite}, ${kind} of ${date}`
   // An example with a paragraph this decree has: the third, or its last.
   const one = `${cite}, para. ${Math.min(3, paragraphs)}`
   return (
@@ -24,7 +25,9 @@ export function Quoting({ entry, number, paragraphs }: { entry: Article; number:
             <div className="gz-cite">
               <div>
                 <dt>The {kind.toLowerCase()}</dt>
-                <dd>{whole}</dd>
+                <dd>
+                  {cite}, {kind} of <span className="gz-date">{date}</span>
+                </dd>
               </div>
               <button aria-label={`Copy “${whole}”`} className="gz-button" data-copy={whole} type="button">
                 Copy

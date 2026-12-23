@@ -29,6 +29,23 @@ export type RegisterEntry = Pick<
 /** When an entry was entered into the record (ISO). */
 export const enteredAt = (entry: Pick<Article, 'publishedAt' | 'createdAt'>): string => entry.publishedAt ?? entry.createdAt
 
+/** What the line over a title says of how an entry stands, and the day it says it of. */
+export function standingWords(entry: Parameters<typeof standingOf>[0] & Pick<Article, 'publishedAt' | 'createdAt' | 'withdrawnOn'>): {
+  words: string | null
+  at: string | null
+} {
+  switch (standingOf(entry)) {
+    case 'draft':
+      return { words: 'Draft, not in the record', at: null }
+    case 'in-force':
+      return { words: 'In force since', at: enteredAt(entry) }
+    case 'withdrawn':
+      return { words: 'Withdrawn on', at: entry.withdrawnOn ?? null }
+    default:
+      return { words: null, at: enteredAt(entry) }
+  }
+}
+
 /** The year an entry is listed under: its number's, or its date's while it has none. */
 export const yearOf = (entry: RegisterEntry): number => numberOf(entry)?.year ?? gazetteYearOf(enteredAt(entry))
 

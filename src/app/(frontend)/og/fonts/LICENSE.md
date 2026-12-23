@@ -18,6 +18,7 @@ All are licensed under the SIL Open Font License, Version 1.1
 | Source Sans 3 | SourceSans3-Regular, SourceSans3-SemiBold    | Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'          |
 | IBM Plex Serif| IBMPlexSerif-Medium                          | Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"                                   |
 | IBM Plex Mono | IBMPlexMono-Regular, IBMPlexMono-Medium      | Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"                                   |
+| Encode Sans   | EncodeSans-Regular, -Bold, -SemiExpanded-ExtraBold, -Expanded-ExtraBold, -Expanded-Black, -Condensed-ExtraBold | Copyright 2020 The Encode Project Authors (https://github.com/thundernixon/Encode-Sans), with Reserved Font Name "Encode Sans" |
 | Fredoka       | Fredoka-Medium, Fredoka-SemiBold             | Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)      |
 | Courier Prime | CourierPrime-Regular, CourierPrime-Bold      | Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime) |
 | Stick No Bills | StickNoBills-ExtraBold                      | Copyright 2021 The Stick No Bills Project Authors (https://github.com/mooniak/stick-no-bills-font) |
