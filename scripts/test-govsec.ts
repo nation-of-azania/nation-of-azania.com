@@ -8,7 +8,8 @@
  */
 import { clearanceOf } from '../src/access/govsec'
 import { chunkOf, countsOf, EMPTY_DAY, mergeRecords, slotsRead, unpackSightings, withReading, type DayRecord } from '../src/govsec/record'
-import { legOf, unpackTrail, type Fight } from '../src/govsec/company'
+import { fightOf, legOf, unpackTrail, type Fight } from '../src/govsec/company'
+import type { Fighter } from '../src/maps/fights'
 import { packBits } from '../src/maps/slots'
 import { chart, dayTownsOf, reportFor, reportOf, sureOf, TOP_SHARE, unchart, type Finding, type RecordedDay, type Report } from '../src/govsec/report'
 import { withSlot } from '../src/lib/presence'
@@ -226,6 +227,48 @@ check(tie(since, 'RedKing', 'Red2')?.formerly === true && tie(since, 'RedKing', 
 const mistold = made(crowd, turned.map((fight) => nationsAt(fight, asThen)))
 check(!tie(mistold, 'RedKing', 'Red2')?.against && mistold.between!.every((one) => one.a !== one.b), 'and two of one nation at the time never fought each other')
 check(reportFor(wars, { nations: ['Redland'], home: false }).between!.length === 0 && reportFor(wars, { nations: null, home: false }).between!.length === 1, 'what’s between two nations takes clearance for both')
+
+// Whose side a nation is on: battles' rows as the tracker saves them, among four invented nations.
+const four: World = { ...world, nations: [...world.nations, nation('Goldland', 2), nation('Greyland', 2)] }
+type Someone2 = Pick<Fighter, 'name' | 'side' | 'by'> & { nation: string | null; deaths?: number[] }
+const row = (n: number, attacker: string, defender: string, who: Someone2[]) =>
+  fightOf({
+    startedAt: new Date(now - (30 - n) * 86_400_000).toISOString(), town: 'Keep', attacker, defender, banner: [60_000, 0],
+    fighters: who.map(({ deaths = [], by, ...one }): Fighter => ({ ...one, ...(by && { ally: true, by }), zone: 1800, banner: 0, first: 0, last: 3000, stays: [], deaths: deaths.map((at) => ({ at, confirmed: true })) })),
+  })!
+const told = (rows: Fight[], a: string, b: string) => {
+  const one = reportOf({ now, days: [], fights: rows, towns: [], world: four, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] }).between!.find((tie) => [tie.a, tie.b].includes(a) && [tie.a, tie.b].includes(b))
+  return one ? `${one.beside} beside, ${one.against} against` : 'nothing'
+}
+const times = (many: number, one: (n: number) => Fight, from = 0) => Array.from({ length: many }, (_, n) => one(from + n))
+const soldiers = (deaths: number[]): Someone2[] => [{ name: 'RedKing', side: 'attackers', nation: 'Redland', deaths }, { name: 'BlueKing', side: 'defenders', nation: 'Blueland' }]
+const came = (side: 'attackers' | 'defenders', by: Fighter['by'], deaths: number[] = [], names = ['Gold1', 'Gold2'], of = 'Goldland'): Someone2[] => names.map((name) => ({ name, side, by, nation: of, deaths }))
+const goldAtRed = (many: number, who: (n: number) => Someone2[], from = 0) => times(many, (n) => row(n, 'Redland', 'Blueland', who(n)), from)
+
+// Goldland fights Redland for nobody's side: its players die where Redland's soldiers die, and what Blueland scores then is for those.
+const rivals = goldAtRed(12, () => [...soldiers([600, 1500]), ...came('attackers', 'kill', [620, 1480])])
+check(told(rivals, 'Goldland', 'Redland') === 'nothing' && told(rivals, 'Goldland', 'Blueland') === 'nothing', 'who dies among a side’s soldiers isn’t taken for one of them')
+check(told(goldAtRed(12, () => [...soldiers([600]), ...came('attackers', 'alliance', [2000])]), 'Goldland', 'Redland') === 'nothing', 'nor does an alliance taken for granted prove itself')
+check(told(goldAtRed(4, () => [...soldiers([600]), ...came('attackers', 'kill', [2000])]), 'Goldland', 'Redland') === '4 beside, 0 against', 'a death of theirs alone that the enemy scored shows whose side they’re on')
+const allies = goldAtRed(4, () => [...soldiers([600]), ...came('attackers', 'banner')])
+check(told(allies, 'Goldland', 'Redland') === '4 beside, 0 against' && told(allies, 'Goldland', 'Blueland') === '0 beside, 4 against', 'and so does the banner: beside the one, against the other')
+check(told(allies.slice(0, 2), 'Goldland', 'Redland') === 'nothing', 'twice is chance')
+check(told(goldAtRed(8, () => [...soldiers([]), ...came('attackers', 'banner', [], ['Gold1'])]), 'Goldland', 'Redland') === 'nothing', 'and one hireling isn’t a nation, however often they come')
+check(told(goldAtRed(4, () => [...soldiers([]), ...came('attackers', 'banner', [], ['Gold1']), ...came('defenders', 'banner', [], ['Gold2'])]), 'Goldland', 'Redland') === 'nothing', 'nor has a nation split between the sides one')
+const guests = goldAtRed(6, () => [...soldiers([]), ...came('attackers', 'banner'), ...came('attackers', 'banner', [], ['Grey1', 'Grey2'], 'Greyland')])
+check(told(guests, 'Goldland', 'Greyland') === 'nothing' && told(guests, 'Greyland', 'Redland') === '6 beside, 0 against', 'two who both help a third are no friends for that')
+const opposed = goldAtRed(5, () => [...soldiers([]), ...came('attackers', 'banner'), ...came('defenders', 'banner', [], ['Grey1', 'Grey2'], 'Greyland')])
+check(told(opposed, 'Goldland', 'Greyland') === '0 beside, 5 against', 'but who help two that fight each other fight each other')
+const siegeOfGold = (n: number) => row(n, 'Redland', 'Goldland', [{ name: 'RedKing', side: 'attackers', nation: 'Redland' }])
+check(told([...allies, siegeOfGold(10)], 'Goldland', 'Redland') === '0 beside, 1 against' && told([siegeOfGold(10), ...allies], 'Goldland', 'Redland') === '0 beside, 1 against', 'a siege of one by the other ends what was between them, whoever came and in whatever order it’s read')
+check(told([siegeOfGold(0), ...goldAtRed(4, () => [...soldiers([]), ...came('attackers', 'banner')], 5)], 'Goldland', 'Redland') === '4 beside, 1 against', 'and they may make it up again')
+check(told([...allies.slice(0, 2), siegeOfGold(3), ...goldAtRed(2, () => [...soldiers([]), ...came('attackers', 'banner')], 5)], 'Goldland', 'Redland') === '0 beside, 1 against', 'which takes as much to show as before')
+const [guess] = rivals
+check(guess.fighters.length === 4 && guess.fighters.filter((one) => one.guessed).map((one) => one.name).join() === 'Gold1,Gold2', 'those whose side is a guess were in the battle all the same')
+// The same for players: a guess says neither whom they fought for nor beside whom.
+const met = made((d, i) => (d < 4 && i < 4 ? ['RedKing', 'Red2', 'BlueKing'].map((name) => ({ name, x: 20_100, z: 100 })) : []), noon.map((fight) => ({ ...fight, fighters: fight.fighters.map((one) => (one.name === 'Red2' ? { ...one, guessed: true as const } : one)) })))
+check(by(met, 'Red2').fought === 4 && by(met, 'Red2').wars?.length === 0 && !tie(met, 'RedKing', 'Red2')?.beside && !tie(met, 'Red2', 'BlueKing')?.against && tie(met, 'RedKing', 'BlueKing')?.against === 4, 'and so it is for players')
+
 const field = battle.gatherings!.filter((one) => one.of === null)
 check(field.length === 2 && field.find((one) => one.mood === 'battle')?.readings === 16 && field.find((one) => one.mood === 'battle')?.people === 3, 'a battle is told apart from the same place at peace')
 

@@ -10,6 +10,8 @@ import { homeOf, same } from './words'
 
 /** What a battle is, wherever its sides are told. */
 export const BATTLE = 'A battle is an hour-long fight at a siege: one nation attacks a town, another defends it, and others may come to help either.'
+/** How two nations' sides are told (src/govsec/company.ts → nationTies). */
+export const SIDES = 'Side by side: one came to the other’s siege and fought for it, in three battles or more, two of its players at least. Helping the same third nation doesn’t count. Against each other: one besieged the other, or they were on opposite sides as often.'
 export const COMPANY = 'Worked out from the map: near each other calmly on more than one day, or moving on together. Near isn’t always together.'
 
 /** How two stand in battle, by which they were more often; null for two never in one. */

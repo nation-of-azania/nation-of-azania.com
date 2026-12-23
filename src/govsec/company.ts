@@ -1,6 +1,6 @@
 import { nationKey } from '../maps/abroad'
 import { RULES } from '../maps/battle'
-import type { Fighter } from '../maps/fights'
+import { sideGuessed, type Fighter } from '../maps/fights'
 import type { Point } from '../maps/geo'
 import type { WorldTown } from '../maps/world'
 
@@ -25,6 +25,11 @@ import type { WorldTown } from '../maps/world'
  *   have fought each other) and meet are taken to have fought if either was
  *   hurt, to be at peace if they stayed a good while and nobody was, and
  *   else it's left open.
+ * - Sharing a side isn't being friends. Two nations are on one side when
+ *   one of them came to the other's siege and fought for it, as its play
+ *   showed (ALLIES), not when both came to help a third: a nation's friends
+ *   may be each other's enemies. A siege of one by the other is between
+ *   them whoever came, and what they did side by side before it is over.
  *
  * Pure.
  */
@@ -46,6 +51,8 @@ const GATHERED = 3
 const GROUND = 128
 /** On its way faster than this (blocks a second; a horse gallops at some 14), it was a teleport or a flight. */
 const JUMP = 16
+/** Two nations are told to fight on one side, or against each other at others' sieges, from this many battles and by this many different players: less is a stray, a hireling or chance. A siege between the two needs neither. */
+const ALLIES = { battles: 3, players: 2 }
 const SESSION_MS = RULES.sessionMinutes * 60_000
 
 export type Here = { id: string; at: Point; town: WorldTown | null; health?: number }
@@ -58,8 +65,13 @@ export type Fight = {
   at: Point
   attacker: string
   defender: string
-  /** `nation`: the one they were of at the time, null for none, undefined for not known. */
-  fighters: { name: string; side: 'attackers' | 'defenders'; from: number; to: number; nation?: string | null }[]
+  /**
+   * `nation`: the one they were of at the time, null for none, undefined for
+   * not known. `guessed`: their side is a guess (src/maps/fights.ts →
+   * sideGuessed), so they were in the battle, and it says nothing of whom
+   * they fought for.
+   */
+  fighters: { name: string; side: 'attackers' | 'defenders'; from: number; to: number; nation?: string | null; guessed?: true }[]
 }
 
 /** A battle's row (src/collections/maps/Battles.ts) as a Fight; null for one that says too little. */
@@ -73,9 +85,11 @@ export function fightOf(row: { startedAt: string; town?: string | null; attacker
     at: [banner[0], banner[1]],
     attacker: row.attacker ?? '',
     defender: row.defender ?? '',
-    fighters: (row.fighters as Fighter[]).flatMap(({ name, side, zone, first, last, nation }) =>
-      side === 'other' || zone < 60 || first === null || last === null ? [] : [{ name, side, from: start + first * 1000, to: start + last * 1000, ...(nation !== undefined && { nation }) }],
-    ),
+    fighters: (row.fighters as Fighter[]).flatMap((one, _, all) => {
+      const { name, side, zone, first, last, nation } = one
+      if (side === 'other' || zone < 60 || first === null || last === null) return []
+      return [{ name, side, from: start + first * 1000, to: start + last * 1000, ...(nation !== undefined && { nation }), ...(sideGuessed(one, all) && { guessed: true as const }) }]
+    }),
   }
 }
 
@@ -90,7 +104,7 @@ export type Tie = {
   /** Of the meetings, those of enemies: with one of them hurt, and without anything to tell. */
   clashes: number
   unclear: number
-  /** Battles fought in at the same time, on one side and on opposite ones; never opposite for two of one nation at the time, whose sides were then told wrong. */
+  /** Battles fought in at the same time, on one side and on opposite ones, for whom the battle shows it; never opposite for two of one nation at the time, whose sides were then told wrong. */
   beside: number
   against: number
 }
@@ -140,7 +154,7 @@ function enemies(fights: Fight[], nationOf: (id: string) => string | null, ties:
 
 /** Battles at one nation's sieges (or a town's of no nation), on its side and on the other. */
 export type Sides = { name: string; for: number; against: number }
-/** Battles two nations' fighters were in together, on one side or on opposite ones, and when the last was (ms). */
+/** Battles in which one of two nations fought for the other at its siege, and in which they were on opposite sides (every battle of a siege between them), and when the last was (ms). */
 export type NationTie = { beside: number; against: number; last: number }
 
 export type Company = {
@@ -155,6 +169,51 @@ export type Company = {
   gatherings: (among: (id: string) => boolean) => Gathering[]
 }
 
+/**
+ * What there is between nations in battle. At each, the besieger and the
+ * besieged are on their own sides, whoever turned up; any other nation is on
+ * the side most of its fighters were shown on, by the nation each was of at
+ * the time.
+ */
+function nationTies(fights: Fight[]): Map<string, NationTie> {
+  /** `came`: those who showed a nation's side at a siege that wasn't its own; null at its own. */
+  type Camp = { nation: string; side: 'attackers' | 'defenders'; came: string[] | null }
+  type Battle = { start: number; as: 'siege' | 'beside' | 'against'; came: string[] }
+  const pairs = new Map<string, Battle[]>()
+  for (const { attacker, defender, fighters, start } of fights) {
+    if (!fighters.length) continue
+    const camps = [{ nation: nationKey(attacker), side: 'attackers', came: null }, { nation: nationKey(defender), side: 'defenders', came: null }].filter((one) => one.nation) as Camp[]
+    const shown = fighters.flatMap(({ name, side, nation, guessed }) => (nation && !guessed ? [{ name: lower(name), side, nation: nationKey(nation) }] : []))
+    for (const nation of new Set(shown.map((one) => one.nation))) {
+      if (camps.some((one) => one.nation === nation)) continue
+      const on = (side: Camp['side']) => shown.filter((one) => one.nation === nation && one.side === side).map((one) => one.name)
+      const [attackers, defenders] = [on('attackers'), on('defenders')]
+      if (attackers.length !== defenders.length) camps.push(attackers.length > defenders.length ? { nation, side: 'attackers', came: attackers } : { nation, side: 'defenders', came: defenders })
+    }
+    camps.forEach((one, i) => {
+      for (const other of camps.slice(i + 1)) {
+        // Two who both came to help a third are no friends for that.
+        if (one.nation === other.nation || (one.side === other.side && one.came && other.came)) continue
+        const pair = pairOf(one.nation, other.nation)
+        const as = one.side === other.side ? 'beside' : one.came || other.came ? 'against' : 'siege'
+        pairs.set(pair, [...(pairs.get(pair) ?? []), { start, as, came: [...(one.came ?? []), ...(other.came ?? [])] }])
+      }
+    })
+  }
+  const ties = new Map<string, NationTie>()
+  for (const [pair, battles] of pairs) {
+    const sieges = battles.filter((one) => one.as === 'siege')
+    const besieged = Math.max(0, ...sieges.map((one) => one.start))
+    const enough = (as: Battle['as'], since = 0) => {
+      const some = battles.filter((one) => one.as === as && one.start > since)
+      return some.length >= ALLIES.battles && new Set(some.flatMap((one) => one.came)).size >= ALLIES.players ? some : []
+    }
+    const [beside, against] = [enough('beside', besieged), [...sieges, ...enough('against')]]
+    if (beside.length || against.length) ties.set(pair, { beside: beside.length, against: against.length, last: Math.max(...[...beside, ...against].map((one) => one.start)) })
+  }
+  return ties
+}
+
 export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Reading[]; fights: Fight[]; nationOf: (id: string) => string | null; homeOf: (id: string) => WorldTown | null }): Company {
   const ties = new Map<string, Tie>()
   const tieOf = (pair: string): Tie => {
@@ -165,37 +224,26 @@ export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Re
 
   const fought = new Map<string, number>()
   const sides = new Map<string, Map<string, Sides>>()
-  const nations = new Map<string, NationTie>()
   const nationThen = ({ name, nation }: Fight['fighters'][number]) => (nation === undefined ? nationOf(lower(name)) : nation)
-  for (const { attacker, defender, fighters, start } of fights) {
-    // Whom each fought for and against, by whose siege it was; and each nation's side, which is that of most of its fighters.
-    const lean = new Map<string, number>()
+  for (const { attacker, defender, fighters } of fights)
+    // Whom each fought for and against, by whose siege it was.
     for (const one of fighters) {
       const mine = sides.get(lower(one.name)) ?? new Map<string, Sides>()
+      sides.set(lower(one.name), mine)
+      if (one.guessed) continue
       for (const [name, theirs] of [[attacker, 'attackers'], [defender, 'defenders']] as const) {
         if (!name) continue
         const sum = mine.get(nationKey(name)) ?? { name, for: 0, against: 0 }
         sum[one.side === theirs ? 'for' : 'against']++
         mine.set(nationKey(name), sum)
       }
-      sides.set(lower(one.name), mine)
-      const nation = nationThen(one)
-      if (nation) lean.set(nationKey(nation), (lean.get(nationKey(nation)) ?? 0) + (one.side === 'attackers' ? 1 : -1))
     }
-    const sided = [...lean].filter(([, by]) => by)
-    sided.forEach(([a, one], i) => {
-      for (const [b, other] of sided.slice(i + 1)) {
-        const tie = nations.get(pairOf(a, b)) ?? { beside: 0, against: 0, last: 0 }
-        tie[one > 0 === other > 0 ? 'beside' : 'against']++
-        tie.last = Math.max(tie.last, start)
-        nations.set(pairOf(a, b), tie)
-      }
-    })
-  }
+  const nations = nationTies(fights)
   for (const { fighters } of fights)
     fighters.forEach((one, i) => {
       fought.set(lower(one.name), (fought.get(lower(one.name)) ?? 0) + 1)
       for (const other of fighters.slice(i + 1)) {
+        if (one.guessed || other.guessed) continue
         if (Math.min(one.to, other.to) - Math.max(one.from, other.from) < 60_000) continue
         const [mine, theirs] = [nationThen(one), nationThen(other)]
         if (one.side !== other.side && mine && theirs && nationKey(mine) === nationKey(theirs)) continue

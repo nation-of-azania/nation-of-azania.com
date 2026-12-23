@@ -33,6 +33,8 @@ export const FIGHT = {
   respawnWithinSeconds: 8,
   /** A side's points rising by a kill's worth this soon after a death confirm it. */
   confirmWithinSeconds: 30,
+  /** Two deaths this near each other can be behind the same rise in points: the time a kill is confirmed in, and one rewriting of the marker. */
+  sameKillSeconds: 45,
   /** In the siege zone at least this long counts as having fought. */
   attendedSeconds: 60,
 } as const
@@ -380,6 +382,27 @@ function fighterAs(name: string, side: FighterSide, readings: number[], moments:
   }
   close(readings[readings.length - 1] ?? 0, true)
   return { name, side, zone, banner, first, last, stays, deaths }
+}
+
+/**
+ * Whether a saved fighter's side is only a guess. One who lives with a side
+ * is on it, and one whose stay took the banner was counted for it; but
+ *
+ * - `alliance`: put there because their nation was thought to be allied,
+ *   with nothing in their play to show it. Counted as proof of an alliance,
+ *   it would prove itself;
+ * - `kill`: told by a death the other side alone scored soon after, when
+ *   that side had a death of its enemy's own soldiers to score just then.
+ *   Whoever fights a side dies where its soldiers die, so without this a
+ *   third party is told to be on the very side they came to fight. A death
+ *   with none of those near it did score, and is no guess.
+ *
+ * `fighters` are all of the battle's, with their deaths.
+ */
+export const sideGuessed = ({ side, by, deaths }: Pick<Fighter, 'side' | 'by' | 'deaths'>, fighters: Pick<Fighter, 'side' | 'by' | 'deaths'>[]): boolean => {
+  if (by !== 'kill') return by === 'alliance'
+  const soldiers = fighters.filter((one) => one.side === side && one.by !== 'kill' && one.by !== 'alliance').flatMap((one) => one.deaths)
+  return !deaths.some((death) => death.confirmed && !soldiers.some((other) => Math.abs(other.at - death.at) <= FIGHT.sameKillSeconds))
 }
 
 /** Fought: in the siege zone long enough to count. */
