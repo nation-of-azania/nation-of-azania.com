@@ -24,7 +24,15 @@ export async function isMemberFor(req: PayloadRequest): Promise<boolean> {
   if (names.length === 0) return false
   const cached = req.context[MEMBER_KEY] as Promise<boolean> | undefined
   if (cached) return cached
-  const promise = req.payload
+  const promise = livesInAzania(req, names)
+  req.context[MEMBER_KEY] = promise
+  return promise
+}
+
+/** Whether a player by any of these names lives in one of Azania's towns. */
+export async function livesInAzania(req: PayloadRequest, names: string[]): Promise<boolean> {
+  if (names.length === 0) return false
+  return req.payload
     .find({
       collection: 'towns',
       where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }, { kind: { equals: 'town' } }] },
@@ -37,8 +45,6 @@ export async function isMemberFor(req: PayloadRequest): Promise<boolean> {
     .then(({ docs }) =>
       docs.some((town) => Array.isArray(town.residents) && anyLivesAmong(names, town.residents.filter((name): name is string => typeof name === 'string'))),
     )
-  req.context[MEMBER_KEY] = promise
-  return promise
 }
 
 type MaybeUser = null | undefined | { role?: Role | null }

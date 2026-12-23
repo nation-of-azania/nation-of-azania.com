@@ -26,6 +26,7 @@
     "test:homes": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-homes.ts",
     "test:reach": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-reach.ts",
     "test:access": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-access.ts",
+    "test:press": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-press.ts",
     "test:litematic": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-litematic.ts",
     "test:discord": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-discord-markdown.tsx",
     "test:uvlock": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-uvlock.ts",

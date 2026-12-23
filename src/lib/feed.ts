@@ -133,10 +133,14 @@ const BLURBS: Record<Design, { top: string; below: (name: string, top: string) =
     top: 'An illegal paper, printed at night and passed on by hand.',
     below: (name, top) => `Sheets from ${name}, off the same machine as ${top}.`,
   },
+  hub: {
+    top: 'Articles by licensed press from other nations, hosted by Azeegle and passed for publication by the Government of Azania.',
+    below: (name) => `Articles by licensed press from ${name}. This is Azeegle’s branch, not the voice of that nation.`,
+  },
 }
 
-/** Whether the nation's own feed carries a paper. An illegal one isn't the nation's, whatever it is about; it has a feed of its own. */
-const isTheNations = (design: Design): boolean => design !== 'underground'
+/** Whether the nation's own feed carries a paper. An illegal one isn't the nation's, whatever it is about, and nor is what foreign firms write; each has a feed of its own. */
+const isTheNations = (design: Design): boolean => design !== 'underground' && design !== 'hub'
 
 function channelOf(scope: FeedScope, tree: SiteTree, origin: string): Channel {
   if (scope.kind === 'site') {

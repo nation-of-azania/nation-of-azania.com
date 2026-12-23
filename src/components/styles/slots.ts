@@ -67,6 +67,15 @@ export const DESIGN_SLOTS = {
     /** The emblem frame. */
     'accent-wash': 'var(--color-stock-canary)',
   },
+  // Foreign press: the firm's page in its own black; no style has a variant.
+  hub: {
+    /** Kickers and links on a firm's page. */
+    'accent-ink': 'var(--color-azeegle-ink)',
+    /** The rules of a firm's page. */
+    accent: 'var(--color-azeegle-ink)',
+    /** A well in it: a picture still loading, a monogram, a plate. */
+    'accent-wash': 'var(--color-azeegle-haze)',
+  },
 } as const satisfies Record<Design, Record<string, string>>
 
 /**
@@ -102,6 +111,7 @@ export const DESIGN_FACES = {
   times: { display: '--font-news', label: '--font-label', body: '--font-story', plate: '--font-nameplate' },
   international: { display: '--font-record', label: '--font-mono', body: '--font-body' },
   underground: { display: '--font-stencil', label: '--font-typewriter', body: '--font-typewriter' },
+  hub: { display: '--font-azeegle', label: '--font-body', body: '--font-body' },
 } as const satisfies Record<Design, Record<Exclude<Face, 'plate'>, `--font-${string}`> & { plate?: `--font-${string}` }>
 
 /** A font-family value for each face a variant swaps, such as `var(--font-bubbly)`. */

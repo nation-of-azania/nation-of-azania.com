@@ -90,6 +90,18 @@ const VOICES: Record<
       alert: 'border-dashed border-aniline-700 bg-stock-salmon',
     },
   },
+  // Azeegle News: rounded, in Azeegle's own blues.
+  hub: {
+    label: 'font-body text-[15px] font-bold leading-normal text-azeegle-ink',
+    alert: 'text-stamp-stop!',
+    tints: {
+      plain: 'rounded-2xl border border-azeegle-sky',
+      neutral: 'rounded-2xl border-0 bg-azeegle-haze',
+      cool: 'rounded-2xl border-0 bg-[color-mix(in_srgb,#c9e2f0_40%,var(--color-azeegle-haze))]',
+      warm: 'rounded-2xl border-0 bg-[color-mix(in_srgb,#fbeebc_55%,var(--color-azeegle-haze))]',
+      alert: 'rounded-2xl border-0 border-l-4 border-stamp-stop bg-azeegle-haze',
+    },
+  },
 }
 
 /**

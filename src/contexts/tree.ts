@@ -15,6 +15,8 @@ export type ContextRecord = {
   parent?: number | { id: number } | null
   design?: string | null
   order?: number | null
+  /** Writers from outside Azania may be granted access here (src/access/scope.ts). */
+  openToGuests?: boolean | null
 }
 
 export type ContextTree<T extends ContextRecord = ContextRecord> = {

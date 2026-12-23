@@ -25,6 +25,10 @@ export const DESIGNS = {
     label: 'Underground: illegal papers',
     types: ['leaflet', 'leak', 'manifesto', 'story', 'worry', 'small-ad'],
   },
+  hub: {
+    label: 'Azeegle News: licensed press from abroad, a branch for each nation',
+    types: ['news', 'feature', 'analysis', 'opinion'],
+  },
 } as const satisfies Record<string, { label: string; types: readonly string[] }>
 
 export type Design = keyof typeof DESIGNS
@@ -69,6 +73,20 @@ export const defaultTypeOf = (design: Design): ArticleType => DESIGNS[design].ty
  * that wrote it.
  */
 export const isUnsignedDesign = (design: unknown): boolean => design === 'underground'
+
+/**
+ * Azeegle News, where licensed firms from abroad write (src/press/licence.ts).
+ * Nobody but staff publishes there, whatever they were granted
+ * (src/access/scope.ts).
+ */
+export const isForeignDesign = (design: unknown): boolean => design === 'hub'
+
+/**
+ * The papers written by Azania's own people: nobody from outside writes in
+ * them, but where a context is open to invited guests (Contexts →
+ * openToGuests), as the Times' Guest Column is.
+ */
+export const isNationalDesign = (design: unknown): boolean => design === 'gazette' || design === 'times'
 
 /**
  * How many of a front page's latest articles a design asks for. A front is

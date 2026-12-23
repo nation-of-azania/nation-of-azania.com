@@ -1,7 +1,7 @@
 import type { Payload } from 'payload'
 
 import { gistOf } from '../components/underground/words'
-import { isUnsignedDesign, TYPE_LABELS, type Design } from '../contexts/designs'
+import { isForeignDesign, isUnsignedDesign, TYPE_LABELS, type Design } from '../contexts/designs'
 import { styleOfArticle, type StyleId } from '../contexts/styles'
 import { buildTree } from '../contexts/tree'
 import type { Article, Context, Media, Profile, User } from '../payload-types'
@@ -27,6 +27,7 @@ const DESIGN_COLOURS: Record<Design, string> = {
   times: '#a3271a', // cinnabar
   international: '#2b5f57', // verdigris-700
   underground: '#4a2a8a', // aniline-700
+  hub: '#0f5f93', // Azeegle's blue
 }
 const STYLE_COLOURS: Record<StyleId, string> = {
   blossom: '#9b2f5e', // blossom-700
@@ -50,7 +51,7 @@ type DiscordSettings = {
  * deepest context with a channel in the admin's settings, else the
  * environment's; null when none is set or announcements are switched off.
  */
-export async function webhookFor(payload: Payload, chain: Pick<Context, 'id' | 'slug'>[]): Promise<string | null> {
+export async function webhookFor(payload: Payload, chain: Pick<Context, 'id' | 'slug' | 'design'>[]): Promise<string | null> {
   const settings = (await payload
     .findGlobal({ slug: 'discord', depth: 0 })
     .catch(() => null)) as DiscordSettings | null
@@ -66,6 +67,8 @@ export async function webhookFor(payload: Payload, chain: Pick<Context, 'id' | '
     const url = channels.get(context.id)
     if (url) return url
   }
+  // A foreign firm's articles aren't the nation's news: only a channel chosen for them takes them.
+  if (isForeignDesign(chain[0]?.design)) return null
   const topSlug = chain[0]?.slug
   const own = topSlug ? process.env[`DISCORD_WEBHOOK_${topSlug.toUpperCase().replace(/\W/g, '_')}`] : undefined
   const url = (own || process.env.DISCORD_WEBHOOK_URL || '').trim()
@@ -120,9 +123,9 @@ export async function announceArticle(payload: Payload, article: Article): Promi
     const site = siteUrl()
     const path = `/${top.slug}/articles/${article.slug}`
 
-    // The byline as the site credits it: the profile, else the author's own name (never the underground's).
+    // The byline as the site credits it: the profile, else the author's own name (never the underground's, nor a foreign firm's).
     const profileId = idOf(article.byline)
-    const authorId = isUnsignedDesign(design) ? undefined : idOf(article.author)
+    const authorId = isUnsignedDesign(design) || isForeignDesign(design) ? undefined : idOf(article.author)
     const profile = profileId
       ? ((await payload.findByID({ collection: 'profiles', id: profileId, depth: 1 }).catch(() => null)) as Profile | null)
       : null

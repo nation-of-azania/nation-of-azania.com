@@ -3,15 +3,18 @@ import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 import { DESIGN_VIEWS } from '@/components/designs'
+import { AZEEGLE_ICONS } from '@/components/azeegle/brand'
 import { TIMES_ICON } from '@/components/times/mark'
 import { designOf, getSiteNav, getSiteTree } from '@/lib/site'
 
 type Props = { params: Promise<{ top: string }> }
 
-/** The Times has an icon of its own in the browser's tab; the other papers have the site's. */
+/** The Times has an icon of its own in the browser's tab, and Azeegle News has Azeegle's; the other papers have the site's. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { top: slug } = await params
   const top = (await getSiteTree()).roots.find((root) => root.slug === slug)
+  // Azeegle News is the company's, as its maps are.
+  if (top && designOf(top) === 'hub') return { icons: AZEEGLE_ICONS }
   if (!top || designOf(top) !== 'times') return {}
   return {
     icons: {

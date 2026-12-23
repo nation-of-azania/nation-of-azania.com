@@ -122,11 +122,12 @@ const cascadeToChildren: CollectionAfterChangeHook = async ({ doc, previousDoc, 
  */
 const refuseNonEmpty: CollectionBeforeDeleteHook = async ({ id, req }) => {
   const where = { context: { equals: id } }
-  const [children, articles, pages, grants, discord] = await Promise.all([
+  const [children, articles, pages, grants, licences, discord] = await Promise.all([
     req.payload.count({ collection: 'contexts', where: { parent: { equals: id } }, req }),
     req.payload.count({ collection: 'articles', where, req }),
     req.payload.count({ collection: 'pages', where, req }),
     req.payload.count({ collection: 'users', where: { 'contextAccess.context': { equals: id } }, req }),
+    req.payload.count({ collection: 'press-licences', where, req }),
     req.payload.findGlobal({ slug: 'discord', depth: 0, req }).catch(() => null),
   ])
   if (children.totalDocs + articles.totalDocs + pages.totalDocs > 0) {
@@ -141,6 +142,7 @@ const refuseNonEmpty: CollectionBeforeDeleteHook = async ({ id, req }) => {
       400,
     )
   }
+  if (licences.totalDocs > 0) throw new APIError('Foreign firms are licensed for this branch (Foreign press → Press licences).', 400)
   const channelId = (channel: { context?: unknown }) =>
     typeof channel.context === 'object' ? (channel.context as { id?: unknown } | null)?.id : channel.context
   if ((discord?.channels ?? []).some((channel) => String(channelId(channel)) === String(id))) {
@@ -290,6 +292,18 @@ export const Contexts: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description: 'Unlisted contexts stay reachable by URL but are left out of menus.',
+      },
+    },
+    {
+      name: 'openToGuests',
+      type: 'checkbox',
+      label: 'Open to invited guests',
+      defaultValue: false,
+      access: { create: adminOnly, update: adminOnly },
+      admin: {
+        position: 'sidebar',
+        description:
+          'In the Gazette and the Times: writers from outside Azania may be given access here, and nowhere else in those papers. On for the Guest Column.',
       },
     },
     {

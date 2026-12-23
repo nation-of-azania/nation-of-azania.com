@@ -78,6 +78,12 @@
             --display: 'Stick No Bills', 'Arial Narrow', Impact, sans-serif; --display-weight: 800;
             --label: 'Courier Prime', 'Courier New', monospace; --body: 'Courier Prime', 'Courier New', monospace;
           }
+          /* Azeegle News: the company's blue on its haze, in its rounded face. */
+          .design-hub {
+            --ground: #eef6fa; --panel: #ffffff; --line: #cfe6f3; --ink: #0b2a40; --muted: #47627a;
+            --head: #0b2a40; --accent: #0f5f93; --rule: #f6a81f; --link: #0f5f93; --bar: #0b2a40; --bar-text: #ffffff;
+            --display: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; --display-weight: 500;
+          }
           /* Cherry Blossom (GirlieTown): rose in the accent's places, the bubbly face for headlines and labels. */
           .style-blossom {
             --panel: #fbe7ee; --line: #f2b4cb; --accent: #9b2f5e; --rule: #e58fb3; --link: #9b2f5e;
