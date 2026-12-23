@@ -120,19 +120,21 @@ const enforcePublishing: CollectionBeforeChangeHook = async ({ data, operation, 
   // A licensed firm's own article, published by its writer through its record, which has checked it (PressSubmissions.ts).
   if (operation === 'update' && req.context[PRESS_AT_WORK] === idOf(originalDoc?.id)) return data
   const scope = await getScope(req)
+  const contextId = idOf(data.context ?? originalDoc?.context)
+  /** Where a licensed firm's writer publishes instead, since Payload's own button is on their page too. */
+  const fromAbroad = isForeign(scope, contextId) && 'Your firm publishes with the box in the press desk, beside the article. Save a draft first, then publish it there.'
   // `originalDoc` is the latest draft: whether the article is up is on its own row.
   if (operation === 'update' && !scope.staff && !req.context[DRAFT_SAVE]) {
     const stored = await req.payload.db.findOne<{ id: number; _status?: string; context?: unknown }>({ collection: 'articles', where: { id: { equals: originalDoc?.id } }, req })
     if (stored?._status === 'published' && !can(scope, idOf(stored.context), 'publish')) {
-      throw new APIError('This article is published. Save your changes as a draft, for someone who can publish here to read.', 403, null, true)
+      throw new APIError(fromAbroad || 'This article is published. Save your changes as a draft, for someone who can publish here to read.', 403, null, true)
     }
   }
-  const contextId = idOf(data.context ?? originalDoc?.context)
   if (can(scope, contextId, 'publish')) return data
 
   if (data._status === 'published') {
     throw new APIError(
-      'You can write drafts in this context but not publish them. Save a draft and ask someone who can publish here to review it.',
+      fromAbroad || 'You can write drafts in this context but not publish them. Save a draft and ask someone who can publish here to review it.',
       403,
     )
   }

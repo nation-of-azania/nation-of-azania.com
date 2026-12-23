@@ -726,7 +726,7 @@ export interface PressLicence {
    */
   holder?: (number | null) | User;
   /**
-   * Other accounts that may write, or hand in links, for the firm. Each sees only their own.
+   * Other accounts that may write, or put up links, for the firm. Each sees only their own.
    */
   writers?: (number | User)[] | null;
   /**

@@ -29,7 +29,7 @@ import { PRESS_AT_WORK } from './PressSubmissions'
  * its nation's branch if there is none yet (a context under Azeegle News,
  * shared by the nation's firms), lets the firm's people write drafts there
  * and makes their bylines; suspending or withdrawing it takes that back. A
- * firm with its own website hands in links to it instead
+ * firm with its own website puts up links to it instead
  * (src/collections/NewsLinks.ts). Nobody sets any of it by hand, and nobody from the firm
  * can change a word of it. What each state means for what was published is
  * in src/press/licence.ts.
@@ -379,7 +379,7 @@ export const PressLicences: CollectionConfig = {
       maxRows: 10,
       label: 'Also writing for it',
       access: staffWrite,
-      admin: { position: 'sidebar', description: 'Other accounts that may write, or hand in links, for the firm. Each sees only their own.' },
+      admin: { position: 'sidebar', description: 'Other accounts that may write, or put up links, for the firm. Each sees only their own.' },
     },
     { name: 'staffNote', type: 'textarea', label: 'Note among staff', maxLength: 1000, access: staffOnly, admin: { position: 'sidebar', description: 'The firm never sees it.' } },
     {
