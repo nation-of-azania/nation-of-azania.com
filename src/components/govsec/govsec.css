@@ -1539,6 +1539,72 @@
   border-color: var(--color-sea-800);
   color: var(--color-ink-900);
 }
+/* Whom the layer is about, and the nations it can turn to. */
+.gs-scope {
+  display: flex;
+  border: 1.5px solid var(--color-sea-700);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.gs-scope button {
+  display: flex;
+  min-width: 2.75rem;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-sea-900);
+}
+.gs-scope button:first-child {
+  min-width: 0;
+  flex: 1;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+  font-size: 16px;
+  font-weight: 600;
+}
+.gs-scope button + button {
+  border-left: 1px solid var(--color-sand-300);
+}
+.gs-scope button:hover {
+  background: var(--color-sand-100);
+}
+.gs-scope button:focus-visible {
+  outline-offset: -4px;
+}
+.gs-nations {
+  max-height: min(22rem, 45dvh);
+  margin: 0.5rem -0.75rem -0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--color-sand-300);
+}
+.gs-nations button {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1.1rem 0 1.6rem;
+  font-size: 15px;
+  text-align: left;
+}
+.gs-nations button:hover {
+  background: var(--color-sand-100);
+}
+.gs-nations button:focus-visible {
+  outline-offset: -3px;
+}
+.gs-nations button[aria-pressed='true'] {
+  box-shadow: inset 4px 0 var(--gs-lamp);
+  background: var(--color-sand-100);
+  font-weight: 600;
+}
+/* Under the search, which floats over the panel's head. */
+.gs-here {
+  outline: none;
+  scroll-margin-top: 5rem;
+}
 .gs-mark b {
   display: inline-flex;
   align-items: center;

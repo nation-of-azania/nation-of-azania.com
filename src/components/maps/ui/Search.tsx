@@ -30,15 +30,20 @@ import { Icon } from './icons'
 import { Swatch } from './Swatch'
 
 type Result = {
-  /** What it opens; null for a player, whom the map flies to instead. */
+  /** What it opens; null for a player, whom the map flies to instead, or for one found elsewhere (`more`). */
   selection: MapSelection | null
   player?: LivePlayer
+  more?: Found
   title: string
   subtitle: string
   icon: React.ReactNode
   /** For an outpost, found by the name its town gave it: where to look, rather than at the town. */
   focus?: Bounds
 }
+
+/** Something found elsewhere than on the map: what picking it does, and, for one that only fetches more to look in, that it stands `last` and leaves the list open. */
+export type Found = Pick<Result, 'title' | 'subtitle' | 'icon'> & { act: () => void; last?: boolean }
+export type MoreFound = (query: string) => Found[]
 
 /** Nobody online, or nobody known to be: the one empty list, so nothing is searched afresh for it. */
 const NOBODY: LivePlayer[] = []
@@ -64,13 +69,15 @@ const normalise = (text: string) =>
  * look at the outpost; a dozen at a
  * time, soonest and nearest-sounding first. Arrow keys walk the list;
  * Enter opens; Escape clears. The list is a listbox the input owns, so a
- * screen reader hears what's offered.
+ * screen reader hears what's offered. `more` finds players the map itself
+ * doesn't have, listed under those online.
  */
 export function Search({
   data,
   world = null,
   liveStore,
   azanian = false,
+  more,
   onPlayer,
   onPick,
   className,
@@ -83,6 +90,7 @@ export function Search({
   liveStore: Store<LiveState>
   /** Whether it's an Azanian's map, on which Azania's own come first; on any other, everybody's weigh alike. */
   azanian?: boolean
+  more?: MoreFound
   onPlayer: (player: LivePlayer) => void
   /** Something found; `focus`, for an outpost found by its name, where to look rather than at its town. */
   onPick: (selection: MapSelection, focus?: Bounds) => void
@@ -264,11 +272,21 @@ export function Search({
         ),
       })
     }
-    return found.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title)).slice(0, 12)
-  }, [query, data, world, players, azanian])
+    const byRank = (a: { rank: number; title: string }, b: { rank: number; title: string }) => a.rank - b.rank || a.title.localeCompare(b.title)
+    const shown = found.sort(byRank).slice(0, 12)
+    if (!more) return shown
+    const online = Math.max(0, ...shown.map((one) => (one.player ? one.rank : 0)))
+    for (const one of more(query))
+      if (!players.some((player) => player.name === one.title))
+        shown.push({ rank: one.last ? Infinity : Math.max(rank(one.title) + 2, online) + 0.5, selection: null, more: one, title: one.title, subtitle: one.subtitle, icon: one.icon })
+    return shown.sort(byRank)
+  }, [query, data, world, players, azanian, more])
 
   const pick = (result: Result) => {
-    if (result.player) onPlayer(result.player)
+    if (result.more) {
+      result.more.act()
+      if (result.more.last) return
+    } else if (result.player) onPlayer(result.player)
     else if (result.selection) onPick(result.selection, result.focus)
     setQuery('')
     setOpen(false)

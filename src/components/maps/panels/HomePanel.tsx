@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { GovSecSlot } from '@/components/govsec/gate'
 import type { CensusPoint } from '@/lib/maps'
 import { homeNationOf, worldSlug } from '@/maps/abroad'
 import { beliefsOf } from '@/maps/beliefs'
@@ -43,6 +44,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
   const towns = settlements(data.towns).sort(
     (a, b) => b.residents - a.residents || a.name.localeCompare(b.name),
   )
+  const home = homeNationOf(data.towns)
   const residents = towns.reduce((sum, town) => sum + town.residents, 0)
   const chunks = towns.reduce((sum, town) => sum + town.chunks, 0)
   const { sites, total } = holdingsOf(data.towns)
@@ -72,6 +74,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
           photos={data.nation.photos}
         />
       </div>
+      {home ? <GovSecSlot lead ours subject={{ kind: 'nation', name: home }} /> : null}
       {/* A siege Azania is in leads the front, before anything else. */}
       <OurSieges />
       <YourTown />
@@ -80,6 +83,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
         <StatTile hint={`Everyone living in the towns, with the census’s trend. ${recorded}`} label="Residents" measure="residents" points={census} value={residents} />
         <StatTile hint={`The chunks the towns claim (16 × 16 blocks each), with the census’s trend. ${recorded}`} label="Chunks" measure="chunks" points={census} value={chunks} />
       </div>
+      {home ? <GovSecSlot className="mx-4 mt-5" ours subject={{ kind: 'nation', name: home }} /> : null}
       {/* And the whole server beside the nation: the world view (./WorldPanel.tsx). */}
       <WorldTeaser />
 
