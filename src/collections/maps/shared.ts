@@ -353,10 +353,11 @@ export const placeOnMap =
 /**
  * A place is a company's by its keeper's word: whoever may change the place
  * (above) links it to a registered company they keep, and may take the link
- * off. Staff link any. The wares are kept as they're read, tidied.
+ * off. Staff link any. The wares are kept as they're read, tidied;
+ * what isn't a list of them is left for the field to refuse.
  */
 export const companyLinked: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
-  if (data.wares !== undefined) data.wares = readWares(data.wares) ?? []
+  if (data.wares !== undefined) data.wares = readWares(data.wares) ?? data.wares
   const company = idOf(data.company)
   if (data.company === undefined || company === null || company === idOf(originalDoc?.company) || req.context[SERVERS_OWN]) return data
   if (!req.user || hasRole(req.user, 'editor', 'admin')) return data

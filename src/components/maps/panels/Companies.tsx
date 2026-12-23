@@ -6,6 +6,7 @@ import { companyHref, TRADES } from '@/business/rules'
 import { Shopfront } from '@/components/business/Shopfront'
 import { Wares } from '@/components/business/Wares'
 import type { MapCompany, MapPlace } from '@/maps/data'
+import { sellsWares } from '@/maps/registry'
 
 import { useMaps } from '../context'
 import { PanelSection } from './shared'
@@ -36,7 +37,7 @@ function CompanyLink({ company, note }: { company: MapCompany; note: string }) {
   )
 }
 
-/** On a place's page: its signs, and the company it belongs to. Nothing when it has neither. */
+/** On a place's page: roughly what it sells, and the company it belongs to. Nothing when it has neither. */
 export function ShopOf({ place }: { place: MapPlace }) {
   const { data } = useMaps()
   const company = place.company === null ? null : (data.companies.find((candidate) => candidate.id === place.company) ?? null)
@@ -44,15 +45,17 @@ export function ShopOf({ place }: { place: MapPlace }) {
   return (
     <div className="mt-4 space-y-4 px-4">
       {place.wares.length ? (
-        <section aria-label="What it sells">
-          <h2 className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">On its signs</h2>
-          <Wares className="mt-1.5" small wares={place.wares} />
-          <p className="mt-1.5 text-[13px] text-ink-500">As its keeper wrote them. The buying is at the chests, in the game.</p>
+        <section>
+          <h2 className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">What it sells</h2>
+          <Wares className="mt-2" small wares={place.wares} />
+          {place.wares.some((ware) => ware.chest) ? (
+            <p className="mt-2 text-[13px] text-ink-500">What’s marked “Chest shop” you can buy there, in the game.</p>
+          ) : null}
         </section>
       ) : null}
       {company ? (
-        <section aria-label="Whose shop it is">
-          <h2 className="mb-1.5 font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">A shop of</h2>
+        <section>
+          <h2 className="mb-1.5 font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">{sellsWares(place.category) ? 'A shop of' : 'Part of'}</h2>
           <CompanyLink company={company} note={`${TRADES[company.trade]} · on Azeegle Business`} />
         </section>
       ) : null}

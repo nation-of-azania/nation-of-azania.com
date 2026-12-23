@@ -120,7 +120,7 @@ export type PlaceInput = {
   /** Media ids, in order (api.uploadPhoto). */
   photos?: number[]
   hours?: string | null
-  /** What it sells, as its signs say (src/business/rules.ts → Ware). */
+  /** What it sells, roughly (src/business/rules.ts → Ware). */
   wares?: Ware[]
   /** The company it belongs to, by id; null for none. */
   company?: number | null

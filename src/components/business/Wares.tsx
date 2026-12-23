@@ -1,25 +1,41 @@
 import type { Ware } from '@/business/rules'
 
 import './business.css'
+import { SignMark } from './Shopfront'
+
+/** Says a chest shop really sells it, in the game. Oak wherever it stands, on the map or on Azeegle Business. */
+export function ChestFlag({ className = '' }: { className?: string }) {
+  return (
+    <span className={`az-chest inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold ${className}`}>
+      <SignMark className="h-3 w-3 shrink-0" sign="chest" />
+      Chest shop
+    </span>
+  )
+}
 
 /**
- * What a chest shop sells, as the signs on its chests: the item, and under
- * it the price in its keeper's words, if they wrote one. Words on a sign
- * and nothing more: nobody buys anything on this page.
+ * Roughly what a place sells: a paper label for each thing, side by side as
+ * on a shelf's edge, in its keeper's order. Most are made up, so a label is
+ * whole as it is; one a chest shop really sells has the flag tied to its end.
+ * `small` is the map's panel: its parchment, and square corners. `most`
+ * shows that many and counts the rest, where the whole list is a click away.
  */
-export function Wares({ wares, className = '', small = false }: { wares: Ware[]; className?: string; small?: boolean }) {
+export function Wares({ wares, className = '', small = false, most = Infinity }: { wares: Ware[]; className?: string; small?: boolean; most?: number }) {
   if (!wares.length) return null
+  // Never "and one more": the one fits where the words would stand.
+  const shown = wares.length > most + 1 ? wares.slice(0, most) : wares
   return (
-    <ul
-      aria-label="On its signs"
-      className={`grid gap-2 ${small ? 'grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))]'} ${className}`}
-    >
-      {wares.map((ware, i) => (
-        <li className="az-sign flex min-h-[3.4rem] flex-col items-center justify-center px-2 pb-2 pt-1.5 text-center leading-tight" key={i}>
-          <span className={`font-semibold [overflow-wrap:anywhere] ${small ? 'text-[13px]' : 'text-[15px]'}`}>{ware.item}</span>
-          {ware.price ? <span className={`[overflow-wrap:anywhere] ${small ? 'text-[12.5px]' : 'text-sm'}`}>{ware.price}</span> : null}
+    <ul aria-label="What it sells" className={`flex flex-wrap ${small ? 'gap-1.5 text-[14px]' : 'gap-2 text-[15px]'} ${className}`}>
+      {shown.map((ware, i) => (
+        <li className={`az-ware flex max-w-full items-stretch leading-snug ${small ? 'az-ware-map' : ''}`} key={i}>
+          <span className={`min-w-0 [overflow-wrap:anywhere] ${small ? 'px-2 py-1' : 'px-2.5 py-1'}`}>
+            {ware.item}
+            {ware.chest ? <span className="sr-only">, </span> : null}
+          </span>
+          {ware.chest ? <ChestFlag className="px-1.5 text-[12px]" /> : null}
         </li>
       ))}
+      {shown.length < wares.length ? <li className="self-center px-1">and {wares.length - shown.length} more</li> : null}
     </ul>
   )
 }

@@ -33,7 +33,7 @@ import { calledIt, RemoveButton } from '../ui/Removing'
 import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
 import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
-import { CompanyField, sellsWares, WaresField } from './ShopFields'
+import { asksWares, CompanyField, WaresField } from './ShopFields'
 import { meetingsOf, otherRoads, townOfDraft, withKeptJunctions } from './road'
 
 /** The handle as the map draws it, for the how-to: a point, a "+" between two, a picked one. */
@@ -499,11 +499,11 @@ export function PlaceForm({
             value={draft.hours}
           />
         </Field>
-        {/* A shop's shelves and its company; rows typed stay while the category is one that sells nothing. */}
-        {sellsWares(draft.category) || draft.wares.length ? (
+        {/* The company first: choosing one can bring the wares' field in, below it. */}
+        <CompanyField onChange={(company) => onChange({ ...editor, draft: { ...draft, company } })} value={draft.company} />
+        {asksWares(draft.category, draft.company, draft.wares) ? (
           <WaresField onChange={(wares) => onChange({ ...editor, draft: { ...draft, wares } })} rows={draft.wares} />
         ) : null}
-        <CompanyField onChange={(company) => onChange({ ...editor, draft: { ...draft, company } })} value={draft.company} />
         <Field hint="For a place underground or in the sky, as F3 shows it." label="Height (Y)" note="optional">
           <input
             className={cn(FIELD, 'w-32')}
@@ -1032,8 +1032,8 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
             value={editor.hours}
           />
         </Field>
-        {(category && sellsWares(category)) || editor.wares.length ? <WaresField onChange={(wares) => onChange({ ...editor, wares })} rows={editor.wares} /> : null}
         <CompanyField onChange={(company) => onChange({ ...editor, company })} value={editor.company} />
+        {asksWares(category, editor.company, editor.wares) ? <WaresField onChange={(wares) => onChange({ ...editor, wares })} rows={editor.wares} /> : null}
       </div>
       <p className="mt-4 text-[13px] leading-snug text-ink-500">To move it, or change what kind of place it is, ask the town’s mayor.</p>
       {error ? (

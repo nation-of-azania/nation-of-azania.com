@@ -801,7 +801,6 @@ export interface Place {
     | 'bar'
     | 'bakery'
     | 'shop'
-    | 'chestshop'
     | 'market'
     | 'bank'
     | 'hotel'
@@ -864,7 +863,7 @@ export interface Place {
    */
   ownerAsked?: string | null;
   /**
-   * What’s sold here: [{ "item": "Bread", "price": "$4 for 16" }, …].
+   * What’s sold here: [{ "item": "Bread", "chest": true }, …]; chest when a chest shop sells it in the game.
    */
   wares?:
     | {

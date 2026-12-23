@@ -210,7 +210,7 @@ export function Ownership({ place }: { place: MapPlace }) {
             />
           ) : (
             <div className={cn('flex flex-wrap items-center gap-2', (owner || ownerAsked) && 'mt-3')}>
-              {owner || ownerAsked ? null : <p className="min-w-0 flex-1 basis-40 text-[14px] text-ink-500">Nobody’s place yet.</p>}
+              {owner || ownerAsked ? null : <p className="min-w-0 flex-1 basis-40 text-[14px] text-ink-500">No player is named as its owner.</p>}
               <TextButton className={PRESS} disabled={busy} onClick={() => setNaming(true)} ref={opener}>
                 <Icon className="h-3.5 w-3.5" name="user" /> {owner ? 'Change the owner' : 'Name its owner'}
               </TextButton>

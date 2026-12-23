@@ -44,12 +44,12 @@ export const savedPhoto = (photo: MapPhoto): DraftPhoto => ({
   error: null,
 })
 
-/** A ware as it's typed in a row of the editor: both may be empty until it's saved. */
-export type WareRow = { item: string; price: string }
+/** A ware as it's typed in a row of the editor: its name may be empty until it's saved. */
+export type WareRow = Ware
 /** The rows as they're sent: those with an item, tidied. */
 export const waresOf = (rows: WareRow[]): Ware[] =>
-  rows.flatMap(({ item, price }) => (item.trim() ? [{ item: item.trim(), price: price.trim() || null }] : []))
-export const rowsOf = (wares: Ware[]): WareRow[] => wares.map(({ item, price }) => ({ item, price: price ?? '' }))
+  rows.flatMap(({ item, chest }) => (item.trim() ? [{ item: item.trim(), chest }] : []))
+export const rowsOf = (wares: Ware[]): WareRow[] => wares.map((ware) => ({ ...ware }))
 
 export type PlaceDraft = {
   name: string
@@ -57,7 +57,7 @@ export type PlaceDraft = {
   description: string
   /** When it's open, in a few words. */
   hours: string
-  /** What it sells, a row for each sign; kept while its category is one that sells nothing. */
+  /** What it sells, a row for each thing; kept whatever its category becomes. */
   wares: WareRow[]
   /** The company it belongs to (Azeegle Business), by id. */
   company: number | null

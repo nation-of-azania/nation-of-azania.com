@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isEditorOrAdmin, isEditorOrAdminField } from '../../access'
 import { createMapFeature, editMapFeature, photographPlace, readMapFeature, removeMapFeature } from '../../access/maps'
-import { readWares, WARES_MAX } from '../../business/rules'
+import { ITEM_MAX, readWares, WARES_MAX } from '../../business/rules'
 import { isPoint, type Point } from '../../maps/geo'
 import { AREA_COLOURS } from '../../maps/palette'
 import { options, PLACE_CATEGORIES } from '../../maps/registry'
@@ -104,11 +104,11 @@ export const Places: CollectionConfig = {
       admin: { position: 'sidebar', description: 'A resident who says it’s theirs, until the mayor answers.' },
     },
     {
-      // What its chests sell and for how much, as their signs say (src/business/rules.ts → Ware): the map's search finds it by them.
+      // What's sold here, made up or in a chest shop (src/business/rules.ts → Ware): the map's search finds it by them.
       name: 'wares',
       type: 'json',
-      validate: (value: unknown) => readWares(value) !== null || `Up to ${WARES_MAX} items, each with its price if it has one.`,
-      admin: { description: 'What’s sold here: [{ "item": "Bread", "price": "$4 for 16" }, …].' },
+      validate: (value: unknown) => readWares(value) !== null || `Up to ${WARES_MAX} items, of up to ${ITEM_MAX} characters.`,
+      admin: { description: 'What’s sold here: [{ "item": "Bread", "chest": true }, …]; chest when a chest shop sells it in the game.' },
     },
     {
       // Whose shop it is, among the companies of Azeegle Business; set by whoever keeps the company (./shared.ts → companyLinked).

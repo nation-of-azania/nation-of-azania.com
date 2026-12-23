@@ -12859,7 +12859,6 @@
         "bar",
         "bakery",
         "shop",
-        "chestshop",
         "market",
         "bank",
         "hotel",
@@ -12924,7 +12923,6 @@
         "bar",
         "bakery",
         "shop",
-        "chestshop",
         "market",
         "bank",
         "hotel",
@@ -13198,6 +13196,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "2bf3ccee-faf8-4f66-ab4d-02db347d0c49",
+  "id": "3c17e82f-abd2-4b79-824c-39926a067d9d",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

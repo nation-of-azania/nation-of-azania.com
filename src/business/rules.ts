@@ -168,13 +168,16 @@ export function readShare(value: unknown): number | null | undefined {
   return Number.isInteger(share) && share >= 1 && share <= 100 ? share : undefined
 }
 
-// ── What a chest shop sells (Places → wares) ───────────────────────────────
+// ── What a place sells (Places → wares) ────────────────────────────────────
 
-/** An item and what it costs, as the sign on the chest says: "Bread", "$4 for 16". */
-export type Ware = { item: string; price: string | null }
+/**
+ * Something sold at a place: "Bread", or "Moonlight by the jar". Most of it
+ * is made up, for the roleplay; `chest` says a chest shop there sells it in
+ * the game. There are no prices: nobody would keep them right.
+ */
+export type Ware = { item: string; chest: boolean }
 export const WARES_MAX = 24
 export const ITEM_MAX = 40
-export const PRICE_MAX = 24
 
 /** The wares as kept; null for what isn't a list of them. Empty rows are left out. */
 export function readWares(value: unknown): Ware[] | null {
@@ -183,12 +186,11 @@ export function readWares(value: unknown): Ware[] | null {
   const wares: Ware[] = []
   for (const row of value) {
     if (!row || typeof row !== 'object') return null
-    const { item: named, price: asked } = row as { item?: unknown; price?: unknown }
+    const { item: named, chest } = row as { item?: unknown; chest?: unknown }
     const item = line(named)
-    const price = line(asked)
-    if (!item && !price) continue
-    if (!item || item.length > ITEM_MAX || price.length > PRICE_MAX) return null
-    wares.push({ item, price: price || null })
+    if (!item) continue
+    if (item.length > ITEM_MAX) return null
+    wares.push({ item, chest: chest === true })
   }
   return wares.length > WARES_MAX ? null : wares
 }

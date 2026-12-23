@@ -107,7 +107,7 @@ export type MapPlace = Added & {
   photos: MapPhoto[]
   /** The colour its outline is drawn in, chosen in its editor; null for its category's (palette.ts → AREA_COLOURS). */
   areaColour: AreaColour | null
-  /** What's sold there, as its signs say; none for most places. */
+  /** What's sold there, roughly; none for most places. */
   wares: Ware[]
   /** The company it belongs to, by id, among MapData's companies. */
   company: number | null

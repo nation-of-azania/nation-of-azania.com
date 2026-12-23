@@ -5,6 +5,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { cn } from '@/blocks/components/shared'
 import { companyHref, TRADES } from '@/business/rules'
 import { SignMark } from '@/components/business/Shopfront'
+import { ChestFlag } from '@/components/business/Wares'
 import { homeNationOf, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import type { ClaimPart } from '@/maps/claims'
@@ -41,6 +42,8 @@ type Result = {
   title: string
   subtitle: string
   icon: React.ReactNode
+  /** Something a chest shop really sells, in the game. */
+  chest?: boolean
   /** For an outpost, found by the name its town gave it: where to look, rather than at the town. */
   focus?: Bounds
 }
@@ -64,8 +67,8 @@ const normalise = (text: string) =>
 /**
  * Finds anything on the map by name: towns and the sites the nation holds
  * (by name or by kind, so "diamond" finds the quarry), places, roads and
- * events, what a shop sells ("bread" finds the stalls with bread on a sign,
- * and says the price) and the registered companies, whose pages are on
+ * events, what a shop sells ("bread" finds the bakeries, and says when a
+ * chest shop really sells it) and the registered companies, whose pages are on
  * Azeegle Business, and, once the world has arrived, the other nations and their
  * towns and sites, and the server's trading outposts and landmarks (by
  * name, or by kind: "trading" finds the outposts, and so does "spawn",
@@ -179,7 +182,7 @@ export function Search({
         })
       }
     }
-    // What the shops sell, by the signs on their chests: the item, its price, and where.
+    // What the shops sell: the item, where, and whether a chest shop there really has it.
     for (const place of data.places) {
       const sold = place.wares.filter((ware) => hit(ware.item))
       if (!sold.length) continue
@@ -187,11 +190,12 @@ export function Search({
       found.push({
         rank: rank(first.item) + 1 + own,
         selection: { kind: 'place', id: place.id },
-        title: `${first.item}${first.price ? ` · ${first.price}` : ''}`,
+        title: first.item,
+        chest: first.chest,
         subtitle: `Sold at ${place.name} · ${townName(place, 'Between towns')}${sold.length > 1 ? ` · and ${sold.length - 1} more like it` : ''}`,
         icon: (
           <span className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50" style={{ background: placeColour(place) }}>
-            <PlaceIcon category="chestshop" className="h-3 w-3" />
+            <PlaceIcon category={place.category} className="h-3 w-3" />
           </span>
         ),
       })
@@ -412,7 +416,10 @@ export function Search({
           >
             <span className="flex w-5 shrink-0 justify-center">{result.icon}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-ink-900">{result.title}</span>
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 truncate font-semibold text-ink-900">{result.title}</span>
+                {result.chest ? <ChestFlag className="px-1.5 py-px text-[12px]" /> : null}
+              </span>
               <span className="block truncate text-[13px] text-ink-500">{result.subtitle}</span>
             </span>
           </li>

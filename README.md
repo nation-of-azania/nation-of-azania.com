@@ -894,12 +894,16 @@ and a share has no price: the server has its own trading.
   Company ties → *Agreed*). Changing what's said of them asks them again, and
   they may leave at any time. A company never comes to own itself, through
   however many others, and no more than 100% is shared out.
-- **On the map.** A place has **wares** (an item and its price, as the sign on
-  the chest says) and may belong to a company; whoever may change the place
-  sets both, and only a company's keeper puts its name on one. There's a
-  category of its own for a chest shop. The search finds an item or a company.
-  The Rulercraft map says nothing of chest shops, so they're there when a
-  player adds them, and as right as they keep them.
+- **On the map.** A place may list what it sells (its **wares**), made up as
+  much as it likes, each with a **Chest shop** flag when a chest shop there
+  sells it in the game. There are no prices: nobody would keep them right. It
+  may also belong to a company. Whoever may change the place sets both, and
+  only a company's keeper puts its name on one. The search finds an item or a
+  company. The Rulercraft map says nothing of chest shops, so the flag is a
+  player's word.
+- **Azeegle** is the first company in it (`src/business/azeegle.ts`, written
+  down by a migration). No account keeps it and nobody is named as its owner
+  until staff say so.
 - **Where it is.** The rules: `src/business/rules.ts`; every change:
   `src/lib/business.ts`, through `/business/act`; the pages' reads:
   `src/lib/businessPages.ts`; the look: `src/components/business`. Players

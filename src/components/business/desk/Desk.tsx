@@ -674,7 +674,7 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
                     <Link className="font-semibold text-azeegle-sea underline underline-offset-4" href="/maps" prefetch={false}>
                       Azeegle Maps
                     </Link>
-                    , edit it, and choose this company. A chest shop can list what its signs say.
+                    , edit it, and choose this company. Say there roughly what it sells: anything you like, no prices.
                   </p>
                 ) : null}
               </section>

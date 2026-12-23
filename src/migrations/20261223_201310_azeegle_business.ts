@@ -7,8 +7,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum_companies_awning" AS ENUM('sea', 'lamp', 'sky', 'deep', 'coral', 'blossom', 'leaf', 'clay', 'plum');
   CREATE TYPE "public"."enum_companies_sign" AS ENUM('sun', 'bread', 'cup', 'wheat', 'fish', 'egg', 'pickaxe', 'gem', 'axe', 'log', 'brick', 'hammer', 'sword', 'shield', 'bottle', 'book', 'lantern', 'flower', 'thread', 'cart', 'chest', 'key');
   CREATE TYPE "public"."enum_company_ties_kind" AS ENUM('owner', 'staff');
-  ALTER TYPE "public"."enum_places_category" ADD VALUE 'chestshop' BEFORE 'market';
-  ALTER TYPE "public"."enum__places_v_version_category" ADD VALUE 'chestshop' BEFORE 'market';
   CREATE TABLE "companies" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar NOT NULL,
@@ -88,20 +86,6 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   
   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_company_ties_fk";
   
-  UPDATE "places" SET "category" = 'shop' WHERE "category" = 'chestshop';
-  UPDATE "_places_v" SET "version_category" = 'shop' WHERE "version_category" = 'chestshop';
-  ALTER TABLE "places" ALTER COLUMN "category" SET DATA TYPE text;
-  ALTER TABLE "places" ALTER COLUMN "category" SET DEFAULT 'landmark'::text;
-  DROP TYPE "public"."enum_places_category";
-  CREATE TYPE "public"."enum_places_category" AS ENUM('restaurant', 'cafe', 'bar', 'bakery', 'shop', 'market', 'bank', 'hotel', 'townhall', 'government', 'embassy', 'court', 'post', 'museum', 'casino', 'library', 'theatre', 'worship', 'monument', 'castle', 'school', 'hospital', 'station', 'port', 'airfield', 'portal', 'stargate', 'park', 'viewpoint', 'beach', 'nature', 'danger', 'farm', 'mine', 'workshop', 'smithy', 'warehouse', 'forestry', 'district', 'residence', 'landmark', 'other');
-  ALTER TABLE "places" ALTER COLUMN "category" SET DEFAULT 'landmark'::"public"."enum_places_category";
-  ALTER TABLE "places" ALTER COLUMN "category" SET DATA TYPE "public"."enum_places_category" USING "category"::"public"."enum_places_category";
-  ALTER TABLE "_places_v" ALTER COLUMN "version_category" SET DATA TYPE text;
-  ALTER TABLE "_places_v" ALTER COLUMN "version_category" SET DEFAULT 'landmark'::text;
-  DROP TYPE "public"."enum__places_v_version_category";
-  CREATE TYPE "public"."enum__places_v_version_category" AS ENUM('restaurant', 'cafe', 'bar', 'bakery', 'shop', 'market', 'bank', 'hotel', 'townhall', 'government', 'embassy', 'court', 'post', 'museum', 'casino', 'library', 'theatre', 'worship', 'monument', 'castle', 'school', 'hospital', 'station', 'port', 'airfield', 'portal', 'stargate', 'park', 'viewpoint', 'beach', 'nature', 'danger', 'farm', 'mine', 'workshop', 'smithy', 'warehouse', 'forestry', 'district', 'residence', 'landmark', 'other');
-  ALTER TABLE "_places_v" ALTER COLUMN "version_category" SET DEFAULT 'landmark'::"public"."enum__places_v_version_category";
-  ALTER TABLE "_places_v" ALTER COLUMN "version_category" SET DATA TYPE "public"."enum__places_v_version_category" USING "version_category"::"public"."enum__places_v_version_category";
   DROP INDEX "places_company_idx";
   DROP INDEX "_places_v_version_version_company_idx";
   DROP INDEX "payload_locked_documents_rels_companies_id_idx";

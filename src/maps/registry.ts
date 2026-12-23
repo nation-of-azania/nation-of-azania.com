@@ -28,7 +28,6 @@ export const PLACE_CATEGORIES = {
   bar: { label: 'Bar or tavern', group: 'food' },
   bakery: { label: 'Bakery', group: 'food' },
   shop: { label: 'Shop', group: 'shopping' },
-  chestshop: { label: 'Chest shop', group: 'shopping' },
   market: { label: 'Market', group: 'shopping' },
   bank: { label: 'Bank', group: 'shopping' },
   hotel: { label: 'Hotel or inn', group: 'stay' },
@@ -68,6 +67,12 @@ export const PLACE_CATEGORIES = {
   other: { label: 'Other', group: 'other' },
 } as const satisfies Record<string, { label: string; group: PlaceGroup }>
 export type PlaceCategory = keyof typeof PLACE_CATEGORIES
+
+/** Places that sell things by their kind: shops of any kind, and where food and drink are sold. */
+export const sellsWares = (category: PlaceCategory): boolean => {
+  const group = PLACE_CATEGORIES[category].group
+  return (group === 'shopping' || group === 'food') && category !== 'bank'
+}
 
 /** Roads by class, widest first, as a map ranks them when drawing. */
 export const ROAD_KINDS = {

@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { ITEM_MAX, PRICE_MAX, WARES_MAX } from '@/business/rules'
-import { PLACE_CATEGORIES, type PlaceCategory } from '@/maps/registry'
+import { ITEM_MAX, WARES_MAX } from '@/business/rules'
+import { sellsWares, type PlaceCategory } from '@/maps/registry'
 
 import { api } from '../api'
 import { useMaps } from '../context'
@@ -14,17 +14,16 @@ import { Icon } from '../ui/icons'
 
 /**
  * What a shop sells and whose it is, in a place's editor and in its
- * owner's small form: the wares as rows, one for each sign on its chests,
- * and the company it belongs to, among the asker's own registered ones
+ * owner's small form: the wares as rows, each with a tick for what a chest
+ * shop there really sells, and the company it belongs to, among the asker's
+ * own registered ones
  * (Azeegle Business). The companies are asked for once, as the editor
  * opens; the picker isn't there when there are none and none is set.
  */
 
-/** Places that sell things: shops of any kind, and where food and drink are sold. A bank has no wares. */
-export const sellsWares = (category: PlaceCategory): boolean => {
-  const group = PLACE_CATEGORIES[category].group
-  return (group === 'shopping' || group === 'food') && category !== 'bank'
-}
+/** Whether a place's editor asks what it sells: a shop, anything of a company's (an office has products too), or one with rows already typed. */
+export const asksWares = (category: PlaceCategory | undefined, company: number | null, rows: WareRow[]): boolean =>
+  Boolean(category && sellsWares(category)) || company !== null || rows.length > 0
 
 export function WaresField({ rows, onChange }: { rows: WareRow[]; onChange: (rows: WareRow[]) => void }) {
   const id = useId()
@@ -45,7 +44,7 @@ export function WaresField({ rows, onChange }: { rows: WareRow[]; onChange: (row
         <span className="ms-1.5 font-normal normal-case tracking-normal text-ink-400">optional</span>
         <HintMark
           label="About what it sells"
-          text="One row for each sign on its chests: the item, and its price as the sign says it. The map’s search finds the shop by them. Nothing is bought on the map."
+          text="Roughly, no prices. Anything goes, invented things too. Tick “Chest shop” for what a chest shop there really sells in the game. The map’s search finds the place by all of them."
         />
       </legend>
       {rows.length ? (
@@ -55,24 +54,25 @@ export function WaresField({ rows, onChange }: { rows: WareRow[]; onChange: (row
               <span className="min-w-0 flex-1">
                 <input
                   aria-label={`Item ${index + 1}`}
-                  className={FIELD}
+                  className={`${FIELD} h-11`}
                   data-item
                   maxLength={ITEM_MAX}
                   onChange={(event) => set(index, { item: event.target.value })}
-                  placeholder="Bread"
+                  placeholder="Sunrise buns"
                   value={row.item}
                 />
               </span>
-              <span className="w-[38%] shrink-0">
+              {/* The whole box is the tick's, so a finger can't miss it. */}
+              <label className="flex h-11 shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap border border-sand-300 bg-sand-50 px-2 text-[13px] text-ink-700 transition-colors hover:border-sea-700 has-[:checked]:border-[#8a6534] has-[:checked]:bg-[#efdcb4] has-[:checked]:font-semibold has-[:checked]:text-[#4a3210] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-saffron-500">
                 <input
-                  aria-label={`Price of ${row.item.trim() || `item ${index + 1}`}`}
-                  className={FIELD}
-                  maxLength={PRICE_MAX}
-                  onChange={(event) => set(index, { price: event.target.value })}
-                  placeholder="$4 for 16"
-                  value={row.price}
+                  checked={row.chest}
+                  className="h-4 w-4 accent-[#6b4a1c] focus-visible:outline-none"
+                  onChange={(event) => set(index, { chest: event.target.checked })}
+                  type="checkbox"
                 />
-              </span>
+                Chest shop
+                <span className="sr-only"> sells {row.item.trim() || `item ${index + 1}`}</span>
+              </label>
               <button
                 aria-label={`Take out ${row.item.trim() || `item ${index + 1}`}`}
                 className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-500 transition-colors hover:text-coral-700"
@@ -94,7 +94,7 @@ export function WaresField({ rows, onChange }: { rows: WareRow[]; onChange: (row
           id={`${id}-add`}
           onClick={() => {
             focus.current = rows.length
-            onChange([...rows, { item: '', price: '' }])
+            onChange([...rows, { item: '', chest: false }])
           }}
         >
           {rows.length ? 'Add another' : 'Add an item'}
@@ -135,7 +135,7 @@ export function CompanyField({ value, onChange }: { value: number | null; onChan
       <label className={LABEL} htmlFor={id}>
         Company
         <span className="ms-1.5 font-normal normal-case tracking-normal text-ink-400">optional</span>
-        <HintMark label="About the company" text="Whose shop it is, among your registered companies on Azeegle Business. Its page there lists this place, and this place links to it." />
+        <HintMark label="About the company" text="Whose it is, among your registered companies on Azeegle Business. Its page there lists this place, and this place links to it." />
       </label>
       <select className={`${FIELD} mt-1.5 h-11`} id={id} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)} value={value ?? ''}>
         <option value="">No company</option>

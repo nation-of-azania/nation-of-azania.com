@@ -33,7 +33,7 @@ check(nameKey('Sun-Well Bakery') === nameKey('sunwell bakery') && slugOf('Desk')
 check(prose('a\u0000b\tc') === 'ab c', 'running text loses what can’t be seen')
 check(readShare('40') === 40 && readShare('') === null && readShare(0) === undefined && readShare(33.3) === undefined && readShare(101) === undefined, 'shares are whole per cent')
 check(wouldCircle(1, 3, new Map([[3, [2]], [2, [1]]])) && !wouldCircle(3, 1, new Map([[3, [2]], [2, [1]]])) && !wouldCircle(9, 1, new Map([[1, [2]], [2, [1]]])), 'circles are found, and don’t hang')
-check(readWares([{ item: ' Bread ', price: '' }, { item: '', price: '' }])?.length === 1 && readWares([{ item: '', price: '$4' }]) === null && readWares('x') === null && readWares(Array(25).fill({ item: 'a' })) === null, 'wares')
+check(JSON.stringify(readWares([{ item: ' Bread ', chest: true, price: '$4' }, { item: 'Moonlight', chest: 'yes' }, { item: '' }])) === '[{"item":"Bread","chest":true},{"item":"Moonlight","chest":false}]' && readWares([{ item: 'a'.repeat(41) }]) === null && readWares('x') === null && readWares(Array(25).fill({ item: 'a' })) === null, 'wares')
 
 // ── As players ───────────────────────────────────────────────────────────────
 const payload = await getPayload({ config })
@@ -109,10 +109,16 @@ try {
   check((await refused(bob, 'name', { id: group.id, kind: 'owner', holder: bakery.id })) === 400 && (await refused(bob, 'name', { id: group.id, kind: 'owner', holder: group.id })) === 400, 'none comes to own itself')
 
   // On the map
-  const place = await payload.create({ collection: 'places', data: { name: `Stall ${stamp}`, category: 'chestshop', point: { x: 3424, z: 5096 }, createdBy: cat.id } as never, depth: 0 })
+  const place = await payload.create({ collection: 'places', data: { name: `Stall ${stamp}`, category: 'shop', point: { x: 3424, z: 5096 }, createdBy: cat.id } as never, depth: 0 })
   try {
     const link = (user: Asker, company: number | null) =>
       payload.update({ collection: 'places', id: place.id, data: { company }, user, overrideAccess: false, depth: 0 }).then(({ company: now }) => now ?? null, () => 'refused')
+    const stock = (wares: unknown) =>
+      payload.update({ collection: 'places', id: place.id, data: { wares } as never, depth: 0 }).then(({ wares: now }) => JSON.stringify(now), () => 'refused')
+    const kept = await stock([{ item: ' Bread ', chest: true, price: '$4' }, { item: 'Sunrise buns' }])
+    check(kept === '[{"item":"Bread","chest":true},{"item":"Sunrise buns","chest":false}]', 'what it sells is kept, without a price')
+    const still = async () => JSON.stringify((await payload.findByID({ collection: 'places', id: place.id, depth: 0 })).wares)
+    check((await stock([{ item: 'a'.repeat(41) }])) === 'refused' && (await still()) === kept, 'a list that isn’t right is refused, and the one before stays')
     const mapper = { ...ann, cartography: 'world' as const }
     check((await link({ ...cat, cartography: 'world' }, bakery.id)) === 'refused', 'nobody puts another’s company on a place')
     check((await link(mapper, bakery.id)) === bakery.id, 'its keeper does, where they may draw')
