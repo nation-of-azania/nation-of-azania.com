@@ -7,10 +7,13 @@ import { sureOf, type Basis, type NationFile, type PlayerFile, type Report, type
 import { spoken } from '@/maps/data'
 
 import { money } from '../maps/panels/shared'
+import { Attended, DaysExplorer, Peers, PlayerDays, PlayerWeek, SessionHistory, Timeline, WeekExplorer } from './explore'
+import { chartDays, countsOf } from './figures'
 import { Findings } from './Finding'
 import { BattleRecord, WeekByDay } from './Record'
-import { HourStrip, Named, OursTag, Sessions, StanceTag, SureMark } from './marks'
-import { agoWords, count, dayWords, homeOf, hourWords, isAbout, peakOf, playersOf, HOME, quietOf, same, serverHour, sessionNow, spanWords, YOUNG_DAYS, type Subject } from './words'
+import { HourStrip, LINK, Named, OursTag, Sessions, StanceTag, SureMark } from './marks'
+import { agoWords, compareHash, count, dayWords, homeOf, isAbout, peakOf, playersOf, HOME, quietOf, same, sessionNow, spanWords, YOUNG_DAYS, type Subject } from './words'
+import { hasWeb, PlayersWeb } from './Web'
 
 /**
  * The files: a player's, a town's and a nation's, each what GovSec made of
@@ -19,7 +22,8 @@ import { agoWords, count, dayWords, homeOf, hourWords, isAbout, peakOf, playersO
  *
  * When and where are two records, and each is said with its own evidence:
  * the hours from who was online, weeks of it, and the places from the map,
- * which is younger and has nobody who's hidden.
+ * which is younger and has nobody who's hidden. The charts to look into
+ * (./explore.tsx) are in the files alone, not in the map's sections.
  */
 
 type Shown = { report: Report; now: number; brief?: boolean }
@@ -109,8 +113,28 @@ export function PlayerView({ player, report, now, brief, onMap }: Shown & { play
         <HourStrip hours={player.hours} now={now} sure={player.online.sure} unit="share">
           UTC. How much of the time they were online, hour by hour.
         </HourStrip>
-        {brief ? null : <WeekByDay name={player.name} now={now} />}
+        {brief || player.week ? null : <WeekByDay name={player.name} now={now} />}
       </Section>
+      {player.week && !brief ? (
+        <Section className="gs-wide" title="Through the week">
+          <PlayerWeek now={now} player={player} report={report} />
+        </Section>
+      ) : null}
+      {player.daily && !brief && chartDays(report).length ? (
+        <Section title="Day by day">
+          <PlayerDays player={player} report={report} />
+        </Section>
+      ) : null}
+      {player.attended?.length && !brief ? (
+        <Section title="At the battle sessions">
+          <Attended next={sessionNow(now).hour} player={player} />
+        </Section>
+      ) : null}
+      {player.peers?.length && !brief ? (
+        <Section title="Often online at the same time">
+          <Peers player={player} />
+        </Section>
+      ) : null}
       {player.places.length ? (
         <Section title="Where">
           <ul className="space-y-2.5">
@@ -137,7 +161,7 @@ export function PlayerView({ player, report, now, brief, onMap }: Shown & { play
         </Section>
       ) : null}
       {player.places.length ? (
-        <Section title="Seen with">
+        <Section title="Seen near them on the map">
           {player.with.length ? (
             <ul className="space-y-1.5">
               {player.with.map((other) => (
@@ -234,6 +258,7 @@ function Mayor({ town, report, now }: { town: TownFile; report: Report; now: num
 export function TownView({ town, report, now, brief }: Shown & { town: TownFile }) {
   const residents = residentsOf(report, town.name)
   const next = sessionNow(now).hour
+  const daily = countsOf(town.daily)
   return (
     <div className="gs-file">
       <div>
@@ -250,6 +275,16 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
       {town.sessions ? (
         <Section title="At the battle sessions">
           <Sessions next={next} sessions={town.sessions} />
+        </Section>
+      ) : null}
+      {daily && !brief && residents.length ? (
+        <Section title="Day by day">
+          <DaysExplorer daily={daily} players={residents} report={report} />
+        </Section>
+      ) : null}
+      {!brief && residents.length ? (
+        <Section className="gs-wide" title="Who’s on when">
+          <Timeline now={now} players={residents} />
         </Section>
       ) : null}
       {residents.length ? (
@@ -281,16 +316,42 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
 
 export function NationView({ nation, report, now, brief }: Shown & { nation: NationFile }) {
   const players = playersOf(report, nation.ours ? HOME : nation.name)
+  const daily = countsOf(nation.daily)
   const towns = report.towns.filter((town) => (nation.ours ? town.ours : same(town.nation, nation.name))).sort((a, b) => b.residents - a.residents)
   return (
     <div className="gs-file">
       <Section className="gs-first" title="At the battle sessions">
         <Sessions next={sessionNow(now).hour} sessions={nation.sessions} />
+        {brief ? null : <SessionHistory nation={nation} report={report} />}
+        {brief || nation.ours || !nation.week ? null : (
+          <a className={cn(LINK, 'mt-3 inline-flex min-h-8 items-center text-[15px]')} href={`#${compareHash({ kind: 'nation', names: [nation.name] })}`}>
+            Compare it with others
+          </a>
+        )}
       </Section>
-      {brief ? null : <Expected now={now} players={players} />}
       <Section title="Through the day">
         <When hours={nation.hours} now={now} report={report} small={brief} whose="its" />
       </Section>
+      {brief || !players.length ? null : (
+        <Section className="gs-wide" title="Who’s on when">
+          <Timeline now={now} players={players} />
+        </Section>
+      )}
+      {nation.week && !brief ? (
+        <Section title="Through the week">
+          <WeekExplorer now={now} players={players} report={report} week={nation.week} />
+        </Section>
+      ) : null}
+      {daily && !brief ? (
+        <Section title="Day by day">
+          <DaysExplorer daily={daily} players={players} report={report} />
+        </Section>
+      ) : null}
+      {!brief && hasWeb(players) ? (
+        <Section className="gs-wide" title="Often on at the same time">
+          <PlayersWeb players={players} report={report} />
+        </Section>
+      ) : null}
       <About now={now} report={report} subject={{ kind: 'nation', name: nation.name }} />
       {players.length ? (
         <Section title={`${count(players.length, 'player')}, last online first`}>
@@ -318,30 +379,6 @@ export function NationView({ nation, report, now, brief }: Shown & { nation: Nat
         </Section>
       )}
     </div>
-  )
-}
-
-/** Who's usually on as the next session starts: the names behind the count. */
-function Expected({ players, now }: { players: PlayerFile[]; now: number }) {
-  const { utc } = sessionNow(now)
-  const likely = players.flatMap((player) => (player.hours[utc] ? [{ player, share: player.hours[utc] }] : [])).sort((a, b) => b.share - a.share)
-  if (!likely.length) return null
-  return (
-    <Section title={`Who to expect at ${hourWords(serverHour(utc, now))}`}>
-      <More of={likely} show={8}>
-        {(some) => (
-          <ul className="space-y-1.5">
-            {some.map(({ player, share }) => (
-              <li className="flex items-baseline justify-between gap-3 text-[15px]" key={player.name}>
-                <Named kind="player" name={player.name} />
-                <span className={cn('shrink-0 tabular-nums', player.online.sure === 'low' ? 'italic text-ink-500' : 'text-ink-700')}>{share < 0.01 ? 'under 1' : Math.round(share * 100)}%</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </More>
-      <p className="mt-2 text-[13px] text-ink-500">Server time. How often each was online in the hour from then; in italics, on little to go on.</p>
-    </Section>
   )
 }
 

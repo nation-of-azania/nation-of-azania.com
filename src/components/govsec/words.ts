@@ -114,6 +114,20 @@ export function subjectOf(hash: string): Subject | null {
   }
 }
 
+/** Two or three set side by side: "compare/nation/One/Two". Whichever are picked are in the address, as a file is. */
+export type Compared = { kind: 'player' | 'nation'; names: string[] }
+export const COMPARED = 3
+export const compareHash = ({ kind, names }: Compared) => ['compare', kind, ...names.map(encodeURIComponent)].join('/')
+export function comparedOf(hash: string): Compared | null {
+  const [, kind, rest] = /^#?compare\/(player|nation)((?:\/[^/]+)*)$/.exec(hash) ?? []
+  if (!kind) return null
+  try {
+    return { kind: kind as Compared['kind'], names: [...new Set(rest.split('/').filter(Boolean).map(decodeURIComponent))].slice(0, COMPARED) }
+  } catch {
+    return null
+  }
+}
+
 /** Names compared as Towny and the game do: whatever the case, a space or an underscore. */
 export const same = (a: string | null | undefined, b: string | null | undefined) =>
   Boolean(a && b) && spoken(a!).toLowerCase() === spoken(b!).toLowerCase()
@@ -132,26 +146,94 @@ export function isAbout(finding: Report['findings'][number], { kind, name }: Sub
   return finding.kind === 'gathering' ? finding.players.some((player) => same(player, name)) : 'player' in finding && same(finding.player, name)
 }
 
-export type Hit = Subject & { line: string; ours: boolean }
+/** What the search may be narrowed to. The two about players make it one of players. */
+export type Filter = {
+  kind: Subject['kind'] | null
+  /** Players of this nation; `HOME` for Azania's own. */
+  nation: string | null
+  /** Usually on as the next battle session starts, or not on for a week after being on for days. */
+  only: 'next' | 'quiet' | null
+  /** Whom to leave out: for a comparison, those in it, and either Azania's own or everybody else. */
+  without?: string[]
+  side?: 'ours' | 'abroad'
+}
+export const NO_FILTER: Filter = { kind: null, nation: null, only: null }
+
+/** On in this much of the readings of an hour, and on fair evidence at least, someone is "usually" on then. */
+const USUALLY = 0.25
+/** Quiet, as the report has it: known from four days or more, and not on for seven. */
+const QUIET = { days: 4, ago: 7 * DAY }
+/** Someone the record knows who hasn't been on for a week: their hours are of before. */
+export const isQuiet = (player: PlayerFile, at: number) => player.online.days >= QUIET.days && at - player.seen >= QUIET.ago
+
+export type Hit = Subject & {
+  ours: boolean
+  line: string
+  /** Their day by the hour, for the small strip beside them. */
+  hours: (number | null)[]
+  /** What the filter asked about, said of this one. */
+  figure?: string
+}
+export type Hits = { kind: Subject['kind']; hits: Hit[]; all: number }[]
 
 const plain = (text: string) => spoken(text).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
 
-/** Files by name, those that start with what's typed first; with nothing typed, the players from abroad last online. */
-export function search(report: Report, query: string, limit = 9): Hit[] {
-  const needle = plain(query.trim())
-  const players = report.players.map((one): Hit => ({ kind: 'player', name: one.name, ours: Boolean(one.ours), line: one.town ? `${spoken(one.town)}${one.nation ? `, ${spoken(one.nation)}` : ''}` : 'Of no town' }))
-  if (!needle) return players.filter((one) => !one.ours).slice(0, 6)
-  const all: Hit[] = [
-    ...players,
-    ...report.nations.map((one): Hit => ({ kind: 'nation', name: one.name, ours: Boolean(one.ours), line: `Nation, ${count(one.towns, 'town')}` })),
-    ...report.towns.map((one): Hit => ({ kind: 'town', name: one.name, ours: Boolean(one.ours), line: one.nation ? `Town, ${spoken(one.nation)}` : 'Town of no nation' })),
-  ]
+/**
+ * Files by name, those that start with what's typed first, in their kinds,
+ * the few nations before the many players;
+ * with nothing typed, the players from abroad last online. Azania's own
+ * come up when they're looked for by name, never unasked.
+ */
+export function search(report: Report, query: string, filter: Filter, now: number): Hits {
   // A Bedrock player's dot needn't be typed.
-  const rank = (name: string) => (plain(name).replace(/^\./, '').startsWith(needle.replace(/^\./, '')) ? 0 : plain(name).includes(needle) ? 1 : 2)
-  return all
-    .map((hit) => ({ hit, rank: rank(hit.name) }))
-    .filter((one) => one.rank < 2)
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, limit)
-    .map((one) => one.hit)
+  const needle = plain(query.trim()).replace(/^\./, '')
+  const asked = filter.nation === HOME || filter.side === 'ours'
+  const kind = filter.only || filter.nation ? 'player' : filter.kind
+  const { utc } = sessionNow(now)
+  const without = new Set(filter.without)
+  const rank = (name: string) => {
+    if (!needle) return 0
+    const at = plain(name).replace(/^\./, '').indexOf(needle)
+    return at < 0 ? 2 : at ? 1 : 0
+  }
+  const found = <T extends { name: string; ours?: true }>(all: T[]): T[] =>
+    all
+      .filter((one) => !without.has(one.name) && (filter.side ? Boolean(one.ours) === (filter.side === 'ours') : one.ours ? needle || asked : true))
+      .map((one) => ({ one, rank: rank(one.name) }))
+      .filter((one) => one.rank < 2)
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ one }) => one)
+  const groups: Hits = []
+  const put = (of: Subject['kind'], hits: Hit[]) => {
+    if (!hits.length || (kind && kind !== of)) return
+    groups.push({ kind: of, hits: hits.slice(0, kind ? 60 : 5), all: hits.length })
+  }
+
+  let players = report.players
+  if (filter.nation) players = playersOf(report, filter.nation)
+  if (filter.only === 'next') players = players.filter((one) => one.online.sure !== 'low' && !isQuiet(one, report.at) && (one.hours[utc] ?? 0) >= USUALLY).sort((a, b) => b.hours[utc]! - a.hours[utc]!)
+  if (filter.only === 'quiet') players = players.filter((one) => isQuiet(one, report.at))
+  if (needle || kind)
+    put(
+      'nation',
+      found([...report.nations].sort((a, b) => b.seen - a.seen)).map((one) => ({ kind: 'nation', name: one.name, ours: Boolean(one.ours), line: `${count(one.towns, 'town')}, ${count(one.residents, 'resident')}`, hours: one.hours })),
+    )
+  if (!kind || kind === 'player')
+    put(
+      'player',
+      found(players).map((one) => ({
+        kind: 'player',
+        name: one.name,
+        ours: Boolean(one.ours),
+        line: `${one.town ? `${spoken(one.town)}${one.nation ? `, ${spoken(one.nation)}` : ''}` : 'Of no town'} · online ${agoWords(one.seen, now)}`,
+        hours: one.hours,
+        ...(filter.only === 'next' && { figure: `${Math.round(one.hours[utc]! * 100)}%` }),
+      })),
+    )
+  if (needle || kind)
+    put(
+      'town',
+      found([...report.towns].sort((a, b) => b.residents - a.residents)).map((one) => ({ kind: 'town', name: one.name, ours: Boolean(one.ours), line: `${one.nation ? spoken(one.nation) : 'Of no nation'}, ${count(one.residents, 'resident')}`, hours: one.hours })),
+    )
+  return groups
 }

@@ -1934,7 +1934,13 @@ shows everyone, from `/maps/fighters`, asked for when the first file opens and
 served by the CDN. When and where are always said apart, each with its own
 evidence, since someone hidden from the map has hours and no place. A director
 has Azania's own on a page beside the briefing (`#azania`) and as a choice of
-its own on the map, never in the lists of those abroad. To anyone not cleared
+its own on the map, never in the lists of those abroad. Search ("/" or
+Ctrl+K from anywhere on the page) also narrows by nation, by who's usually on
+at the next session and by who went quiet, and two or three nations or players
+can be set side by side (`#compare/nation/…/…`). The charts (`charts.tsx`,
+`explore.tsx`, `Web.tsx`) are SVG drawn from the report's figures, worked out
+in `figures.ts`, and answer to the pointer, a tap and the keyboard; one whose
+figures a report lacks isn't drawn. To anyone not cleared
 `/govsec` is an unknown address, status and title included; an account that is
 gets a link to it before its name in the government's masthead
 (`src/components/site/AccountLink.tsx`), from the answer that brings the name.

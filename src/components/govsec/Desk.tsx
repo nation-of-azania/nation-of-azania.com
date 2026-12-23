@@ -8,17 +8,19 @@ import { BedrockMark } from '@/components/site/BedrockMark'
 import type { Report } from '@/govsec/report'
 import { worldSlug } from '@/maps/abroad'
 import { spoken } from '@/maps/data'
-import { RULES } from '@/maps/battle'
 import { isBedrockName } from '@/maps/players'
 import { abroadHref, nationHref } from '@/maps/url'
 
 import { AzeegleWordmark } from '../azeegle/Wordmark'
 import { useHydrated } from '../maps/hooks'
+import { Compare } from './Compare'
+import { Turnout, WeekExplorer, weekTogether } from './explore'
 import { HomeView, NationView, PlayerView, Standing, TownView } from './files'
 import { Finder } from './Finder'
 import { Findings } from './Finding'
-import { Face, LINK, nameOf, Named, OursTag, SessionBar, sessionWords, strengthAt, SureMark, Ways, type Way } from './marks'
-import { agoWords, count, fileOf, hashOf, homeOf, hourWords, inWords, listed, nationIn, playerIn, sessionNow, subjectOf, townIn, YOUNG_DAYS, type Subject } from './words'
+import { Face, LINK, nameOf, OursTag, sessionWords, strengthAt, Ways, type Way } from './marks'
+import { DashboardWeb, hasWeb } from './Web'
+import { agoWords, comparedOf, compareHash, count, fileOf, hashOf, homeOf, hourWords, inWords, listed, nationIn, playerIn, playersOf, sessionNow, subjectOf, townIn, YOUNG_DAYS, type Subject } from './words'
 
 // The marks of the battle record, which the map's own sheet draws.
 import '../maps/maps.css'
@@ -77,10 +79,11 @@ export function Desk({ report, clearance, at }: { report: Report | null; clearan
   const now = useNow(at)
   const hash = useHash()
   const subject = subjectOf(hash)
+  const compared = subject ? null : comparedOf(hash)
   const home = clearance.home && hash === `#${HOME_HASH}`
   const way = useMemo<Way>(() => ({ href: (to) => `#${hashOf(to)}`, has: (to) => Boolean(report && fileOf(report, to)) }), [report])
   const heading = useRef<HTMLHeadingElement>(null)
-  const open = subject ? hashOf(subject) : null
+  const open = subject ? hashOf(subject) : compared ? 'compare' : null
   // A file opened, or left, starts at its top, with the reader at its name.
   const opened = useRef<string | null>(null)
   useEffect(() => {
@@ -94,7 +97,7 @@ export function Desk({ report, clearance, at }: { report: Report | null; clearan
     <Ways value={way}>
     <div className="gs-page flex min-h-screen flex-col bg-sand-50 text-ink-900">
       <header className="gs-head">
-        <div className="mx-auto max-w-6xl px-5 pb-6 pt-5 md:px-8 md:pb-8 md:pt-7">
+        <div className="mx-auto max-w-6xl px-5 pb-3 pt-5 md:px-8 md:pt-7">
           <div className="flex items-center justify-between gap-4">
             <a className="text-azeegle-sea focus-visible:outline-saffron-500" href="#">
               <AzeegleWordmark className="h-7 w-auto md:h-8" product="GovSec" productClassName="text-ink-700" />
@@ -103,20 +106,24 @@ export function Desk({ report, clearance, at }: { report: Report | null; clearan
               Open the map
             </a>
           </div>
-          {report && !subject ? <NextSession home={home} now={now} report={report} /> : null}
-          {report ? (
-            <div className="mt-5 max-w-xl">
-              <Finder onPick={(picked) => (window.location.hash = hashOf(picked))} report={report} />
-            </div>
-          ) : null}
+          {report && !subject && !compared ? <NextSession home={home} now={now} report={report} /> : null}
         </div>
       </header>
+      {report ? (
+        <search aria-label="Files" className="gs-head gs-search">
+          <div className="mx-auto max-w-6xl px-5 md:px-8">
+            <Finder now={now} onPick={(picked) => (window.location.hash = hashOf(picked))} report={report} />
+          </div>
+        </search>
+      ) : null}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-7 md:px-8 md:pt-9">
         {!report ? (
           <NotYet />
         ) : subject ? (
           <File clearance={clearance} heading={heading} key={open} now={now} report={report} subject={subject} />
+        ) : compared ? (
+          <Compare compared={compared} now={now} report={report} />
         ) : (
           <>
             {clearance.home ? <Pages home={home} /> : null}
@@ -233,7 +240,28 @@ function Home({ report, now }: { report: Report; now: number }) {
 function Briefing({ report, now }: { report: Report; now: number }) {
   const findings = report.findings.filter((finding) => !finding.ours)
   const [first, rest] = [findings.slice(0, FIRST), findings.slice(FIRST)]
-  const of = report.nations.filter((nation) => !nation.ours).length === 1 ? 'file' : undefined
+  const nations = report.nations.filter((nation) => !nation.ours)
+  const of = nations.length === 1 ? 'file' : undefined
+  const abroad = playersOf(report, null)
+  const week = weekTogether(nations)
+  const strongest = strengthAt(report, sessionNow(now).hour).rows.slice(0, 3)
+  const turnout = (
+    <section aria-labelledby="gs-turnout">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 className={H2} id="gs-turnout">
+          Who usually turns up
+        </h2>
+        {week && strongest.length > 1 ? (
+          <a className={cn(LINK, 'text-[15px]')} href={`#${compareHash({ kind: 'nation', names: strongest.map(({ nation }) => nation.name) })}`}>
+            Compare the strongest
+          </a>
+        ) : null}
+      </div>
+      <div className="mt-4">
+        <Turnout home={`#${HOME_HASH}`} now={now} report={report} />
+      </div>
+    </section>
+  )
   return (
     <>
       <Age now={now} report={report} />
@@ -256,79 +284,31 @@ function Briefing({ report, now }: { report: Report; now: number }) {
             <p className="mt-3 max-w-md text-[17px] leading-relaxed text-ink-700">Nothing worth your time. We looked twice, and billed for it once.</p>
           )}
         </section>
-        <Turnout now={now} report={report} />
-      </div>
-    </>
-  )
-}
-
-/** Who turns up at a battle session, nation by nation, the strongest first: the next session's unless another is chosen. */
-function Turnout({ report, now }: { report: Report; now: number }) {
-  const next = sessionNow(now).hour
-  const [chosen, setChosen] = useState<number | null>(null)
-  const [all, setAll] = useState(false)
-  const hour = chosen ?? next
-  const { rows, absent } = strengthAt(report, hour)
-  const read = report.nations.flatMap((nation) => nation.sessions).find((session) => session.hour === hour)
-  const ours = homeOf(report)?.sessions.find((session) => session.hour === hour) ?? null
-  const top = Math.max(1, ours?.most ?? 0, ...rows.map(({ session }) => session.most))
-  const shown = all ? rows : rows.slice(0, 12)
-  return (
-    <section aria-labelledby="gs-turnout" className="lg:order-none">
-      <h2 className={H2} id="gs-turnout">
-        Who usually turns up
-      </h2>
-      <div aria-label="Battle session, server time" className="gs-tabs mt-4" role="group">
-        {RULES.sessionHours.map((one) => (
-          <button aria-pressed={one === hour} key={one} onClick={() => setChosen(one)} type="button">
-            {hourWords(one)}
-            {one === next ? <span className="ml-1.5 text-[13px] font-normal">next</span> : null}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-[14px] text-ink-500">Server time. How many of a nation were online during the session.</p>
-      {!read ? (
-        <p className="mt-4 text-[16px] text-ink-700">No reading of that session yet.</p>
-      ) : (
-        <>
-          {ours ? (
-            <div className="gs-ours mt-4 border-b border-sand-300 pb-3">
-              <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[16px]">
-                <a className={LINK} href={`#${HOME_HASH}`}>
-                  Azania, for comparison
-                </a>
-                <span className="shrink-0 tabular-nums text-ink-700">{sessionWords(ours)}</span>
-              </span>
-              <SessionBar session={ours} top={top} />
+        {week ? (
+          <section aria-labelledby="gs-week">
+            <h2 className={H2} id="gs-week">
+              Who’s on when
+            </h2>
+            <div className="mt-4">
+              <WeekExplorer from now={now} players={abroad} report={report} week={week} />
             </div>
-          ) : null}
-          {rows.length ? (
-            <ol className="mt-3 space-y-2.5">
-              {shown.map(({ nation, session }) => (
-                <li key={nation.name}>
-                  <span className="flex items-baseline justify-between gap-3 text-[16px]">
-                    <Named className="min-w-0 truncate" kind="nation" name={nation.name} />
-                    <span className="shrink-0 tabular-nums text-ink-700">
-                      {sessionWords(session)}
-                    </span>
-                  </span>
-                  <SessionBar session={session} top={top} />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mt-4 text-[16px] text-ink-700">Nobody from abroad has been on for it.</p>
-          )}
-          {rows.length > shown.length ? (
-            <button className={cn(LINK, 'mt-3 min-h-8 text-[15px]')} onClick={() => setAll(true)} type="button">
-              The other {rows.length - shown.length}
-            </button>
-          ) : null}
-          {rows.length && absent ? <p className="mt-3 text-[14px] text-ink-500">Nobody on from {count(absent, 'other nation')}.</p> : null}
-          <SureMark className="mt-3" days={read.days} readings={read.readings} sure={read.sure} />
-        </>
-      )}
-    </section>
+          </section>
+        ) : (
+          turnout
+        )}
+      </div>
+      {week ? <div className="mt-14">{turnout}</div> : null}
+      {hasWeb(abroad) ? (
+        <section aria-labelledby="gs-web" className="mt-14">
+          <h2 className={H2} id="gs-web">
+            Often on at the same time
+          </h2>
+          <div className="mt-4">
+            <DashboardWeb report={report} />
+          </div>
+        </section>
+      ) : null}
+    </>
   )
 }
 
@@ -344,7 +324,7 @@ function File({ subject, report, clearance, now, heading }: { subject: Subject; 
     </a>
   )
   return (
-    <article className={cn('max-w-4xl', found?.ours && 'gs-ours')}>
+    <article className={cn('max-w-5xl', found?.ours && 'gs-ours')}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <a className={cn(LINK, 'text-[15px]')} href={found?.ours ? `#${HOME_HASH}` : '#'}>
           {found?.ours ? 'Back to Azania' : 'Back to the briefing'}
@@ -353,13 +333,18 @@ function File({ subject, report, clearance, now, heading }: { subject: Subject; 
       </div>
       <div className="mt-4 flex items-center gap-4">
         {player ? <Face name={player.name} px={48} /> : null}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="font-azeegle text-[2rem] font-semibold leading-tight tracking-[-0.01em] text-ink-900 outline-none [overflow-wrap:anywhere] md:text-[2.5rem]" ref={heading} tabIndex={-1}>
             {nameOf(title)}
             {subject.kind === 'player' && isBedrockName(title.name) ? <BedrockMark style={{ fontSize: '0.6em' }} /> : null}
           </h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[16px] text-ink-700">
             <Standing report={report} subject={subject} />
+            {player?.week ? (
+              <a className={LINK} href={`#${compareHash({ kind: 'player', names: [player.name] })}`}>
+                Compare
+              </a>
+            ) : null}
           </p>
         </div>
       </div>

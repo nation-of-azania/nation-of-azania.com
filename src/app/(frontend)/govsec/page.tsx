@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { cache } from 'react'
 
 import { AZEEGLE_ICONS } from '@/components/azeegle/brand'
-import { Desk } from '@/components/govsec/Desk'
+import { DeskOnceCleared } from '@/components/govsec/DeskOnceCleared'
 import { govsecFor } from '@/lib/govsecReader'
 
 /**
@@ -38,5 +38,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function GovSecPage() {
   const found = await reading()
   if (!found) notFound()
-  return <Desk at={found.at} clearance={found.clearance} report={found.report} />
+  return <DeskOnceCleared at={found.at} clearance={found.clearance} report={found.report} />
 }

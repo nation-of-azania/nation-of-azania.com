@@ -109,6 +109,9 @@
   .gs-page .gs-file {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .gs-page .gs-wide {
+    grid-column: 1 / -1;
+  }
 }
 /* On the map, the sections of the panel's own page set the spacing. */
 .gs .gs-file {
@@ -524,4 +527,579 @@
 }
 :is(.gs-page, .gs) .az-week {
   --az-strip: var(--gs-bar) !important;
+}
+
+/* The search: a band of its own under the page's head, that stays at the top of whatever is read. */
+.gs-search {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 0.75rem 0;
+}
+:root:has(.gs-page) {
+  scroll-padding-top: 6rem;
+}
+.gs-find {
+  width: 100%;
+  height: 3.5rem;
+  padding: 0 3.25rem;
+  border: 1.5px solid var(--color-sea-700);
+  border-radius: 999px;
+  background: var(--color-sand-50);
+  color: var(--color-ink-900);
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+}
+.gs-find::placeholder {
+  color: var(--color-ink-500);
+  opacity: 1;
+}
+.gs-find:focus-visible {
+  outline: 2px solid var(--gs-lamp);
+  outline-offset: 2px;
+}
+.gs-slash {
+  position: absolute;
+  top: 50%;
+  right: 1.1rem;
+  display: none;
+  min-width: 1.75rem;
+  transform: translateY(-50%);
+  border: 1px solid var(--color-sand-300);
+  border-radius: 0.375rem;
+  background: var(--color-sand-100);
+  color: var(--color-ink-700);
+  font: 600 14px/1.6rem var(--font-body);
+  text-align: center;
+  pointer-events: none;
+}
+@media (hover: hover) and (min-width: 48rem) {
+  .gs-slash {
+    display: block;
+  }
+}
+.gs-found {
+  position: absolute;
+  inset: calc(100% + 0.5rem) 0 auto;
+  z-index: 50;
+  overflow: hidden;
+  border: 1px solid var(--color-sand-300);
+  border-radius: 1.25rem;
+  background: var(--color-sand-50);
+  box-shadow: 0 12px 32px rgba(11, 42, 64, 0.22);
+}
+.gs-found[hidden] {
+  display: none;
+}
+.gs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-sand-300);
+}
+.gs-filters-rule {
+  width: 1px;
+  height: 1.5rem;
+  background: var(--color-sand-300);
+}
+@media (max-width: 47.99rem) {
+  .gs-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .gs-filters > *,
+  .gs-filters button {
+    flex: none;
+  }
+}
+.gs-filter,
+.gs-select {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  border: 1px solid var(--color-ink-400);
+  border-radius: 999px;
+  padding: 0 0.85rem;
+  background: transparent;
+  color: var(--color-ink-900);
+  font-size: 15px;
+  font-weight: 500;
+}
+.gs-select {
+  max-width: 100%;
+  background: var(--color-sand-50);
+  padding-right: 0.5rem;
+}
+.gs-filter:hover {
+  background: var(--color-sand-200);
+}
+.gs-filter:is([aria-pressed='true'], [aria-current]),
+.gs-select[data-set] {
+  border-color: var(--color-sea-700);
+  background: var(--color-sea-700);
+  color: var(--color-sand-50);
+}
+.gs-select[data-set] option,
+.gs-select[data-set] optgroup {
+  background: var(--color-sand-50);
+  color: var(--color-ink-900);
+}
+.gs-found-list {
+  max-height: min(30rem, calc(100svh - 12rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gs-found-head {
+  padding: 0.65rem 1.25rem 0.2rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-500);
+}
+.gs-hit {
+  display: flex;
+  min-height: 3.25rem;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 1.25rem;
+}
+.gs-hit[aria-selected='true'] {
+  background: var(--color-sea-100);
+  box-shadow: inset 4px 0 var(--gs-lamp);
+}
+.gs-hit-day {
+  position: relative;
+  width: 6rem;
+  height: 1.6rem;
+  flex: none;
+}
+.gs-hit-day > i {
+  position: absolute;
+  bottom: -3px;
+  width: calc(100% / 24);
+  height: 2px;
+  background: var(--gs-lamp);
+}
+@media (max-width: 30rem) {
+  .gs-hit-day {
+    width: 4.5rem;
+  }
+}
+
+/* The charts (./charts.tsx): five strengths of the bar's own colour, over an empty pane. */
+.gs-page,
+.gs {
+  --gs-s1: color-mix(in srgb, var(--gs-bar) 24%, var(--color-sand-50));
+  --gs-s2: color-mix(in srgb, var(--gs-bar) 44%, var(--color-sand-50));
+  --gs-s3: color-mix(in srgb, var(--gs-bar) 64%, var(--color-sand-50));
+  --gs-s4: color-mix(in srgb, var(--gs-bar) 83%, var(--color-sand-50));
+}
+.gs-ours {
+  --gs-s1: color-mix(in srgb, var(--gs-ours) 24%, var(--color-sand-50));
+  --gs-s2: color-mix(in srgb, var(--gs-ours) 44%, var(--color-sand-50));
+  --gs-s3: color-mix(in srgb, var(--gs-ours) 64%, var(--color-sand-50));
+  --gs-s4: color-mix(in srgb, var(--gs-ours) 83%, var(--color-sand-50));
+}
+.gs-cells {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gs-s0 {
+  fill: var(--gs-pane);
+  background: var(--gs-pane);
+}
+.gs-s1 {
+  fill: var(--gs-s1);
+  background: var(--gs-s1);
+}
+.gs-s2 {
+  fill: var(--gs-s2);
+  background: var(--gs-s2);
+}
+.gs-s3 {
+  fill: var(--gs-s3);
+  background: var(--gs-s3);
+}
+.gs-s4 {
+  fill: var(--gs-s4);
+  background: var(--gs-s4);
+}
+.gs-s5 {
+  fill: var(--gs-bar);
+  background: var(--gs-bar);
+}
+.gs-unread {
+  fill: none;
+  stroke: var(--gs-hatch);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.gs-plot {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gs-plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.gs-plot:has(input:focus-visible) {
+  outline: 2px solid var(--gs-lamp);
+  outline-offset: 3px;
+}
+.gs-ring {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  outline: 2px solid var(--color-ink-900);
+}
+.gs-ring[data-kind='over'] {
+  outline-width: 1.5px;
+  outline-color: var(--color-ink-500);
+}
+.gs-reading {
+  display: flex;
+  min-height: 2.6em;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-ink-700);
+  font-variant-numeric: tabular-nums;
+}
+.gs-clear {
+  min-height: 1.5rem;
+  color: var(--color-sea-700);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.gs-axis {
+  display: grid;
+  height: 1.35rem;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--color-ink-500);
+  font-variant-numeric: tabular-nums;
+}
+.gs-axis span {
+  position: relative;
+  width: 0;
+  white-space: nowrap;
+  padding-top: 0.25rem;
+}
+/* A battle session starts: a notch over the hour's column. */
+.gs-axis i,
+.gs-session-key {
+  border: 4px solid transparent;
+  border-top: 5px solid var(--color-coral-700);
+  border-bottom: 0;
+}
+.gs-axis span {
+  width: 100%;
+}
+.gs-axis i {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.gs-session-key {
+  display: inline-block;
+  vertical-align: 1px;
+}
+.gs-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.gs-scale i {
+  width: 12px;
+  height: 12px;
+}
+.gs-scale i:first-of-type {
+  margin-left: 0.3rem;
+}
+.gs-scale i:last-of-type {
+  margin-right: 0.3rem;
+}
+
+.gs-week-chart {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+}
+.gs-week-chart > .gs-axis {
+  grid-column: 2;
+}
+.gs-week-days {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  align-items: center;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--color-ink-700);
+}
+.gs-week-cells {
+  height: 11.4rem;
+}
+
+.gs-people {
+  display: grid;
+  gap: 0.35rem;
+}
+.gs-people li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  font-size: 15px;
+}
+.gs-people .gs-session {
+  grid-column: 1 / -1;
+  height: 5px;
+  margin-top: 1px;
+}
+
+/* Who's on when: names, the hours, and the figure at the one chosen; every line as high as the chart's cells. */
+.gs-times {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+  grid-auto-rows: 1.75rem;
+  column-gap: 0.75rem;
+  align-items: center;
+}
+@media (max-width: 47.99rem) {
+  .gs-times {
+    grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+}
+.gs-times-name {
+  display: flex;
+  grid-column: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+.gs-times-share {
+  grid-column: 3;
+  min-width: 2.6rem;
+  text-align: right;
+  font-size: 14px;
+  color: var(--color-ink-900);
+  font-variant-numeric: tabular-nums;
+}
+.gs-times-plot {
+  grid-column: 2;
+  height: 100%;
+}
+
+.gs-history {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+}
+.gs-history-hours {
+  display: grid;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--color-ink-700);
+  font-variant-numeric: tabular-nums;
+}
+.gs-history-cells {
+  height: 4.75rem;
+}
+
+/* The nations at a session: the name and figures, their bar, and every session behind them. */
+.gs-turnout-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  font-size: 16px;
+}
+.gs-turnout-name {
+  display: flex;
+  min-width: 0;
+}
+.gs-turnout-words {
+  color: var(--color-ink-700);
+  font-variant-numeric: tabular-nums;
+}
+.gs-turnout-bar,
+.gs-turnout-days,
+.gs-turnout-caption {
+  grid-column: 1 / -1;
+}
+.gs-plot.gs-turnout-days {
+  height: 1rem;
+  margin-top: 5px;
+}
+@media (min-width: 60rem) {
+  .gs-turnout[data-drawn] .gs-turnout-row {
+    grid-template-columns: 13rem minmax(0, 1fr) minmax(0, 27rem);
+    gap: 0 1.5rem;
+  }
+  .gs-turnout[data-drawn] :is(.gs-turnout-name, .gs-turnout-caption, .gs-turnout-bar) {
+    grid-column: auto;
+  }
+  .gs-turnout[data-drawn] .gs-turnout-name {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  .gs-turnout[data-drawn] .gs-turnout-words {
+    grid-column: 2;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .gs-turnout[data-drawn] .gs-turnout-bar {
+    grid-column: 2;
+  }
+  .gs-turnout[data-drawn] .gs-turnout-days {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  .gs-turnout[data-drawn] .gs-plot.gs-turnout-days {
+    height: 1.5rem;
+    margin: 0;
+  }
+  .gs-turnout[data-drawn] .gs-turnout-caption {
+    grid-column: 1 / 3;
+    align-self: center;
+  }
+}
+
+/* Who's on together: names down a line, a curve between each two, and what the one looked at comes to. */
+.gs-arcs {
+  display: grid;
+  gap: 1rem 3rem;
+}
+.gs-arcs-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  max-width: 40rem;
+}
+.gs-arcs-chart li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 15px;
+}
+.gs-arcs-chart li[data-dim] > * {
+  opacity: 0.55;
+}
+.gs-arcs-chart li[data-on] {
+  background: var(--color-sand-200);
+}
+.gs-arcs-chart button {
+  display: flex;
+  width: 2.25rem;
+  height: 100%;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+.gs-arcs-chart button i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--gs-bar);
+  border-radius: 50%;
+}
+.gs-arcs-chart button:is(:hover, [aria-pressed='true']) i,
+.gs-arcs-chart li[data-on] button i {
+  background: var(--gs-bar);
+}
+.gs-arcs-chart button:focus-visible {
+  outline: 2px solid var(--gs-lamp);
+  outline-offset: -2px;
+}
+.gs-arcs-chart svg {
+  width: 100%;
+}
+.gs-arcs-chart path {
+  fill: none;
+  stroke: var(--gs-bar);
+  opacity: 0.45;
+  vector-effect: non-scaling-stroke;
+}
+.gs-arcs-chart path[data-state='on'] {
+  opacity: 1;
+}
+.gs-arcs-chart path[data-state='off'] {
+  opacity: 0.1;
+}
+.gs-arcs-tied {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  font-size: 15px;
+  line-height: 1.35;
+}
+@media (min-width: 60rem) {
+  .gs-arcs {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+  }
+  .gs-arcs-detail {
+    position: sticky;
+    top: 7rem;
+    align-self: start;
+  }
+}
+/* On a phone what's said of a name stays in sight under the names. */
+@media (max-width: 59.99rem) {
+  .gs-arcs-chart {
+    grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
+  }
+  .gs-arcs-detail {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    max-height: 36svh;
+    overflow-y: auto;
+    border-top: 1px solid var(--color-sand-300);
+    background: var(--color-sand-50);
+    padding: 0.75rem 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gs-arcs-chart path {
+    transition: opacity 120ms ease-out;
+  }
+}
+
+.gs-picked {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--color-sand-300);
+  border-radius: 999px;
+  padding-left: 1rem;
+  font-size: 16px;
+  font-weight: 600;
+}
+.gs-picked a:last-child {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: var(--color-ink-500);
+}
+.gs-picked a:last-child:hover {
+  color: var(--color-ink-900);
 }

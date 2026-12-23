@@ -113,7 +113,7 @@ export function SureMark({ sure, readings, days, was, className }: Basis & { was
 }
 
 /** A round figure at or over the most there is, for the top of the strip. */
-const topOf = (most: number, share: boolean) => (share ? ([0.1, 0.25, 0.5, 1].find((top) => most <= top) ?? 1) : ([1, 2, 5, 10, 20, 50, 100].find((top) => most <= top) ?? Math.ceil(most)))
+export const topOf = (most: number, share: boolean) => (share ? ([0.1, 0.25, 0.5, 1].find((top) => most <= top) ?? 1) : ([1, 2, 5, 10, 20, 50, 100].find((top) => most <= top) ?? Math.ceil(most)))
 
 /**
  * The day in twenty-four hours, UTC: a player's as the share of readings
