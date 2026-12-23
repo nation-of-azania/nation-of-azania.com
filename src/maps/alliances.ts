@@ -37,8 +37,8 @@ export type Alliance = {
   nations: [string, string]
   /** Every way it's known, the most certain first. */
   sources: AllianceSource[]
-  /** For one seen: in how many battles, the last of them, and the players who fought for the other nation. */
-  seen?: { battles: number; last: string; players: string[] }
+  /** For one seen: in how many battles, in how many of those the banner showed it (the surest sign) and the last of these, the last of them all, and the players who fought for the other nation. */
+  seen?: { battles: number; banners?: number; lastBanner?: string; last: string; players: string[] }
   /** The diplomats' line on it, if they gave one. */
   note?: string | null
 }
@@ -137,8 +137,19 @@ export function alliancesSeen(battles: AllianceBattle[], now: number): Alliance[
     const kills = list.filter((one) => one.by === 'kill')
     const sure = list.some((one) => one.by === 'banner') || new Set(kills.map((one) => one.battle)).size >= 2 || new Set(kills.map((one) => one.player.toLowerCase())).size >= 2
     if (!sure) continue
-    const last = list.reduce((latest, one) => (one.at > latest ? one.at : latest), '')
-    alliances.push({ nations: list[list.length - 1].nations, sources: ['seen'], seen: { battles: battles.size, last, players: players.sort() } })
+    const latest = (some: Evidence[]) => some.reduce((last, one) => (one.at > last ? one.at : last), '')
+    const banners = list.filter((one) => one.by === 'banner')
+    alliances.push({
+      nations: list[list.length - 1].nations,
+      sources: ['seen'],
+      seen: {
+        battles: battles.size,
+        banners: new Set(banners.map((one) => one.battle)).size,
+        ...(banners.length && { lastBanner: latest(banners) }),
+        last: latest(list),
+        players: players.sort(),
+      },
+    })
   }
   return alliances
 }

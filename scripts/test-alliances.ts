@@ -131,6 +131,8 @@ const often = ['01', '02', '03', '04'].flatMap((day) => [one('A', 'kill', `2026-
 check(alliancesSeen(often.map((battle) => beside(battle, 20)), now + 4 * 86_400_000).length === 0, 'falling beside a side’s own soldiers, however often: the points were for those, and tell no alliance')
 check(alliancesSeen(often.map((battle) => beside(battle, 300)), now + 4 * 86_400_000).length === 1, 'the soldiers falling minutes apart from them: allied')
 check(alliancesSeen([beside(one('A', 'banner'), 20)], now).length === 1, 'the banner taken for a side: allied, whoever falls')
+const [mixed] = alliancesSeen([one('A', 'banner'), one('A', 'kill', '2026-11-01T00:00:00.000Z')], now)
+check(mixed?.seen?.battles === 2 && mixed.seen.banners === 1 && mixed.seen.lastBanner === '2026-10-31T18:00:00.000Z' && mixed.seen.last === '2026-11-01T00:00:00.000Z', 'how many of its battles the banner showed it in, and when last')
 check(alliancesSeen([one('A', 'alliance'), one('B', 'alliance', '2026-11-01T00:00:00.000Z')], now).length === 0, 'sides taken from an alliance tell no alliance: no going round in circles')
 
 // Every source, merged.
