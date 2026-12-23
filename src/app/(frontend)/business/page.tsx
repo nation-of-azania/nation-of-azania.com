@@ -1,21 +1,21 @@
 import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 
-import { AZEEGLE } from '@/business/azeegle'
-import { DESK_PATH } from '@/business/rules'
+import { HOLDING, OWN, SUBSIDIARIES } from '@/business/azeegle'
+import { companyHref, DESK_PATH } from '@/business/rules'
 import { AZEEGLE_THEME } from '@/components/azeegle/brand'
 import { CompanyCard, type CardCompany } from '@/components/business/CompanyCard'
 import { businessMeta } from '@/components/business/meta'
 import { BusinessShell, Ground } from '@/components/business/Shell'
 import { Shopfront } from '@/components/business/Shopfront'
 import { Street } from '@/components/business/Street'
-import { H2, many, PILL, PILL_SOFT, QUIET, STREET } from '@/components/business/ui'
+import { H2, many, PILL, PILL_SOFT, QUIET, STREET, TAG } from '@/components/business/ui'
 import { getCompanies, type CompanyEntry } from '@/lib/businessPages'
 
 export const metadata: Metadata = businessMeta({
   title: 'Azeegle Business · The register of companies',
   description:
-    'Every company on Rulercraft that asked to be written down: what it trades, where it’s at home, whose it is, and its shops on the map. Part of the game: nothing is sold here.',
+    'Every company founded on Rulercraft: what it trades, where it’s at home, whose it is, and its shops on the map. Part of the game: nothing is sold here.',
   path: '/business',
 })
 export const viewport: Viewport = { themeColor: AZEEGLE_THEME }
@@ -43,7 +43,7 @@ const cardOf = (company: CompanyEntry): CardCompany => ({
 
 const STEPS = [
   { title: 'Think of a name', text: 'Choose an awning, put something in the window, and say what you do. It takes a minute, and the shopfront builds itself as you go.' },
-  { title: 'The Government registers it', text: 'Azania’s Government reads every application and says yes, or says why not. Players of any nation may ask.' },
+  { title: 'It’s registered at once', text: 'There’s no queue and nobody to ask: it’s on the street the moment you send it. For a day you can still change the name. Players of any nation may found one.' },
   { title: 'Name names, pin shops', text: 'Say who owns it and who works there: each of them agrees first. Then put your shops on Azeegle Maps, and say roughly what they sell.' },
 ]
 
@@ -118,7 +118,7 @@ function Lots() {
 }
 
 /** The end of a short street: the next lot is free. Beside a company alone it takes the rest of the row, so the street looks begun and not bare. */
-function ToLet({ wide }: { wide: boolean }) {
+function ToLet({ wide, first = false }: { wide: boolean; /** Nobody but Azeegle is on the street yet. */ first?: boolean }) {
   return (
     <div
       className={`az-shopcard relative flex h-full flex-col justify-between gap-5 rounded-[1.1rem] border-2 border-dashed border-[#9fbdd0] px-5 py-5 transition-colors hover:border-azeegle-sea ${
@@ -128,11 +128,15 @@ function ToLet({ wide }: { wide: boolean }) {
       <div>
         <h3 className={`font-azeegle font-medium leading-snug ${wide ? 'text-2xl' : 'text-xl'}`}>
           <Link className="az-cover text-azeegle-ink" href={`${DESK_PATH}/new`} prefetch={false}>
-            {wide ? 'The lot next door is free.' : 'This lot is free.'}
+            {first ? 'The first lot is free.' : wide ? 'The lot next door is free.' : 'This lot is free.'}
           </Link>
         </h3>
         <p className="mt-1.5 leading-relaxed">
-          {wide ? 'A bakery, a quarry, a paper, a company that only owns other companies: if you do it in the game, it can have a name here.' : 'It could have your awning over it.'}
+          {first
+            ? 'So far every company in the register is ours. We went in first, to check that the drawers open. They do. A bakery, a quarry, a paper: if you do it in the game, it can have a name here.'
+            : wide
+              ? 'A bakery, a quarry, a paper, a company that only owns other companies: if you do it in the game, it can have a name here.'
+              : 'It could have your awning over it.'}
         </p>
         <p className="mt-3 font-semibold text-azeegle-sea">
           Found a company <span aria-hidden="true">→</span>
@@ -171,13 +175,57 @@ function EmptyStreet() {
   )
 }
 
+/** Azeegle's own, in the order the Holding lists them. */
+const GROUP = [HOLDING, ...SUBSIDIARIES].map(({ slug }) => slug)
+
+/**
+ * Azeegle's own companies, apart from the street: the Holding, and under it
+ * what it owns. Small, so that five of ours never stand in front of anyone
+ * else's one.
+ */
+function Group({ companies }: { companies: CompanyEntry[] }) {
+  const [holding, ...owned] = companies
+  const tile = (company: CompanyEntry, lead: boolean) => (
+    <div className={`az-shopcard relative flex h-full items-center gap-3.5 rounded-2xl bg-white ${lead ? 'p-4 sm:p-5' : 'px-3.5 py-3'}`}>
+      <Shopfront awning={company.awning} className={`h-auto shrink-0 ${lead ? 'w-24 sm:w-28' : 'w-16'}`} closed={company.state === 'closed'} sign={company.sign} trade={company.trade} />
+      <div className="min-w-0">
+        <h3 className={`font-azeegle font-medium leading-snug [overflow-wrap:anywhere] ${lead ? 'text-2xl' : 'text-lg'}`}>
+          <Link className="az-cover text-azeegle-ink" href={companyHref(company.slug)} prefetch={false}>
+            {company.name}
+          </Link>
+        </h3>
+        {company.motto ? <p className="text-[15px] leading-snug [overflow-wrap:anywhere]">{company.motto}</p> : null}
+        {lead && owned.length && company.slug === HOLDING.slug ? <p className={`mt-1.5 text-[15px] ${QUIET}`}>Owns the other {owned.length === 1 ? 'one' : owned.length === 4 ? 'four' : owned.length}. Makes nothing itself.</p> : null}
+      </div>
+    </div>
+  )
+  return (
+    <section aria-labelledby="group" className="mt-12 rounded-[1.4rem] bg-azeegle-glow p-4 sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 className="font-azeegle text-2xl font-medium" id="group">
+          The Azeegle group
+        </h2>
+        <p className={`${TAG} !bg-white`}>{many(companies.length, 'company', 'companies')}, all ours</p>
+      </div>
+      <p className="mt-1.5 max-w-2xl leading-relaxed">We keep the register, and we’re in it{companies.length > 1 ? `, ${['two', 'three', 'four', 'five'][companies.length - 2] ?? companies.length} times` : ''}. We find that reassuring.</p>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <li className={owned.length ? 'sm:col-span-2' : undefined}>{tile(holding, true)}</li>
+        {owned.map((company) => (
+          <li key={company.slug}>{tile(company, false)}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default async function RegisterPage() {
   const companies = await getCompanies()
-  const open = companies.filter((company) => company.state === 'registered').map(cardOf)
-  const closed = companies.filter((company) => company.state === 'closed').map(cardOf)
+  // Ours stand apart, so the street is everyone else's.
+  const ours = GROUP.flatMap((slug) => companies.find((company) => company.slug === slug) ?? [])
+  const theirs = companies.filter((company) => !OWN.has(company.slug))
+  const open = theirs.filter((company) => company.state === 'registered').map(cardOf)
+  const closed = theirs.filter((company) => company.state === 'closed').map(cardOf)
   const empty = companies.length === 0
-  /** One shop on the street, and it's ours. */
-  const alone = open.length === 1 && open[0].name === AZEEGLE.name
 
   return (
     <BusinessShell at="register">
@@ -190,7 +238,7 @@ export default async function RegisterPage() {
             </h1>
             <p className="mt-5 max-w-[34rem] text-lg leading-relaxed md:text-xl md:leading-relaxed">
               The register of companies on Rulercraft: what each one trades, where it’s at home, whose it is, and where
-              its shops stand. Players found them. The Government registers them. We do the filing, which we love.
+              its shops stand. Players found them, and they’re registered the same minute. We do the filing, which we love.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5 sm:gap-3">
               <Link className={PILL} href={`${DESK_PATH}/new`} prefetch={false}>
@@ -213,15 +261,16 @@ export default async function RegisterPage() {
             <h2 className={H2} id="street">
               On the street
             </h2>
-            <p className={QUIET}>
-              {many(open.length, 'company', 'companies')} open{closed.length ? `, ${many(closed.length, 'company', 'companies')} closed` : ''}
-            </p>
+            {theirs.length ? (
+              <p className={QUIET}>
+                {many(open.length, 'company', 'companies')} open{closed.length ? `, ${many(closed.length, 'company', 'companies')} closed` : ''}
+              </p>
+            ) : null}
           </div>
-          {alone ? <p className="mt-2 max-w-2xl text-lg leading-relaxed">We were first in, to check that the drawers open. They do.</p> : null}
           <div className="mt-6">
             {open.length >= SEARCH_FROM ? (
               <Street companies={open} />
-            ) : open.length ? (
+            ) : (
               <ul className={STREET}>
                 {open.map((company) => (
                   <li key={company.slug}>
@@ -229,13 +278,11 @@ export default async function RegisterPage() {
                   </li>
                 ))}
                 {open.length < LOT_UNTIL ? (
-                  <li className={open.length === 1 ? 'sm:col-start-2 sm:-col-end-1' : undefined}>
-                    <ToLet wide={open.length === 1} />
+                  <li className={open.length === 0 ? 'col-span-full' : open.length === 1 ? 'sm:col-start-2 sm:-col-end-1' : undefined}>
+                    <ToLet first={theirs.length === 0} wide={open.length < 2} />
                   </li>
                 ) : null}
               </ul>
-            ) : (
-              <p className="rounded-[1.1rem] border-2 border-dashed border-[#c5d6e0] px-5 py-6">Every company in the register has closed. The street would like a new one.</p>
             )}
           </div>
           {closed.length ? (
@@ -253,6 +300,7 @@ export default async function RegisterPage() {
               </ul>
             </div>
           ) : null}
+          {ours.length ? <Group companies={ours} /> : null}
         </section>
       )}
 

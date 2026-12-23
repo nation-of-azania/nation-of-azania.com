@@ -5,7 +5,7 @@ import type { Article } from '@/payload-types'
 
 /**
  * A paper that writes about its owner says so. Azeegle owns The Azanian
- * Times (src/components/azeegle), so a story that names it, in its title,
+ * Times (src/business/azeegle.ts), so a story that names it, in its title,
  * its dek or anywhere in its text, carries this line under it; any other
  * story has none. Worked out as the page is made, from what's published.
  */
@@ -26,7 +26,7 @@ export function OwnerNote({
   if (!names(article)) return null
   return (
     <p className={cn('border-t border-(--hairline) pt-3 text-(--story-quiet)', className)}>
-      <Link className="underline underline-offset-4 hover:text-(--story-ink)" href="/" prefetch={false}>
+      <Link className="underline underline-offset-4 hover:text-(--story-ink)" href="/business/the-azanian-times" prefetch={false}>
         Azeegle
       </Link>{' '}
       owns {paper}.

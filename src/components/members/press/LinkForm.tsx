@@ -1,29 +1,32 @@
 'use client'
 
-import { useActionState, useEffect, useRef, useState } from 'react'
+import { useActionState, useEffect, useId, useRef, useState } from 'react'
 
-import { handLinkIn, type PressFormState } from '@/app/(frontend)/account/press/actions'
+import { putLinkUp, type PressFormState } from '@/app/(frontend)/account/press/actions'
 import { LINK_LENGTHS } from '@/press/licence'
 
 import { Field, FormStatus, SubmitButton } from '../FormControls'
+import { Vow, VOW_MISSING, vowed } from './Vow'
 
 type Name = keyof typeof LINK_LENGTHS
 
 /**
- * Handing in a link, for a firm that publishes on its own website: the
- * headline and a line as Azeegle News would show them, and the address
- * they lead to. The server decides (src/collections/NewsLinks.ts), and its
- * words are shown at the field they are about; what was typed is kept.
- * Once it is taken the form is empty again and the link is in the list
- * below.
+ * Putting up a link, for a firm that publishes on its own website: the
+ * headline and a line as Azeegle News shows them, the address they lead
+ * to, and the box that confirms it (./Vow.tsx). It is shown at once. The
+ * server decides (src/collections/NewsLinks.ts), and its words are shown at
+ * the field they are about; what was typed is kept. Once it is up the form
+ * is empty again and the link is in the list below.
  */
-export function LinkForm({ host }: { host: string | null }) {
+export function LinkForm({ host, firm }: { host: string | null; firm: string }) {
   const [submission, setSubmission] = useState(0)
   const [edited, setEdited] = useState<Record<string, true>>({})
+  const [missing, setMissing] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
+  const vowId = useId()
 
   const [state, formAction, pending] = useActionState(async (previous: PressFormState, formData: FormData) => {
-    const next = await handLinkIn(previous, formData)
+    const next = await putLinkUp(previous, formData)
     setSubmission((n) => n + 1)
     setEdited({})
     return next
@@ -34,7 +37,7 @@ export function LinkForm({ host }: { host: string | null }) {
   }, [state])
 
   const errorFor = (name: Name) => (edited[name] ? undefined : state?.errors?.[name])
-  // Kept after a refusal; after a link is taken the fields start empty (the key below).
+  // Kept after a refusal; once a link is up the fields start empty (the key below).
   const typed = (name: Name) => (state?.ok ? '' : (state?.typed?.[name] ?? ''))
   const touch = (name: Name) => () => setEdited((before) => (before[name] ? before : { ...before, [name]: true }))
 
@@ -45,7 +48,12 @@ export function LinkForm({ host }: { host: string | null }) {
       key={state?.ok ? submission : 'open'}
       noValidate
       onSubmit={(event) => {
-        if (pending) event.preventDefault()
+        if (pending) return event.preventDefault()
+        if (!vowed(event.currentTarget)) {
+          event.preventDefault()
+          setMissing(true)
+          document.getElementById(vowId)?.focus()
+        }
       }}
       ref={formRef}
     >
@@ -85,10 +93,17 @@ export function LinkForm({ host }: { host: string | null }) {
         required
         type="url"
       />
+      <Vow error={missing ? VOW_MISSING : edited.vow ? undefined : state?.errors?.vow} id={vowId} onChange={() => {
+        setMissing(false)
+        setEdited((before) => ({ ...before, vow: true }))
+      }}>
+        The moment you put it up, Azeegle News shows your headline and line under {firm}’s name, for everyone, as a link away to your website. You can take it down again
+        yourself.
+      </Vow>
       <div>
         <FormStatus announceKey={submission} state={state} />
-        <SubmitButton pending={pending} pendingLabel="Handing in…">
-          Hand the link in
+        <SubmitButton pending={pending} pendingLabel="Putting it up…">
+          Put the link up now
         </SubmitButton>
       </div>
     </form>

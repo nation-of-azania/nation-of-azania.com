@@ -2,11 +2,11 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { companyHref, DESK_PATH, REASON_MAX, ROLE_MAX, TRADES, type CompanyMark } from '@/business/rules'
 import type { BusinessAct } from '@/lib/business'
-import type { Desk as DeskData, DeskCompany, DeskTie } from '@/lib/businessPages'
+import type { Desk as DeskData, DeskCompany, DeskTie, LedgerLine } from '@/lib/businessPages'
 
 import { Head } from '../Player'
 import { Shopfront } from '../Shopfront'
@@ -16,7 +16,8 @@ import { act, type Refused } from './act'
 /**
  * The desk: everything one account does with its companies, each a request
  * to /business/act and then the page read again. First what waits for the
- * reader's word, then their companies, then where they're named.
+ * reader's word, then their companies, then where they're named, and for
+ * staff the whole register, to see whose each company is.
  *
  * After each act the result is said in a live region and the focus goes to
  * the company it was about (or to the result, when that's gone), so a
@@ -25,7 +26,7 @@ import { act, type Refused } from './act'
  */
 
 type Run = (name: BusinessAct, sent: Record<string, unknown>, done: string, focus?: string) => Promise<Refused | null>
-const DeskContext = createContext<{ run: Run; busy: boolean }>({ run: async () => null, busy: false })
+const DeskContext = createContext<{ run: Run; busy: boolean; staff: boolean }>({ run: async () => null, busy: false, staff: false })
 const useDesk = () => useContext(DeskContext)
 
 /** Every company someone could name as an owner: the registered ones. */
@@ -206,37 +207,6 @@ function Waiting({ desk }: { desk: DeskData }) {
           </div>
         </li>
       ))}
-      {desk.waiting.map((company) => (
-        <li className={`${CARD} az-arrive-row p-4 sm:p-5`} key={`w${company.id}`}>
-          <p className={`${TAG} !bg-azeegle-sky`}>For the Government</p>
-          <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-3">
-            <Shopfront awning={company.awning} className="h-auto w-36 shrink-0 rounded-xl bg-azeegle-haze px-3 pt-2" sign={company.sign} trade={company.trade} />
-            <div className="min-w-0 flex-1 basis-64">
-              <h3 className="font-azeegle text-2xl font-medium leading-tight [overflow-wrap:anywhere]">{company.name}</h3>
-              {company.motto ? <p className="mt-1 text-lg [overflow-wrap:anywhere]">{company.motto}</p> : null}
-              <p className={`mt-1.5 text-[15px] ${QUIET}`}>
-                {TRADES[company.trade]}
-                {company.town ? ` · ${company.town}` : ''} · asked for{company.askedBy ? ` by ${company.askedBy}` : ''} on {day(company.askedAt)}
-              </p>
-              {company.about ? <p className="mt-2.5 max-w-2xl whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{company.about}</p> : null}
-            </div>
-          </div>
-          <Fault refused={refused?.key === `w${company.id}` ? refused.refused : null} />
-          <div className="mt-4 flex flex-wrap items-start gap-2">
-            <button className={PILL} disabled={busy} onClick={() => go(`w${company.id}`, 'register', { id: company.id }, `${company.name} is registered and on the street.`, 'waiting')} type="button">
-              Register it
-            </button>
-            <Sure
-              label="Refuse"
-              onYes={(reason) => run('refuse', { id: company.id, reason }, `${company.name} was refused, with your reason.`, 'waiting')}
-              question={`Refuse ${company.name}? Its keeper reads why, and may change it and ask again.`}
-              yes="Refuse it"
-            >
-              Why not?
-            </Sure>
-          </div>
-        </li>
-      ))}
     </ul>
   )
 }
@@ -244,7 +214,9 @@ function Waiting({ desk }: { desk: DeskData }) {
 // ── A company one keeps ────────────────────────────────────────────────────
 
 function TieRow({ tie, company }: { tie: DeskTie; company: DeskCompany }) {
-  const { run, busy } = useDesk()
+  const { run, busy, staff } = useDesk()
+  // The register says whose a company is: the last owner an open one shows stays, for anyone but staff.
+  const last = !staff && company.state === 'registered' && tie.kind === 'owner' && tie.agreed && company.ties.filter((other) => other.kind === 'owner' && other.agreed).length === 1
   const [editing, setEditing] = useState(false)
   const [share, setShare] = useState(tie.share === null ? '' : String(tie.share))
   const [role, setRole] = useState(tie.role ?? '')
@@ -270,6 +242,7 @@ function TieRow({ tie, company }: { tie: DeskTie; company: DeskCompany }) {
           <p className={`text-[15px] [overflow-wrap:anywhere] ${QUIET}`}>
             {tie.role ?? (tie.kind === 'owner' ? 'Owner' : 'Works here')}
             {tie.agreed ? '' : ' · hasn’t answered yet, so not on the page'}
+            {last ? ' · its only owner, so here to stay until another agrees' : ''}
           </p>
         </div>
         {editing ? null : (
@@ -277,12 +250,14 @@ function TieRow({ tie, company }: { tie: DeskTie; company: DeskCompany }) {
             <button aria-label={`Change what’s said of ${name}`} className={CHIP} onClick={() => setEditing(true)} type="button">
               Change
             </button>
-            <Sure
-              label="Remove"
-              onYes={() => run('drop', { tie: tie.id }, `${name} is no longer named at ${company.name}.`, focus)}
-              question={`Take ${name} off ${company.name}?`}
-              yes="Remove"
-            />
+            {last ? null : (
+              <Sure
+                label="Remove"
+                onYes={() => run('drop', { tie: tie.id }, `${name} is no longer named at ${company.name}.`, focus)}
+                question={`Take ${name} off ${company.name}?`}
+                yes="Remove"
+              />
+            )}
           </div>
         )}
       </div>
@@ -555,22 +530,23 @@ function HandOver({ company }: { company: DeskCompany }) {
 }
 
 const STATE_TAG: Record<DeskCompany['state'], { label: string; tone: string }> = {
-  asked: { label: 'Waiting for the Government', tone: '!bg-azeegle-sky' },
   registered: { label: 'Registered', tone: '' },
-  refused: { label: 'Refused', tone: '!bg-[#fbe3dd]' },
   closed: { label: 'Closed', tone: '!bg-[#e6edf1]' },
   struck: { label: 'Struck from the register', tone: '!bg-[#fbe3dd]' },
 }
 
-function Kept({ company, holders, staff }: { company: DeskCompany; holders: Holder[]; staff: boolean }) {
+const NEXT_LINK = 'inline-flex min-h-11 items-center gap-1.5 font-semibold text-azeegle-deep underline decoration-azeegle-lamp decoration-2 underline-offset-4 hover:decoration-azeegle-deep'
+
+function Kept({ company, holders, staff, opened }: { company: DeskCompany; holders: Holder[]; staff: boolean; /** Founded a moment ago: say so, and what's next. */ opened: boolean }) {
   const { run, busy } = useDesk()
   const [refused, setRefused] = useState<Refused | null>(null)
   const focus = `co-${company.id}`
   const open = company.state === 'registered'
   const live = open || company.state === 'closed'
+  const fresh = company.fresh && live
   const owners = company.ties.filter((tie) => tie.kind === 'owner')
   const people = company.ties.filter((tie) => tie.kind === 'staff')
-  const tag = STATE_TAG[company.state]
+  const tag = fresh && open ? { label: 'Registered today', tone: '!bg-azeegle-lamp' } : STATE_TAG[company.state]
   const go = async (...args: Parameters<Run>) => setRefused(await run(...args))
 
   return (
@@ -579,7 +555,7 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
         <Shopfront awning={company.awning} className="h-auto w-28 shrink-0 sm:w-36" closed={company.state === 'closed' || company.state === 'struck'} sign={company.sign} trade={company.trade} />
         <div className="min-w-0 flex-1 basis-56">
           <p className={`${TAG} ${tag.tone}`}>{tag.label}</p>
-          <h3 className="mt-1.5 font-azeegle text-2xl font-medium leading-tight [overflow-wrap:anywhere] focus:outline-none" id={focus} tabIndex={-1}>
+          <h3 className="mt-1.5 scroll-mt-4 font-azeegle text-2xl font-medium leading-tight [overflow-wrap:anywhere] focus:outline-none" id={focus} tabIndex={-1}>
             {company.name}
           </h3>
           <p className={`text-[15px] [overflow-wrap:anywhere] ${QUIET}`}>
@@ -590,11 +566,9 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
         </div>
         {company.state === 'struck' ? null : (
           <div className="flex flex-wrap gap-2">
-            {live ? (
-              <Link className={CHIP} href={companyHref(company.slug)} prefetch={false}>
-                See its page
-              </Link>
-            ) : null}
+            <Link className={CHIP} href={companyHref(company.slug)} prefetch={false}>
+              See its page
+            </Link>
             <Link className={`${CHIP} !border-azeegle-sea`} href={`${DESK_PATH}/edit/${company.id}`} prefetch={false}>
               Edit the words
             </Link>
@@ -603,28 +577,59 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
       </div>
 
       <div className="grid gap-6 px-4 py-5 sm:px-5">
-        {company.state === 'asked' ? (
-          <p className="leading-relaxed">
-            The Government has it and will register it, or say why not. Nobody else sees it until then. You may still change its words.
-          </p>
-        ) : null}
-        {company.state === 'refused' ? (
-          <div className="rounded-xl border-2 border-dashed border-[#e3a99c] bg-[#fff8f6] p-4">
-            <p className="font-semibold">The Government said no, and why:</p>
-            <p className="mt-1.5 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{company.reason ?? 'No reason was written.'}</p>
-            <p className={`mt-2 text-[15px] ${QUIET}`}>Change what needs changing, then ask again.</p>
+        {opened && open ? (
+          <div className="rounded-xl border-2 border-azeegle-lamp bg-azeegle-glow p-4 sm:p-5">
+            <p className="font-azeegle text-[1.4rem] font-medium leading-snug">The shop is open.</p>
+            <p className="mt-1 max-w-2xl leading-relaxed [overflow-wrap:anywhere]">
+              {company.name} is in the register and on the street, for everyone to see
+              {owners.some((tie) => tie.mine) ? ', with you as its owner' : ''}. Nobody had to say yes. Next, if you like:
+            </p>
+            <ul className="mt-2 grid gap-x-8 sm:grid-cols-3">
+              <li>
+                <Link className={NEXT_LINK} href={companyHref(company.slug)} prefetch={false}>
+                  See its page <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+              <li>
+                <a className={NEXT_LINK} href={`#who-${company.id}`}>
+                  Name its people <span aria-hidden="true">↓</span>
+                </a>
+              </li>
+              <li>
+                <a className={NEXT_LINK} href={`#shops-${company.id}`}>
+                  Pin its shops <span aria-hidden="true">↓</span>
+                </a>
+              </li>
+            </ul>
           </div>
+        ) : null}
+        {fresh ? (
+          <p className="max-w-2xl leading-relaxed">
+            <strong>The ink is still wet.</strong> For its first day you can still{' '}
+            <Link className="font-semibold text-azeegle-sea underline decoration-azeegle-sky decoration-2 underline-offset-4" href={`${DESK_PATH}/edit/${company.id}`} prefetch={false}>
+              change its name
+            </Link>
+            , or take it out of the register again. After that the name stays, and a company can be closed but not removed.
+          </p>
         ) : null}
         {company.state === 'struck' ? (
           <div className="rounded-xl border-2 border-dashed border-[#e3a99c] bg-[#fff8f6] p-4">
             <p className="font-semibold">The Government has struck this company from the register. Nobody sees it any more.</p>
             {company.reason ? <p className="mt-1.5 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{company.reason}</p> : null}
+            {staff ? (
+              <div className="mt-3">
+                <Fault refused={refused} />
+                <button className={CHIP} disabled={busy} onClick={() => go('restore', { id: company.id }, `${company.name} is back in the register.`, focus)} type="button">
+                  Put it back in the register
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
         {company.state === 'struck' ? null : (
           <>
-            <section aria-label={`Who owns ${company.name}`}>
+            <section aria-label={`Who owns ${company.name}`} className="scroll-mt-4" id={`who-${company.id}`}>
               <h4 className="font-azeegle text-lg font-medium">Whose it is</h4>
               {owners.length ? (
                 <ul className="divide-y divide-dashed divide-[#c5d6e0]">
@@ -645,49 +650,44 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
               ) : (
                 <p className={`mt-1 ${QUIET}`}>Nobody is named yet.</p>
               )}
-              {open ? <NameSomeone company={company} holders={holders} /> : live ? null : <p className={`mt-3 text-[15px] ${QUIET}`}>You can name others once it’s registered: they’re asked first.</p>}
+              {open ? <NameSomeone company={company} holders={holders} /> : null}
             </section>
 
-            {live ? (
-              <section aria-label={`${company.name}’s shops on the map`}>
-                <h4 className="font-azeegle text-lg font-medium">Its shops on the map</h4>
-                {company.shops.length ? (
-                  <ul className="divide-y divide-dashed divide-[#c5d6e0]">
-                    {company.shops.map((shop) => (
-                      <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" key={shop.id}>
-                        <Link className="min-w-0 flex-1 basis-40 py-1.5 font-semibold text-azeegle-sea underline decoration-azeegle-sky decoration-2 underline-offset-4 [overflow-wrap:anywhere]" href={shop.href} prefetch={false}>
-                          {shop.name}
-                        </Link>
-                        <Sure
-                          label="Take its name off"
-                          onYes={() => run('unlink', { place: shop.id }, `${shop.name} no longer carries ${company.name}’s name. The place stays on the map.`, focus)}
-                          question={`Take ${company.name}’s name off ${shop.name}? The place stays on the map.`}
-                          yes="Take it off"
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {open ? (
-                  <p className={`mt-1 text-[15px] leading-relaxed ${QUIET}`}>
-                    To add one, open a place of yours on{' '}
-                    <Link className="font-semibold text-azeegle-sea underline underline-offset-4" href="/maps" prefetch={false}>
-                      Azeegle Maps
-                    </Link>
-                    , edit it, and choose this company. Say there roughly what it sells: anything you like, no prices.
-                  </p>
-                ) : null}
-              </section>
-            ) : null}
+            <section aria-label={`${company.name}’s shops on the map`} className="scroll-mt-4" id={`shops-${company.id}`}>
+              <h4 className="font-azeegle text-lg font-medium">Its shops on the map</h4>
+              {company.shops.length ? (
+                <ul className="divide-y divide-dashed divide-[#c5d6e0]">
+                  {company.shops.map((shop) => (
+                    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" key={shop.id}>
+                      <Link className="min-w-0 flex-1 basis-40 py-1.5 font-semibold text-azeegle-sea underline decoration-azeegle-sky decoration-2 underline-offset-4 [overflow-wrap:anywhere]" href={shop.href} prefetch={false}>
+                        {shop.name}
+                      </Link>
+                      <Sure
+                        label="Take its name off"
+                        onYes={() => run('unlink', { place: shop.id }, `${shop.name} no longer carries ${company.name}’s name. The place stays on the map.`, focus)}
+                        question={`Take ${company.name}’s name off ${shop.name}? The place stays on the map.`}
+                        yes="Take it off"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : open ? null : (
+                <p className={`mt-1 ${QUIET}`}>None.</p>
+              )}
+              {open ? (
+                <p className={`mt-1 text-[15px] leading-relaxed ${QUIET}`}>
+                  To add one, open a place of yours on{' '}
+                  <Link className="font-semibold text-azeegle-sea underline underline-offset-4" href="/maps" prefetch={false}>
+                    Azeegle Maps
+                  </Link>
+                  , edit it, and choose this company. Say there roughly what it sells: anything you like, no prices.
+                </p>
+              ) : null}
+            </section>
 
             <section aria-label={`More to do with ${company.name}`} className="border-t-2 border-azeegle-haze pt-4">
               <Fault refused={refused} />
               <div className="flex flex-wrap items-start gap-2">
-                {company.state === 'refused' ? (
-                  <button className={PILL} disabled={busy} onClick={() => go('ask', { id: company.id }, `${company.name} is with the Government again.`, focus)} type="button">
-                    Ask again
-                  </button>
-                ) : null}
                 {open ? <HandOver company={company} /> : null}
                 {company.state === 'closed' ? (
                   <button className={PILL} disabled={busy} onClick={() => go('reopen', { id: company.id }, `${company.name} is open again. Shutters up.`, focus)} type="button">
@@ -702,15 +702,15 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
                     yes="Close it"
                   />
                 ) : null}
-                {company.state === 'asked' || company.state === 'refused' ? (
+                {fresh ? (
                   <Sure
-                    label="Discard the application"
-                    onYes={() => run('discard', { id: company.id }, `${company.name}’s application is thrown away.`, 'kept')}
-                    question={`Throw ${company.name}’s application away? This can’t be undone.`}
-                    yes="Throw it away"
+                    label="Take it out of the register"
+                    onYes={() => run('discard', { id: company.id }, `${company.name} is out of the register, as if it had never been.`, 'kept')}
+                    question={`Take ${company.name} out of the register for good? Its page goes, with everyone named on it, and its shops on the map lose its name. This can’t be undone.`}
+                    yes="Take it out for good"
                   />
                 ) : null}
-                {staff && live ? (
+                {staff ? (
                   <Sure
                     label="Strike it"
                     onYes={(reason) => run('strike', { id: company.id, reason }, `${company.name} is struck from the register.`, focus)}
@@ -729,9 +729,163 @@ function Kept({ company, holders, staff }: { company: DeskCompany; holders: Hold
   )
 }
 
+// ── The whole register, for staff ──────────────────────────────────────────
+
+/** Rows shown before the rest is asked for. */
+const LEDGER_FIRST = 12
+/** How long a company counts as new in the staff's list. */
+const NEW_MS = 7 * 86_400_000
+
+const names = (list: string[]): string => (list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`)
+
+/** Whose it is, in one line: its owners, and who keeps the page when that's somebody else. */
+function Whose({ line }: { line: LedgerLine }) {
+  const sole = line.owners.length === 1 && line.keeper !== null && line.owners[0].toLowerCase() === line.keeper.toLowerCase()
+  return (
+    <>
+      {line.owners.length ? (
+        <>
+          <span className="sr-only">Owned by </span>
+          <strong className="font-semibold text-azeegle-ink">{names(line.owners)}</strong>
+        </>
+      ) : (
+        'No owner named'
+      )}
+      {sole ? null : line.keeper ? ` · kept by ${line.keeper}` : ' · kept by nobody'}
+    </>
+  )
+}
+
+function Ledger({ ledger, now }: { ledger: LedgerLine[]; now: number }) {
+  const { run, busy } = useDesk()
+  const [query, setQuery] = useState('')
+  const [only, setOnly] = useState<'all' | 'new' | 'struck'>('all')
+  const [all, setAll] = useState(false)
+  const [refused, setRefused] = useState<{ id: number; refused: Refused } | null>(null)
+  const id = useId()
+  const isNew = useCallback((line: LedgerLine) => now - Date.parse(line.since) < NEW_MS, [now])
+  const counts = useMemo(() => ({ new: ledger.filter(isNew).length, struck: ledger.filter((line) => line.state === 'struck').length }), [ledger, isNew])
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const found = ledger.filter(
+    (line) =>
+      (only === 'all' || (only === 'new' ? isNew(line) : line.state === 'struck')) &&
+      words.every((word) => [line.name, line.keeper ?? '', ...line.owners].join(' ').toLowerCase().includes(word)),
+  )
+  const shown = all || words.length ? found : found.slice(0, LEDGER_FIRST)
+  const filters = [
+    { key: 'all', label: `All ${ledger.length}` },
+    ...(counts.new ? [{ key: 'new', label: `New this week ${counts.new}` }] : []),
+    ...(counts.struck ? [{ key: 'struck', label: `Struck ${counts.struck}` }] : []),
+  ] as { key: typeof only; label: string }[]
+
+  return (
+    <section aria-labelledby="ledger" className="mt-14">
+      <h2 className={`${H2} focus:outline-none`} id="ledger" tabIndex={-1}>
+        The whole register
+      </h2>
+      <p className={`mt-1.5 max-w-2xl ${QUIET}`}>
+        For staff. Every company somebody else keeps, newest first. Nobody reads one before it’s registered, so this is where to look afterwards.
+      </p>
+      {ledger.length > LEDGER_FIRST ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="min-w-0 flex-1 basis-56 sm:max-w-xs">
+            <label className="sr-only" htmlFor={`${id}-q`}>
+              Find a company, an owner or a keeper
+            </label>
+            <input autoComplete="off" className={`${INPUT} !min-h-11 rounded-full px-4`} id={`${id}-q`} onChange={(event) => setQuery(event.target.value)} placeholder="Company, owner or keeper" type="search" value={query} />
+          </div>
+          {filters.length > 1 ? (
+            <div aria-label="Show" className="flex flex-wrap gap-2" role="group">
+              {filters.map((filter) => (
+                <button
+                  aria-pressed={only === filter.key}
+                  className="min-h-11 rounded-full border-2 border-azeegle-sky bg-white px-4 text-[15px] font-semibold transition-colors hover:border-azeegle-shoal aria-pressed:border-azeegle-sea aria-pressed:bg-azeegle-sea aria-pressed:text-white"
+                  key={filter.key}
+                  onClick={() => setOnly(filter.key)}
+                  type="button"
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {shown.length ? (
+        <ul className={`mt-4 divide-y divide-dashed divide-[#c5d6e0] ${CARD} overflow-hidden`}>
+          {shown.map((line) => {
+            const struck = line.state === 'struck'
+            const fresh = isNew(line)
+            return (
+              <li className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-3.5 py-2.5 sm:px-4" key={line.id}>
+                <Mini closed={line.state !== 'registered'} company={line} />
+                <div className="min-w-0 flex-1 basis-56 leading-snug">
+                  <p className="[overflow-wrap:anywhere]">
+                    {struck ? (
+                      <span className="font-semibold">{line.name}</span>
+                    ) : (
+                      <Link className="font-semibold text-azeegle-sea underline decoration-azeegle-sky decoration-2 underline-offset-4" href={companyHref(line.slug)} prefetch={false}>
+                        {line.name}
+                      </Link>
+                    )}
+                    {fresh ? <span className={`${TAG} ml-2 !bg-azeegle-lamp align-[1px]`}>New</span> : null}
+                    {struck ? <span className={`${TAG} ml-2 !bg-[#fbe3dd] align-[1px]`}>Struck</span> : line.state === 'closed' ? <span className={`${TAG} ml-2 !bg-[#e6edf1] align-[1px]`}>Closed</span> : null}
+                  </p>
+                  <p className={`text-[15px] [overflow-wrap:anywhere] ${QUIET}`}>
+                    <Whose line={line} /> · <span className="whitespace-nowrap">{day(line.since)}</span>
+                  </p>
+                  {struck && line.reason ? <p className={`mt-0.5 text-[15px] [overflow-wrap:anywhere] ${WARN}`}>Struck: {line.reason}</p> : null}
+                  <Fault refused={refused?.id === line.id ? refused.refused : null} />
+                </div>
+                <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:flex-nowrap sm:has-[form]:w-full">
+                  <Link aria-label={`Edit ${line.name}`} className={CHIP} href={`${DESK_PATH}/edit/${line.id}`} prefetch={false}>
+                    Edit
+                  </Link>
+                  {struck ? (
+                    <button
+                      aria-label={`Put ${line.name} back in the register`}
+                      className={CHIP}
+                      disabled={busy}
+                      onClick={async () => {
+                        const said = await run('restore', { id: line.id }, `${line.name} is back in the register.`, 'ledger')
+                        setRefused(said ? { id: line.id, refused: said } : null)
+                      }}
+                      type="button"
+                    >
+                      Put it back
+                    </button>
+                  ) : (
+                    <Sure
+                      label="Strike"
+                      onYes={(reason) => run('strike', { id: line.id, reason }, `${line.name} is struck from the register.`, 'ledger')}
+                      question={`Strike ${line.name} from the register? Nobody will see it any more. You can put it back.`}
+                      yes="Strike it"
+                    >
+                      Why? Its keeper reads this.
+                    </Sure>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className={`mt-4 rounded-[1.1rem] border-2 border-dashed border-[#c5d6e0] px-5 py-5 ${QUIET}`}>{ledger.length ? 'Nothing in the register under that.' : 'Nobody else keeps a company yet.'}</p>
+      )}
+      {found.length > shown.length ? (
+        <p className="mt-3">
+          <button className={CHIP} onClick={() => setAll(true)} type="button">
+            Show all {found.length}
+          </button>
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
 // ── The desk ───────────────────────────────────────────────────────────────
 
-export function Desk({ desk, holders, others, said }: { desk: DeskData; holders: Holder[]; /** For staff: the public companies someone else keeps. */ others: (CompanyMark & { closed: boolean })[]; said?: string }) {
+export function Desk({ desk, holders, said, opened, now }: { desk: DeskData; holders: Holder[]; said?: string; /** The company founded a moment ago. */ opened?: number; /** When the page was made: what's new in the staff's list is counted from it. */ now: number }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(said ?? '')
@@ -760,11 +914,11 @@ export function Desk({ desk, holders, others, said }: { desk: DeskData; holders:
     [router],
   )
 
-  const waits = desk.asked.length + desk.offered.length + desk.waiting.length
+  const waits = desk.asked.length + desk.offered.length
   const canFound = desk.names.length > 0 || desk.staff
 
   return (
-    <DeskContext.Provider value={{ run, busy }}>
+    <DeskContext.Provider value={{ run, busy, staff: desk.staff }}>
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 md:py-12">
         <p
           aria-live="polite"
@@ -810,14 +964,14 @@ export function Desk({ desk, holders, others, said }: { desk: DeskData; holders:
           {desk.companies.length ? (
             <ul className="mt-5 grid gap-6">
               {desk.companies.map((company) => (
-                <Kept company={company} holders={holders} key={company.id} staff={desk.staff} />
+                <Kept company={company} holders={holders} key={company.id} opened={company.id === opened} staff={desk.staff} />
               ))}
             </ul>
           ) : (
             <div className="mt-5 rounded-[1.1rem] border-2 border-dashed border-[#c5d6e0] px-5 py-7">
               <p className="font-azeegle text-xl font-medium">You keep no company yet.</p>
               <p className={`mt-1 max-w-xl leading-relaxed ${QUIET}`}>
-                Found one and it appears here: first as an application with the Government, then, once registered, on the street for everyone.
+                Found one and it’s registered there and then: on the street for everyone, and here for you to keep. There’s nobody to ask.
               </p>
             </div>
           )}
@@ -852,38 +1006,7 @@ export function Desk({ desk, holders, others, said }: { desk: DeskData; holders:
           </section>
         ) : null}
 
-        {desk.staff && others.length ? (
-          <section aria-labelledby="drawer" className="mt-14">
-            <h2 className={`${H2} focus:outline-none`} id="drawer" tabIndex={-1}>
-              The Government’s drawer
-            </h2>
-            <p className={`mt-1.5 ${QUIET}`}>Every other company in the register. Striking one takes it out of everyone’s sight, with a reason for its keeper.</p>
-            <ul className={`mt-4 divide-y divide-dashed divide-[#c5d6e0] ${CARD} px-4`}>
-              {others.map((company) => (
-                <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3" key={company.id}>
-                  <Mini closed={company.closed} company={company} />
-                  <p className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
-                    <Link className="font-semibold text-azeegle-sea underline decoration-azeegle-sky decoration-2 underline-offset-4" href={companyHref(company.slug)} prefetch={false}>
-                      {company.name}
-                    </Link>
-                    {company.closed ? <span className={QUIET}> · closed</span> : null}
-                  </p>
-                  <Link className={CHIP} href={`${DESK_PATH}/edit/${company.id}`} prefetch={false}>
-                    Edit
-                  </Link>
-                  <Sure
-                    label="Strike"
-                    onYes={(reason) => run('strike', { id: company.id, reason }, `${company.name} is struck from the register.`, 'drawer')}
-                    question={`Strike ${company.name} from the register? Nobody will see it any more.`}
-                    yes="Strike it"
-                  >
-                    Why? Its keeper reads this.
-                  </Sure>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        {desk.staff ? <Ledger ledger={desk.ledger} now={now} /> : null}
       </div>
     </DeskContext.Provider>
   )

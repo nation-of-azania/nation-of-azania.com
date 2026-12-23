@@ -117,7 +117,7 @@ export function Item({ item, lead = false, level: Level = 'h3' }: { item: NewsIt
           <FirmLine firm={item.firm} />
         </p>
         <p className={cn(SMALL, 'mt-1')}>
-          The link was passed on <On at={item.at} />. The page is the firm’s own and may have changed.
+          The firm put this link up on <On at={item.at} />. The page is its own and may have changed.
         </p>
       </article>
     )
@@ -147,7 +147,7 @@ export function Item({ item, lead = false, level: Level = 'h3' }: { item: NewsIt
             <FirmLine firm={item.firm} />
           </p>
           <p className={cn(SMALL, 'mt-1')}>
-            {typeLabel(article)} · Passed for publication <On at={item.at} />
+            {typeLabel(article)} · Published by the firm <On at={item.at} />
           </p>
         </>
       )}
@@ -175,7 +175,7 @@ export function Row({ article, firm, branch }: { article: Article; firm: Firm | 
         <FirmLine firm={firm} />
       </p>
       <p className={cn(SMALL, 'mt-1')}>
-        {typeLabel(article)} · Passed for publication <On at={at} />
+        {typeLabel(article)} · Published by the firm <On at={at} />
       </p>
     </article>
   )
@@ -189,7 +189,7 @@ export function WriteHere({ rulesHref, className }: { rulesHref: string; classNa
         Run a press firm in another nation?
       </h2>
       <p className="mt-2 text-[16px] leading-normal text-azeegle-sky">
-        Azania’s Government licenses firms from abroad, and reads every article and link before it appears here.
+        Azania’s Government licenses firms from abroad. A licensed firm publishes here itself, at once, and answers for what it says.
       </p>
       <p className="mt-5 flex flex-wrap gap-2.5">
         <Link className={cn(PILL, 'bg-azeegle-lamp text-azeegle-ink hover:bg-azeegle-glow')} href="/account/press" prefetch={false}>

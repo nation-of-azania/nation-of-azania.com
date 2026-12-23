@@ -10,7 +10,7 @@ import { cn } from '@/blocks/components/shared'
 import { MemberHeader } from '@/components/members/MemberHeader'
 import { ApplyForm, LICENCE_ID } from '@/components/members/press/ApplyForm'
 import { LinkForm } from '@/components/members/press/LinkForm'
-import { HandIn, TakeBack, TakeLinkBack } from '@/components/members/press/PieceActions'
+import { Publish, TakeArticleDown, TakeLinkDown } from '@/components/members/press/PieceActions'
 import { formatDate, playerAvatar } from '@/components/site/format'
 import { LinkButton } from '@/components/site/LinkButton'
 import { DoubleRule, SectionHeading } from '@/components/site/SectionHeading'
@@ -28,9 +28,10 @@ export const dynamic = 'force-dynamic'
 
 /**
  * A foreign firm's own page: where it applies for a licence, reads what was
- * decided and why, and sees where each of its articles stands, or each of
- * its links if it publishes on its own website. There is no
- * email, so every decision and every note sent back is read here. It is
+ * decided and why, and publishes: its articles, or its links if it
+ * publishes on its own website, each up at once and its own to take down
+ * again. There is no email, so every decision and every note that came
+ * with something taken down is read here. It is
  * in the account's dress, not the press's: this is the firm's side of the
  * counter, and only the person signed in ever sees it.
  */
@@ -56,18 +57,18 @@ const STANDING: Record<OwnLicence['state'], { word: string; tone: 'wait' | 'good
     means: (licence) =>
       licence.outlet === 'website' ? (
         <>
-          Your firm may be linked to from Azeegle News. Hand in a link to an article on your website. The Government
-          reads it, then passes it or sends it back with a note. Nothing appears until it has been read.
+          Your firm may be linked to from Azeegle News. Put up a link to an article on your website and it’s shown at
+          once, under the firm’s name. Nobody reads it first, and what it says is the firm’s to answer for.
         </>
       ) : licence.holder ? (
         <>
-          Your firm may publish in Azania. Write an article, save it, and hand it in. The Government reads it, then
-          publishes it or sends it back with a note. Nothing appears until it has been read.
+          Your firm may publish in Azania. Write an article, save it, and publish it: it’s up at once, under the
+          firm’s name. Nobody reads it first, and what it says is the firm’s to answer for.
         </>
       ) : (
         <>
-          You write for this firm. Write an article, save it, and hand it in. The Government reads it, then publishes
-          it or sends it back with a note.
+          You write for this firm. Write an article, save it, and publish it: it’s up at once, under the firm’s name.
+          Nobody reads it first.
         </>
       ),
   },
@@ -81,8 +82,8 @@ const STANDING: Record<OwnLicence['state'], { word: string; tone: 'wait' | 'good
     tone: 'stop',
     means: () => (
       <>
-        Nothing new is published and nothing can be handed in. What was passed before stays up, under a notice. You
-        can still read and edit your drafts.
+        Nothing new can be published. What was published before stays up, under a notice, and is still yours to
+        take down. You can still read and edit your drafts.
       </>
     ),
   },
@@ -226,8 +227,8 @@ function Why({ office }: { office: PressOffice }) {
   if (office.why === 'staff') {
     return (
       <p className={box}>
-        You’re on Azania’s staff, so you decide on licences and don’t apply for one. Applications and articles that
-        are waiting are in the{' '}
+        You’re on Azania’s staff, so you decide on licences and don’t apply for one. Applications, and what the
+        firms have published, are in the{' '}
         <Link className={textLink} href="/admin/collections/press-licences" prefetch={false}>
           Publishing Desk
         </Link>
@@ -257,15 +258,20 @@ function Why({ office }: { office: PressOffice }) {
   return null
 }
 
-const PIECE: Record<OwnPiece['state'], { word: string; tone: keyof typeof TONES; when: string }> = {
-  draft: { word: 'With you', tone: 'wait', when: 'Last saved' },
-  submitted: { word: 'Waiting to be read', tone: 'wait', when: 'Handed in' },
-  returned: { word: 'Sent back', tone: 'stop', when: 'Sent back' },
-  published: { word: 'Published', tone: 'good', when: 'Passed' },
+const PIECE: Record<OwnPiece['state'] | 'changed', { word: string; tone: keyof typeof TONES; when: string }> = {
+  draft: { word: 'Draft', tone: 'wait', when: 'Last saved' },
+  changed: { word: 'Published · changes not shown', tone: 'wait', when: 'Last saved' },
+  returned: { word: 'Taken down by the Government', tone: 'stop', when: 'Taken down' },
+  published: { word: 'Published', tone: 'good', when: 'Published' },
 }
 
-function Piece({ piece, mayHandIn }: { piece: OwnPiece; mayHandIn: boolean }) {
-  const standing = PIECE[piece.state]
+const pieceButton =
+  'inline-flex min-h-11 items-center justify-center border border-sea-700/40 px-3.5 text-[13px] font-semibold text-sea-800 transition-colors hover:border-sea-700 hover:bg-sea-100/60'
+
+function Piece({ piece, mayPublish, firm }: { piece: OwnPiece; mayPublish: boolean; firm: string }) {
+  // Up already, with newer changes that readers don't see yet.
+  const changed = piece.state === 'draft' && piece.href !== null
+  const standing = PIECE[changed ? 'changed' : piece.state]
   return (
     <li className="border-b border-sand-300 py-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -273,7 +279,6 @@ function Piece({ piece, mayHandIn }: { piece: OwnPiece; mayHandIn: boolean }) {
           <p className="font-display text-xl leading-snug text-sea-950 [overflow-wrap:anywhere]">{piece.title}</p>
           <p className="mt-0.5 text-[13px] text-ink-500">
             {standing.when} {formatDate(piece.at)}
-            {piece.state === 'draft' && piece.href ? ' · changed since it was published' : null}
           </p>
         </div>
         <Badge tone={standing.tone}>{standing.word}</Badge>
@@ -283,65 +288,48 @@ function Piece({ piece, mayHandIn }: { piece: OwnPiece; mayHandIn: boolean }) {
         <div className="mt-3.5 max-w-2xl border-l-4 border-coral-700 bg-coral-600/5 px-4 py-3">
           <p className={cn(label, 'text-coral-700')}>Note from the Government</p>
           <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-ink-900 [overflow-wrap:anywhere]">
-            {piece.note ?? 'It was sent back without a note. Ask one of Azania’s editors what to change.'}
+            {piece.note ?? 'It was taken down without a note. Ask one of Azania’s editors why.'}
           </p>
         </div>
       ) : null}
 
       <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-500">
-        {piece.state === 'draft'
-          ? mayHandIn
-            ? 'Only you can see it. Hand it in when it’s ready to be read.'
-            : 'Only you can see it.'
-          : piece.state === 'submitted'
-            ? 'It can’t be changed while it waits. Take it back if you want to work on it.'
+        {changed
+          ? mayPublish
+            ? 'Readers see it as you last published it. Publish the change to show it.'
+            : 'Readers see it as you last published it.'
+          : piece.state === 'draft'
+            ? mayPublish
+              ? 'Only you can see it. Publish it when it’s ready, and it’s up at once.'
+              : 'Only you can see it.'
             : piece.state === 'returned'
-              ? mayHandIn
-                ? 'Change it as the note asks, save it, and hand it in again.'
-                : 'It’s yours to change again.'
-              : 'Readers see it as it was passed. If you change it, the change is read before it shows.'}
+              ? 'Readers don’t see it, and only the Government can put it back. Ask one of Azania’s editors.'
+              : 'Readers see it as you published it. To change it, edit and save it, then publish the change.'}
       </p>
 
       <div className="mt-3.5 flex flex-wrap items-start gap-2.5">
-        {piece.state !== 'submitted' ? (
-          <Link
-            aria-label={`Edit “${piece.title}”`}
-            className="inline-flex min-h-10 items-center justify-center border border-sea-700/40 px-3.5 text-[13px] font-semibold text-sea-800 transition-colors hover:border-sea-700 hover:bg-sea-100/60"
-            href={piece.editHref}
-            prefetch={false}
-          >
-            Edit
-          </Link>
-        ) : null}
+        <Link aria-label={`Edit “${piece.title}”`} className={pieceButton} href={piece.editHref} prefetch={false}>
+          Edit
+        </Link>
         {piece.href ? (
-          <Link
-            aria-label={`Read “${piece.title}” as published`}
-            className="inline-flex min-h-10 items-center justify-center border border-sea-700/40 px-3.5 text-[13px] font-semibold text-sea-800 transition-colors hover:border-sea-700 hover:bg-sea-100/60"
-            href={piece.href}
-            prefetch={false}
-          >
+          <Link aria-label={`Read “${piece.title}” as published`} className={pieceButton} href={piece.href} prefetch={false}>
             Read it as published
           </Link>
         ) : null}
-        {piece.state === 'submitted' && piece.submission != null ? <TakeBack submission={piece.submission} title={piece.title} /> : null}
-        {mayHandIn && (piece.state === 'draft' || piece.state === 'returned') ? (
-          <HandIn again={piece.state === 'returned'} article={piece.id} title={piece.title} />
-        ) : null}
+        {piece.publication != null ? <TakeArticleDown publication={piece.publication} title={piece.title} /> : null}
+        {mayPublish && piece.state === 'draft' ? <Publish article={piece.id} change={changed} firm={firm} title={piece.title} /> : null}
       </div>
     </li>
   )
 }
 
 const LINK: Record<OwnLink['state'], { word: string; tone: keyof typeof TONES; when: string; means: string }> = {
-  submitted: { word: 'Waiting to be read', tone: 'wait', when: 'Handed in', means: 'Take it back if you want to change it.' },
-  returned: { word: 'Sent back', tone: 'stop', when: 'Sent back', means: 'It isn’t shown. Hand in a new link if the note can be met.' },
-  passed: { word: 'Shown in Azeegle News', tone: 'good', when: 'Passed', means: 'Readers see the headline and the line as you gave them, and where the link leads.' },
-  removed: { word: 'Taken down', tone: 'stop', when: 'Taken down', means: 'It was shown, and no longer is.' },
+  passed: { word: 'Shown in Azeegle News', tone: 'good', when: 'Put up', means: 'Readers see the headline and the line as you gave them, and where the link leads.' },
+  removed: { word: 'Taken down by the Government', tone: 'stop', when: 'Taken down', means: 'It was shown, and no longer is. Only the Government can put it back.' },
 }
 
 function OwnedLink({ link }: { link: OwnLink }) {
   const standing = LINK[link.state]
-  const noted = link.state === 'returned' || link.state === 'removed'
   return (
     <li className="border-b border-sand-300 py-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
@@ -359,7 +347,7 @@ function OwnedLink({ link }: { link: OwnLink }) {
         </div>
         <Badge tone={standing.tone}>{standing.word}</Badge>
       </div>
-      {noted ? (
+      {link.state === 'removed' ? (
         <div className="mt-3.5 max-w-2xl border-l-4 border-coral-700 bg-coral-600/5 px-4 py-3">
           <p className={cn(label, 'text-coral-700')}>Note from the Government</p>
           <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-ink-900 [overflow-wrap:anywhere]">
@@ -368,9 +356,9 @@ function OwnedLink({ link }: { link: OwnLink }) {
         </div>
       ) : null}
       <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-500">{standing.means}</p>
-      {link.state === 'submitted' ? (
+      {link.state === 'passed' ? (
         <div className="mt-3.5 flex">
-          <TakeLinkBack link={link.id} title={link.title} />
+          <TakeLinkDown link={link.id} title={link.title} />
         </div>
       ) : null}
     </li>
@@ -388,8 +376,7 @@ export default async function PressAccountPage() {
   const face = office.player ? { name: displayName, avatar: playerAvatar(office.player) } : undefined
   const press = newsOf(tree)
   const rules = press ? `${contextHref(press)}/${WHO_MAY_WRITE.slug}` : null
-  const mayHandIn = licence?.state === 'granted'
-  const waiting = office.pieces.filter((piece) => piece.state === 'submitted').length
+  const mayPublish = licence?.state === 'granted'
 
   return (
     <div className="flex min-h-screen flex-col bg-sand-50 text-ink-900">
@@ -402,9 +389,9 @@ export default async function PressAccountPage() {
         </p>
         <h1 className="mt-4 font-display text-4xl text-sea-950 md:text-5xl">Your press licence</h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-500">
-          A press firm from another nation can appear in Azeegle News under a licence from Azania’s Government,
-          which reads each article or link before it appears. This page is where you apply, and where you read every
-          answer: there’s no email.
+          A press firm from another nation can appear in Azeegle News under a licence from Azania’s Government. The
+          licence is the one decision: after it the firm publishes by itself, at once, and answers for what it says.
+          This page is where you apply, where you publish, and where you read every answer: there’s no email.
           {rules ? (
             <>
               {' '}
@@ -443,11 +430,10 @@ export default async function PressAccountPage() {
             {office.mayLink ? (
               <>
                 <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-ink-700">
-                  Hand in a link to an article on {hostOf(licence.website) ?? 'your website'}. Staff read the page it
-                  leads to. Azeegle News then shows your headline and line, marked as a link away to your website. Up
-                  to {LIMITS.links} in a day.
+                  Put up a link to an article on {hostOf(licence.website) ?? 'your website'}. Azeegle News shows your
+                  headline and line at once, marked as a link away to your website. Up to {LIMITS.links} in a day.
                 </p>
-                <LinkForm host={hostOf(licence.website)} />
+                <LinkForm firm={licence.name} host={hostOf(licence.website)} />
               </>
             ) : null}
             {office.links.length > 0 ? (
@@ -458,7 +444,7 @@ export default async function PressAccountPage() {
               </ul>
             ) : (
               <p className="mt-8 border border-sand-300 bg-sand-100/50 px-6 py-10 text-center text-[15px] leading-relaxed text-ink-500">
-                No links yet. Each one you hand in will be listed here, with where it stands.
+                No links yet. Each one you put up is listed here, for as long as it’s shown.
               </p>
             )}
           </section>
@@ -466,22 +452,11 @@ export default async function PressAccountPage() {
 
         {licence && licence.outlet !== 'website' && (office.pieces.length > 0 || licence.state === 'granted') ? (
           <section aria-labelledby="pieces-heading" className="mt-16">
-            <SectionHeading
-              action={
-                waiting > 0 ? (
-                  <p className="text-sm text-ink-500">
-                    {waiting} of {LIMITS.waiting} waiting to be read
-                  </p>
-                ) : undefined
-              }
-              eyebrow="Under your licence"
-              id="pieces-heading"
-              title="Your articles"
-            />
+            <SectionHeading eyebrow="Under your licence" id="pieces-heading" title="Your articles" />
             {office.pieces.length > 0 ? (
-              <ul className="mt-6 border-t border-sand-300">
+              <ul aria-live="polite" className="mt-6 border-t border-sand-300">
                 {office.pieces.map((piece) => (
-                  <Piece key={piece.id} mayHandIn={mayHandIn} piece={piece} />
+                  <Piece firm={licence.name} key={piece.id} mayPublish={mayPublish} piece={piece} />
                 ))}
               </ul>
             ) : (

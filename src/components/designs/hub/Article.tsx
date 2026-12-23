@@ -19,11 +19,13 @@ import type { ArticleProps } from '../types'
  * An article in a branch of Azeegle News. The page is Azeegle's and the
  * words are a firm's: which branch, what kind of text, the headline, who
  * wrote it and for which firm, under which licence. One thing on it is
- * the Government's, and looks it: the stamp that it was passed, with the
- * day. Under the text the same is said in a sentence, with whom the
- * article speaks for, which is the firm and nobody else. A firm whose
- * licence is suspended is said to be so before the headline. A draft that
- * staff look at shows the outline where the stamp will go.
+ * the Government's, and looks it: the stamp of the firm's licence, which
+ * is all the Government decided. Nobody read the article first, and under
+ * the text that is said in a sentence, with whom the article speaks for,
+ * which is the firm and nobody else, and what the firm confirmed to
+ * Azeegle when it published. A firm whose licence is suspended is said to
+ * be so before the headline. A draft shows the outline where the stamp
+ * will go.
  */
 export async function Article({ article, chain, draft }: ArticleProps) {
   const top = chain[0]
@@ -32,7 +34,7 @@ export async function Article({ article, chain, draft }: ArticleProps) {
   const byline = resolveByline(article)
   const hero = resolveImage(article.featuredImage, 'hero')
   const at = datelineOf(article)
-  const passed = article._status === 'published' && article.publishedAt ? article.publishedAt : null
+  const published = article._status === 'published' && article.publishedAt ? article.publishedAt : null
   const excerpt = article.excerpt?.trim()
   const places = locationChips(article)
   const speaker = firm?.name ?? 'the firm that wrote it'
@@ -45,7 +47,7 @@ export async function Article({ article, chain, draft }: ArticleProps) {
           <p className="mb-6 border-l-4 border-stamp-stop bg-azeegle-haze px-4 py-3 text-[16px] leading-normal" role="note">
             <strong className="font-bold text-stamp-stop">This firm’s licence is suspended</strong>, since{' '}
             <time dateTime={firm.suspendedAt}>{formatDate(firm.suspendedAt)}</time>. Nothing new appears from it. This
-            article was passed before that, and stays.
+            article was published before that, and stays.
           </p>
         ) : null}
 
@@ -90,16 +92,14 @@ export async function Article({ article, chain, draft }: ArticleProps) {
               </p>
             </div>
             <div className="pr-1">
-              {passed ? (
-                <Stamp tilt={-4} title="Passed for publication">
+              {published ? (
+                <Stamp tilt={-4} title="Licensed press">
                   <p>Government of Azania</p>
-                  <p>
-                    {firm?.number ? `Licence No. ${firm.number} · ` : null}
-                    <time dateTime={passed}>{formatDate(passed)}</time>
-                  </p>
+                  <p>{firm?.number ? `Licence No. ${firm.number}` : 'Licence on file'}</p>
+                  <p>Unread by Azeegle. So far.</p>
                 </Stamp>
               ) : (
-                <Stamp ink="blank" tilt={-4} title="Not yet passed">
+                <Stamp ink="blank" tilt={-4} title="Not yet published">
                   <p>A draft, as its writer left it</p>
                 </Stamp>
               )}
@@ -147,13 +147,14 @@ export async function Article({ article, chain, draft }: ArticleProps) {
           </p>
           <p className="mt-2 max-w-[42rem] text-[16px] leading-relaxed">
             Not for Azania, not for Azeegle{firm ? `, and not for ${firm.home}` : ''}.{' '}
-            {passed ? (
+            {published ? (
               <>
-                The Government of Azania read it and passed it for publication on <time dateTime={passed}>{formatDate(passed)}</time>
-                {firm?.number ? `, under licence No. ${firm.number}` : ''}. That means it may appear here, and nothing more.
+                {firm?.name ?? 'The firm'} published it here itself on <time dateTime={published}>{formatDate(published)}</time>
+                {firm?.number ? `, under licence No. ${firm.number} from the Government of Azania` : ', under a licence from the Government of Azania'}. Nobody read it first.
+                Azeegle keeps the house, and has the firm’s word that nothing in it is negative about Azeegle directly. That was all we asked.
               </>
             ) : (
-              'It has not been passed for publication.'
+              'It has not been published.'
             )}
           </p>
           <p className="mt-4 flex flex-wrap gap-x-7 gap-y-2 text-[15px]">

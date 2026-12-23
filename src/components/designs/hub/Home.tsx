@@ -99,7 +99,7 @@ export async function Home({ top }: HomeProps) {
               </ul>
             ) : (
               <p className="mt-4 rounded-2xl bg-azeegle-haze px-4 py-3 text-[16px] leading-normal">
-                None is open yet. A branch opens with the first article passed for it.
+                None is open yet. A branch opens with the first article a firm publishes in it.
               </p>
             )}
           </section>

@@ -698,6 +698,73 @@ a[href$='/forgot'] {
   }
 }
 
+.press-waiting--quiet {
+  border-left-color: var(--theme-elevation-400);
+}
+
+.press-waiting__lead {
+  margin: 4px 0 0;
+  max-width: 70ch;
+  font-size: 13px;
+  color: var(--theme-elevation-600);
+}
+
+/* What publishing means, and the box that confirms it: not to be missed. */
+.press-desk__vow {
+  align-self: stretch;
+  border: 1px solid var(--theme-warning-500);
+  border-left-width: 4px;
+  border-radius: var(--style-radius-s);
+  background: var(--theme-warning-50);
+  padding: 10px 12px;
+  color: var(--theme-text);
+
+  p {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+
+.press-desk__vow--missing {
+  border-color: var(--theme-error-500);
+}
+
+p.press-desk__vow-lead {
+  margin-bottom: 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.press-desk__vow-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    margin: 1px 0 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--theme-success-500);
+
+    &:focus-visible {
+      outline: 2px solid var(--theme-success-500);
+      outline-offset: 2px;
+    }
+  }
+}
+
+p.press-desk__vow-error {
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--theme-error-600);
+}
+
 .press-waiting--writer {
   border-left-color: var(--theme-elevation-400);
 }

@@ -105,13 +105,13 @@ export async function PressVetting({ data, id, req }: UIFieldServerProps) {
               <a href={site.href} rel="noopener noreferrer nofollow" target="_blank">
                 {hostOf(site.href)} (opens in a new tab)
               </a>
-              . Look at it before deciding: Azeegle News would link there, and can’t see what is on it.
+              . Look at it before deciding: once licensed, the firm puts up links to it itself, and nobody looks first.
             </p>
           ) : (
             <p>On its own website, but the address it gave isn’t one readers can be sent to: {String(licence.website ?? 'none')}.</p>
           )
         ) : (
-          <p>With Azeegle: its articles would stand in its nation’s branch of Azeegle News, each read before it appears.</p>
+          <p>With Azeegle: its articles would stand in its nation’s branch of Azeegle News. Once licensed, the firm publishes them itself and nobody reads them first, so this is the one decision.</p>
         )}
       </div>
 

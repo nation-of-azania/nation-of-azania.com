@@ -11,7 +11,7 @@ const LINK = 'underline-offset-4 hover:underline'
 const copyright = (nav: SiteNav) => `© ${new Date().getFullYear()} ${nav.top.name}`
 
 const Owner = () => (
-  <Link className={LINK} href="/" prefetch={false}>
+  <Link className={LINK} href="/business/the-azanian-times" prefetch={false}>
     An Azeegle company
   </Link>
 )

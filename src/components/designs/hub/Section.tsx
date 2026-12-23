@@ -48,7 +48,7 @@ export async function Section({ context, chain, pinned, latest }: SectionProps) 
               ))}
             </ol>
           ) : (
-            <p className="mt-5 text-[17px]">Nothing has been passed for this branch yet.</p>
+            <p className="mt-5 text-[17px]">Nothing has been published in this branch yet.</p>
           )}
           {top ? (
             <p className="mt-6 text-[16px]">
@@ -76,7 +76,7 @@ export async function Section({ context, chain, pinned, latest }: SectionProps) 
                     </p>
                     {firm.suspendedAt ? (
                       <p className="mt-2 border-l-4 border-stamp-stop pl-3 font-semibold text-stamp-stop">
-                        Licence suspended. Nothing new appears from this firm; what was passed stays.
+                        Licence suspended. Nothing new appears from this firm; what was published stays.
                       </p>
                     ) : null}
                   </li>

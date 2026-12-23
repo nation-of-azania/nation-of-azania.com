@@ -45,8 +45,8 @@ function Area({ label, hint, error, ...area }: { label: string; hint: ReactNode;
 }
 
 const OUTLET_CHOICES = [
-  { value: 'azeegle', label: 'With Azeegle', text: 'You write your articles here. They stand in your nation’s branch of Azeegle News.' },
-  { value: 'website', label: 'On its own website', text: 'You publish at home and hand in links. Azeegle News shows them as links away to your website.' },
+  { value: 'azeegle', label: 'With Azeegle', text: 'You write your articles here and publish them yourself. They stand in your nation’s branch of Azeegle News.' },
+  { value: 'website', label: 'On its own website', text: 'You publish at home and put up links here. Azeegle News shows them as links away to your website.' },
 ] as const
 
 /**
@@ -199,6 +199,10 @@ export function ApplyForm({ player }: { player: string }) {
       <p className="text-sm leading-relaxed text-ink-500">
         The licence would be given to <strong className="font-semibold text-ink-900">{player}</strong>, the player on your
         account, who is named as the publisher.
+      </p>
+      <p className="text-sm leading-relaxed text-ink-500">
+        The licence is the one thing the Government decides. Once you have it, nobody reads what you publish first: each article or link is up at once, under the
+        firm’s name, and each time you confirm that it says nothing negative about Azeegle directly.
       </p>
       <div>
         <FormStatus announceKey={submission} state={state} />

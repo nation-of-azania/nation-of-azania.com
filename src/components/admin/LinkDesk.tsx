@@ -8,14 +8,15 @@ import { useEffect, useId, useState } from 'react'
 import type { NewsLink, User } from '@/payload-types'
 
 /**
- * The desk for a link handed in by a firm that publishes on its own
- * website (src/collections/NewsLinks.ts), in the sidebar of the link's
- * document, for editors and admins. It says where the link stands and
- * does the one thing that can be done next: pass or send back one that
- * waits, take down one that is shown, show again one that was taken down.
- * The page it leads to is opened from here first, in a new tab, since
- * nobody but the person looking can say what is on it. Through the REST
- * API with the person's own session, so the collection's rules decide.
+ * The desk for a link put up by a firm that publishes on its own website
+ * (src/collections/NewsLinks.ts), in the sidebar of the link's document,
+ * for editors and admins. The firm put it up itself and nobody looked
+ * first, so this says how the link stands and does the one thing that can
+ * be done next: take down one that is shown, with a note, or show again
+ * one that was taken down. The page it leads to is opened from here, in a
+ * new tab, since nobody but the person looking can say what is on it.
+ * Through the REST API with the person's own session, so the collection's
+ * rules decide.
  */
 
 const NOTE_MAX = 1000
@@ -75,7 +76,7 @@ export function LinkDesk(_props: UIFieldClientProps) {
   const decide = async (to: NewsLink['state'], done: string, needsNote: boolean) => {
     if (busy) return
     if (needsNote && !note.trim()) {
-      setError(to === 'returned' ? 'Tell the firm what to change, or why it can’t appear.' : 'Tell the firm why it’s taken down.')
+      setError('Tell the firm why it’s taken down.')
       document.getElementById(`${prefix}-note`)?.focus()
       return
     }
@@ -151,48 +152,35 @@ export function LinkDesk(_props: UIFieldClientProps) {
       </p>
     )
     body =
-      link.state === 'submitted' ? (
-        <>
-          <p className="press-desk__state press-desk__state--waiting">Waiting to be looked at</p>
-          <p className="press-desk__hint">Handed in {when(link.createdAt)}. Open the page before you decide: only you can see what is on it.</p>
-          {open}
-          {act('Pass: show it in Azeegle News', 'Passing…', () => void decide('passed', 'Passed. It’s shown in Azeegle News.', false), 'primary')}
-          <p className="press-desk__how">
-            <strong>Or send it back,</strong> with a note the firm reads on its account page.
-          </p>
-          {noteField('Note to the firm', 'Needed to send it back.')}
-          {act('Send back', 'Sending back…', () => void decide('returned', 'Sent back to the firm.', true))}
-        </>
-      ) : link.state === 'passed' ? (
+      link.state === 'passed' ? (
         <>
           <p className="press-desk__state press-desk__state--passed">Shown in Azeegle News</p>
-          <p className="press-desk__hint">Passed {when(link.decidedAt ?? link.publishedAt)}. The page is the firm’s and can change. If it has, take the link down.</p>
+          <p className="press-desk__hint">
+            Put up {when(link.publishedAt ?? link.createdAt)} by the firm, which confirmed it says nothing negative about Azeegle directly. Nobody looked first, and the page is the
+            firm’s and can change.
+          </p>
           {open}
-          {noteField('Why it’s taken down', 'The firm reads this on its account page. Needed to take it down.')}
+          {noteField('Why it’s taken down', 'The firm reads this on its press page. Needed to take it down.')}
           {act('Take the link down', 'Taking it down…', () => void decide('removed', 'Taken down.', true))}
         </>
       ) : link.state === 'removed' ? (
         <>
-          <p className="press-desk__state press-desk__state--returned">Taken down {when(link.decidedAt)}</p>
+          <p className="press-desk__state press-desk__state--returned">Taken down by the Government {when(link.decidedAt)}</p>
           {link.note ? (
             <div className="press-desk__note">
               <p className="press-desk__label">What the firm was told</p>
               <p className="press-desk__words">{link.note}</p>
             </div>
           ) : null}
+          <p className="press-desk__hint">The firm can’t put it back; you can.</p>
           {open}
           {act('Show it again', 'Showing it…', () => void decide('passed', 'Shown again in Azeegle News.', false))}
         </>
       ) : (
         <>
-          <p className="press-desk__state press-desk__state--returned">Sent back {when(link.decidedAt)}</p>
-          {link.note ? (
-            <div className="press-desk__note">
-              <p className="press-desk__label">What the firm was told</p>
-              <p className="press-desk__words">{link.note}</p>
-            </div>
-          ) : null}
-          <p className="press-desk__hint">That is the end of this one. The firm hands in a new link if it wants to.</p>
+          <p className="press-desk__state">Taken down by the firm {when(link.decidedAt ?? link.updatedAt)}</p>
+          <p className="press-desk__hint">That is the end of this one. The firm puts the link up again itself if it wants to.</p>
+          {open}
         </>
       )
   }
@@ -202,7 +190,7 @@ export function LinkDesk(_props: UIFieldClientProps) {
       <h3 className="press-desk__title" id={`${prefix}-title`}>
         Link desk
       </h3>
-      <p className="press-desk__lead">A link leads away from Azeegle News to the firm’s own website.</p>
+      <p className="press-desk__lead">A link leads away from Azeegle News to the firm’s own website. Firms put them up themselves.</p>
       <div aria-live="polite" className="press-desk__body">
         {body}
         {modified ? (

@@ -39,8 +39,8 @@ import { act } from './act'
 type Field = keyof CompanyWords
 type Props = {
   /** The company being changed; none when founding. */
-  company?: { id: number; public: boolean } & CompanyWords
-  /** Whether the name can still be changed: always before it's registered, afterwards by staff alone. */
+  company?: { id: number; /** In its first day. */ fresh: boolean } & CompanyWords
+  /** Whether the name can still be changed: on its first day, afterwards by staff alone. */
   mayRename: boolean
   /** Whose it is, as the card will say: the founder to be, or its owners now. */
   owners: { name: string; player: boolean }[]
@@ -93,7 +93,7 @@ export function CompanyForm({ company, mayRename, owners, towns }: Props) {
       return fail(outcome.refused.field, outcome.refused.message)
     }
     const id = outcome.answer.company?.id
-    router.push(`${DESK_PATH}?said=${company ? 'changed' : 'founded'}${id ? `#co-${id}` : ''}`)
+    router.push(`${DESK_PATH}?said=${company ? 'changed' : `founded${id ? `&co=${id}` : ''}`}${id ? `#co-${id}` : ''}`)
     router.refresh()
   }
 
@@ -163,13 +163,17 @@ export function CompanyForm({ company, mayRename, owners, towns }: Props) {
                   {...describe('name')}
                 />
                 {wrong('name')}
-                {company?.public ? null : <p className={`mt-1.5 text-[15px] ${QUIET}`}>Choose well: once it’s registered, only the Government changes a name.</p>}
+                {company && !company.fresh ? null : (
+                  <p className={`mt-1.5 text-[15px] ${QUIET}`} id="f-name-h">
+                    {company ? 'You can change it during its first day. After that the name is fixed.' : 'Choose well: you can change it during its first day, and after that it’s fixed.'}
+                  </p>
+                )}
               </>
             ) : (
               <>
                 <input aria-describedby="f-name-h" className={`${INPUT} mt-2 bg-azeegle-haze text-lg`} data-field="name" id="f-name" readOnly value={name} />
                 <p className={`mt-1.5 text-[15px] ${QUIET}`} id="f-name-h">
-                  A registered company keeps its name. Ask the Government if it has to change.
+                  After its first day a company keeps its name. Ask the Government if it has to change.
                 </p>
                 {wrong('name')}
               </>
@@ -322,19 +326,23 @@ export function CompanyForm({ company, mayRename, owners, towns }: Props) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <button className={PILL} disabled={busy} type="submit">
-            {company ? 'Save the words' : 'Ask the Government to register it'}
+        {company ? null : (
+          <div className="mt-9 max-w-xl rounded-xl border-2 border-azeegle-lamp bg-azeegle-glow px-4 py-3.5 leading-relaxed" id="f-terms">
+            <p className="font-semibold">It’s public the moment you press the button.</p>
+            <p className="mt-1 text-[15px]">
+              Nobody reads it first: it goes straight into the register and onto the street{owners.length ? ', with you named as its founder and owner' : ''}. For a day you can still change
+              its name or take it out again. After that the name is fixed, and a company can be closed but not removed.
+            </p>
+          </div>
+        )}
+        <div className={`${company ? 'mt-8' : 'mt-5'} flex flex-wrap items-center gap-3`}>
+          <button aria-describedby={company ? undefined : 'f-terms'} className={PILL} disabled={busy} type="submit">
+            {company ? 'Save the words' : 'Register it now'}
           </button>
           <Link className={PILL_SOFT} href={DESK_PATH} prefetch={false}>
             Cancel
           </Link>
         </div>
-        {company ? null : (
-          <p className={`mt-4 max-w-xl text-[15px] leading-relaxed ${QUIET}`}>
-            The Government reads it and registers it, or says why not. Until then only you see it. You’ll be named as its founder, and can name other owners once it’s registered.
-          </p>
-        )}
       </form>
     </div>
   )

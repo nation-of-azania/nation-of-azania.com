@@ -36,7 +36,7 @@ export default async function NewCompanyPage() {
             </Link>
           </p>
           <h1 className="mt-1 font-azeegle text-[2.5rem] font-semibold leading-none tracking-[-0.02em] md:text-[3.25rem]">Found a company</h1>
-          <p className="mt-3 max-w-xl text-lg leading-relaxed">Name it, dress it, say what it does. The shop builds itself while you decide.</p>
+          <p className="mt-3 max-w-xl text-lg leading-relaxed">Name it, dress it, say what it does. The shop builds itself while you decide, and opens the moment you’re done.</p>
         </div>
       </section>
       {may ? (

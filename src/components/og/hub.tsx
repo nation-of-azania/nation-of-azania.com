@@ -5,7 +5,7 @@ import { COLOR, FACE } from './tokens'
 /**
  * Azeegle News's card: the product's name on the company's blue, as the
  * maps' card has it, over a white sheet on its haze. An article says which
- * branch it is in and that it was passed for publication; a place (the
+ * branch it is in and when its firm published it; a place (the
  * front, a branch, the list, a page) says its name. No crest, and nothing
  * of the Government's but those words.
  */
@@ -60,7 +60,7 @@ function Piece({ card }: { card: ArticleCard }) {
       <div style={{ ...row, gap: 12, marginTop: 26, fontSize: 21, color: COLOR.azeegleMute }}>
         {card.byline ? <div style={{ color: COLOR.azeegleInk, fontWeight: 700 }}>{card.byline.title ?? card.byline.name}</div> : null}
         {card.byline && card.date ? <div>·</div> : null}
-        {card.date ? <div>{`Passed for publication ${card.date}`}</div> : null}
+        {card.date ? <div>{`Published by the firm ${card.date}`}</div> : null}
       </div>
     </div>
   )

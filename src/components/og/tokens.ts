@@ -137,7 +137,7 @@ export const COLOR = {
   cork: '#cdb390',
   corkDark: '#c4a987',
   corkLight: '#d5bd9b',
-  // Azeegle News: the Government's stamp on an article it passed.
+  // Azeegle News: the Government's stamp on a licensed firm's article.
   stamp: '#27478f',
   stampDeep: '#172c5c',
   stampStop: '#a3271a',

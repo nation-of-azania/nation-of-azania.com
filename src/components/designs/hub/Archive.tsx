@@ -72,7 +72,7 @@ export async function Archive({ top, result, page, type, types }: ArchiveProps) 
               </Link>
             </>
           ) : (
-            'No branch is open yet. A branch opens with the first article passed for it.'
+            'No branch is open yet. A branch opens with the first article a firm publishes in it.'
           )}
         </p>
       )}

@@ -1,5 +1,7 @@
 import Link from 'next/link'
 
+import { HOLDING } from '@/business/azeegle'
+import { companyHref } from '@/business/rules'
 import { FeedLink } from '@/components/site/FeedLink'
 import type { FrontTown, Paper } from '@/lib/azeegle'
 import type { NewsItem } from '@/lib/press'
@@ -139,6 +141,13 @@ export function Front({ papers, towns, rebels, news }: FrontProps) {
                 the presses, and see that the sun came up on time.
               </p>
               <p className="mt-4 text-lg leading-relaxed">Nobody has ever asked us to stop. We would remember.</p>
+              <p className="mt-4 text-lg leading-relaxed">
+                These days the lamp is Azeegle Holding, and the Holding owns the rest.{' '}
+                <Link className="font-medium text-azeegle-sea underline decoration-azeegle-sky decoration-2 underline-offset-4 hover:decoration-azeegle-sea" href={companyHref(HOLDING.slug)} prefetch={false}>
+                  It’s all in the register
+                </Link>
+                , which is also ours.
+              </p>
             </div>
           </div>
         </section>
@@ -165,7 +174,7 @@ export function Front({ papers, towns, rebels, news }: FrontProps) {
                 </FeedLink>
               </li>
             </ul>
-            <p>© {new Date().getFullYear()} Azeegle. All rights reserved, yours included.</p>
+            <p>© {new Date().getFullYear()} Azeegle Holding. All rights reserved, yours included.</p>
           </div>
           <p className="mt-7 border-t border-azeegle-sky pt-6 leading-relaxed">
             Azeegle is a fictional company from the Nation of Azania, a Minecraft nation on the Rulercraft server. It has

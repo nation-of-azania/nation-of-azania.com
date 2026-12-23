@@ -5,13 +5,13 @@ import { cn } from '@/blocks/components/shared'
 /**
  * The clerk's rubber stamp, brought down on somebody else's page: the
  * Government's face and the ink of its pad, a little askew, the ink thin in
- * places (./InkFilter). It says what was done with the page and nothing
- * about what the page says. Real text throughout, so a number in it can be
+ * places (./InkFilter). It says under which licence the page stands and
+ * nothing about what the page says: nobody read that first. Real text throughout, so a number in it can be
  * read aloud, searched and copied.
  *
- * `pass` is the blue of what the desk has let through, `stop` the red of a
- * licence that is suspended, and `blank` the outline where a stamp will
- * go: a draft nobody has passed yet.
+ * `pass` is the blue of a licence in force, `stop` the red of a licence
+ * that is suspended, and `blank` the outline where a stamp will go: a
+ * draft its writer hasn't published yet.
  */
 
 const INKS = {
@@ -22,7 +22,7 @@ const INKS = {
 
 type Props = {
   ink?: keyof typeof INKS
-  /** What was done: "Passed for publication". */
+  /** What it says: "Licensed press". */
   title: string
   /** The lines under it: a number, a date. */
   children?: ReactNode

@@ -26,7 +26,7 @@ export function News({ href, items }: { href: string; items: NewsItem[] }) {
           </h2>
           <p className="mt-5 text-lg leading-relaxed">
             Licensed press from other nations, in a branch of ours or on a website of theirs, and the Times. Every
-            headline says where it leads. What a firm hands in, the Government looks at first. We only look at everything else.
+            headline says where it leads. The firms publish by themselves, and nobody reads it first. We read it afterwards, like everyone else, only more closely.
           </p>
           <Link
             className="mt-8 inline-flex h-12 items-center rounded-full bg-azeegle-sea px-6 font-azeegle text-lg font-medium text-white transition-colors hover:bg-azeegle-deep focus-visible:outline-azeegle-ink"

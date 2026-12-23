@@ -2,15 +2,15 @@ import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { AZEEGLE } from '@/business/azeegle'
+import { HOLDING, OWN } from '@/business/azeegle'
 import { BUSINESS_PATH, companyHref, TRADES } from '@/business/rules'
 import { AZEEGLE_THEME } from '@/components/azeegle/brand'
 import { businessMeta } from '@/components/business/meta'
 import { Head } from '@/components/business/Player'
 import { BusinessShell, Ground } from '@/components/business/Shell'
-import { Shopfront, SignMark } from '@/components/business/Shopfront'
+import { Shopfront } from '@/components/business/Shopfront'
 import { OwnershipTree, ownership } from '@/components/business/Tree'
-import { CARD, day, H2, many, QUIET, TAG } from '@/components/business/ui'
+import { CARD, day, H2, many, PILL, QUIET, TAG } from '@/components/business/ui'
 import { Wares } from '@/components/business/Wares'
 import { getCompanies, getCompany, type CompanyPage, type ShopLine } from '@/lib/businessPages'
 import { PlaceIcon } from '@/maps/icons'
@@ -77,43 +77,32 @@ function Shop({ shop }: { shop: ShopLine }) {
   )
 }
 
-/** What Azeegle itself looks after, on its own page: parts of this site, so all of it is really there. */
-const KEEPS = [
-  { href: '/maps', sign: 'cart', title: 'Azeegle Maps', text: 'Every town, road and shop, and how to get there.' },
-  { href: BUSINESS_PATH, sign: 'key', title: 'Azeegle Business', text: 'This cabinet. We’re in it, under A.' },
-  { href: '/#papers', sign: 'book', title: 'The newsstand', text: 'All the papers in one place.' },
-  { href: '/', sign: 'lantern', title: 'The lamp', text: 'Still on. Somebody has to.' },
-] as const
-
-function Keeps() {
+/** One of Azeegle's own: where its business is on this site, in place of shops on the map. */
+function Whereabouts({ slug }: { slug: string }) {
+  const at = OWN.get(slug)?.at
   return (
-    <section aria-labelledby="keeps">
-      <h2 className={H2} id="keeps">
-        What it keeps
+    <section aria-labelledby="whereabouts">
+      <h2 className={H2} id="whereabouts">
+        Where it does business
       </h2>
-      <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-        {KEEPS.map((kept) => (
-          <li className={`az-shopcard relative flex items-start gap-3.5 p-4 transition-colors hover:border-azeegle-shoal ${CARD}`} key={kept.title}>
-            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-azeegle-glow text-azeegle-ink">
-              <SignMark className="h-7 w-7" sign={kept.sign} />
-            </span>
-            <div className="min-w-0">
-              <h3 className="font-azeegle text-xl font-medium leading-snug">
-                <Link className="az-cover text-azeegle-ink" href={kept.href} prefetch={false}>
-                  {kept.title}
-                </Link>
-              </h3>
-              <p className="mt-0.5 leading-snug">{kept.text}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {at ? (
+        <>
+          <p className="mt-2 max-w-2xl leading-relaxed">{slug === HOLDING.slug ? 'Everywhere on this site, through the companies it owns.' : 'On this very site. We like to keep things close.'}</p>
+          <p className="mt-4">
+            <Link className={PILL} href={at.href} prefetch={false}>
+              {at.label} <span aria-hidden="true">→</span>
+            </Link>
+          </p>
+        </>
+      ) : (
+        <p className="mt-4 max-w-2xl rounded-[1.1rem] border-2 border-dashed border-[#c5d6e0] px-5 py-5 leading-relaxed">The rest of this entry is filed elsewhere.</p>
+      )}
     </section>
   )
 }
 
 function Owners({ company }: { company: CompanyPage }) {
-  if (!company.owners.length) return <p className={QUIET}>Nobody is named as its owner.{company.name === AZEEGLE.name ? ' We checked every drawer.' : ''}</p>
+  if (!company.owners.length) return <p className={QUIET}>Nobody is named as its owner.{OWN.has(company.slug) ? ' We checked every drawer.' : ''}</p>
   const said = company.owners.reduce((sum, owner) => sum + (owner.share ?? 0), 0)
   return (
     <>
@@ -151,8 +140,8 @@ export default async function CompanyPageRoute({ params }: Props) {
   // The register again, from the same read: for the picture of who owns whom.
   const picture = ownership(company, await getCompanies())
   const closed = company.state === 'closed'
-  /** Our own page: what we keep stands in for shops on the map. */
-  const own = company.name === AZEEGLE.name
+  /** One of Azeegle's own: where it is on this site stands in for shops on the map. */
+  const own = OWN.has(company.slug)
   const shares = [...company.owners, ...company.owns].some((tie) => tie.share !== null)
   const registered = day(company.registeredAt)
   const closedOn = day(company.closedAt)
@@ -212,7 +201,7 @@ export default async function CompanyPageRoute({ params }: Props) {
             </section>
           ) : null}
 
-          {own ? <Keeps /> : null}
+          {own ? <Whereabouts slug={company.slug} /> : null}
 
           {company.places.length || (!closed && !own) ? (
             <section aria-labelledby="shops">
@@ -321,8 +310,6 @@ export default async function CompanyPageRoute({ params }: Props) {
                   <dd className="font-semibold">{closedOn ?? 'Yes'}</dd>
                 </>
               ) : null}
-              <dt className={QUIET}>Registered by</dt>
-              <dd className="font-semibold">The Government of Azania</dd>
               <dt className={QUIET}>Filed by</dt>
               <dd className="font-semibold">{own ? 'Itself, twice, to be safe' : 'Azeegle, twice, to be safe'}</dd>
             </dl>

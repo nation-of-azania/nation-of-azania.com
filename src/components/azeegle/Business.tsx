@@ -35,8 +35,8 @@ export function Business() {
             You open the shop. We keep the paperwork.
           </h2>
           <p className="mt-5 text-lg leading-relaxed">
-            Every company on Rulercraft that asked to be written down: what it trades, whose it is, and where its shops stand on the map. Players found them, the Government registers
-            them, and nothing is sold here.
+            Every company founded on Rulercraft: what it trades, whose it is, and where its shops stand on the map. Players found them, they’re registered on the spot, and nothing is
+            sold here. Five of them are ours.
           </p>
           <Link
             className="mt-8 inline-flex h-12 items-center rounded-full bg-azeegle-sea px-6 font-azeegle text-lg font-medium text-white transition-colors hover:bg-azeegle-deep focus-visible:outline-azeegle-ink"

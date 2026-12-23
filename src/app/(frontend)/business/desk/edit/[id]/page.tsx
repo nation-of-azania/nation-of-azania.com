@@ -6,7 +6,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 
 import { hasRole } from '@/access'
-import { DESK_PATH, isPublic, type Awning, type Sign, type Trade } from '@/business/rules'
+import { DESK_PATH, isFresh, isPublic, type Awning, type Sign, type Trade } from '@/business/rules'
 import { AZEEGLE_ICONS, AZEEGLE_THEME } from '@/components/azeegle/brand'
 import { CompanyForm } from '@/components/business/desk/CompanyForm'
 import { BusinessShell } from '@/components/business/Shell'
@@ -30,6 +30,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
   const keeper = company ? (typeof company.keeper === 'number' ? company.keeper : company.keeper?.id) : null
   if (!company || (!staff && (keeper !== user.id || company.state === 'struck'))) notFound()
   const open = isPublic(company.state)
+  const fresh = open && isFresh(company.registeredAt)
   // Its owners as its card names them, for the preview.
   const { docs: ties } = await payload.find({
     collection: 'company-ties',
@@ -55,14 +56,14 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
           </p>
           <h1 className="mt-1 font-azeegle text-[2.5rem] font-semibold leading-none tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[3.25rem]">Edit the words</h1>
           <p className="mt-3 max-w-xl text-lg leading-relaxed [overflow-wrap:anywhere]">
-            {company.name}, as the register has it. {open ? 'What you save shows on its page at once.' : 'Nobody else sees it until it’s registered.'}
+            {company.name}, as the register has it. {open ? 'What you save shows on its page at once.' : 'It’s struck from the register, so nobody else sees it.'}
           </p>
         </div>
       </section>
       <CompanyForm
         company={{
           id: company.id,
-          public: open,
+          fresh,
           name: company.name,
           motto: company.motto ?? null,
           about: company.about ?? null,
@@ -71,7 +72,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
           sign: company.sign as Sign,
           town: company.town ? spoken(company.town) : null,
         }}
-        mayRename={staff || !open}
+        mayRename={staff || fresh}
         owners={owners}
         towns={await townSuggestions(payload)}
       />

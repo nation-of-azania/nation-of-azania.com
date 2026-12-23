@@ -68,7 +68,7 @@ export function BusinessShell({ children, at }: { children: ReactNode; at?: 'reg
                 </li>
               ))}
             </ul>
-            <p>The Government registers. Azeegle keeps the filing cabinet.</p>
+            <p>You do the founding. Azeegle keeps the filing cabinet.</p>
           </div>
           <p className="mt-6 max-w-3xl border-t border-azeegle-sky pt-5 leading-relaxed">
             Azeegle Business is part of a game: the roleplay of the Nation of Azania on the Rulercraft Minecraft server.
