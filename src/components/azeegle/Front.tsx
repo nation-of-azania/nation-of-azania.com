@@ -6,6 +6,7 @@ import { SITE_FEED_HREF } from '@/lib/site'
 import type { Context } from '@/payload-types'
 
 import './azeegle.css'
+import { Business } from './Business'
 import { Coverage } from './Coverage'
 import { Gov } from './Gov'
 import { carried, Newsstand } from './Newsstand'
@@ -17,7 +18,8 @@ import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
 /**
  * Azeegle's front page: the company that keeps Azania, and the parts of
  * the nation it keeps. From the top: the town under its light, the maps,
- * the Government's branch with the Gazette, the other papers with their
+ * the Government's branch with the Gazette, the register of companies
+ * (./Business.tsx), the other papers with their
  * latest, how it began, and the small print.
  *
  * The voice: a cheerful company that means well and has never been told
@@ -48,7 +50,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
   const stand = carried(papers)
   const gazette = stand.find((paper) => paper.design === 'gazette')
   const press = stand.filter((paper) => paper !== gazette)
-  const links = [{ href: '/maps', label: 'Maps' }, ...stand.map((paper) => ({ href: paper.href, label: paper.short }))]
+  const links = [{ href: '/maps', label: 'Maps' }, { href: '/business', label: 'Business' }, ...stand.map((paper) => ({ href: paper.href, label: paper.short }))]
   return (
     <div className="relative overflow-x-clip bg-white text-azeegle-ink">
       <header className="absolute inset-x-0 top-0 z-10">
@@ -57,7 +59,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
             <AzeegleWordmark className="h-9 w-auto md:h-11" />
           </Link>
           <nav aria-label="Services">
-            <ul className="-mx-2 flex text-[15px] font-semibold md:text-base">
+            <ul className="-mx-2 flex flex-wrap text-[15px] font-semibold md:text-base">
               {links.map((link) => (
                 <li key={link.href}>
                   <Link
@@ -100,6 +102,8 @@ export function Front({ papers, towns, rebels }: FrontProps) {
 
         {gazette ? <Gov gazette={gazette} /> : null}
 
+        <Business />
+
         <section aria-labelledby="papers" className="bg-azeegle-haze">
           <div className="mx-auto max-w-6xl px-6 py-20 md:py-28">
             <h2 className={H2} id="papers">
@@ -133,7 +137,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
         <div className="mx-auto max-w-6xl px-6 py-10">
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
             <ul className="-my-1.5 flex flex-wrap gap-x-6">
-              {[{ href: '/maps', label: 'Azeegle Maps' }, ...links.slice(1)].map((link) => (
+              {[{ href: '/maps', label: 'Azeegle Maps' }, { href: '/business', label: 'Azeegle Business' }, ...links.slice(2)].map((link) => (
                 <li key={link.href}>
                   <Link className="inline-block py-1.5 hover:text-azeegle-sea hover:underline" href={link.href} prefetch={false}>
                     {link.label}

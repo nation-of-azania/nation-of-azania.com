@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers as nextHeaders } from 'next/headers'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getPayload, type Payload } from 'payload'
 import { Suspense } from 'react'
@@ -164,6 +165,15 @@ export default async function AccountPage() {
             </Suspense>
           </section>
         ) : null}
+
+        {/* Azeegle Business: only the way there. The desk reads what it needs itself. */}
+        <p className="mt-10 border-t border-sand-300 pt-5 text-[15px] leading-relaxed text-ink-500">
+          Run a company in the game, or want to found one?{' '}
+          <Link className="font-semibold text-sea-800 underline underline-offset-4 hover:text-sea-950" href="/business/desk" prefetch={false}>
+            Your desk at Azeegle Business
+          </Link>{' '}
+          keeps your companies, and whatever is waiting for your word.
+        </p>
 
         {writes ? (
           <section aria-labelledby="your-writing" className="mt-16">
