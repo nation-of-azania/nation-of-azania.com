@@ -109,10 +109,8 @@
    * after the cherry trees of the Cherry Grove: deep rose for text (700
    * passes AA on every design's ground), mulberry (800) where the map
    * speaks in the style, the leaves' pink for rules (400), the petals for
-   * hairlines and tints (300, 200) and the palest blossom (100).
-   * `blossom-plank` is cherry planks, the soft pink wood, at its palest: the
-   * Gazette's ground for the style, since a record is built rather than
-   * strewn with petals. The Times prints GirlieTea on a sheet of its own,
+   * hairlines and tints (300, 200) and the palest blossom (100), the paper
+   * of the Gazette's entries in the style. The Times prints GirlieTea on a sheet of its own,
    * `blossom-tea`: its headlines and text in 900, its kickers and links in
    * `blossom-berry`, its names and dates in `blossom-mauve` (all past AA on
    * the sheet).
@@ -124,7 +122,6 @@
   --color-blossom-300: #f2b4cb;
   --color-blossom-200: #f8d3e0;
   --color-blossom-100: #fbe7ee;
-  --color-blossom-plank: #f7e9e5;
   --color-blossom-tea: #fbe3ec;
   --color-blossom-berry: #8a1c52;
   --color-blossom-mauve: #6e2a4b;

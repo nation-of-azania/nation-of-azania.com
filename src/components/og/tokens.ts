@@ -104,7 +104,6 @@ export const COLOR = {
   blossom300: '#f2b4cb',
   blossom200: '#f8d3e0',
   blossom100: '#fbe7ee',
-  blossomPlank: '#f7e9e5',
   // GirlieTea's sheet in the Times: its ground, its kickers, its names and dates.
   blossomTea: '#fbe3ec',
   blossomBerry: '#8a1c52',

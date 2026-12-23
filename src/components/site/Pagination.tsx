@@ -2,15 +2,9 @@ import { cn } from '@/blocks/components/shared'
 
 import { Link } from './Link'
 
-/** Each design's pagination: the row's rule, its links and the dead ends, and the count between them. */
+/** Each paper's pagination (the Gazette's register has its own, in src/components/designs/gazette/Archive.tsx): the row's rule, its links and the dead ends, and the count between them. */
 const COUNT = 'text-[11px] uppercase tracking-[0.2em]'
 const TONES = {
-  gazette: {
-    rule: 'border-sand-300',
-    link: 'text-sea-700 hover:text-sea-600',
-    muted: 'text-ink-400/60',
-    count: `${COUNT} text-ink-500`,
-  },
   times: {
     rule: 'border-transparent',
     link: 'font-semibold! text-[15px]! text-cinnabar underline-offset-4 hover:underline',
@@ -38,7 +32,7 @@ type PaginationProps = {
   hasNextPage: boolean
   /** The URL of a page of the listing. */
   hrefFor: (page: number) => string
-  tone?: keyof typeof TONES
+  tone: keyof typeof TONES
 }
 
 /**
@@ -51,7 +45,7 @@ export function Pagination({
   hasPrevPage,
   hasNextPage,
   hrefFor,
-  tone = 'gazette',
+  tone,
 }: PaginationProps) {
   if (totalPages <= 1) return null
 

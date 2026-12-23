@@ -313,6 +313,41 @@ links (`/times/<slug>`) redirect to `/times/articles/<slug>`.
 A new design is code: add it to `src/contexts/designs.ts` and build its views
 in `src/components/designs/` (`types.ts` lists what a design renders).
 
+**Gazette** is the Government's official record (`src/components/gazette`),
+printed like a public sign: white paper, one family of type (Encode Sans),
+and the flag's three colours, each with one meaning.
+
+- **The strip says what an entry is.** Every page has a painted strip down its
+  left edge with the entry's number on it: red for a decree in force, blue
+  for what is on the record, yellow for who Azania is. A decree that was
+  withdrawn turns blue, and its number is painted over. The line above the
+  title says it in words, "In force since 29 October 2026", so nothing hangs
+  on the colour alone.
+- **Every entry has a number**, counted by the year: 2026/2 is No. 2 of 2026.
+  An article gets the next one when it is first published in the Gazette, by
+  the year of its date, and it is stored with it (`gazetteYear`,
+  `gazetteNumber`; nobody can write them). It keeps it whatever happens after:
+  another date, being unpublished and published again. A draft has none, and
+  its strip isn't painted yet.
+- **A decree is withdrawn, not deleted**: *Withdrawn on*, in the article's
+  sidebar, is the day it stopped being in force. It stays on the record.
+- **A decree's paragraphs are numbered by the page**, each a link of its own
+  (`…#p3`); notes, headings and blank lines between them aren't counted, and
+  the lists under a paragraph belong to it. A **Sanction list** block is a
+  schedule, numbered on its own. *To quote it* at the end gives the short
+  form, "Azania Gazette 2026/2, para. 3", with a button that copies it.
+- **The front page prints the start of its newest entry**, whole paragraphs
+  up to a length (`src/gazette/body.ts`), and beside it what is in force: the
+  sanction lists and the decrees, pinned ones first.
+- **The register** (`/gov/articles`) lists the entries by year and number,
+  filtered by type (`?type=decree`) and searched by title, number, year or
+  office (`?q=2026/2`).
+- **The Government speaks as a government.** Its own words never mention the
+  server, players or Minecraft, and one line under the footer, the website's
+  own, says what Azania is out of character.
+
+`pnpm test:gazette` checks the numbers, the search and the paragraphs.
+
 **Times** is a grand old paper of record (`src/components/times`):
 blackletter nameplate (Grenze Gotisch), Newsreader for headlines and
 stories, Archivo for the small print, black ink and one red, cinnabar, on
@@ -382,7 +417,8 @@ name, emblem and tagline, and has none of its own.
 
 A **style** is a hand-made look that belongs to someone in Azania, layered on
 a design: **Cherry Blossom** is GirlieTown's, after Minecraft's cherry trees.
-It stays within the brand. A GirlieTown statement is still a Gazette record
+It stays within the brand. A GirlieTown statement is still a Gazette record,
+on pink paper beside the Government's own strip and number,
 and a GirlieTea column is still the Times, set off by pink accents and
 small blossom marks. A style can go further inside a post where its owner
 asks: Cherry Blossom sets headlines and labels in a bubbly face, and in the
@@ -437,7 +473,8 @@ hours for nothing), unless an image is uploaded instead.
 A link pasted into Discord unfurls as a clipping of its paper: the page's
 Open Graph tags name the publication (`og:site_name`), the title and
 summary, and a 1200×630 card drawn at **`/og/<path>`** in the design's own
-voice (`src/components/og`): the Gazette's masthead and double rule, the
+voice (`src/components/og`): a page of the Gazette, with its strip, its
+number and how the entry stands, the
 Times' blackletter nameplate over a story, or its whole masthead for the
 front page, the registry's Plex and verdigris, an
 underground sheet on its own paper with a photograph in one ink;
@@ -447,7 +484,7 @@ Every public path has a card (`/og/times` is the front page's), an unknown
 one gets the nation's, and a Discord webhook can ask for one directly.
 Under a short headline the card sets the article's excerpt as a standfirst,
 as many lines as the room allows, so a one-line title doesn't leave the
-card half sand.
+card half empty.
 
 A page of [Azeegle Maps](#azeegle-maps) unfurls as a clipping of the map
 itself (`src/lib/ogMaps.ts`, drawn by `src/components/og/maps.tsx`): the
@@ -496,8 +533,8 @@ its emblem.
 Every page names its feeds in its `<head>` (its context's, the paper's
 and the nation's, most specific first), so a reader or browser extension
 finds them from any URL, and each design shows a *Subscribe* link where a
-reader would look for one: beside "All articles" in the Gazette and in
-its colophon, under a desk's name in the Times and in its colophon,
+reader would look for one: *Follow by RSS* at the foot of the Gazette's
+pages, under a desk's name in the Times and in its colophon,
 beside "The full register" in International and in its colophon, each in
 the paper's own ink and, under Cherry Blossom, in GirlieTown's rose.
 Opened in a browser, a feed renders through `public/feed.xsl` as a page
@@ -2368,6 +2405,7 @@ import map. Without that handler, the production admin panel renders blank.
 | `pnpm test:beliefs`       | Towns' cultures and religions, and a nation's shares.       |
 | `pnpm test:address`       | What follows the site's address: the redirect from its first one, and the feeds' ids. |
 | `pnpm test:lists`         | Lists rendered down to players, and their changelog's sums. |
+| `pnpm test:gazette`       | The Gazette's numbers, register and paragraphs (on the seeded development database). |
 | `pnpm test:curves`        | Map views' curved lines and the way their arrowheads point. |
 | `pnpm test:spawn`         | The way to a spot: which town's spawn or outpost, and the walk. |
 
@@ -2391,13 +2429,15 @@ src/
 │  ├─ RichText.tsx      # Lexical → React converter map (register new blocks here)
 │  ├─ azeegle/          # the front page and the brand: the name, its alphabet, the symbol, the coast
 │  ├─ designs/          # each design's views: gazette/, times/, international/, underground/
+│  ├─ gazette/          # the Gazette: masthead, footer, the strip and its numbers, a decree's paragraphs, one stylesheet
 │  ├─ maps/             # Azeegle Maps: the shell and scene, layers/ (plain SVG), leaflet/, globe/ (three.js, loaded when opened), panels/, editor/, still/ and embed/ (for the Map block)
 │  ├─ og/               # link-preview cards, one per design, drawn with Satori
-│  ├─ site/             # Gazette chrome (header, footer, crest, cards, …)
+│  ├─ site/             # what the papers and the account pages share (crest, links, bylines, notices, …)
 │  ├─ times/            # the Times: masthead, footer, stories, how a front page is composed
 │  ├─ underground/      # the rebel press: its board, its papers and inks
 │  └─ members/          # resident area (login form, header)
 ├─ contexts/            # designs and article types, the context tree
+├─ gazette/             # the Gazette's record: numbers, what is in force, the register's search, how a text is laid out (pure)
 ├─ fields/              # shared fields: auto-generated slug, Java and Bedrock names
 ├─ lists/               # lists rendered down to players, and their changelog's sums (pure)
 ├─ lib/                 # site tree and routing, data helpers, live preview, Litematica parser, the Dynmap client (dynmap.ts), the towns sync (towns.ts), Azeegle Maps' reads (maps.ts), lists' changelog and sync (lists.ts) and the sanction lists' reads (sanctions.ts)

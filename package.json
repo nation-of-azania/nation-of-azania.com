@@ -21,6 +21,7 @@
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation BLOB_READ_WRITE_TOKEN=vercel_blob_rw_importmap_placeholder payload generate:importmap",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/index.ts",
     "test:statements": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-statements.ts",
+    "test:gazette": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-gazette.ts",
     "test:standing": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-standing.ts",
     "test:homes": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-homes.ts",
     "test:access": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-access.ts",

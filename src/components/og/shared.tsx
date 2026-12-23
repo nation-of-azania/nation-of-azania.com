@@ -231,35 +231,6 @@ export function IntlMarkShape({ color, size }: { color: string; size: number }) 
   )
 }
 
-/** The small seal mark beside a document of state's type. */
-export function SealMark({ color, size }: { color: string; size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="6" cy="6" r="5" fill="none" stroke={color} strokeWidth="1.2" />
-      <circle cx="6" cy="6" r="2.2" fill={color} />
-    </svg>
-  )
-}
-
-/** The Seal of the Nation as pressed into wax: a coral disc bearing the crest in sand. */
-export function WaxSeal({ size }: { size: number }) {
-  return (
-    <div
-      style={{
-        ...row,
-        justifyContent: 'center',
-        width: size,
-        height: size,
-        borderRadius: size,
-        background: COLOR.coral600,
-        boxShadow: `inset 0 0 0 ${Math.round(size / 28)}px rgba(251,248,241,0.3), 0 0 0 ${Math.round(size / 24)}px ${COLOR.sand50}, 0 0 0 ${Math.round(size / 24) + 2}px rgba(187,70,49,0.3)`,
-      }}
-    >
-      <CrestMark color={COLOR.sand50} height={Math.round(size * 0.56)} />
-    </div>
-  )
-}
-
 /** The Azanian tricolour swatch: sea, saffron, coral. */
 export function FlagTick({ height = 16 }: { height?: number }) {
   const third = Math.round(height * 0.75)
@@ -285,7 +256,7 @@ export type AvatarTone = {
 const FRAME_BORDER = 1.5
 
 /** How much a tone's frame adds around a head, so layouts can size for the whole. */
-export const avatarOuter = (size: number, tone: AvatarTone): number =>
+const avatarOuter = (size: number, tone: AvatarTone): number =>
   tone.frame ? size + 2 * (tone.frame.padding + FRAME_BORDER) : size
 
 /**
@@ -405,10 +376,6 @@ export function EmblemImage({ src, size }: { src: string; size: number }) {
   // eslint-disable-next-line @next/next/no-img-element -- Satori draws this, not a browser.
   return <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: 'contain' }} />
 }
-
-/** The words above a page: the names leading down to it, or a line of its own. */
-export const breadcrumbOf = (chain: string[], alone: string): string =>
-  chain.length > 1 ? chain.join('  ›  ') : alone
 
 /**
  * How many lines of a standfirst fit in `spare` px at `lineHeight` px a

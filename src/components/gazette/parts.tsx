@@ -14,7 +14,7 @@ import {
 import { dress, type Dress } from '@/components/styles'
 import { setNumber } from '@/gazette/figures'
 import { numberOf, standingOf, type EntryNumber, type Standing } from '@/gazette/record'
-import { byYear, enteredAt, standingWords, type RegisterEntry } from '@/gazette/register'
+import { byYear, standingWords, type RegisterEntry } from '@/gazette/register'
 import { articleStyle, contextHref, type SiteTree } from '@/lib/site'
 import type { Article } from '@/payload-types'
 

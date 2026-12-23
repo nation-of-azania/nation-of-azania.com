@@ -24,6 +24,9 @@ Collections (slugs): `users`, `media`, `categories`, `articles`, `pages`.
 - **articles**: `title` (text, req), `excerpt` (textarea), `content` (lexical
   richText with blocks), `slug` (unique, auto from title), `publishedAt` (date),
   `author` (rel → users), `category` (rel → categories), `pinned` (checkbox),
+  `gazetteYear` and `gazetteNumber` (the entry's number in the Gazette, given
+  once on first publication, read-only, unique together), `withdrawnOn` (date,
+  decrees only),
   `featuredImage` (rel → media). Drafts enabled: query only
   `_status: { equals: 'published' }` on the frontend (the `src/lib/queries.ts`
   helpers already do).
@@ -91,8 +94,8 @@ must look right on the sand background without external wrappers.
 - Azeegle Maps' second colour: `lagoon-700…300`.
 - Cherry Blossom (GirlieTown's style): `blossom-900…100` — rose for text
   (700), the leaves' pink for rules (400), petals for tints (300–100),
-  `blossom-plank`, cherry planks at their palest, the Gazette's ground for
-  the style, and for GirlieTea in the Times `blossom-tea` (its sheet),
+  the palest (100) is the Gazette's paper in the style; and for GirlieTea in
+  the Times `blossom-tea` (its sheet),
   `blossom-berry` (kickers and links) and `blossom-mauve` (names and dates).
   Styles fill each design's accent slots
   (`src/components/styles/slots.ts`), may swap its faces and switch on its
@@ -105,15 +108,52 @@ must look right on the sand background without external wrappers.
   `font-bubbly` (Fredoka — Cherry Blossom's headlines and labels). The Times:
   `font-nameplate` (Grenze Gotisch, 700 only), `font-news` and `font-story`
   (Newsreader — headlines, and running text) and `font-desk` (Archivo — its
-  small print). Stream C loads them via `next/font/google` with CSS variables
+  small print). The Gazette's Encode Sans and Fredoka are files in
+  `src/app/(frontend)/fonts`, loaded with `next/font/local`, so that a build
+  never waits for them. Stream C loads the others via `next/font/google` with CSS variables
   such as `--font-alegreya` and `--font-newsreader` on `<html>` (tokens already
   reference those variables; loading them activates the real fonts). The
   layout is every page's, so only the faces of the site's base dress are
   preloaded.
 
-Voice: official gazette of a small proud nation — restrained,
-typographic, lightly heraldic (hairline double rules, small-caps eyebrows, a
-seal motif), sun-bleached rather than gilded. Not a startup landing page.
+The sand, the serif and the small capitals are the dress of what belongs to no
+paper: sign-in, the account pages, parts of the maps. Voice there: restrained,
+typographic, sun-bleached rather than gilded. Not a startup landing page.
+
+## The Gazette
+
+`src/components/gazette/gazette.css` is the whole look; its classes begin with
+`gz-`. The shared content blocks ask for the site's tokens (`font-display`,
+`sand-…`, `--accent`), and the sheet points those at the Gazette's own inside
+`.gazette`, so a new block needs a rule there only where it looks wrong.
+
+- **Colours:** ink `#0a1b2a` on white, `#3f5160` for what is secondary, hairlines
+  `#b4c0c8`, and the flag's three: sea for the masthead, the record and the
+  footer, coral for what is in force, saffron for who Azania is and for one bar
+  under the masthead. No tints, shadows, round corners or double rules.
+- **The strip** (`.gz-row` lays it out, `.gz-paper` paints it) is one column on
+  every page, 17% of a phone and never under 52 px. `--paint` is its colour
+  (`.gz-red`, `.gz-blue`, `.gz-yellow`, `.gz-over`, `.gz-unpainted`); paint always has
+  a word beside it that says the same.
+- **Type:** Encode Sans, one variable file. Text at 100% width, titles 112%
+  and ExtraBold, the name and the numbers at 125%. Numbers of two figures and
+  more are set at 75%, so that any number fills the strip (`src/gazette/figures.ts`).
+  Text is hardly ever under 16 px, and nothing is set in capitals but the name.
+- **Numbers:** "No.", the figure and the year stand on the strip and nothing
+  else does. "In force since …" stands in the line above the title. The short
+  form, 2026/2, is for quoting, in the citation line and other entries' margins.
+- **Words:** the Government speaks as a government: no server, players,
+  Minecraft, roleplay or Rulercraft in fixed texts, and no Chancellery, Council
+  or Charter, which don't exist. The out-of-character line under the footer is
+  the website's. The yellow band's, the footer's and the motto's words are
+  approved as they stand (`src/gazette/words.ts`, `src/components/gazette`).
+- **Styles:** an office in a style keeps the strip, the number, the crest and the
+  text face; the style brings the paper (`record-ground`, `record-ink`,
+  `record-quiet`, `record-line` in `src/components/styles/slots.ts`), the titles'
+  face and a mark before its name.
+- **Outside the site:** the share card (`src/components/og/gazette.tsx`), the
+  sheet on Azeegle's stand and the feed's page (`public/feed.xsl`) repeat the
+  strip, the name and the yellow bar, with values of their own.
 
 ## Azania's story
 
