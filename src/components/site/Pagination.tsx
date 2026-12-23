@@ -23,6 +23,12 @@ const TONES = {
     muted: 'font-typewriter text-aniline-900/60',
     count: `${COUNT} font-typewriter text-aniline-900`,
   },
+  hub: {
+    rule: 'border-azeegle-sky',
+    link: 'font-body font-semibold! text-[15px]! text-azeegle-sea underline-offset-4 hover:underline',
+    muted: 'font-body text-[15px]! text-azeegle-mute',
+    count: 'font-body text-[15px] text-azeegle-ink',
+  },
 } as const
 
 type PaginationProps = {

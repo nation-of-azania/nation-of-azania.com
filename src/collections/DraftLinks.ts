@@ -13,6 +13,8 @@ import {
 } from 'payload'
 
 import { hasRole, type Role } from '../access'
+import { isForeign, refusal } from '../access/press'
+import { getScope } from '../access/scope'
 import { DRAFT_LINK_DEFAULT_DAYS, DRAFT_LINK_MAX_DAYS } from '../lib/draftLinks'
 import { Articles } from './Articles'
 
@@ -69,6 +71,10 @@ const prepare: CollectionBeforeChangeHook = async ({ data, req, operation }) => 
   })
   if (idOf(article.context) == null) {
     throw new APIError('Choose where the article is published before sharing it.', 400, undefined, true)
+  }
+  // A link would show a foreign firm's article on this site before anyone here had read it.
+  if (!hasRole(req.user, 'admin', 'editor') && isForeign(await getScope(req), idOf(article.context))) {
+    throw refusal('Drafts of a foreign firm can’t be shared by link. Hand the article in instead.')
   }
   return { ...data, token: newToken(), createdBy: req.user.id }
 }

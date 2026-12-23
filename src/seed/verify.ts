@@ -62,12 +62,12 @@ try {
 
   // ── Contexts ──────────────────────────────────────────────────────────
   const contexts = await payload.find({ collection: 'contexts', limit: 50, depth: 0 })
-  check(contexts.totalDocs === 12, 'contexts: 12', `found ${contexts.totalDocs}`)
+  check(contexts.totalDocs === 13, 'contexts: 13', `found ${contexts.totalDocs}`)
   const contextByPath = new Map(contexts.docs.map((context) => [context.path, context]))
   const topLevel = contexts.docs.filter((context) => !context.parent)
   check(
-    topLevel.map((context) => context.slug).sort().join(',') === 'gov,intl,times',
-    'contexts: three top-level contexts',
+    topLevel.map((context) => context.slug).sort().join(',') === 'gov,intl,news,times',
+    'contexts: four top-level contexts',
     topLevel.map((context) => context.path).join(', '),
   )
   check(
@@ -283,7 +283,7 @@ try {
 
   // ── Pages ─────────────────────────────────────────────────────────────────
   const pages = await payload.find({ collection: 'pages', limit: 10, depth: 0 })
-  check(pages.totalDocs === 1, 'pages: 1', `found ${pages.totalDocs}`)
+  check(pages.totalDocs === 2, 'pages: 2', `found ${pages.totalDocs}`)
   const about = pages.docs.find((doc) => doc.slug === 'about')
   check(Boolean(about), 'pages: about exists with explicit slug "about"')
   check(about?._status === 'published', 'pages: about published')

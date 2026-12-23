@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { AZEEGLE_NEWS, WHO_MAY_WRITE, whoMayWriteContent } from '../press/words'
 import { aboutContent } from './content'
 import { ensureContext, ensurePage, ensureUser, log, TOP_LEVEL_CONTEXTS } from './helpers'
 
@@ -42,6 +43,8 @@ export async function bootstrapProduction(payload: Payload): Promise<void> {
     context: contexts[0].id,
     _status: 'published',
   })
+  const news = await ensureContext(payload, { ...AZEEGLE_NEWS, order: 4, listed: true })
+  await ensurePage(payload, WHO_MAY_WRITE.slug, { title: WHO_MAY_WRITE.title, content: whoMayWriteContent(), context: news.id, _status: 'published' })
   // The seed username doubles as the admin's Minecraft name (it keeps its case
   // there; the login itself is stored lowercased).
   await ensureUser(payload, { name: username, minecraftName: username, username, password, role: 'admin' })

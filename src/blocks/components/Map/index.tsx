@@ -145,6 +145,24 @@ const VOICES: Record<
     value: 'font-typewriter text-sm text-aniline-900',
     well: 'bg-stock-onionskin',
   },
+  // Azeegle News: flat and rounded, in its own blues.
+  hub: {
+    avatar: 'hub',
+    button: 'text-azeegle-ink underline underline-offset-2 hover:decoration-2',
+    caption: 'mt-[9px] font-body text-sm leading-normal text-azeegle-mute',
+    captionPrefix: null,
+    frame: 'overflow-hidden rounded-2xl bg-azeegle-haze font-body',
+    label: 'font-body text-[13px] leading-normal text-azeegle-mute',
+    link: 'text-azeegle-ink underline underline-offset-2 hover:decoration-2',
+    monogram: '[&>span]:bg-azeegle-sky',
+    name: 'font-azeegle text-[22px] leading-[1.1] font-bold text-azeegle-ink',
+    note: 'bg-azeegle-haze text-azeegle-mute',
+    offline: 'bg-white/95 font-body text-azeegle-mute',
+    plate: 'px-4 pt-3.5 pb-4',
+    survey: 'mt-1.5 font-body! tracking-normal! text-[13px]! leading-normal text-azeegle-mute',
+    value: 'text-[15px] leading-snug text-azeegle-ink',
+    well: 'bg-azeegle-haze',
+  },
 }
 
 /**
@@ -159,6 +177,7 @@ const CLAIM_INK: Record<Tone, string> = {
   times: COLOR.cinnabar,
   international: COLOR.verdigris600,
   underground: COLOR.aniline700,
+  hub: COLOR.azeegleInk,
 }
 
 /** "Cape_Agulhas" as Towny spells it, "Cape Agulhas" as a reader says it. */
@@ -174,6 +193,7 @@ const OFFLINE: Record<Tone, string> = {
   times: 'Map pictures unavailable: the Rulercraft map isn’t answering. Our marks stay put.',
   international: 'Base map unavailable — the Rulercraft map is not answering. Features as filed.',
   underground: 'The map isn’t answering, so there’s no ground to show. Our marks were made by hand and are still here.',
+  hub: 'The Rulercraft map isn’t answering, so the ground is blank. The marks are as drawn.',
 }
 const OFFLINE_BLOSSOM = 'The map’s having a little lie-down, so the ground’s gone plain for now. Our pins are still here.'
 

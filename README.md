@@ -92,7 +92,7 @@ one in the panel (Users → edit → New Password).
 `pnpm seed` creates a demo nation with placeholder lore: a coastal trading
 nation with a harbour capital, Port Azania, and a lighthouse on Founders'
 Point. None of it is Azania's real story (that is in `docs/CONTRACT.md` →
-Azania's story), so never carry it over into a live page. It includes twelve contexts (the three top-level ones, two Government
+Azania's story), so never carry it over into a live page. It includes thirteen contexts (the four top-level ones, Azeegle News with no branch yet, two Government
 offices and GirlieTown, two Times desks and the GirlieTea column, and
 International's Transport Catalogue › Road Initiative › Case Studies, four
 levels deep), six accounts, nine byline profiles (IPaaat as Co-Leader in
@@ -100,7 +100,7 @@ Government, Editor-in-Chief of the Times and Representative of Azania in
 International, a shared "Luixtiter, Chancellor" and "The Editors",
 DefinitelyCasi for GirlieTown, and the demo staff), four media items (two
 generated banner images, the Lighthouse `.glb` and a Litematica build), the
-About page, and fourteen articles that exercise every content block:
+About page, the page on who may write in Azania, and fourteen articles that exercise every content block:
 
 - **Government:** the Charter (a pinned decree), *"The Lighthouse on Founders'
   Point, Relit"* (an interactive 3D model you can orbit), the Founding Day
@@ -139,6 +139,14 @@ Three things describe a person here. Their **role** sets their reach, their
 | **Editor** (`editor`)      | Publish anything in every context; manage media and every profile; use every block. |
 | **Admin** (`admin`)        | Everything, plus accounts, grants, top-level contexts and their designs.     |
 
+The Gazette and the Times are written by Azania's own people. A grant there
+does nothing for a guest, or for a player who doesn't live in Azania, unless
+the context (or one above it) is marked *Open to invited guests*, as the
+Guest Column is; an admin who gives one anyway is told
+(`src/access/scope.ts` → `within`, `src/collections/Users.ts`). A firm from
+another nation appears in Azeegle News instead: see
+[Foreign press](#foreign-press).
+
 ### Context grants
 
 An admin grants a resident access under Users → edit → *Context access*: a
@@ -170,8 +178,9 @@ account never write a word. In order:
 1. **You in the game**: a card for each name they play under, with its head,
    the town it lives in (or rules) and its nation, linked to their pages on
    Azeegle Maps, under a picture of the town's own ground; and what they may
-   do on the map, in plain words; and **Your players**, where they add or
-   change a name by walking (below).
+   do on the map, in plain words; and **Your players**, the names on their
+   account, which an admin adds or changes (or they do, while walks are on:
+   *Sign-up*, below).
 2. **What you've drawn**: their places, roads and events, newest first, with
    the town, in any nation; and what's been taken off the map, of theirs or
    by them, to put back while it's kept.
@@ -192,8 +201,8 @@ a few small queries, and an account without a player name never reads the
 world.
 
 Everyone manages their own account there, not in the admin panel. The names
-they play under are added by walking in the game (*Sign-up*, below), or typed
-in by an admin (Users → *Java name* and *Bedrock name*), since on Azeegle Maps
+they play under come from their invitation, or are typed in by an admin
+(Users → *Java name* and *Bedrock name*), since on Azeegle Maps
 they decide which towns someone lives in, and so may draw in: nobody may claim
 another player's name. The Java name (`minecraftName` in the
 code) is also their head on bylines (byline profiles follow a change). The
@@ -205,10 +214,9 @@ towns count as theirs; either name may be left empty
 Changing the password asks for the current one and
 signs every other device out (`src/app/(frontend)/account/actions.ts`). The
 actions run as the signed-in user with access control on, so nobody can
-change their own access level. A forgotten password, or sign-in name, is got
-back at `/login/reset` by the same walk; the accounts that run the site
-(admins, editors, diplomats, GovSec's and those who may publish), and any
-without a player name, are reset by an admin under **Administration → Users**.
+change their own access level. A forgotten password, or sign-in name, is an
+admin's to see to, under **Administration → Users**: they set a new password
+and tell the player, who changes it on their own page.
 
 Being signed in means nothing by itself: a guest is signed in too. Payload's
 own defaults say otherwise, so what they leave open is closed in the
@@ -231,12 +239,38 @@ however the request arrives.
 
 ### Sign-up
 
-Accounts are for players of any nation, by invitation. An admin makes one
-under **Administration → Invitations** (how many accounts it's good for, and
-until when) and sends its link, `/join/<code>`. Whoever opens it picks their
-player from those online, walks to a spot near them in the game and then to a
-second, and chooses a sign-in name and a password. No email is asked for, and
-nothing about the real person.
+Accounts are for players of any nation, by invitation, and only admins
+invite. Under **Administration → Invitations** they enter the player's
+Minecraft name (with the dot, for Bedrock), save, and send the link,
+`/join/<code>`. Whoever opens it chooses a sign-in name and a password, and
+the account is made with that name on it. No email is asked for, and nothing
+about the real person. The admin vouches for the name: until it's used, the
+link is as good as the account, so it goes to that player alone.
+
+**Azania's own and everyone else** are invited the same way. An account made
+by invitation is a *Player*: it counts as a member of Azania while the name on
+it lives in one of Azania's towns, as the Rulercraft map lists them, and as
+someone from elsewhere otherwise, and that follows them when they move. An
+admin may still make someone a *Resident*, a member wherever they live.
+*May add photos* is ticked by hand, too (Users → Azeegle Maps).
+
+**An invitation without a name** is good for as many accounts as it says (a
+whole town, say). Each person tells their name in the game, which becomes the
+account's display name and nothing more: the player is theirs, and with it
+their town on the map, once an admin has entered the name under Users.
+
+One account a player: nobody is invited, or gets in, whose player already has
+one. An invitation's places are counted in one step by the database
+(`takePlace` in `src/lib/invites.ts`), so a rush can't overfill it.
+
+#### Proving a player by walking (off)
+
+Until 23 December 2026 nobody vouched: whoever opened an invitation walked to
+two spots in the game to prove which player they were, and a player could
+add a name, or get back a password, the same way. It's **turned off for now**
+by `WALKS_ON` in `src/maps/walk.ts`; the server refuses every step of it, and
+the pages say to ask an admin. Set to `true`, it all works again, for
+invitations that name nobody. How it works:
 
 **What the walk proves**: that whoever is at the page can move that player,
 now. The spots are random, 24 to 44 blocks apart and told one at a time, and
@@ -294,6 +328,7 @@ which article types exist there:
 | **Times**         | The Azanian Times | News, Feature, Analysis, Opinion                      |
 | **International** | International     | Announcement, Standard, Resolution, Report, Case study |
 | **Underground**   | Illegal papers, any number | Leaflet, Leak, Manifesto, Story, Worry, Small ad |
+| **Azeegle News**  | Azeegle News      | News, Feature, Analysis, Opinion                      |
 
 URLs follow the tree:
 
@@ -315,11 +350,12 @@ in `src/components/designs/` (`types.ts` lists what a design renders).
 
 **Gazette** is the Government's official record (`src/components/gazette`),
 printed like a public sign: white paper, one family of type (Encode Sans),
-and the flag's three colours, each with one meaning.
+and the flag's three colours, each with one meaning and softened to be read
+beside.
 
 - **The strip says what an entry is.** Every page has a painted strip down its
-  left edge with the entry's number on it: red for a decree in force, orange
-  for what is on the record, yellow for who Azania is. A decree that was
+  left edge with the entry's number on it: red for a decree in force, a light
+  orange for what is on the record, yellow for who Azania is. A decree that was
   withdrawn turns orange, and its number is painted over. The line above the
   title says it in words, "In force since 29 October 2026", so nothing hangs
   on the colour alone.
@@ -415,6 +451,65 @@ name, emblem and tagline, and has none of its own.
   migration with two demo pieces: a pinned leaflet that explains to writers
   how the board is used, and an unsigned worry. All of it is ordinary
   content, to be renamed, edited or deleted in the desk.
+
+### Foreign press
+
+**Azeegle News** (`/news`, the Azeegle News design) is a hub fed by three
+kinds of source, mixed newest first (`src/lib/press.ts` → `getNewsFront`):
+
+- **Branches**, one for each nation (`/news/<nation>`): articles by licensed
+  firms from there, hosted here. Several firms may share a branch. It's
+  Azeegle's, not that nation's voice, and is a 404 until something in it is
+  published.
+- **Links** to firms' own websites: a headline, a line and an https address.
+  The server never reads the page behind one.
+- **The Azanian Times**' newest articles, as links into the Times, which
+  stays written by Azania's own people.
+
+A firm needs a licence, and nothing of its own appears before Azania's staff
+have looked at it. `/news/who-may-write` is the page to send someone to who
+asks whether they may write in Azania.
+
+1. **Apply**, at `/account/press`, with an account that has a player: the
+   firm's name, its nation, what it covers, who runs it, and whether it
+   publishes with Azeegle or on its own website. One application or licence
+   to an account, three applications in 30 days.
+2. **Decide**, under *Foreign press → Press licences*. Editors and admins see
+   who asks and whether anyone behind the firm, or its nation, is on a
+   sanction list, staff-only lists included; granting it all the same takes a
+   tick. Correct the nation's spelling before granting: the branch is named
+   after it. A grant finds or opens the branch, gives the firm's people
+   *Write drafts* there and makes their bylines. Staff can add other accounts
+   as writers on the licence. Don't set any of this by hand.
+3. **Hand in.** An article is handed in from its sidebar or `/account/press`,
+   and can't be changed from then on, only taken back. A firm with its own
+   website hands in links there instead, to pages on that website only, ten a
+   day at most.
+4. **Pass it**, or **send it back** with a note: an article by publishing it,
+   a link under *Foreign press → Links handed in*. A change to a published
+   article is drafted beside it and handed in the same way. The page behind a
+   link can change after it was passed; to take one down, set it to *Taken
+   down* there.
+
+| Decision      | What was published                   | The firm                        |
+| ------------- | ------------------------------------ | ------------------------------- |
+| **Refused**   | There is nothing                     | Reads why; may apply again      |
+| **Suspended** | Stays up, articles under a notice    | Writes and hands in nothing     |
+| **Withdrawn** | Taken down; articles kept as drafts  | Keeps its texts, writes nothing |
+
+A suspended or withdrawn licence can be granted again; what was taken down
+is then published again one by one. There is no email, so decisions, their
+reasons and notes are read on `/account/press`; what waits for staff is
+listed on the desk's first page.
+
+The rules are the collections' own (`src/collections/PressLicences.ts`,
+`PressSubmissions.ts`, `NewsLinks.ts`, `Articles.ts` → `keepPressRules`; what
+they share is in `src/access/press.ts`, the limits in `src/press/licence.ts`),
+so they hold however a request arrives; `pnpm test:press` tries them. A firm's
+writers upload pictures only, 4 MB at most, and those are named at random and
+unlisted (`held`) until an article with them is passed. What foreign firms
+write isn't in `/feed.xml`, and is announced in Discord only through a channel
+chosen for its branch or for Azeegle News.
 
 ### Styles
 
@@ -521,7 +616,7 @@ Every context has an RSS feed of its published articles and those of
 everything below it, newest first, thirty at a time: `/gov/feed.xml` is
 the whole Gazette, `/gov/girlietown/feed.xml` the town's record in it,
 `/times/girlietea/feed.xml` the column, and `/feed.xml` everything the
-nation publishes (so no underground paper). Each item carries the article's title and permalink,
+nation publishes (so no underground paper, and nothing from Azeegle News). Each item carries the article's title and permalink,
 its first publication date, the byline's name (never an address; accounts
 have none), its type and context as categories, the excerpt, the full
 text as HTML (pictures and galleries as themselves, a panel as a bordered
@@ -2437,6 +2532,7 @@ import map. Without that handler, the production admin panel renders blank.
 | `pnpm test:address`       | What follows the site's address: the redirect from its first one, and the feeds' ids. |
 | `pnpm test:lists`         | Lists rendered down to players, and their changelog's sums. |
 | `pnpm test:gazette`       | The Gazette's numbers, register and paragraphs (on the seeded development database). |
+| `pnpm test:press`         | Foreign press as every kind of account, through REST and GraphQL (on the seeded development database, or a local Postgres). |
 | `pnpm test:curves`        | Map views' curved lines and the way their arrowheads point. |
 | `pnpm test:spawn`         | The way to a spot: which town's spawn or outpost, and the walk. |
 
@@ -2468,6 +2564,7 @@ src/
 │  ├─ underground/      # the rebel press: its board, its papers and inks
 │  └─ members/          # resident area (login form, header)
 ├─ contexts/            # designs and article types, the context tree
+├─ press/               # foreign press: what a licence can be, and its limits (pure); the opening page's words
 ├─ gazette/             # the Gazette's record: numbers, what is in force, the register's search, how a text is laid out (pure)
 ├─ fields/              # shared fields: auto-generated slug, Java and Bedrock names
 ├─ lists/               # lists rendered down to players, and their changelog's sums (pure)

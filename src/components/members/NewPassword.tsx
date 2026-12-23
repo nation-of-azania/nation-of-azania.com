@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { CheckMark, Field } from './FormControls'
 
-/** Mirrors MIN_PASSWORD_LENGTH in src/lib/walk.ts, which decides. */
+/** Mirrors MIN_PASSWORD_LENGTH in src/lib/invites.ts, which decides. */
 const LEAST = 10
 
 type Props = {

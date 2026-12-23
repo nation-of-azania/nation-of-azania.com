@@ -1,6 +1,6 @@
 /**
  * Who may add, change, take away and own what on Azeegle Maps, in any
- * nation; a walk in the game that proves a player; and a sign-up by it. Asked
+ * nation; an account by invitation; and a walk in the game that proves a player. Asked
  * of Payload as each account, on the seeded development database (`pnpm
  * seed` first), in SQLite only, against the world as it's last saved or
  * read; takes away what it adds.
@@ -15,9 +15,11 @@ import { describe } from '../src/lib/describe'
 import { changeOwnership } from '../src/lib/ownership'
 import { worldReading } from '../src/lib/snapshot'
 import { undoWork } from '../src/lib/undoWork'
+import { acceptInvite } from '../src/lib/invites'
 import { arrive, beginWalk, finishJoin, finishLink, finishReset, type Tools } from '../src/lib/walk'
 import type { Point } from '../src/maps/geo'
 import { changeLevel, livesIn, mayAddPhotos, mayTakeAway, ownerStanding } from '../src/maps/standing'
+import { WALKS_ON } from '../src/maps/walk'
 import type { WorldTown } from '../src/maps/world'
 import type { User } from '../src/payload-types'
 
@@ -219,6 +221,53 @@ try {
   const undone = await undoWork(payload, mayor.id, since, admin.id)
   check(undone.removed === 1 && undone.reverted === 2 && (await lines()) && Boolean((await raw(junk.id)).deletedAt) && (await raw(bakery.id)).name === 'Neighbour’s', 'an account’s work is undone, and nobody else’s')
 
+  // ── An invitation that names its player ────────────────────────────────────
+  const inviteFor = async (data: object) => {
+    const made = await payload.create({ collection: 'invites', data: { most: 1, expiresAt: new Date(Date.now() + 60_000).toISOString(), ...data }, user: admin, overrideAccess: false })
+    undo.unshift(() => payload.delete({ collection: 'invites', id: made.id }))
+    return made
+  }
+  const accountCalled = async (username: string) => {
+    const [account] = (await payload.find({ collection: 'users', where: { username: { equals: username } }, depth: 0 })).docs
+    if (account) undo.unshift(() => payload.delete({ collection: 'users', id: account.id }).catch(() => null))
+    return account
+  }
+  const vouched = `V_${stamp}`.slice(0, 16)
+  const forOne = await inviteFor({ player: ` ${vouched} `, most: 5 })
+  check(forOne.player === vouched && forOne.most === 1 && forOne.note === vouched, 'an invitation that names a player is for one, and is called after them')
+  check(await refused(inviteFor({})), 'one that names nobody says who it’s for')
+  check(await refused(inviteFor({ player: 'no such name!' })), 'a name no player could have is refused')
+  check(await refused(payload.create({ collection: 'invites', data: { note: 'x', most: 1, expiresAt: new Date().toISOString() }, user: mayor, overrideAccess: false })), 'only admins invite')
+  const mine = { username: `vouched-${stamp}`, password: PASSWORD, confirm: PASSWORD }
+  check(!(await acceptInvite(payload, { code: 'nonsense-code', ...mine })).ok, 'no account without an invitation')
+  const asPlayer = await acceptInvite(payload, { code: forOne.code!, ...mine, username: vouched })
+  check(!asPlayer.ok && Boolean(asPlayer.errors?.username), 'nor with the player’s name to sign in by')
+  // Twice in the same moment, under two sign-in names, and as somebody else: one account, for the player named.
+  const both = await Promise.all([
+    acceptInvite(payload, { code: forOne.code!, ...mine, name: 'Somebody_Else' }),
+    acceptInvite(payload, { code: forOne.code!, ...mine, username: `${mine.username}-2` }),
+  ])
+  const theirs = [await accountCalled(mine.username), await accountCalled(`${mine.username}-2`)].filter(Boolean)
+  check(both.filter(({ ok }) => ok).length === 1 && theirs.length === 1, 'an invitation for one makes one account, however fast it’s asked')
+  const taken = `twin-${stamp}`
+  const twins = await inviteFor({ note: `Twins ${stamp}`, most: 2 })
+  const pair = await Promise.allSettled([1, 2].map(() => acceptInvite(payload, { code: twins.code!, ...mine, username: taken, name: 'Says_So' })))
+  await accountCalled(taken)
+  check(pair.filter((one) => one.status === 'fulfilled' && one.value.ok).length === 1 && (await payload.findByID({ collection: 'invites', id: twins.id, depth: 0 })).used === 1, 'a form sent twice makes one account and takes one place')
+  check(theirs[0]?.minecraftName === vouched && theirs[0].role === 'player' && !theirs[0].bedrockName, 'with the name the admin gave, whatever the form says, and a player’s access')
+  check(!(await acceptInvite(payload, { code: forOne.code!, ...mine, username: `${mine.username}-3` })).ok, 'and is used up')
+  check(await refused(inviteFor({ player: vouched.toLowerCase() })), 'nobody is invited who has an account, in any case')
+  const phone = await inviteFor({ player: `.P${stamp}`.slice(0, 16) })
+  check((await acceptInvite(payload, { code: phone.code!, ...mine, username: `phone-${stamp}` })).ok && (await accountCalled(`phone-${stamp}`))?.bedrockName === phone.player, 'a name with a dot goes on as the Bedrock one')
+  const open = await inviteFor({ note: `Open ${stamp}`, most: 2 })
+  const nameless = await acceptInvite(payload, { code: open.code!, ...mine, username: `open-${stamp}` })
+  check(!nameless.ok && Boolean(nameless.errors?.name), 'an invitation that names nobody asks who they are')
+  check((await acceptInvite(payload, { code: open.code!, ...mine, username: `open-${stamp}`, name: 'Says_So' })).ok, 'and makes an account')
+  const saidSo = await accountCalled(`open-${stamp}`)
+  check(saidSo?.name === 'Says_So' && !saidSo.minecraftName && !saidSo.bedrockName, 'but only says the name: the player isn’t theirs until an admin adds it')
+  await payload.update({ collection: 'invites', id: open.id, data: { closed: true } })
+  check(!(await acceptInvite(payload, { code: open.code!, ...mine, username: `late-${stamp}`, name: 'Says_So' })).ok, 'a closed one makes no more')
+
   // ── The walk ───────────────────────────────────────────────────────────────
   const invite = await payload.create({ collection: 'invites', data: { note: `Test ${stamp}`, most: 1, expiresAt: new Date(Date.now() + 60_000).toISOString() } })
   undo.unshift(() => payload.delete({ collection: 'invites', id: invite.id }))
@@ -243,6 +292,7 @@ try {
     }
     return { ok: true as const, walk: now }
   }
+  check(WALKS_ON || (await beginWalk(payload, { purpose: 'reset', player })).ok === false, 'while walks are off, none is begun')
   check(!(await beginWalk(payload, { purpose: 'join', player, code: 'nonsense-code' }, tools)).ok, 'no walk to join without an invitation')
   online = false
   check(!(await beginWalk(payload, { purpose: 'join', player, code: invite.code! }, tools)).ok, 'nor for a player who isn’t online')

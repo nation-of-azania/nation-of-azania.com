@@ -1,14 +1,25 @@
+import { randomBytes } from 'node:crypto'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { APIError, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
+import {
+  APIError,
+  type AccessArgs,
+  type AccessResult,
+  type CollectionBeforeChangeHook,
+  type CollectionBeforeOperationHook,
+  type CollectionBeforeValidateHook,
+  type CollectionConfig,
+} from 'payload'
 
 import { isEditorOrAdmin, isEditorOrAdminField } from '../access'
 import { mayPictureAnyAbroadFor } from '../access/abroad'
 import { canDrawOnMap, mapRightsFor } from '../access/maps'
+import { DAY_MS, LIMITS, madeSince, refusal, writesFromAbroad } from '../access/press'
 import { canUseAdmin } from '../access/scope'
 import { hasRole } from '../access'
 import { playerNames } from '../maps/cartography'
 import { actingNames, mayAddPhotos } from '../maps/standing'
+import { PICTURE_TYPES } from '../press/licence'
 import { editedFilename, editStamp, renamedSizes } from '../lib/mediaNames'
 
 const filename = fileURLToPath(import.meta.url)
@@ -43,6 +54,44 @@ const onlyImagesFromTheMap: CollectionBeforeChangeHook = ({ operation, req }) =>
   if (typeof file.size === 'number' && file.size > PHOTO_MAX_BYTES) throw new APIError('That photo is too large: 4 MB at most.', 400, null, true)
 }
 
+const FROM_ABROAD = 'azaniaFromAbroad'
+
+/**
+ * What a foreign firm's writer uploads (src/access/press.ts →
+ * writesFromAbroad) can be fetched by whoever knows its address, like every
+ * file here. So until an article with it is passed it's named at random and
+ * left out of every listing (`held`), and it is a photograph of a sensible
+ * size, a few a day.
+ */
+const nameFromAbroad: CollectionBeforeOperationHook = async ({ args, operation, req }) => {
+  if (operation !== 'create' || !req.user || !req.file || !(await writesFromAbroad(req))) return args
+  req.context[FROM_ABROAD] = true
+  const extension = req.file.name.match(/\.([a-z0-9]{1,5})$/i)?.[1]?.toLowerCase() ?? 'jpg'
+  req.file.name = `press-${randomBytes(12).toString('hex')}.${extension}`
+  return args
+}
+
+const holdFromAbroad: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
+  if (!data || operation !== 'create' || !req.context[FROM_ABROAD]) return data
+  if (!PICTURE_TYPES.has(String(data.mimeType))) throw refusal('Only pictures can be uploaded: PNG, JPEG, WebP, GIF or AVIF.', 400)
+  if (Number(data.filesize ?? req.file?.size ?? 0) > LIMITS.pictureBytes) throw refusal('That picture is too large: 4 MB at most.', 400)
+  if ((await madeSince(req, 'media', 'uploadedBy', DAY_MS)) >= LIMITS.pictures) throw refusal(`${LIMITS.pictures} pictures in a day is the most. Go on tomorrow.`, 429)
+  data.held = true
+  return data
+}
+
+/**
+ * Every file is for everyone, but for pictures held for a foreign firm:
+ * those are listed for staff and whoever uploaded them. A file asked for by
+ * its address is served without looking it up, as each lookup would wake
+ * the database for every picture on every page (CLAUDE.md).
+ */
+const readMedia = ({ req, isReadingStaticFile }: AccessArgs): AccessResult => {
+  if (isReadingStaticFile || hasRole(req.user, 'editor', 'admin')) return true
+  const open = { held: { not_equals: true } }
+  return req.user ? { or: [open, { uploadedBy: { equals: req.user.id } }] } : open
+}
+
 /** Who a photo is from: the account, for staff, and the name they play under, for readers of the map. */
 const stampUploader: CollectionBeforeChangeHook = ({ data, operation, req }) => {
   if (operation !== 'create' || !req.user) return data
@@ -73,7 +122,7 @@ export const Media: CollectionConfig = {
       'Images, audio clips, 3D models (.glb) and Litematica schematics. Alt text is required for accessibility.',
   },
   access: {
-    read: () => true,
+    read: readMedia,
     // Whoever can write somewhere, whoever may draw on Azania Maps, and whoever may set photos abroad (images only, onlyImagesFromTheMap).
     // That last needs the world's residents (src/access/abroad.ts), so it's asked only of an upload itself, which carries
     // its data, never when Payload works out what an account may do (on every signed-in visit to /session).
@@ -119,6 +168,8 @@ export const Media: CollectionConfig = {
     focalPoint: true,
   },
   hooks: {
+    beforeOperation: [nameFromAbroad],
+    beforeValidate: [holdFromAbroad],
     beforeChange: [onlyImagesFromTheMap, stampUploader, renameEditedImage],
   },
   fields: [
@@ -136,6 +187,14 @@ export const Media: CollectionConfig = {
       label: 'Added by',
       access: { create: () => false, update: isEditorOrAdminField },
       admin: { description: 'The player who added it, as readers of the map see them.' },
+    },
+    {
+      name: 'held',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Held until an article with it is passed',
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true, condition: (data) => Boolean(data?.held), description: 'From a foreign firm. Nobody else sees it listed yet.' },
     },
     {
       name: 'uploadedBy',

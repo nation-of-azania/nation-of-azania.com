@@ -38,10 +38,10 @@
             --display: 'Alegreya', Georgia, 'Times New Roman', serif; --display-weight: 400;
             --label: 'Source Sans 3', system-ui, sans-serif; --body: 'Source Sans 3', system-ui, sans-serif;
           }
-          /* The Azania Gazette: ink on white under the flag's red and a yellow bar, in one family (src/components/gazette/gazette.css). */
+          /* The Azania Gazette: ink on white under its red and a yellow bar, in one family (src/components/gazette/gazette.css). */
           .design-gazette {
             --ground: #ffffff; --panel: #ffffff; --line: #b4c0c8; --ink: #0a1b2a; --muted: #3f5160;
-            --head: #0a1b2a; --accent: #0a1b2a; --rule: #ffce00; --link: #0a1b2a; --bar: #ca1a0a; --bar-text: #ffffff;
+            --head: #0a1b2a; --accent: #0a1b2a; --rule: #ffd13a; --link: #0a1b2a; --bar: #b62e23; --bar-text: #ffffff;
             --display: 'Encode Sans', Bahnschrift, Arial, sans-serif; --display-weight: 800;
             --body: 'Encode Sans', Bahnschrift, Arial, sans-serif; --label: 'Encode Sans', Bahnschrift, Arial, sans-serif;
             --label-size: 14px; --label-weight: 700; --label-spacing: 0; --label-case: none;
@@ -78,6 +78,12 @@
             --display: 'Stick No Bills', 'Arial Narrow', Impact, sans-serif; --display-weight: 800;
             --label: 'Courier Prime', 'Courier New', monospace; --body: 'Courier Prime', 'Courier New', monospace;
           }
+          /* Azeegle News: the company's blue on its haze, in its rounded face. */
+          .design-hub {
+            --ground: #eef6fa; --panel: #ffffff; --line: #cfe6f3; --ink: #0b2a40; --muted: #47627a;
+            --head: #0b2a40; --accent: #0f5f93; --rule: #f6a81f; --link: #0f5f93; --bar: #0b2a40; --bar-text: #ffffff;
+            --display: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; --display-weight: 500;
+          }
           /* Cherry Blossom (GirlieTown): rose in the accent's places, the bubbly face for headlines and labels. */
           .style-blossom {
             --panel: #fbe7ee; --line: #f2b4cb; --accent: #9b2f5e; --rule: #e58fb3; --link: #9b2f5e;
@@ -87,7 +93,7 @@
           /* In the Gazette, its pink paper with dark cherry on it. */
           .style-blossom.design-gazette {
             --ground: #fbe7ee; --panel: #fbe7ee; --line: #e58fb3; --ink: #3d0b24; --muted: #6e2a4b;
-            --head: #3d0b24; --accent: #7d2353; --link: #7d2353; --rule: #ffce00;
+            --head: #3d0b24; --accent: #7d2353; --link: #7d2353; --rule: #ffd13a;
           }
           /* On the Times's desks, a sheet of its own: GirlieTea's pink, the guest column's envelope. */
           .style-blossom.design-times {

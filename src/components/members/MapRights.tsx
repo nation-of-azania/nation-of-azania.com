@@ -5,6 +5,7 @@ import { cn } from '@/blocks/components/shared'
 import { LinkButton } from '@/components/site/LinkButton'
 import type { Homes, HomeTown, Player } from '@/lib/playerPage'
 import { MAPS_PATH } from '@/maps/url'
+import { WALKS_ON } from '@/maps/walk'
 
 import { CheckMark } from './FormControls'
 
@@ -147,10 +148,22 @@ export function MapRights({ player, abroad, className }: { player: Player; abroa
           <Line not>An admin has switched off drawing for your account. If you think that’s a mistake, ask one</Line>
         ) : names.length === 0 && !rights.nation && drawsIn.length === 0 ? (
           <Line not>
-            <a className={link} href="#your-players">
-              Add your player
-            </a>{' '}
-            and you can draw in the town you live in, in any nation
+            {WALKS_ON ? (
+              <>
+                <a className={link} href="#your-players">
+                  Add your player
+                </a>{' '}
+                and you can draw in the town you live in, in any nation
+              </>
+            ) : (
+              <>
+                Once an admin has added{' '}
+                <a className={link} href="#your-players">
+                  your player
+                </a>
+                , you can draw in the town you live in, in any nation
+              </>
+            )}
           </Line>
         ) : null}
         {acts && !rights.photos ? <Line not>Adding photos needs an admin’s word first. Ask one if you have some to share</Line> : null}
