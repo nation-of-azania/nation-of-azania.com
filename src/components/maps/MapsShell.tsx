@@ -2011,9 +2011,15 @@ export function MapsShell({ data: served, children }: ShellProps) {
               return (
                 // On a phone, the controls in a row under the search, the zoom beneath; the box lets presses
                 // through to the map (it spans the map's top corner, where a road's lane may lie under a finger).
-                <div className="pointer-events-none absolute right-3 top-16 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+                // The box itself takes no layer: the row has its own, which rises over the search and the sheet while
+                // one of its panels is open. Seven buttons close up on the narrowest phone; large text wraps them.
+                <div className="pointer-events-none absolute left-3 right-3 top-16 flex flex-col items-end gap-2 [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-10">
                   {notes}
-                  <div className="flex items-start gap-2">{controls}</div>
+                  <div
+                    className="flex flex-wrap items-start justify-end gap-2 has-[[aria-expanded=true]]:z-40 max-[22rem]:has-[>:nth-child(7)]:gap-x-0.5"
+                  >
+                    {controls}
+                  </div>
                   {zoom}
                 </div>
               )

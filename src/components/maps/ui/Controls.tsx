@@ -165,7 +165,7 @@ export function LayerMenu({
   return (
     <Popover icon="layers" label="Layers" pressed={layers.length < 4 || changed} width="w-72">
       {/* The viewer's own settings first, then the layers; the whole scrolls within a short window. */}
-      <div className="max-h-[calc(100vh-7rem)] overflow-y-auto">
+      <div className="max-h-[var(--az-own,calc(100vh-7rem))] overflow-y-auto">
       <p className={cn(EYEBROW, 'px-2 pt-1')}>
         Appearance
         <HintMark
@@ -296,7 +296,7 @@ export function Legend({ globe }: { globe: boolean }) {
   const reach = CAPITAL_WAR_RADIUS.toLocaleString('en-GB')
   return (
     <Popover icon="info" label="Legend" width="w-[28rem] max-w-[calc(100vw-1.5rem)]">
-      <div className="max-h-[70vh] overflow-y-auto px-1 pb-1">
+      <div className="max-h-[var(--az-own,70vh)] overflow-y-auto px-1 pb-1">
         <p className={cn(EYEBROW, 'px-1 pt-1')}>Roads</p>
         <ul className="mt-1 grid grid-cols-2 gap-x-2">
           {(Object.keys(ROAD_KINDS) as (keyof typeof ROAD_KINDS)[]).map((kind) => {
