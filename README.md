@@ -2000,13 +2000,24 @@ can be set side by side (`#compare/nation/…/…`). The charts (`charts.tsx`,
 `explore.tsx`, `Web.tsx`) are SVG drawn from the report's figures, worked out
 in `figures.ts`, and answer to the pointer, a tap and the keyboard; one whose
 figures a report lacks isn't drawn. A player's last three days are a line of
-time to step along, drag or play (`Trail.tsx`), with a sketch of the country
-beside it (`Sketch.tsx`, drawn from the towns the report itself knows, so
-nothing more is asked for). It goes from sighting to sighting and never
+time to step along, drag or play (`Trail.tsx`), with a still map
+beside it (`Sketch.tsx`): the live map's one picture of the world, quietened,
+and, looked at closely, at most fifteen tiles straight from the Rulercraft map,
+so no function runs for it; the names on it are of the towns the report itself
+knows. It goes from sighting to sighting and never
 between them: lines are straight joins, a teleport or a flight is dashed, and
-where nobody looked there's none. Whom a player has to do with (`Ties.tsx`) is
-told apart as company, sides in battle and unclear, each with what it rests
-on; gatherings and usual trips are in `Ground.tsx`. Azania's own can be at a
+where nobody looked there's none. Friends and opponents are told for the
+nations together (`Relations.tsx`, worked out in `sides.ts`): who fights
+side by side, who fights each other and whose players spend time together, with
+a picture in which those who fight together stand together; a nation chosen
+there, or opened as a file, has its own. A player's (`Ties.tsx`) begin with the
+nations they fought for and against, then the people: company, sides in battle
+and unclear, each with what it rests on, and two who fought each other before
+they came to be of one nation apart from opponents. Being online at the same
+time is only in a player's file, since it says nothing of friendship.
+Gatherings and usual trips are in `Ground.tsx`, on the same still map: marks
+that would lie on one another are one with a number, which looks closer, and
+the one chosen opens on the live map. Azania's own can be at a
 gathering abroad, where a director sees them marked. To anyone not cleared
 `/govsec` is an unknown address, status and title included; an account that is
 gets a link to it before its name in the government's masthead

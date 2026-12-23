@@ -20,8 +20,8 @@ import { Finder } from './Finder'
 import { Findings } from './Finding'
 import { Ground } from './Ground'
 import { gatheringsOf, tellsWays } from './places'
+import { hasRelations, Relations } from './Relations'
 import { Face, LINK, nameOf, OursTag, sessionWords, strengthAt, Ways, type Way } from './marks'
-import { DashboardWeb, hasWeb } from './Web'
 import { agoWords, comparedOf, compareHash, count, fileOf, hashOf, homeOf, hourWords, inWords, listed, nationIn, playerIn, playersOf, sessionNow, subjectOf, townIn, YOUNG_DAYS, type Subject } from './words'
 
 // The marks of the battle record, which the map's own sheet draws.
@@ -301,6 +301,16 @@ function Briefing({ report, now }: { report: Report; now: number }) {
         )}
       </div>
       {week ? <div className="mt-14">{turnout}</div> : null}
+      {hasRelations(report) ? (
+        <section aria-labelledby="gs-relations" className="mt-14">
+          <h2 className={H2} id="gs-relations">
+            Friends and opponents
+          </h2>
+          <div className="mt-2">
+            <Relations now={now} report={report} />
+          </div>
+        </section>
+      ) : null}
       {tellsWays(report) ? (
         <section aria-labelledby="gs-gather" className="mt-14">
           <h2 className={H2} id="gs-gather">
@@ -312,16 +322,6 @@ function Briefing({ report, now }: { report: Report; now: number }) {
             ) : (
               <p className="text-[16px] text-ink-700">Nowhere yet: it takes three players together in two readings of the map, and there {report.readings === 1 ? 'has' : 'have'} been {count(report.readings, 'reading')}.</p>
             )}
-          </div>
-        </section>
-      ) : null}
-      {hasWeb(abroad) ? (
-        <section aria-labelledby="gs-web" className="mt-14">
-          <h2 className={H2} id="gs-web">
-            Who goes with whom
-          </h2>
-          <div className="mt-4">
-            <DashboardWeb report={report} />
           </div>
         </section>
       ) : null}

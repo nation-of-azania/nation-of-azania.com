@@ -118,8 +118,13 @@ type Tie = PlayerFile['with'][number]
 /** One from before ties were told apart was company by the measure of the time. */
 export const kindOf = (tie: Tie): TieKind => tie.as ?? 'company'
 
-const sides = ({ beside = 0, against = 0 }: Tie, but: string) =>
-  beside && against ? `${but} fought on the same side in ${count(beside, 'battle')} and on opposite sides in ${against}` : beside ? `${but} fought on the same side in ${count(beside, 'battle')}` : against ? `${but} fought on opposite sides in ${count(against, 'battle')}` : null
+/** Two of one nation now who once fought each other: when that was. */
+const formerly = (tie: Tie) => (tie.formerly && tie.nation ? `, before both were of ${spoken(tie.nation)}` : '')
+const sides = (tie: Tie, but: string) => {
+  const { beside = 0, against = 0 } = tie
+  const said = [beside ? `side by side in ${count(beside, 'battle')}` : null, against ? `against each other in ${beside ? against : count(against, 'battle')}${formerly(tie)}` : null].filter((one) => one !== null)
+  return said.length ? `${but} fought ${listed(said)}` : null
+}
 
 /** What it rests on, in a sentence or two. */
 export function tieWords(tie: Tie): string {
@@ -138,5 +143,5 @@ export function tieWords(tie: Tie): string {
     return `${met}${told.length ? `: ${listed(told)}` : ''}.${fought ? ` ${fought}.` : ''}`
   }
   const [mine, other] = kind === 'beside' ? [beside, against] : [against, beside]
-  return `${count(mine, 'battle')}${other ? `; on ${kind === 'beside' ? 'opposite sides' : 'the same side'} in ${other}` : ''}.${meetings ? ` Near each other outside battles, too: ${met}.` : ''}`
+  return `${count(mine, 'battle')}${kind === 'against' ? formerly(tie) : ''}${other ? `; ${kind === 'beside' ? 'against each other' : 'side by side'} in ${other}${kind === 'beside' ? formerly(tie) : ''}` : ''}.${meetings ? ` Near each other outside battles, too: ${met}.` : ''}`
 }
