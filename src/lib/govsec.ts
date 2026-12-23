@@ -91,8 +91,9 @@ async function letGo(payload: Payload, now: number): Promise<void> {
 export async function workGovSec(payload: Payload, now = Date.now()): Promise<void> {
   await flushSightings(payload)
   const last = await payload.findGlobal({ slug: 'govsec', depth: 0, select: { madeAt: true, report: true } })
-  // A report of another shape can't be shown (savedReport), so it doesn't put the next one off.
-  const usable = (last.report as Report | null | undefined)?.version === REPORT_VERSION
+  // A report of another shape can't be shown (savedReport), and one without the charts' figures is half of one: neither puts the next off.
+  const saved = last.report as Report | null | undefined
+  const usable = saved?.version === REPORT_VERSION && Boolean(saved.charts)
   if (usable && last.madeAt && now - Date.parse(last.madeAt) < REPORT_EVERY_MS) return
   await letGo(payload, now)
   const world = await getWorld()
