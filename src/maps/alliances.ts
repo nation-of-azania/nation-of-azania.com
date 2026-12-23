@@ -20,7 +20,8 @@ import type { Siege } from './world'
  *   of one nation fought for the other, as their play showed (a stay at the
  *   banner that took it or joined its holders, which SiegeWar wouldn't have
  *   counted otherwise; or deaths only the other side scored, in two battles
- *   or by two players, since one could be chance). Within ALLIANCE_DAYS of
+ *   or by two players, since one could be chance, and none that a soldier's
+ *   death nearby explains: sideGuessed). Within ALLIANCE_DAYS of
  *   the last time, and not since the two fought each other.
  *
  * Pure, for the server and the map.
@@ -48,7 +49,7 @@ export type AllianceBattle = {
   town: string | null
   attacker: string | null
   defender: string | null
-  fighters: Pick<Fighter, 'name' | 'side' | 'ally' | 'by' | 'nation'>[] | null
+  fighters: Pick<Fighter, 'name' | 'side' | 'ally' | 'by' | 'nation' | 'deaths'>[] | null
 }
 
 /**
@@ -74,6 +75,30 @@ export const nationOfSide = (siege: Pick<Siege, 'attacker' | 'town' | 'townNatio
 
 const pairKey = (a: string, b: string): string => [nationKey(a), nationKey(b)].sort().join('|')
 
+/** Two deaths this near each other can be behind the same rise in points: the time a kill is confirmed in (FIGHT.confirmWithinSeconds), and one rewriting of the marker. */
+const SAME_KILL_SECONDS = 45
+
+/**
+ * Whether a saved fighter's side is only a guess. One who lives with a side
+ * is on it, and one whose stay took the banner was counted for it; but
+ *
+ * - `alliance`: put there because their nation was thought to be allied,
+ *   with nothing in their play to show it. Counted as proof of an alliance,
+ *   it would prove itself;
+ * - `kill`: told by a death the other side alone scored soon after, when
+ *   that side had a death of its enemy's own soldiers to score just then.
+ *   Whoever fights a side dies where its soldiers die, so without this a
+ *   third party is told to be on the very side they came to fight. A death
+ *   with none of those near it did score, and is no guess.
+ *
+ * `fighters` are all of the battle's, with their deaths.
+ */
+export const sideGuessed = ({ side, by, deaths }: Pick<Fighter, 'side' | 'by' | 'deaths'>, fighters: Pick<Fighter, 'side' | 'by' | 'deaths'>[]): boolean => {
+  if (by !== 'kill') return by === 'alliance'
+  const soldiers = fighters.filter((one) => one.side === side && one.by !== 'kill' && one.by !== 'alliance').flatMap((one) => one.deaths)
+  return !deaths.some((death) => death.confirmed && !soldiers.some((other) => Math.abs(other.at - death.at) <= SAME_KILL_SECONDS))
+}
+
 type Evidence = { battle: string; at: string; by: 'banner' | 'kill'; player: string; nations: [string, string] }
 
 /** The alliances the battles show, within ALLIANCE_DAYS of `now`. */
@@ -94,6 +119,8 @@ export function alliancesSeen(battles: AllianceBattle[], now: number): Alliance[
       if (!fighter.ally || (fighter.by !== 'banner' && fighter.by !== 'kill') || !fighter.nation?.trim()) continue
       const theirs = fighter.side === 'attackers' ? attacker : fighter.side === 'defenders' ? defender : null
       if (!theirs || sameNation(theirs, fighter.nation)) continue
+      // An enemy of a side falls where its soldiers fall, and would seem its ally by the points those scored.
+      if (sideGuessed(fighter, battle.fighters ?? [])) continue
       const key = pairKey(fighter.nation, theirs)
       const list = evidence.get(key) ?? []
       list.push({ battle: `${battle.startedAt}|${battle.town}`, at: battle.startedAt, by: fighter.by, player: fighter.name, nations: [theirs, fighter.nation] })

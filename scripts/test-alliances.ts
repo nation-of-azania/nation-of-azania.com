@@ -117,11 +117,20 @@ const one = (name: string, by: Fighter['by'], startedAt = '2026-10-31T18:00:00.0
   town,
   attacker: 'The_Balkan_Kingdom',
   defender: 'Cyprus_Nation',
-  fighters: [{ name, side: 'attackers', ally: true, by, nation: 'Greece' }],
+  fighters: [{ name, side: 'attackers', ally: true, by, nation: 'Greece', deaths: [{ at: 600, confirmed: true }] }],
+})
+// The same, with one of the attackers' own soldiers falling `after` seconds later.
+const beside = (battle: AllianceBattle, after: number): AllianceBattle => ({
+  ...battle,
+  fighters: [...battle.fighters!, { name: 'Soldier', side: 'attackers', nation: 'The_Balkan_Kingdom', deaths: [{ at: 600 + after, confirmed: true }] }],
 })
 check(alliancesSeen([one('A', 'kill')], now).length === 0, 'one death only the other side scored: not enough on its own')
 check(alliancesSeen([one('A', 'kill'), one('A', 'kill', '2026-11-01T00:00:00.000Z')], now).length === 1, 'deaths scored that way in two battles: allied')
 check(alliancesSeen([one('A', 'kill'), one('B', 'kill')], now).length === 1, 'or of two players')
+const often = ['01', '02', '03', '04'].flatMap((day) => [one('A', 'kill', `2026-11-${day}T00:00:00.000Z`), one('B', 'kill', `2026-11-${day}T00:00:00.000Z`)])
+check(alliancesSeen(often.map((battle) => beside(battle, 20)), now + 4 * 86_400_000).length === 0, 'falling beside a side’s own soldiers, however often: the points were for those, and tell no alliance')
+check(alliancesSeen(often.map((battle) => beside(battle, 300)), now + 4 * 86_400_000).length === 1, 'the soldiers falling minutes apart from them: allied')
+check(alliancesSeen([beside(one('A', 'banner'), 20)], now).length === 1, 'the banner taken for a side: allied, whoever falls')
 check(alliancesSeen([one('A', 'alliance'), one('B', 'alliance', '2026-11-01T00:00:00.000Z')], now).length === 0, 'sides taken from an alliance tell no alliance: no going round in circles')
 
 // Every source, merged.

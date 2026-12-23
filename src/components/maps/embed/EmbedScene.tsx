@@ -112,7 +112,7 @@ function Layers({ frame, data, now, subject }: { frame: Frame; data: MapData; no
           <RoadsLayer labels={labels.roads} part="names" projection={projection} roads={data.roads} />
         ) : null}
         {show('places') ? (
-          <PlacesLayer labels={labels.places} places={data.places} projection={projection} />
+          <PlacesLayer labels={labels.places} pins={labels.pins} places={data.places} projection={projection} />
         ) : null}
         {show('events') ? (
           <EventsLayer events={data.events} labels={labels.events} now={now} projection={projection} />

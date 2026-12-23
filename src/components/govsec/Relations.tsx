@@ -7,7 +7,7 @@ import type { Between, Report } from '@/govsec/report'
 import { spoken } from '@/maps/data'
 
 import { LINK, Named, OursTag, SureMark } from './marks'
-import { BATTLE, betweenAbroad, campsOf, COMPANY, facingsOf, friendsBetween, leanOf, roundOf, sureOfBattles, type Facing, type Lean } from './sides'
+import { BATTLE, betweenAbroad, campsOf, COMPANY, facingsOf, friendsBetween, leanOf, roundOf, SIDES, sureOfBattles, type Facing, type Lean } from './sides'
 import { agoWords, count } from './words'
 
 /**
@@ -147,7 +147,7 @@ export function NationRelations({ report, nation, facings, now }: { report: Repo
   return (
     <>
       <p className="mb-5 max-w-2xl text-[15px] leading-snug text-ink-700">
-        {facings.some(leanOf) ? `${BATTLE} A nation is on the side most of its fighters were on. ` : ''}
+        {facings.some(leanOf) ? `${BATTLE} ${SIDES} ` : ''}
         {facings.some((one) => one.company) ? `Time together is ${COMPANY[0].toLowerCase()}${COMPANY.slice(1)}` : ''}
       </p>
       <Facings facings={facings} now={now} of={nation} report={report} />
@@ -345,7 +345,7 @@ export function Relations({ report, now }: { report: Report; now: number }) {
               </div>
               <Facings facings={facingsOf(between, chosen)} key={chosen} now={now} of={chosen} report={report} />
               <p className="mt-6 text-[13px] leading-snug text-ink-500">
-                {fought ? 'Battles are from the battle record; a nation is on the side most of its fighters were on. ' : ''}
+                {fought ? `From the battle record. ${SIDES} ` : ''}
                 {met ? `Time together is ${COMPANY[0].toLowerCase()}${COMPANY.slice(1)}` : ''}
               </p>
             </>
@@ -354,7 +354,7 @@ export function Relations({ report, now }: { report: Report; now: number }) {
               <Answers rows={sided('beside')} side="beside" title="Who fights side by side?" />
               <Answers rows={sided('against')} side="against" title="Who fights each other?" />
               <Answers note={COMPANY} rows={friends} side="company" title="Whose players spend time together?" />
-              {fought ? <p className="text-[13px] leading-snug text-ink-500">From the battle record. A nation is on the side most of its fighters were on. A hollow bar: under five battles, so little to go on.</p> : null}
+              {fought ? <p className="text-[13px] leading-snug text-ink-500">From the battle record. {SIDES} A hollow bar: under five battles, so little to go on.</p> : null}
             </div>
           )}
         </div>

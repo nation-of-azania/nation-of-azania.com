@@ -258,6 +258,16 @@
   visibility: visible;
 }
 
+/* A pin's size steps with the zoom as the marks are drawn again: eased, so it doesn't jump. */
+.az-marks .az-pin {
+  transition: transform 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .az-marks .az-pin {
+    transition: none;
+  }
+}
+
 /* An event that is happening now: a ring that breathes. */
 @keyframes az-pulse {
   0% {

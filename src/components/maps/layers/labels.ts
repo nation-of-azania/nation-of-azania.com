@@ -1,5 +1,7 @@
 import type { Abroad } from '@/maps/abroad'
+import { pointedAt } from '@/maps/crowd'
 import type { MapEvent, MapPlace, MapRoad, MapTown } from '@/maps/data'
+import type { Point } from '@/maps/geo'
 import type { Drawing } from '@/maps/registry'
 import type { EventPhase } from '@/maps/time'
 
@@ -13,8 +15,8 @@ import {
   type NationStyle,
 } from './AbroadLayer'
 import { reserveDrawings } from './DrawingsLayer'
-import { eventMarks, markRect, placeEventNames, type EventName } from './EventsLayer'
-import { pinRect, placePins, placePlaceNames, type PlaceName } from './PlacesLayer'
+import { eventMarks, eventsShown, markRect, placeEventNames, type EventName } from './EventsLayer'
+import { pinRect, placePins, placePlaceNames, type PlacedPin, type PlaceName } from './PlacesLayer'
 import { LabelPlacer, type Projection } from './projection'
 import { placeRoadNames, type RoadName } from './RoadsLayer'
 import { placeSiegeNames, siegeMarkRect, siegeMarks, type SiegeMark, type SiegeName, type SiegeToDraw } from './SiegesLayer'
@@ -26,6 +28,8 @@ export type LabelPlan = {
   /** The towns' outposts' names, by town and part (TownsLayer → TownNames). */
   outposts: Map<string, OutpostLabel>
   roads: Map<number, RoadName>
+  /** The places' pins with room at this zoom, and on the live map those next to come; and their names. */
+  pins: PlacedPin[]
   places: Map<number, PlaceName>
   events: Map<number, EventName>
   /** The world's names, when the live map draws it: its towns', and far out the nations'. */
@@ -60,6 +64,8 @@ export function planLabels(
     towns = [],
     roads = [],
     places = [],
+    allPlaces = places,
+    drawnPin = null,
     events = [],
     drawings = [],
     now,
@@ -73,6 +79,10 @@ export function planLabels(
     towns?: MapTown[]
     roads?: MapRoad[]
     places?: MapPlace[]
+    /** Every place, when `places` leaves some out for now: who has room is reckoned by them all. */
+    allPlaces?: MapPlace[]
+    /** A place's pin the editor draws itself, which the others give way to. */
+    drawnPin?: Point | null
     events?: MapEvent[]
     drawings?: Drawing[]
     now: number
@@ -95,8 +105,14 @@ export function planLabels(
   placer = new LabelPlacer(),
 ): LabelPlan {
   reserveDrawings(placer, projection, drawings)
-  const pins = placePins(projection, places, selectedPlace)
-  if (pins) for (const pin of pins.items) placer.claim(pinRect(pin))
+  const pins = placePins(projection, places, {
+    selected: selectedPlace,
+    all: allPlaces,
+    picked: pointedAt(allPlaces, drawings),
+    pins: drawnPin ? [drawnPin] : [],
+    events: places.length ? eventsShown(events, now, phases, selectedEvent) : [],
+  })
+  for (const pin of pins) if (!pin.waiting) placer.claim(pinRect(pin))
   const marks = eventMarks(projection, events, now, phases, selectedEvent)
   for (const mark of marks) placer.claim(markRect(mark))
   const war = siegeMarks(projection, sieges)
@@ -110,7 +126,8 @@ export function planLabels(
     towns: named.towns,
     outposts: named.outposts,
     roads: placeRoadNames(projection, roads, placer),
-    places: pins && !pins.clustered ? placePlaceNames(projection, pins.items, placer, selectedPlace) : new Map(),
+    pins,
+    places: placePlaceNames(projection, pins, placer, selectedPlace),
     events: placeEventNames(projection, marks, placer, selectedEvent),
   }
   const late = home && projection.zoom > HOME_NAME_FIRST ? placeHomeName(projection, home, placer, reserve) : null

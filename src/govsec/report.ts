@@ -207,9 +207,10 @@ export type TownFile = Ours & {
 }
 
 /**
- * What there is between two nations: battles their fighters were in on one
- * side and on opposite ones (each nation of the time), when the last was,
- * and how many pairs of their players keep company.
+ * What there is between two nations: battles in which one fought for the
+ * other at its siege, and in which they were on opposite sides (each nation
+ * of the time; src/govsec/company.ts → nationTies), when the last was, and
+ * how many pairs of their players keep company.
  */
 export type Between = Ours & { a: string; b: string; beside: number; against: number; last: number | null; company: number }
 

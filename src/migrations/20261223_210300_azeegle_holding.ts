@@ -1,12 +1,60 @@
 import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
-import { HOLDING, SUBSIDIARIES } from '../business/azeegle'
-
 /**
  * Content, not schema: Azeegle, the first company in the register, becomes
  * Azeegle Holding, at the same address, and what it runs under names of
  * their own become companies it owns. Words somebody has changed since stay.
  */
+
+/** The words of the day, kept here: src/business/azeegle.ts may say it otherwise later. */
+const HOLDING = {
+  name: 'Azeegle Holding',
+  slug: 'azeegle',
+  motto: 'We keep Azania.',
+  about: 'The Holding makes nothing and sells nothing. It owns the companies that do.\n\nSomebody had to keep a light on that first night, so we did. The lamps, the maps, the presses and the post followed, and one company became several. Nobody has ever asked us to stop.',
+  trade: 'holding',
+  awning: 'sea',
+  sign: 'lantern',
+}
+
+const SUBSIDIARIES = [
+  {
+    name: 'Azeegle Maps',
+    slug: 'azeegle-maps',
+    motto: 'You are here. We checked.',
+    about: 'The whole world, drawn and kept up to date: every town, every road, every shop with its lights on.\n\nIf you can’t find something on it, it’s being looked into.',
+    trade: 'services',
+    awning: 'lamp',
+    sign: 'key',
+  },
+  {
+    name: 'Azeegle News',
+    slug: 'azeegle-news',
+    motto: 'The news from everywhere we look.',
+    about: 'A home for the press of other nations. Their firms write what they like and sign for it.\n\nThey also confirm that none of it is unkind about Azeegle. It saves everyone time.',
+    trade: 'press',
+    awning: 'sky',
+    sign: 'book',
+  },
+  {
+    name: 'The Azanian Times',
+    slug: 'the-azanian-times',
+    motto: 'Wholly independent. Wholly owned.',
+    about: 'Azania’s newspaper, written by Azania’s own people.\n\nThe owner has never told it what to print. The owner has mentioned that it reads every issue.',
+    trade: 'press',
+    awning: 'deep',
+    sign: 'thread',
+  },
+  {
+    name: 'Azeegle GovSec',
+    slug: 'azeegle-govsec',
+    motto: 'You’re welcome.',
+    about: 'Government security, by appointment to the Government.\n\nWe would love to tell you more.',
+    trade: 'services',
+    awning: 'plum',
+    sign: 'shield',
+  },
+]
 
 const BEFORE = {
   motto: 'We keep Azania.',

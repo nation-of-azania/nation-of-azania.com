@@ -47,6 +47,12 @@ import { done, EASE_OUT, GLIDE_EASE, valueAt, type Ease, type Tween } from './tw
  * over from exactly where the pass left it. A pass that runs long twice is
  * stopped until the next drawing, and tweens alone go on.
  *
+ * A place's pin is handed over the same way, and its name with it. Which
+ * pins show goes by the zoom alone (src/maps/crowd.ts), each from a zoom of
+ * its own (`data-az-from`), so there is nothing to place: they're kept in
+ * the order of those zooms, and as a gesture passes one, that pin alone
+ * fades out or in.
+ *
  * Who writes what: this module alone writes a name's inline `translate`,
  * `opacity` and `visibility`, and a ghost's wrapper's, and removes each at
  * rest rather than setting a default. The steady layer (./steady.ts) owns
@@ -227,9 +233,12 @@ type Registry = {
   elements: SVGElement[]
   order: number[]
   keeps: Keep[]
+  /** The pins, and their names, by the zoom each shows from; and how many of them do just now. */
+  gates: { element: SVGElement; from: number }[]
+  open: number
 }
 
-const EMPTY: Registry = { entries: [], placed: [], elements: [], order: [], keeps: [] }
+const EMPTY: Registry = { entries: [], placed: [], elements: [], order: [], keeps: [], gates: [], open: 0 }
 
 /** A name as it stood when the drawing was about to change. */
 type Noted = {
@@ -264,6 +273,7 @@ const READ = [
   'data-az-clamp',
   'data-az-reserve',
   'data-az-keep',
+  'data-az-from',
 ]
 
 /** A fade of no length: for readers who ask for less motion, whose names switch to their new state. */
@@ -511,8 +521,19 @@ export function createNames({
         placed.push(record)
         elements.push(element)
       }
+    const gates: Registry['gates'] = []
+    let open = 0
+    for (const { element, key } of entries) {
+      const from = element.getAttribute('data-az-from')
+      if (from === null) continue
+      const state = stateOf(element, key)
+      state.reserve = element.hasAttribute('data-az-reserve')
+      if (!state.reserve) open++
+      gates.push({ element, from: Number(from) })
+    }
+    gates.sort((a, b) => a.from - b.from)
     const order = placed.map((_, i) => i).sort((a, b) => placed[a].rank - placed[b].rank)
-    registry = { entries, placed, elements, order, keeps: live ? keepsOf(group) : [] }
+    registry = { entries, placed, elements, order, keeps: live ? keepsOf(group) : [], gates, open }
     watcher.takeRecords()
     stale = false
     return registry
@@ -668,6 +689,12 @@ export function createNames({
       record.spot = record.drawnSpot
       record.blockedSince = record.freeSince = -1
     }
+    registry.open = 0
+    for (const { element } of registry.gates) {
+      const state = states.get(element)!
+      atRest(element, state, !state.reserve)
+      if (!state.reserve) registry.open++
+    }
     pending = false
     lastK = NaN
     leaving.element.replaceChildren()
@@ -708,6 +735,31 @@ export function createNames({
     state.offset = fade.duration ? { x: tween(from.x, state.ox, now, fade), y: tween(from.y, state.oy, now, fade) } : null
     writeTranslate(element, state, now)
     active.add(element)
+  }
+
+  /** The pins as the live zoom has them: those whose zooms it has passed since last asked fade out, or in. */
+  const gate = (at: Shown, now: number) => {
+    const frameDrawn = drawn()
+    if (!frameDrawn || veiled()) return
+    const { k } = placementOf(frameDrawn, at)
+    const marks = current(now)
+    if (!marks.gates.length) return
+    const zoom = frameDrawn.zoom + Math.log2(k)
+    while (marks.open > 0 && marks.gates[marks.open - 1].from > zoom) {
+      const { element } = marks.gates[--marks.open]
+      hideLive(element, states.get(element)!, now)
+    }
+    while (marks.open < marks.gates.length && marks.gates[marks.open].from <= zoom) {
+      const { element } = marks.gates[marks.open++]
+      const state = states.get(element)!
+      const op = shownOpacity(state, now)
+      state.then = null
+      state.opacity = partFade(op, 1, now, liveFade(NAMES.LIVE.arrive))
+      writeOpacity(element, state, op)
+      syncVisibility(element, state)
+      active.add(element)
+    }
+    start()
   }
 
   /**
@@ -998,6 +1050,10 @@ export function createNames({
           const resting = state.o === (state.reserve ? 0 : 1) && !state.opacity && !state.offset
           if (!resting) atRest(elements[i], state, !state.reserve)
         }
+        for (const { element } of registry.gates) {
+          const state = states.get(element)!
+          atRest(element, state, !state.reserve)
+        }
         return
       }
       const placement = placementOf(frameDrawn, shown())
@@ -1075,8 +1131,9 @@ export function createNames({
         if (!leaving.element.childElementCount) leavingFrame = null
         else leaving.place(placementOf(leavingFrame, at))
       }
-      if (!live) return
       const now = performance.now()
+      gate(at, now)
+      if (!live) return
       lastShown = now
       pass(at, now)
     },

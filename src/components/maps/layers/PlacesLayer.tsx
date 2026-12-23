@@ -1,9 +1,11 @@
+import { ALL_FROM, PIN, pinScale, showing, type Before } from '@/maps/crowd'
 import type { MapPlace } from '@/maps/data'
 import { PlaceGlyph } from '@/maps/icons'
 import { AREA_COLOURS, GROUND, GROUP_COLOURS } from '@/maps/palette'
 import { PLACE_CATEGORIES } from '@/maps/registry'
 
 import {
+  gated,
   halo,
   inBounds,
   kept,
@@ -25,6 +27,8 @@ import { shownName, type Target } from './PressLayer'
 type Props = {
   projection: Projection
   places: MapPlace[]
+  /** The pins as the plan has them (./labels.ts), those waiting for a closer zoom among them. */
+  pins: PlacedPin[]
   /** Where the plan put each place's name (./labels.ts); none without it. */
   labels?: Map<number, PlaceName>
   selected?: number | null
@@ -32,11 +36,8 @@ type Props = {
   interactive?: boolean
 }
 
-/** Pixels across a cluster's cell: places closer than this merge from afar. */
-const CELL = 56
-
-/** The pin's disc: a 14 px glyph in a 24 px disc. */
-const PIN = 12
+/** How many levels ahead of the drawing a pin is held ready, hidden, to come in mid-zoom, and how many at most. */
+const READY = { levels: 1.25, most: 120 }
 
 /** Names show from this zoom. */
 const NAMED_FROM = 0.5
@@ -48,70 +49,52 @@ export const areaColourOf = (place: Pick<MapPlace, 'category' | 'areaColour'>): 
 export const placeColour = (place: Pick<MapPlace, 'category'>) =>
   GROUP_COLOURS[PLACE_CATEGORIES[place.category]?.group ?? 'other']
 
-/** A pin as it will be drawn: the place (the one that stands for a cluster), where, and how big. */
+/** A pin as it will be drawn: the place, where, how big, its own spot, and the zoom it shows from. */
 export type PlacedPin = {
   place: MapPlace
   x: number
   y: number
   scale: number
-  /** Every place in the pin: more than one from afar, where they merge. */
-  group: MapPlace[]
+  /** The place's own spot, which the pin stands a little off where it has no room there. */
+  at: [number, number]
+  from: number
+  /** Not shown yet: held ready, hidden, for the live map to bring in as it zooms. */
+  waiting: boolean
 }
 
 /** A place's name, placed: the text's anchor and position, the box it takes, and how it may move mid-gesture on the live map's own canvas. */
 export type PlaceName = { anchor: 'start' | 'middle' | 'end'; tx: number; ty: number; box: Rect; live?: Live }
 
 /**
- * Where the pins go at this zoom, before anything is drawn: from afar,
- * counted into clusters so a busy town reads as "12" rather than a smear;
- * nearer, each place its own pin. Null when too far out for any. Shared
- * by the drawing and by the label plan (./labels.ts), so names never land
- * on a pin.
+ * Where the pins go at this zoom, before anything is drawn: those with
+ * room (src/maps/crowd.ts), the place open first, whatever the crowd, then
+ * in the places' order; and on the live map, those that come next, held
+ * ready. `all` is the whole list, by which who has room is reckoned,
+ * whichever of it `places` draws. For the label plan (./labels.ts), which
+ * hands them on to the drawing, so names never land on a pin.
  */
 export function placePins(
   projection: Projection,
   places: MapPlace[],
-  selected: number | null = null,
-): { clustered: boolean; items: PlacedPin[] } | null {
+  { selected = null, all = places, ...before }: { selected?: number | null; all?: MapPlace[] } & Before = {},
+): PlacedPin[] {
   const { zoom, bounds } = projection
-  if (zoom < -3.5) return null
-  const visible = places.filter((place) => inBounds(bounds, place.point))
-
-  if (zoom < -1.5) {
-    const cells = new Map<string, MapPlace[]>()
-    for (const place of visible) {
-      const [x, y] = projection.project(place.point)
-      const key = `${Math.floor(x / CELL)}:${Math.floor(y / CELL)}`
-      cells.set(key, [...(cells.get(key) ?? []), place])
-    }
-    return {
-      clustered: true,
-      items: [...cells.values()].map((group) => {
-        const chosen = group.find((place) => place.id === selected) ?? group[0]
-        const [x, y] = group
-          .reduce(
-            ([sx, sy], place) => {
-              const [px, py] = projection.project(place.point)
-              return [sx + px, sy + py]
-            },
-            [0, 0],
-          )
-          .map((sum) => sum / group.length)
-        return { place: chosen, x, y, scale: group.length === 1 ? 0.6 : 1, group }
-      }),
-    }
+  const picked = selected === null ? before.picked : new Set([...(before.picked ?? []), selected])
+  const scale = pinScale(zoom)
+  const pins: PlacedPin[] = []
+  const next: PlacedPin[] = []
+  for (const { place, from, off } of showing(places, all, { ...before, picked })) {
+    const waiting = from > zoom
+    if ((waiting && (!projection.names || from > zoom + READY.levels)) || !inBounds(bounds, place.point)) continue
+    const at = projection.project(place.point)
+    const [dx, dy] = zoom >= ALL_FROM ? off : [0, 0]
+    const chosen = place.id === selected
+    const pin = { place, x: at[0] + dx, y: at[1] + dy, scale: chosen ? scale * 1.2 : scale, at, from, waiting }
+    if (waiting) next.push(pin)
+    else if (chosen) pins.unshift(pin)
+    else pins.push(pin)
   }
-
-  const scale = zoom < -0.5 ? 0.8 : 1
-  // The selected place first, so its name is placed before the rest.
-  const ordered = [...visible].sort((a, b) => Number(b.id === selected) - Number(a.id === selected))
-  return {
-    clustered: false,
-    items: ordered.map((place) => {
-      const [x, y] = projection.project(place.point)
-      return { place, x, y, scale: place.id === selected ? scale * 1.2 : scale, group: [place] }
-    }),
-  }
+  return next.length > READY.most ? [...pins, ...next.sort((a, b) => a.from - b.from).slice(0, READY.most)] : [...pins, ...next]
 }
 
 /** The box a pin takes, which no label may cover. */
@@ -120,9 +103,10 @@ export const pinRect = ({ x, y, scale }: PlacedPin): Rect => {
   return { x: x - r, y: y - r, width: r * 2, height: r * 2 }
 }
 
-/** What a press on the places opens: a pin or its name, its place; a cluster, the one that stands for it. */
+/** What a press on the places opens: a pin or its name, its place; one that isn't shown, nothing. */
 export const placeTargets = (pins: PlacedPin[], names: Map<number, PlaceName>): Target[] =>
-  pins.map(({ place, x, y, scale }) => {
+  pins.flatMap(({ place, x, y, scale, waiting }) => {
+    if (waiting) return []
     const name = names.get(place.id)
     return {
       pick: { selection: { kind: 'place', id: place.id } },
@@ -131,7 +115,7 @@ export const placeTargets = (pins: PlacedPin[], names: Map<number, PlaceName>): 
     }
   })
 
-/** From here in a building's outline is drawn. */
+/** From here in a building's outline is drawn, whether its pin has room yet or not: it's the building, there to be pressed. */
 const OUTLINED_FROM = 1
 
 /**
@@ -177,7 +161,8 @@ export function placePlaceNames(
   if (projection.zoom < NAMED_FROM) return placed
   const live = livePlan(projection) && LIVE_CLOSE_IN
   const fontSize = 12
-  for (const { place, x, y, scale } of pins) {
+  for (const { place, x, y, scale, waiting } of pins) {
+    if (waiting) continue
     const width = textWidth(place.name, fontSize)
     const candidates = (['right', 'left', 'below', 'above'] as const).map((side) =>
       labelBeside(x, y, width, fontSize, side, PIN * scale + 4),
@@ -228,105 +213,76 @@ export function PlacePin({
 }
 
 /**
- * Places: from afar, clusters with a count; nearer, each a pin with its
- * glyph; close in, the names beside the pins where the plan found room,
- * and a building's outline drawn under it. A pin without a name shows it
- * on hover.
+ * Places: each a pin with its glyph where it has room (src/maps/crowd.ts);
+ * close in, the names beside the pins where the plan found room, and a
+ * building's outline drawn under it. A pin without a name shows it on
+ * hover. A pin is handed over from one drawing to the next as a name is
+ * (leaflet/names.ts), so it fades as it comes and goes, and mid-zoom too.
  */
-export function PlacesLayer({ projection, places, labels, selected, interactive = false }: Props) {
-  const { zoom } = projection
-  const pins = placePins(projection, places, selected)
-  if (!pins) return null
+export function PlacesLayer({ projection, places, pins, labels, selected, interactive = false }: Props) {
   const fontSize = 12
-
-  if (pins.clustered) {
-    return (
-      <g className="az-places">
-        {pins.items.map((pin) =>
-          pin.group.length === 1 ? (
-            <g
-              key={pin.place.id}
-              className={interactive ? 'az-hit' : undefined}
-              style={interactive ? { cursor: 'pointer' } : undefined}
-            >
-              <title>{pin.place.name}</title>
-              <g {...upright(pin.x, pin.y)} {...kept(projection, pinRect(pin))}>
-                <PlacePin place={pin.place} scale={pin.scale} selected={selected === pin.place.id} x={pin.x} y={pin.y} />
-              </g>
-            </g>
-          ) : (
-            <g
-              key={`cluster-${pin.place.id}`}
-              className={interactive ? 'az-hit' : undefined}
-              style={interactive ? { cursor: 'pointer' } : undefined}
-            >
-              <title>{pin.group.map((member) => member.name).join(', ')}</title>
-              <g {...upright(pin.x, pin.y)} {...kept(projection, pinRect(pin))}>
-                <g transform={`translate(${pin.x} ${pin.y})`}>
-                  <circle fill={GROUND.sea800} r={12} stroke={GROUND.whitewash} strokeWidth={2} />
-                  <text
-                    className="font-label"
-                    dy={4}
-                    fill={GROUND.whitewash}
-                    fontSize={11}
-                    fontWeight={700}
-                    textAnchor="middle"
-                  >
-                    {pin.group.length}
-                  </text>
-                </g>
-              </g>
-            </g>
-          ),
-        )}
-      </g>
-    )
-  }
-
-  const outlined = zoom >= OUTLINED_FROM
+  const outlined = projection.zoom >= OUTLINED_FROM ? places.filter((place) => place.outline && inBounds(projection.bounds, place.point)) : []
+  if (!pins.length && !outlined.length) return null
 
   return (
     <g className="az-places">
-      {outlined
-        ? pins.items.map(({ place }) =>
-            place.outline ? (
-              // A pale casing under the line, so it stands out on any ground; the area in its chosen colour, else its category's.
-              <g key={`outline-${place.id}`}>
-                <path
-                  d={pathOf(projection, place.outline, true)}
-                  fill="none"
-                  stroke={place.areaColour === 'white' ? GROUND.ink : GROUND.whitewash}
-                  strokeLinejoin="round"
-                  strokeOpacity={0.7}
-                  strokeWidth={selected === place.id ? 4.5 : 3.5}
-                />
-                <path
-                  d={pathOf(projection, place.outline, true)}
-                  fill={areaColourOf(place)}
-                  fillOpacity={0.24}
-                  stroke={areaColourOf(place)}
-                  strokeLinejoin="round"
-                  strokeWidth={selected === place.id ? 2.25 : 1.5}
-                />
-              </g>
-            ) : null,
-          )
-        : null}
-      {pins.items.map((pin) => {
-        const { place, x, y, scale } = pin
+      {outlined.map((place) => (
+        // A pale casing under the line, so it stands out on any ground; the area in its chosen colour, else its category's.
+        <g key={`outline-${place.id}`}>
+          <path
+            d={pathOf(projection, place.outline!, true)}
+            fill="none"
+            stroke={place.areaColour === 'white' ? GROUND.ink : GROUND.whitewash}
+            strokeLinejoin="round"
+            strokeOpacity={0.7}
+            strokeWidth={selected === place.id ? 4.5 : 3.5}
+          />
+          <path
+            d={pathOf(projection, place.outline!, true)}
+            fill={areaColourOf(place)}
+            fillOpacity={0.24}
+            stroke={areaColourOf(place)}
+            strokeLinejoin="round"
+            strokeWidth={selected === place.id ? 2.25 : 1.5}
+          />
+        </g>
+      ))}
+      {/* The foremost last, so over the rest; the place open over them all. */}
+      {[...pins].reverse().map((pin) => {
+        const { place, x, y, scale, at, from, waiting } = pin
         const isSelected = selected === place.id
         const name = labels?.get(place.id) ?? null
+        const off = Math.hypot(x - at[0], y - at[1])
+        const rect = pinRect(pin)
         return (
           <g
             key={place.id}
-            className={interactive ? 'az-hit az-place' : 'az-place'}
+            className={interactive && !waiting ? 'az-hit az-place' : 'az-place'}
             data-labelled={name ? '' : undefined}
-            style={interactive ? { cursor: 'pointer' } : undefined}
+            style={interactive && !waiting ? { cursor: 'pointer' } : undefined}
           >
-            {!name ? <title>{place.name}</title> : null}
-            <g {...upright(x, y)} {...kept(projection, pinRect(pin))}>
-              <PlacePin place={place} scale={scale} selected={isSelected} x={x} y={y} />
-              {/* Keyed apart, so a name the plan places is mounted afresh and one it drops is let go of. */}
+            {!name && !waiting ? <title>{place.name}</title> : null}
+            <g {...upright(at[0], at[1])} {...gated(projection, 'pin', place.id, rect, from, waiting)} {...(waiting ? null : kept(projection, rect))}>
+              {/* One that stands off its spot, being one of several there, is tied to it. */}
+              {off > 1 ? (
+                <g>
+                  <path d={`M${at[0]} ${at[1]}L${x} ${y}`} stroke={GROUND.whitewash} strokeWidth={3.5} />
+                  <path d={`M${at[0]} ${at[1]}L${x} ${y}`} stroke={placeColour(place)} strokeWidth={1.5} />
+                </g>
+              ) : null}
+              {projection.names ? (
+                // On a live map its size steps with a short transition (maps.css), so a zoom's end isn't a jump.
+                <g transform={`translate(${x} ${y})`}>
+                  <g className="az-pin" style={{ transform: `scale(${scale})` }}>
+                    <PlacePin place={place} selected={isSelected} x={0} y={0} />
+                  </g>
+                </g>
+              ) : (
+                <PlacePin place={place} scale={scale} selected={isSelected} x={x} y={y} />
+              )}
+            </g>
+            {/* Keyed apart, so a name the plan places is mounted afresh and one it drops is let go of. */}
+            {waiting ? null : (
               <text
                 key={name ? 'named' : 'unnamed'}
                 className="font-body az-place-label"
@@ -338,12 +294,13 @@ export function PlacesLayer({ projection, places, labels, selected, interactive 
                 textAnchor={name?.anchor ?? 'start'}
                 x={name?.tx ?? x + PIN * scale + 6}
                 y={name?.ty ?? y}
-                {...(name ? named(projection, 'place', place.id, { box: name.box, live: name.live }) : null)}
+                {...upright(at[0], at[1])}
+                {...(name ? named(projection, 'place', place.id, { box: name.box, live: name.live, from }) : null)}
                 {...halo(GROUND.whitewash, 3)}
               >
                 {place.name}
               </text>
-            </g>
+            )}
           </g>
         )
       })}
