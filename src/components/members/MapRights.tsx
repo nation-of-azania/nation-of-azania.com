@@ -76,7 +76,7 @@ async function AtHome({ player, homes }: { player: Player; homes: Homes | Promis
       )}
       {ruled.length > 0 ? (
         <Line>
-          Look after <Names of={once(ruled)} /> as mayor: change what’s been added while you’ve ruled, take things off the map, and say which place is whose
+          Look after <Names of={once(ruled)} /> as mayor: {rights.staff ? '' : ruled.length > 1 ? 'write their descriptions, ' : 'write its description, '}change what’s been added while you’ve ruled, take things off the map, and say which place is whose
         </Line>
       ) : null}
       {rights.photos && !rights.anywhere && away.length > 0 ? (
@@ -92,6 +92,9 @@ export function MapRights({ player, abroad, className }: { player: Player; abroa
   const { rights, drawsIn, mayorOf, names, homes, known } = player
   const acts = rights.actsAs.length > 0
   const kept = names.length > 0 && !acts
+  // The towns they rule in the game say so in a line of their own (AtHome): only the others an admin gave them are left.
+  const ruled = new Set(acts && known ? [...homes.values()].flatMap((home) => (home.kind === 'town' && home.town.rules ? [home.town.href] : [])) : [])
+  const given = mayorOf.filter((town) => !ruled.has(town.href))
   return (
     <section aria-labelledby="on-the-map" className={cn('flex min-w-0 flex-col bg-sea-900 p-6', className)}>
       <h3 className="font-display text-xl text-sand-50" id="on-the-map">
@@ -126,12 +129,17 @@ export function MapRights({ player, abroad, className }: { player: Player; abroa
           </Line>
         ) : null}
         {rights.staff ? (
-          <Line>Write the description of any of Azania’s towns</Line>
-        ) : mayorOf.length > 0 ? (
-          <Line>
-            Write the description of <Names of={mayorOf} />
-          </Line>
-        ) : null}
+          <Line>Write the description of any town</Line>
+        ) : (
+          <>
+            {rights.anywhere ? <Line>Write the description of any town outside Azania</Line> : null}
+            {given.length > 0 ? (
+              <Line>
+                Write the description of <Names of={given} />
+              </Line>
+            ) : null}
+          </>
+        )}
         {rights.diplomacy ? <Line>Set where Azania stands with other nations</Line> : null}
         {!known ? (
           <Line not>We couldn’t check everything just now. Try again in a moment</Line>

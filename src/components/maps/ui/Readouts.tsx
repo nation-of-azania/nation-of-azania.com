@@ -53,7 +53,7 @@ export function StatusNote({
       <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-saffron-500" />
       <span>
         The Rulercraft map isn’t answering, so this is the map as last saved
-        {read ? `, towns as read on ${read}` : ''}. Azania’s own places and events are current.
+        {read ? `, towns as read on ${read}` : ''}. The places, roads and events players have drawn are current.
       </span>
     </p>
   )

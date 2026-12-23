@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react'
 
 import type { Abroad } from '@/maps/abroad'
-import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapTown, MapViewData, Relation, rightsOver } from '@/maps/data'
+import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapViewData, Relation, rightsOver } from '@/maps/data'
 import type { Bounds, Outline } from '@/maps/geo'
 import type { TownRef } from '@/maps/homes'
 import type { AbroadOwner } from '@/maps/photos'
@@ -42,6 +42,8 @@ export type MapsActions = {
   rightsStatus: RightsStatus
   /** Whose map it is (./viewer.ts): a visitor's, an Azanian's, or another nation's player's; what the front, the sieges' sides and the players' rings go by. */
   viewer: Viewer
+  /** Whether that's known, or won't be better known; until then the viewer is what this browser last knew, else a visitor. */
+  viewerSettled: boolean
   /** The viewer's own nation as Towny spells it, Azania's included; null for a visitor. */
   mine: string | null
   /** The same as a side in a siege, with its towns where Azania holds them itself. */
@@ -64,7 +66,6 @@ export type MapsActions = {
   editPlace: (place: MapPlace) => void
   editRoad: (road: MapRoad) => void
   editEvent: (event: MapEvent) => void
-  editAbout: (town: MapTown, text: string) => void
   /** Rejects with the Registry's reason, or the plain line for an unreachable one. */
   remove: (kind: 'place' | 'road' | 'event', id: number) => Promise<void>
   /** Whether their rank lets them draw in this town of Azania's (null: between towns). */

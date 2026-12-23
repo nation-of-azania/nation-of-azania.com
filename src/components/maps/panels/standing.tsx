@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { mayDescribe } from '@/maps/cartography'
 import type { Added, MapPlace, MapTown } from '@/maps/data'
 import { isMayorOf, refOfOurs, startIn, townOf, type TownRef } from '@/maps/homes'
 import { findOwners, knownPlayers, playerNamed, type Player } from '@/maps/owners'
@@ -20,8 +19,10 @@ import { Head } from '../ui/Head'
 import { HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
 import { PlayerName } from '../ui/PlayerName'
-import { AboutActions, EventsList } from './islands'
-import { PanelSection, PlaceRow } from './shared'
+import { AboutActions, useAbout, useMayWrite } from './About'
+import type { Coming } from './coming'
+import { EventsList } from './islands'
+import { aboutOurs, PanelSection, PlaceRow } from './shared'
 
 /**
  * Whose is what, in the panels: the town something is in, in any nation,
@@ -573,14 +574,17 @@ export function AddHere({ town, className }: { town: TownRef; className?: string
  * the town, the ways in sit beside it, since the empty sections that held
  * them aren't drawn.
  */
-export function EmptyNote({ town, missing: lacking, about }: { town: MapTown; missing: ('about' | 'papers')[]; about: string | null }) {
-  const { data, world, mayAdd, rights } = useMaps()
+export function EmptyNote({ town, about: given, papers }: { town: MapTown; about: Coming<string | null>; /** The papers have written nothing about it. */ papers: boolean }) {
+  const { data, world, mayAdd } = useMaps()
+  const of = aboutOurs(town)
+  const about = useAbout(of, given)
+  const mayWrite = useMayWrite(of)
   // The places and the events as this browser has them, the reader's own just now included.
   const missing = [
-    ...lacking.filter((what) => what === 'about'),
+    ...(about === undefined || about ? [] : (['about'] as const)),
     ...(data.places.some((place) => place.town === town.id) ? [] : (['places'] as const)),
     ...(data.events.some((event) => event.town === town.id) ? [] : (['events'] as const)),
-    ...lacking.filter((what) => what === 'papers'),
+    ...(papers ? (['papers'] as const) : []),
   ]
   if (!missing.length) return null
   const words: Record<(typeof missing)[number], string> = {
@@ -591,7 +595,7 @@ export function EmptyNote({ town, missing: lacking, about }: { town: MapTown; mi
   }
   const said = missing.map((what) => words[what])
   const line = said.length === 1 ? said[0] : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`
-  const describes = missing.includes('about') && mayDescribe(rights.staff, rights.mayorOf, town.id)
+  const describes = missing.includes('about') && mayWrite
   const ref = refOfOurs(town, world)
   // With places already listed, the ways to add another are with them (PlacesHere).
   const adds = missing.includes('places') && mayAdd(ref)
@@ -602,7 +606,7 @@ export function EmptyNote({ town, missing: lacking, about }: { town: MapTown; mi
       </p>
       {describes || adds ? (
         <div className="mt-2 flex flex-wrap gap-2">
-          {describes ? <AboutActions about={about} town={town} /> : null}
+          {describes ? <AboutActions about={null} of={of} /> : null}
           {adds ? <AddHere town={ref} /> : null}
         </div>
       ) : null}

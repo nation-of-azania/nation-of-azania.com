@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 import type { CensusPoint } from '@/lib/maps'
-import { worldSlug } from '@/maps/abroad'
+import { homeNationOf, worldSlug } from '@/maps/abroad'
 import { beliefsOf } from '@/maps/beliefs'
 import { spoken, type MapData } from '@/maps/data'
 import { isAzanias } from '@/maps/homes'
@@ -16,7 +16,9 @@ import { BeliefsSection } from './BeliefsChart'
 import type { Coming } from './coming'
 import { StatTile } from './GrowthChart'
 import { EventsList, LayerToggle } from './islands'
+import { OurCapital } from './ours'
 import { HeaderPhotos } from './Photos'
+import { NationReach } from './reach'
 import { OtherSieges, OurSieges } from './sieges'
 import { EYEBROW, PanelSection } from './shared'
 import { YourTown } from './standing'
@@ -61,6 +63,7 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
           <h1 className="mt-1 font-display text-2xl leading-tight text-sea-950">
             Azania at a glance
           </h1>
+          <OurCapital className="mt-1.5 text-[15px] text-ink-500" />
         </header>
         <HeaderPhotos
           className="mt-4 lg:order-first lg:mt-0"
@@ -170,6 +173,9 @@ export function HomePanel({ data, census }: { data: MapData; census: Coming<Cens
       ) : (
         <DiplomatHint relations={relations.length} />
       )}
+
+      {/* Whose capitals reach its towns, for an Azanian; for anyone else, how the two nations' reaches lie. */}
+      <NationReach nation={homeNationOf(data.towns) ?? 'Azania'} />
 
       <OtherSieges />
 

@@ -129,8 +129,9 @@ export const getMapData = cache(async (): Promise<MapData> => {
  * anything, and never with getMapData, which every page carries. Most
  * have none, and no row: one small query finds that.
  */
-export async function getAbroadPhotos(row: AbroadPhotoRow | null): Promise<MapPhoto[]> {
-  if (!row?.key) return []
+export async function getAbroadPhotos(row: AbroadPhotoRow | null): Promise<{ photos: MapPhoto[]; about: string | null }> {
+  const none = { photos: [], about: null }
+  if (!row?.key) return none
   return fromDatabase(async (payload) => {
     const { docs } = await payload.find({
       collection: 'abroad-photos',
@@ -139,10 +140,10 @@ export async function getAbroadPhotos(row: AbroadPhotoRow | null): Promise<MapPh
       pagination: false,
       // The media with it, their files' addresses worked out as they're read.
       depth: 1,
-      select: { photos: true },
+      select: { photos: true, about: true },
     })
-    return photosOf(docs[0])
-  }, [])
+    return { photos: photosOf(docs[0]), about: docs[0]?.about ?? null }
+  }, none)
 }
 
 /** The articles that name a town, place or event among their locations. */

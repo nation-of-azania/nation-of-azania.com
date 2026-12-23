@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/blocks/components/shared'
 import { BylineAvatar } from '@/components/site/BylineAvatar'
 import { articleHref, formatDate, kickerOf, minecraftHeadUrl } from '@/components/site/format'
+import type { Described } from '@/lib/describe'
 import { spoken, type MapPlace, type MapTown } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
 import { isBedrockName } from '@/maps/players'
@@ -27,6 +28,19 @@ import { Icon } from '../ui/icons'
 
 export const EYEBROW =
   'font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-saffron-600'
+
+/** A town or site as its description names it (./About.tsx): which, its mayor as the map has them, and how the editor heads itself. */
+export type AboutOf = { town: Described; ruler: string | null; name: string; site: boolean }
+
+export const aboutOurs = (town: MapTown): AboutOf => ({
+  town: { kind: 'town', id: town.id },
+  ruler: town.ruler,
+  name: spoken(town.name),
+  site: town.kind !== 'town',
+})
+
+/** A link in a panel's text. */
+export const LINK = 'text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900'
 
 export function PanelHead({
   eyebrow,

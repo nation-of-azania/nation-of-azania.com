@@ -148,7 +148,7 @@ function describe(
       const found = data.towns.find((candidate) => candidate.slug === selection.slug)
       if (!found) return null
       const site = siteFacts(found)
-      return { title: spoken(found.name), kind: site ? siteTitle(site) : 'Town' }
+      return { title: spoken(found.name), kind: site ? siteTitle(site) : found.nation ? `Town · ${spoken(found.nation)}` : 'Town · no nation' }
     }
     case 'place': {
       const found = data.places.find((candidate) => candidate.id === selection.id)
@@ -1308,12 +1308,6 @@ export function MapsShell({ data: served, children }: ShellProps) {
       }),
     [openEditor],
   )
-  const editAbout = useCallback(
-    (town: MapTown, text: string) => openEditor({ kind: 'about', town: town.id, text }),
-    [openEditor],
-  )
-  // A stance set from a nation's panel: the diplomacy as the Registry now has it, kept here ahead of the cached
-  // pages (the panel asks for them to be regenerated), so the layer, its key and the panels change at once.
   const setRelations = useCallback((relations: Relation[]) => {
     const at = Date.now()
     setLocal({ relations, at })
@@ -1444,13 +1438,13 @@ export function MapsShell({ data: served, children }: ShellProps) {
       editPlace,
       editRoad,
       editEvent,
-      editAbout,
       remove,
       refresh,
       undo,
       redo,
       historyStore,
       world,
+      viewerSettled,
       worldStatus: worldState.status,
       arrive,
       extras,
@@ -1464,6 +1458,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
     }),
     [
       world,
+      viewerSettled,
       worldState.status,
       arrive,
       extras,
@@ -1500,7 +1495,6 @@ export function MapsShell({ data: served, children }: ShellProps) {
       editPlace,
       editRoad,
       editEvent,
-      editAbout,
       remove,
       refresh,
       undo,

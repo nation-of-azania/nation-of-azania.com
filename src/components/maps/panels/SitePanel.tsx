@@ -5,11 +5,14 @@ import type { Article } from '@/payload-types'
 
 import { SiteBadge } from '../layers/SiteMark'
 import { Icon } from '../ui/icons'
-import { ComingClippings, ComingText, type Coming } from './coming'
-import { AboutActions, Survey } from './islands'
+import { About } from './About'
+import { ComingClippings, type Coming } from './coming'
+import { Survey } from './islands'
+import { AzaniaLink } from './ours'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
-import { ArticleLinks, Facts, PanelHead, PanelSection } from './shared'
+import { TownReach } from './reach'
+import { aboutOurs, ArticleLinks, Facts, PanelHead, PanelSection } from './shared'
 import { TownSiege } from './sieges'
 import { EmptyNote, PlacesHere } from './standing'
 
@@ -42,12 +45,9 @@ export function SitePanel({
   const produces = facts.kind === 'quarry' ? resourceWords(facts.resource) : null
   // The head says what it pays; the terms needn't again.
   const terms = siteTerms(facts, { pays: false })
-  // What the page has nothing of yet, once it's known: one quiet line at the foot.
-  const missing = [
-    ...(record !== undefined && !record?.about ? (['about'] as const) : []),
-    ...(articles !== undefined && articles.length === 0 ? (['papers'] as const) : []),
-  ]
-  const empty = (what: (typeof missing)[number]) => missing.includes(what)
+  // Undefined while it's on its way; the foot of the page says what there's none of (EmptyNote).
+  const about = record === undefined ? undefined : (record?.about ?? null)
+  const unwritten = articles !== undefined && articles.length === 0
 
   return (
     <article className="pb-6">
@@ -59,7 +59,9 @@ export function SitePanel({
               <SiteBadge className="h-5 w-5" facts={facts} />
               {title}
               <span aria-hidden="true">·</span>
-              <span>held by Azania</span>
+              <span>
+                held by <AzaniaLink head />
+              </span>
             </span>
           }
           title={spoken(town.name)}
@@ -107,9 +109,13 @@ export function SitePanel({
               label: 'Held by',
               // Towny's name for the nation, when it isn't Azania's own.
               value:
-                town.nation && town.nation.toLowerCase() !== 'azania'
-                  ? `Azania, as ${spoken(town.nation)} in Towny`
-                  : 'Azania',
+                town.nation && town.nation.toLowerCase() !== 'azania' ? (
+                  <>
+                    <AzaniaLink />, as {spoken(town.nation)} in Towny
+                  </>
+                ) : (
+                  <AzaniaLink />
+                ),
             },
             {
               label: 'Extent',
@@ -140,20 +146,11 @@ export function SitePanel({
       <AwayParts away={away} from={town.home} of="site" town={town.name} />
 
       {/* Staff, and whoever an admin gave the site (as a town's mayor), may write a few lines: how it was taken, what's built there. */}
-      {empty('about') ? null : (
-        <PanelSection action={record === undefined ? null : <AboutActions about={record?.about ?? null} town={town} />} title="About">
-          {record === undefined ? (
-            // Two lines in the note's type, as most sites' few lines take.
-            <ComingText className="text-[15px]" lines={2} />
-          ) : (
-            <p className="az-arrive whitespace-pre-line text-[15px] leading-relaxed text-ink-700">{record?.about}</p>
-          )}
-        </PanelSection>
-      )}
+      <About about={about} of={aboutOurs(town)} lines={2} />
 
       <PlacesHere town={{ id: town.id, key: town.townyId }} />
 
-      {empty('papers') ? null : (
+      {unwritten ? null : (
         <PanelSection title="In the papers">
           {articles === undefined ? (
             <ComingClippings />
@@ -165,7 +162,9 @@ export function SitePanel({
         </PanelSection>
       )}
 
-      <EmptyNote about={record?.about ?? null} missing={missing} town={town} />
+      <EmptyNote about={about} papers={unwritten} town={town} />
+
+      <TownReach home={town.home} nation={town.nation} town={town.name} />
     </article>
   )
 }

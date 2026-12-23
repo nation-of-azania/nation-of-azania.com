@@ -3,13 +3,11 @@
 import { useEffect } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { mayDescribe } from '@/maps/cartography'
 import {
   spoken,
   type MapEvent,
   type MapPlace,
   type MapRoad,
-  type MapTown,
 } from '@/maps/data'
 import { routeFrom, spawnRoute, type SpawnRoute, type SpawnTown } from '@/maps/spawn'
 import type { Bounds, Point } from '@/maps/geo'
@@ -326,18 +324,6 @@ export function EventActions({ event, className }: { event: MapEvent; className?
       editLabel="Edit"
       removing={may.remove ? { name: calledIt('event', event), remove: () => remove('event', event.id) } : null}
     />
-  )
-}
-
-/** A mayor writes their town's few lines; staff too. Its photos are for more (./Photos.tsx), its description theirs alone. */
-export function AboutActions({ town, about }: { town: MapTown; about: string | null }) {
-  const { rights, editAbout } = useMaps()
-  if (!mayDescribe(rights.staff, rights.mayorOf, town.id)) return null
-  return (
-    <TextButton className="px-2.5 py-1.5" onClick={() => editAbout(town, about ?? '')}>
-      <Icon className="h-3.5 w-3.5" name="pencil" />{' '}
-      {about ? 'Edit the description' : 'Write a description'}
-    </TextButton>
   )
 }
 

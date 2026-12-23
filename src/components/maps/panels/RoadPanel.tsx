@@ -12,6 +12,7 @@ import { useMaps } from '../context'
 import { LanesStrip } from '../ui/LanesStrip'
 import { stripScale, stripSpan } from '../ui/lanesScale'
 import { Look, RoadActions, Survey } from './islands'
+import { AzaniaLink } from './ours'
 import { Facts, PanelHead, PanelSection } from './shared'
 import { AddedBy, TownOf } from './standing'
 
@@ -192,7 +193,7 @@ export function RoadPanel({ road: served }: { road: MapRoad }) {
             },
             {
               label: 'Belongs to',
-              value: <TownOf entry={road} none="The nation" />,
+              value: <TownOf entry={road} none={<AzaniaLink swatch={false} />} />,
               hint: !national ? undefined : 'A national road runs between towns, drawn by those who may draw anywhere.',
             },
             {

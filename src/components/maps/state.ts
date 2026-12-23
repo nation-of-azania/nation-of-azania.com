@@ -1,3 +1,4 @@
+import type { Described } from '@/lib/describe'
 import type { MapPhoto } from '@/maps/data'
 import type { Point, RoadShape } from '@/maps/geo'
 import type { AreaColour } from '@/maps/palette'
@@ -145,7 +146,8 @@ export type Editor =
   | { kind: 'views'; everyone: boolean }
   /** A place's words alone, for its owner. */
   | { kind: 'words'; id: number; name: string; description: string; hours: string }
-  | { kind: 'about'; town: number; text: string }
+  /** A town's description, in any nation, or a site's of Azania's: `name` is whose. */
+  | { kind: 'about'; of: Described; name: string; site: boolean; text: string }
   /** A town's photos, the nation's, or a town's or a nation's abroad, at the head of its page: `name` is whose, as the editor's title says it. */
   | { kind: 'photos'; of: PhotoOwner; name: string; photos: DraftPhoto[] }
 

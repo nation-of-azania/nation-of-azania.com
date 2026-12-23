@@ -6,12 +6,15 @@ import { spoken, townFit, type MapTown } from '@/maps/data'
 import type { Article } from '@/payload-types'
 
 import { PlayerName } from '../ui/PlayerName'
-import { ComingClippings, ComingText, type Coming } from './coming'
+import { About } from './About'
+import { ComingClippings, type Coming } from './coming'
 import { GrowthChart, GrowthChartComing, Spark } from './GrowthChart'
-import { AboutActions, RulerPurse, Survey, TownBank } from './islands'
+import { RulerPurse, Survey, TownBank } from './islands'
+import { OurNation, OurTownHead, OurTownNation } from './ours'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
-import { ArticleLinks, Facts, PanelHead, PanelSection, RulerHead } from './shared'
+import { TownReach } from './reach'
+import { aboutOurs, ArticleLinks, Facts, PanelHead, PanelSection, RulerHead } from './shared'
 import { TownSiege } from './sieges'
 import { EmptyNote, PlacesHere, WaitingAsks } from './standing'
 
@@ -48,12 +51,9 @@ export function TownPanel({
   const more = residents.length - shown.length
   const away = awayOf(town.parts)
   const main = townFit(town)
-  // What the page has nothing of yet, once it's known: one quiet line at the foot, in place of a sentence under each empty section.
-  const missing = [
-    ...(record !== undefined && !record?.about ? (['about'] as const) : []),
-    ...(articles !== undefined && articles.length === 0 ? (['papers'] as const) : []),
-  ]
-  const empty = (what: (typeof missing)[number]) => missing.includes(what)
+  // Undefined while it's on its way; the foot of the page says what there's none of (EmptyNote).
+  const about = record === undefined ? undefined : (record?.about ?? null)
+  const unwritten = articles !== undefined && articles.length === 0
 
   return (
     <article className="pb-6">
@@ -63,7 +63,7 @@ export function TownPanel({
       */}
       <div className="flex flex-col">
         <PanelHead
-          eyebrow={town.nation ? `Town · ${spoken(town.nation)}` : 'Town · without a nation'}
+          eyebrow={<OurTownHead town={town} />}
           title={spoken(town.name)}
         >
           <div className="mt-3 flex items-center gap-3">
@@ -94,6 +94,7 @@ export function TownPanel({
       <div className="mt-4 px-4">
         <Facts
           items={[
+            { label: 'Nation', value: <OurTownNation town={town} /> },
             {
               label: town.residents === 1 ? 'Resident' : 'Residents',
               // The count with the census's line beside it, where the census has one (the chart below has the dates).
@@ -123,16 +124,7 @@ export function TownPanel({
 
       <AwayParts away={away} from={town.home} town={town.name} />
 
-      {empty('about') ? null : (
-        <PanelSection action={record === undefined ? null : <AboutActions about={record?.about ?? null} town={town} />} title="About">
-          {record === undefined ? (
-            // A line in the note's type, as the quiet line that nothing is written yet takes: what most towns have.
-            <ComingText className="text-[15px]" last="88%" lines={1} />
-          ) : (
-            <p className="az-arrive whitespace-pre-line text-[15px] leading-relaxed text-ink-700">{record?.about}</p>
-          )}
-        </PanelSection>
-      )}
+      <About about={about} of={aboutOurs(town)} />
 
       <PanelSection hint="The census: the town’s residents and claimed chunks, read from the Rulercraft map once a day." title="Growth">
         {census === undefined ? (
@@ -154,7 +146,9 @@ export function TownPanel({
 
       <PlacesHere town={{ id: town.id, key: town.townyId }} />
 
-      {empty('papers') ? null : (
+      <OurNation town={town} />
+
+      {unwritten ? null : (
         <PanelSection title="In the papers">
           {articles === undefined ? (
             <ComingClippings />
@@ -166,7 +160,9 @@ export function TownPanel({
         </PanelSection>
       )}
 
-      <EmptyNote about={record?.about ?? null} missing={missing} town={town} />
+      <EmptyNote about={about} papers={unwritten} town={town} />
+
+      <TownReach home={town.home} nation={town.nation} town={town.name} />
     </article>
   )
 }

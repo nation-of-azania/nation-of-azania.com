@@ -35,7 +35,7 @@ import { Icon } from './icons'
 const LEGEND_HEART = 'M1 1h2v1H1zM4 1h2v1H4zM0 2h7v2H0zM1 4h5v1H1zM2 5h3v1H2zM3 6h1v1H3z'
 
 const LAYER_WORDS: Record<MapLayer, string> = {
-  towns: 'Towns and held sites',
+  towns: 'Azania’s towns and held sites',
   places: 'Places',
   roads: 'Roads',
   events: 'Events',
@@ -137,6 +137,30 @@ export function LayerMenu({
     )
   const changed = (Object.keys(DEFAULT_EXTRAS) as ExtraLayer[]).some((layer) => extras[layer] !== DEFAULT_EXTRAS[layer])
   const worldWords = extras.world ? WORLD_WORDS[worldStatus] : undefined
+  const layerRow = (layer: MapLayer) => (
+    <li key={layer}>
+      <label className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5 hover:bg-sand-100">
+        <input
+          checked={layers.includes(layer)}
+          className="h-4 w-4 accent-sea-800"
+          onChange={() => toggle(layer)}
+          type="checkbox"
+        />
+        <span>{LAYER_WORDS[layer]}</span>
+      </label>
+      {layer === 'events' && layers.includes('events') ? (
+        <label className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5 pl-9 text-[13px] text-ink-500 hover:bg-sand-100">
+          <input
+            checked={showPast}
+            className="h-3.5 w-3.5 accent-sea-800"
+            onChange={(e) => onShowPast(e.target.checked)}
+            type="checkbox"
+          />
+          <span>Past events too</span>
+        </label>
+      ) : null}
+    </li>
+  )
   return (
     <Popover icon="layers" label="Layers" pressed={layers.length < 4 || changed} width="w-72">
       {/* The viewer's own settings first, then the layers; the whole scrolls within a short window. */}
@@ -177,7 +201,7 @@ export function LayerMenu({
           <ExtraRow
             checked={extras.world}
             label="Other nations"
-            note="Every town on the server, in its nation’s colour; Azania stays in full."
+            note="Every other nation’s towns, each in its nation’s colour, with the towns of no nation and the server’s own places. Azania’s towns have a switch of their own, below."
             onChange={(on) => onExtra('world', on)}
             state={worldWords ? <span className="ml-auto text-[13px] text-ink-500">{worldWords}</span> : null}
           />
@@ -214,32 +238,12 @@ export function LayerMenu({
           />
         </li>
       </ul>
+      {/* What players draw, in any nation's towns, apart from the towns of the nation the map keeps itself. */}
+      <p className={cn(EYEBROW, 'mt-1.5 border-t border-sand-300/70 px-2 pt-2.5')}>Drawn by players</p>
+      <ul className="mt-1.5">{(Object.keys(MAP_LAYERS) as MapLayer[]).filter((layer) => layer !== 'towns').map(layerRow)}</ul>
       <p className={cn(EYEBROW, 'mt-1.5 border-t border-sand-300/70 px-2 pt-2.5')}>Azania</p>
       <ul className="mt-1.5">
-        {(Object.keys(MAP_LAYERS) as MapLayer[]).map((layer) => (
-          <li key={layer}>
-            <label className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5 hover:bg-sand-100">
-              <input
-                checked={layers.includes(layer)}
-                className="h-4 w-4 accent-sea-800"
-                onChange={() => toggle(layer)}
-                type="checkbox"
-              />
-              <span>{LAYER_WORDS[layer]}</span>
-            </label>
-            {layer === 'events' && layers.includes('events') ? (
-              <label className="flex cursor-pointer items-center gap-2.5 px-2 py-1.5 pl-9 text-[13px] text-ink-500 hover:bg-sand-100">
-                <input
-                  checked={showPast}
-                  className="h-3.5 w-3.5 accent-sea-800"
-                  onChange={(e) => onShowPast(e.target.checked)}
-                  type="checkbox"
-                />
-                <span>Past events too</span>
-              </label>
-            ) : null}
-          </li>
-        ))}
+        {layerRow('towns')}
         <li>
           <ExtraRow
             checked={extras.diplomacy}

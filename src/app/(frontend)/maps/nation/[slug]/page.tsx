@@ -70,18 +70,16 @@ export default async function NationPage({ params }: Props) {
     notFound()
   }
   if (page.kind === 'offline') return <AbroadOffline what="nation" />
-  const [photos, articles] = await Promise.all([
+  const [{ photos }, articles] = await Promise.all([
     getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-nation', name: page.nation.name, slug: page.nation.slug })),
     getArticlesAboutNation(page.nation.name),
   ])
   return (
     <NationPanel
       articles={articles}
-      capital={page.capital}
       fit={page.fit}
       members={page.members}
       nation={page.nation}
-      ours={settlements(data.towns).map((town) => ({ name: town.name, slug: town.slug, home: town.home }))}
       photos={photos}
       relation={relationWith(page.nation.name, data.relations)}
     />

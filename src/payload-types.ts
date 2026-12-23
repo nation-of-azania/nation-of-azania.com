@@ -912,7 +912,7 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.
+ * Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, and towns’ descriptions, by their mayors. Only those with either are here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "abroad-photos".
@@ -925,9 +925,17 @@ export interface AbroadPhoto {
    */
   key: string;
   /**
-   * Up to 6 photos, the first at the head of the page on Azeegle Maps. Images only. To take them all away, delete the row.
+   * Up to 6 photos, the first at the head of the page on Azeegle Maps. Images only.
    */
-  photos: (number | Media)[];
+  photos?: (number | Media)[] | null;
+  /**
+   * A few lines about the town, written by its mayor on its page. Clear it to take it off.
+   */
+  about?: string | null;
+  /**
+   * Whose account wrote the description last. Users → Kept from the map stops them writing more.
+   */
+  aboutBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -1781,6 +1789,8 @@ export interface AbroadPhotosSelect<T extends boolean = true> {
   kind?: T;
   key?: T;
   photos?: T;
+  about?: T;
+  aboutBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -12,6 +12,7 @@ import {
   type MapViewData,
   type Relation,
 } from '@/maps/data'
+import type { Described } from '@/lib/describe'
 import type { RoadLanes } from '@/maps/lanes'
 import type { AreaColour } from '@/maps/palette'
 import { abroadPhotoRow, isAbroadOwner, type AbroadOwner, type PhotoOwner } from '@/maps/photos'
@@ -163,11 +164,12 @@ async function savePhotosAbroad(owner: AbroadOwner, photos: number[]): Promise<M
     'where[key][equals]': row.key,
     depth: '0',
     limit: '1',
-    'select[key]': 'true',
+    'select[about]': 'true',
   })
-  const found = await request<{ docs: { id: number }[] }>(`/api/abroad-photos?${where}`, { cache: 'no-store' })
+  const found = await request<{ docs: { id: number; about?: string | null }[] }>(`/api/abroad-photos?${where}`, { cache: 'no-store' })
   const id = found.docs[0]?.id
-  if (photos.length === 0) {
+  // With the last photo the row goes, unless the town's description is kept in it.
+  if (photos.length === 0 && !found.docs[0]?.about) {
     if (id) await request<unknown>(`/api/abroad-photos/${id}`, { method: 'DELETE' })
     return []
   }
@@ -260,8 +262,9 @@ export const api = {
     const body = await request<{ docs: { id: number; title: string; publishedAt?: string | null }[] }>(`/api/articles?${query}`)
     return body.docs.map(({ id, title, publishedAt }) => ({ id, title, publishedAt: publishedAt ?? null }))
   },
-  saveAbout: (id: number, about: string) =>
-    write<unknown>('PATCH', `/api/towns/${id}?depth=0`, { about }),
+  /** A town's description, in any nation (src/lib/describe.ts); resolves to it as kept. */
+  saveAbout: async (town: Described, about: string): Promise<string | null> =>
+    (await request<{ about: string | null }>('/maps/about', { method: 'POST', body: JSON.stringify({ town, about }) })).about,
   /**
    * Sets a town's photos, or the nation's, or those of a town or a nation
    * abroad, to these media (api.uploadPhoto), in order; resolves to them as

@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import { homeNationOf, worldSlug, type Abroad } from '@/maps/abroad'
+import { homeNationOf, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import type { ClaimPart } from '@/maps/claims'
 import { spoken, type MapData, type MapPlace, type MapRoad } from '@/maps/data'
@@ -116,6 +116,8 @@ export function Search({
     const found: (Result & { rank: number })[] = []
     // On an Azanian's map Azania's own come before the world's; on any other its towns weigh as anybody's towns do.
     const own = azanian ? 0 : 3
+    const home = homeNationOf(data.towns)
+    const seat = world?.reading.nations.find((nation) => sameNation(nation.name, home))?.capital?.town
     for (const town of data.towns) {
       const site = siteFacts(town)
       if (hit(town.name) || (site && hit(siteTitle(site)))) {
@@ -124,8 +126,8 @@ export function Search({
           selection: { kind: 'town', slug: town.slug },
           title: spoken(town.name),
           subtitle: site
-            ? [siteTitle(site), incomeWords(site.income)].filter(Boolean).join(' · ')
-            : `Town · ${town.residents} resident${town.residents === 1 ? '' : 's'}`,
+            ? [siteTitle(site), town.nation ? spoken(town.nation) : null, incomeWords(site.income)].filter(Boolean).join(' · ')
+            : `${seat && sameNation(town.name, seat) ? 'Capital' : 'Town'} · ${town.nation ? spoken(town.nation) : 'no nation'} · ${town.residents} resident${town.residents === 1 ? '' : 's'}`,
           icon: site ? (
             <SiteBadge className="h-5 w-5" facts={site} />
           ) : (
@@ -139,7 +141,7 @@ export function Search({
           rank: rank(outpost.name) + 1 + own,
           selection: { kind: 'town', slug: town.slug },
           title: outpost.name,
-          subtitle: `Outpost of ${spoken(town.name)}`,
+          subtitle: `Outpost of ${spoken(town.name)}${town.nation ? ` · ${spoken(town.nation)}` : ''}`,
           icon: <Icon className="h-4 w-4 text-sea-800" name="town" />,
           focus: outpost.bounds,
         })
@@ -186,7 +188,6 @@ export function Search({
       }
     }
     // Azania itself, which the world's own list leaves to its records.
-    const home = homeNationOf(data.towns)
     if (home && hit(home)) {
       const towns = settlements(data.towns)
       const people = towns.reduce((sum, town) => sum + town.residents, 0)

@@ -7,9 +7,13 @@ import {
   type FieldAccess,
 } from 'payload'
 
+import { isEditorOrAdminField } from '../../access'
 import { mayPictureAbroadFor, tryPictureAbroad } from '../../access/abroad'
+import { isStaff } from '../../maps/cartography'
 import { PHOTOS_MAX } from '../../maps/data'
 import { abroadPhotoKey, abroadRowOf, isAbroadPhotoKind, type AbroadPhotoRow } from '../../maps/photos'
+import { ABOUT_MAX } from '../../maps/standing'
+import { SERVERS_OWN } from './shared'
 
 /** Which town or nation a row is for is set once, when its first photos are. */
 const once: FieldAccess = () => false
@@ -39,7 +43,7 @@ const refusal = (row: AbroadPhotoRow) =>
  * writes, with nobody signed in, pass.
  */
 const onlyTheirOwn: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
-  if (!req.user) return data
+  if (!req.user || req.context[SERVERS_OWN]) return data
   const row = abroadRowOf(operation === 'create' ? data : originalDoc)
   if (!row) throw new APIError('Say which town or nation abroad the photos are of.', 400, null, true)
   if (!(await mayPictureAbroadFor(req, row))) throw refusal(row)
@@ -53,12 +57,14 @@ const onlyTheirOwnGone: CollectionBeforeDeleteHook = async ({ id, req }) => {
     collection: 'abroad-photos',
     id,
     depth: 0,
-    select: { kind: true, key: true },
+    select: { kind: true, key: true, about: true },
     disableErrors: true,
     req,
   })
   const row = abroadRowOf(doc)
   if (row && !(await mayPictureAbroadFor(req, row))) throw refusal(row)
+  // The mayor's words are kept with them, and aren't the residents' to take away.
+  if (doc?.about && !isStaff(req.user)) throw new APIError('The town’s description is kept here too. Take the photos off instead.', 409, null, true)
 }
 
 /**
@@ -66,7 +72,9 @@ const onlyTheirOwnGone: CollectionBeforeDeleteHook = async ({ id, req }) => {
  * otherwise: one row for each that has any, by its kind and its key (a
  * town's Towny id, which survives renames; a nation's name, the one thing
  * it's known by, kept in any case and with spaces or underscores alike).
- * A row is made with its first photos and taken away with its last. Set
+ * A row is made with its first photos and taken away with its last. A
+ * town's description, by its mayor, is kept in the same row, so its page
+ * reads both at once; it's set by src/lib/describe.ts alone. The photos are set
  * from the town's or nation's page on Azania Maps, by its residents (as the
  * Rulercraft map lists them), cartographers of the world rank and staff;
  * shown at the head of that page. Nothing here is read from the world, and
@@ -74,13 +82,13 @@ const onlyTheirOwnGone: CollectionBeforeDeleteHook = async ({ id, req }) => {
  */
 export const AbroadPhotos: CollectionConfig = {
   slug: 'abroad-photos',
-  labels: { singular: 'Photos abroad', plural: 'Photos abroad' },
+  labels: { singular: 'Town or nation abroad', plural: 'Towns and nations abroad' },
   admin: {
     useAsTitle: 'key',
     group: 'Azeegle Maps',
     defaultColumns: ['key', 'kind', 'photos', 'updatedAt'],
     description:
-      'Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, cartographers of the world rank and staff. Only those with photos are here.',
+      'Photos of towns and nations abroad, set on their pages on Azeegle Maps by their residents, and towns’ descriptions, by their mayors. Only those with either are here.',
   },
   access: {
     read: () => true,
@@ -130,13 +138,28 @@ export const AbroadPhotos: CollectionConfig = {
       type: 'upload',
       relationTo: 'media',
       hasMany: true,
-      required: true,
-      minRows: 1,
       maxRows: PHOTOS_MAX,
       filterOptions: { mimeType: { contains: 'image' } },
       admin: {
-        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the page on Azeegle Maps. Images only. To take them all away, delete the row.`,
+        description: `Up to ${PHOTOS_MAX} photos, the first at the head of the page on Azeegle Maps. Images only.`,
       },
+    },
+    {
+      name: 'about',
+      type: 'textarea',
+      label: 'Description',
+      maxLength: ABOUT_MAX,
+      // From the map, by the town's mayor, through src/lib/describe.ts.
+      access: { create: isEditorOrAdminField, update: isEditorOrAdminField },
+      admin: { condition: (data) => data?.kind !== 'nation', description: 'A few lines about the town, written by its mayor on its page. Clear it to take it off.' },
+    },
+    {
+      name: 'aboutBy',
+      type: 'relationship',
+      relationTo: 'users',
+      label: 'Described by',
+      access: { create: () => false, read: isEditorOrAdminField, update: () => false },
+      admin: { readOnly: true, position: 'sidebar', description: 'Whose account wrote the description last. Users → Kept from the map stops them writing more.' },
     },
   ],
 }

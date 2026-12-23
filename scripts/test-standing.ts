@@ -11,6 +11,7 @@ import config from '@payload-config'
 import { createLocalReq, getPayload } from 'payload'
 
 import { isMemberFor } from '../src/access'
+import { describe } from '../src/lib/describe'
 import { changeOwnership } from '../src/lib/ownership'
 import { worldReading } from '../src/lib/snapshot'
 import { undoWork } from '../src/lib/undoWork'
@@ -139,6 +140,31 @@ try {
   check(local.owner === java(abroad)[1] && !local.ownerOutside, 'a resident named after is a resident')
   await change(neighbour, bakery.id, { name: 'Neighbour’s' })
   check((await own(neighbour, 'release')).owner === null, 'the owner can give it up')
+
+  // ── Describing a town ──────────────────────────────────────────────────────
+  const said = async (user: Asker, town: Parameters<typeof describe>[1], text: string) => describe(await createLocalReq({ user }, payload), town, text)
+  const theirTown = { kind: 'abroad-town' as const, id: abroad.id!, slug: 'x' }
+  const theRow = async () => (await payload.find({ collection: 'abroad-photos', where: { key: { equals: abroad.id } }, depth: 0 })).docs[0]
+  undo.unshift(() => payload.delete({ collection: 'abroad-photos', where: { key: { equals: abroad.id } } }))
+  check((await refused(said(baker, theirTown, 'Mine'), 403)) && (await refused(said(stranger, theirTown, 'Mine'), 403)) && (await refused(said(nobody, theirTown, 'Mine'), 403)), 'a town’s description isn’t a resident’s or a stranger’s to write')
+  check((await said(mayor, theirTown, '  A quiet harbour. ')).about === 'A quiet harbour.' && (await theRow()).about === 'A quiet harbour.' && (await theRow()).aboutBy === mayor.id, 'its mayor writes it, in any nation')
+  check(await refused(said(mayor, theirTown, 'x'.repeat(601)), 400), 'in 600 characters')
+  check(await refused(said(mayor, { ...theirTown, id: other.id! }, 'Mine'), 403), 'and no other town’s')
+  await payload.update({ collection: 'users', id: mayor.id, data: { mapBarred: true } })
+  check(await refused(said({ ...mayor, mapBarred: true }, theirTown, 'Again'), 403), 'not when kept from the map')
+  await payload.update({ collection: 'users', id: mayor.id, data: { mapBarred: false } })
+  const photographer = await make('photographer', { ...named(java(abroad)[1]), photographer: true })
+  await payload.update({ collection: 'abroad-photos', id: (await theRow()).id, data: { about: 'Rude', photos: [] } as never, user: photographer, overrideAccess: false })
+  check((await theRow()).about === 'A quiet harbour.', 'who sets its photos doesn’t set its words with them')
+  check(await refused(payload.delete({ collection: 'abroad-photos', id: (await theRow()).id, user: photographer, overrideAccess: false }), 409), 'nor takes them away with the photos')
+  const seen = await payload.find({ collection: 'abroad-photos', where: { key: { equals: abroad.id } }, overrideAccess: false, depth: 0 })
+  check(seen.docs[0].about === 'A quiet harbour.' && seen.docs[0].aboutBy === undefined, 'everyone reads it, staff alone whose account wrote it')
+  check((await said(admin, theirTown, '')).about === null, 'staff clear it')
+  const ourTown = ours.find(({ townyId }) => townyId === home.id)!
+  const before = ourTown.about ?? null
+  undo.unshift(() => payload.update({ collection: 'towns', id: ourTown.id, data: { about: before } }))
+  const ourMayor = await make('ourmayor', named(ourTown.ruler!))
+  check((await said(ourMayor, { kind: 'town', id: ourTown.id }, 'Ours.')).about === 'Ours.' && (await refused(said(citizen, { kind: 'town', id: ourTown.id }, 'Mine'), 403)), 'the same in Azania’s towns')
 
   // ── Taking away, and back ──────────────────────────────────────────────────
   const away = () => ({ deletedAt: new Date().toISOString() })

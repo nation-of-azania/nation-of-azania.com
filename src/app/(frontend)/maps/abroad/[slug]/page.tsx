@@ -73,14 +73,14 @@ export default async function AbroadPage({ params }: Props) {
   const { town } = page
   // The server's own places have no photos; a town the map gives no id, nothing to keep them by.
   const settled = !isServerKind(town.kind)
-  const [photos, articles] = await Promise.all([
-    town.id && settled ? getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-town', id: town.id, slug: town.slug })) : [],
+  const [{ photos, about }, articles] = await Promise.all([
+    town.id && settled ? getAbroadPhotos(abroadPhotoRow({ kind: 'abroad-town', id: town.id, slug: town.slug })) : { photos: [], about: null },
     settled ? getArticlesAboutTownAbroad(town.name) : [],
   ])
   return (
     <AbroadTownPanel
+      about={about}
       articles={articles}
-      capital={page.capital}
       nation={page.nation}
       photos={photos}
       relation={relation}

@@ -1,14 +1,17 @@
 'use client'
 
-import { useState, type ReactNode, type RefObject } from 'react'
+import { useRouter } from 'next/navigation'
+import { startTransition, useState, type ReactNode, type RefObject } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import type { MapEvent, MapPlace, MapRoad, MapViewData } from '@/maps/data'
+import { ABOUT_MAX } from '@/maps/standing'
 
 import { api, saveMessageOf } from '../api'
 import { useMaps } from '../context'
 import { useStore } from '../hooks'
 import type { SceneApi } from '../MapScene'
+import { keepAbout } from '../panels/About'
 import { ViewRows, VIEWS_HINT } from '../panels/views'
 import type { Editor } from '../state'
 import { BUTTON, EYEBROW, FIELD, Field, Notice, TextButton } from '../ui/chrome'
@@ -136,23 +139,23 @@ export function EditorPanel(props: EditorPanelProps) {
   }
 }
 
-/** A mayor's few lines about their town, saved on the town itself. */
+/** A mayor's few lines about their town, in any nation (src/lib/describe.ts). */
 function AboutForm({
   editor,
   onChange,
   onClose,
 }: EditorPanelProps & { editor: Extract<Editor, { kind: 'about' }> }) {
-  const { data, refresh } = useMaps()
+  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const town = data.towns.find((candidate) => candidate.id === editor.town)
   const save = async () => {
     setBusy(true)
     setError(null)
     try {
-      await api.saveAbout(editor.town, editor.text.trim())
+      keepAbout(editor.of, await api.saveAbout(editor.of, editor.text.trim()))
       onClose()
-      refresh()
+      // Saving has had its page made again already: only this browser's copy is left to fetch.
+      startTransition(() => router.refresh())
     } catch (caught) {
       setError(saveMessageOf(caught))
       setBusy(false)
@@ -160,16 +163,16 @@ function AboutForm({
   }
   return (
     <EditorFrame
-      eyebrow={town && town.kind !== 'town' ? 'About the site' : 'About the town'}
+      eyebrow={editor.site ? 'About the site' : 'About the town'}
       onClose={onClose}
-      title={town?.name.replace(/_/g, ' ') ?? 'Town'}
+      title={editor.name}
     >
-      <Field label="A few lines" note={`${editor.text.length}/600`}>
+      <Field label="A few lines" note={`${editor.text.length}/${ABOUT_MAX}`}>
         <textarea
           className={cn(FIELD, 'min-h-40')}
-          maxLength={600}
+          maxLength={ABOUT_MAX}
           onChange={(event) => onChange({ ...editor, text: event.target.value })}
-          placeholder="What the town is, who built it, what to see. Shown on its page on Azeegle Maps."
+          placeholder="What it is, who built it, what to see. Shown on its page on Azeegle Maps."
           value={editor.text}
         />
       </Field>

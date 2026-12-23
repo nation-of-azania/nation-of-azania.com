@@ -73,6 +73,19 @@ export function changeLevel(names: readonly string[], town: TownPeople | null, e
 export const mayTakeAway = (names: readonly string[], town: TownPeople | null, entry: Entry): boolean =>
   names.length > 0 && (entry.mine || rulesIn(names, town))
 
+/** The longest a town's description may be. */
+export const ABOUT_MAX = 600
+
+/**
+ * Whether they may write a town's description: its mayor by the Rulercraft
+ * map, in any nation, and staff; in Azania's towns (`id`, null abroad) also
+ * whom an admin made their mayor here, and abroad the world rank.
+ */
+export const mayWriteAbout = (
+  writer: { staff: boolean; anywhere: boolean; mayorOf: readonly number[]; actsAs: readonly string[] },
+  town: { id: number | null; ruler: string | null },
+): boolean => writer.staff || isOneOf(town.ruler, writer.actsAs) || (town.id === null ? writer.anywhere : writer.mayorOf.includes(town.id))
+
 /**
  * Whether someone's photos may go on the map. A picture can't be judged by a
  * rule, so an account that signed itself up needs an admin's word first

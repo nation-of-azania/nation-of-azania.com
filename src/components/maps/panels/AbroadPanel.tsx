@@ -1,38 +1,35 @@
 import Link from 'next/link'
 
-import { cn } from '@/blocks/components/shared'
 import { GovSecSlot } from '@/components/govsec/gate'
 import { formatDate } from '@/components/site/format'
 import {
-  blocksBetween,
-  farWords,
   type AbroadFacts,
-  type HomeCapital,
   type NationSummary,
   type TradingAround,
 } from '@/maps/abroad'
 import { spoken, type MapPhoto, type Relation } from '@/maps/data'
-import type { Bounds, Point } from '@/maps/geo'
+import type { Bounds } from '@/maps/geo'
 import { nationInk, NO_NATION } from '@/maps/palette'
 import { incomeWords, isSiteKind, resourceWords, siteTitle, type SiteFacts } from '@/maps/sites'
 import type { SpawnRoute, SpawnTown } from '@/maps/spawn'
 import { isServerKind } from '@/maps/trading'
-import { abroadHref, nationHref, townHref } from '@/maps/url'
-import { CAPITAL_WAR_RADIUS } from '@/maps/world'
+import { abroadHref } from '@/maps/url'
 import type { Article } from '@/payload-types'
 
 import { SiteBadge } from '../layers/SiteMark'
-import { Pips, ReachBar } from '../ui/Marks'
 import { PlayerName } from '../ui/PlayerName'
 import { Swatch } from '../ui/Swatch'
 import { NationAllies } from './Allies'
 import { BeliefsSection } from './BeliefsChart'
+import { About } from './About'
 import type { Coming } from './coming'
 import { Arrival, Look, Survey } from './islands'
 import { NationPeople, Residents } from './people'
-import { ArticleLinks, EYEBROW, Facts, money, PanelHead, PanelSection, RulerHead } from './shared'
+import { HeadNation, ItsNation, NationLink } from './nation'
+import { ArticleLinks, EYEBROW, Facts, LINK, money, PanelHead, PanelSection, RulerHead } from './shared'
 import { AwayParts, partsWords } from './parts'
 import { HeaderPhotos } from './Photos'
+import { NationReach, TownReach } from './reach'
 import { NationSieges, TownSiege } from './sieges'
 import { StanceNote } from './Stance'
 import { PlacesHere, WaitingAsks } from './standing'
@@ -53,8 +50,6 @@ import { TradingPanel } from './TradingPanel'
  * the world itself reaches the browser after the page.
  */
 
-const LINK = 'text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900'
-
 /** "Oct 10 2026", as Towny writes it, in the site's own date form. */
 function foundedOn(raw: string | null): string | null {
   if (!raw) return null
@@ -68,50 +63,8 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 const siteOf = (town: AbroadFacts): SiteFacts | null =>
   isSiteKind(town.kind) ? { kind: town.kind, income: town.income, resource: town.resource, note: null } : null
 
-/** A nation by name, linked to its page. */
-function NationLink({ nation }: { nation: Pick<NationSummary, 'name' | 'slug' | 'colour'> }) {
-  return (
-    <Link className={`inline-flex items-center gap-1.5 ${LINK}`} href={nationHref(nation.slug)}>
-      <Swatch colour={nation.colour} />
-      {spoken(nation.name)}
-    </Link>
-  )
-}
-
 const whereTo = (fit: Bounds | null, home: AbroadFacts['home']) =>
   fit ? { bounds: fit } : home ? { centre: home, zoom: 0 } : null
-
-/** One of Azania's towns, as another nation's reach is measured against them. */
-export type OurTown = { name: string; slug: string; home: Point | null }
-
-/** "within" or "beyond" a nation's reach, by the server's rule. */
-const reachWord = (blocks: number) => (blocks <= CAPITAL_WAR_RADIUS ? 'within' : 'beyond')
-
-/**
- * A distance against the reach: the bar and its within-or-beyond from the
- * exact distance, so they never disagree at the wall; only the figure
- * beside the bar is rounded, as farWords rounds it.
- */
-function Reach({ blocks, words, className }: { blocks: number; words: string; className?: string }) {
-  return (
-    <div className={cn('flex items-center gap-x-2', className)}>
-      <ReachBar className="min-w-0 flex-1" distance={blocks} figure={false} limit={CAPITAL_WAR_RADIUS} size="panel" words={words} />
-      <span aria-hidden="true" className="shrink-0 font-mono text-[15px] font-semibold text-ink-900 tabular-nums">
-        {farWords(blocks).replace(/ blocks$/, '')} <span className="font-normal text-ink-500">of {CAPITAL_WAR_RADIUS.toLocaleString('en-GB')} blocks</span>
-      </span>
-    </div>
-  )
-}
-
-/** The rule a nation's reach rests on: the hint on each "Nation reach" section. */
-const REACH_HINT = `A nation may besiege towns within ${CAPITAL_WAR_RADIUS.toLocaleString('en-GB')} blocks of its capital: the bar is that distance, the wall its reach.`
-
-/** The small head over a mark in the reach section. */
-const REACH_LABEL = 'font-label text-[11px] uppercase tracking-[0.18em] text-ink-500'
-
-/** Names in a list, as a reader says them: "Oasis, Georgetown and Cape Agulhas". */
-const listed = (names: string[]) =>
-  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 /** Where a page abroad's facts come from, and what the map keeps of them: the head's hint on every page abroad. */
 const SOURCE_HINT = 'Towny’s figures from the Rulercraft map, read every quarter of an hour; nothing of them is kept here.'
@@ -127,9 +80,9 @@ export function AbroadTownPanel({
   nation,
   relation,
   route,
-  capital,
   trading,
   photos,
+  about,
   articles,
 }: {
   town: AbroadFacts
@@ -137,17 +90,16 @@ export function AbroadTownPanel({
   /** Where Azania stands with its nation; null when neutral. */
   relation: Relation | null
   route: SpawnRoute<SpawnTown> | null
-  /** Azania's capital, from which its reach is measured. */
-  capital: HomeCapital
   /** For one of the server's own places, the trading outposts around it. */
   trading: TradingAround | null
   /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
   photos: Coming<MapPhoto[]>
+  /** What its mayor has written of it, kept beside the photos; undefined while the page is on its way. */
+  about: Coming<string | null>
   /** What Azania's papers have written about it; undefined while the page is on its way. */
   articles: Coming<Article[]>
 }) {
   if (isServerKind(town.kind)) return <TradingPanel kind={town.kind} place={town} route={route} trading={trading} />
-  const fromCapital = capital && town.home ? blocksBetween(capital.home, town.home) : null
   const site = siteOf(town)
   const ring = nation ? nationInk(nation.colour).line : NO_NATION.line
   const pays = site ? incomeWords(site.income) : null
@@ -158,14 +110,14 @@ export function AbroadTownPanel({
       <SiteBadge className="h-5 w-5" facts={site} ring={ring} />
       {siteTitle(site)}
       <span aria-hidden="true">·</span>
-      <span>{holder ? `held by ${holder}` : 'held by nobody'}</span>
+      <span>held by {nation ? <HeadNation nation={nation} /> : 'nobody'}</span>
     </span>
   ) : (
     <span className="inline-flex items-center gap-2">
       <Swatch colour={nation?.colour} round />
       {town.capital ? 'Capital' : 'Town'}
       <span aria-hidden="true">·</span>
-      <span>{holder ?? 'of no nation'}</span>
+      {nation ? <HeadNation nation={nation} /> : <span>of no nation</span>}
     </span>
   )
 
@@ -267,6 +219,14 @@ export function AbroadTownPanel({
 
       {site ? null : <GovSecSlot className="mx-4 mt-5" subject={{ kind: 'town', name: town.name }} />}
 
+      {town.id && !site ? (
+        <About
+          about={about}
+          invites
+          of={{ town: { kind: 'abroad-town', id: town.id, slug: town.slug }, ruler: town.ruler, name: spoken(town.name), site: false }}
+        />
+      ) : null}
+
       {/* What its own people have put on the map, and the way for them to add more; first, since its people come for it. */}
       {town.id ? <PlacesHere town={{ id: null, key: town.id }} whenEmpty /> : null}
 
@@ -283,35 +243,12 @@ export function AbroadTownPanel({
 
       <AwayParts away={town.away} from={town.home} of={site ? 'site' : 'town'} town={town.name} />
 
-      {fromCapital != null && capital ? (
-        <PanelSection hint={REACH_HINT} title="Nation reach">
-          <p className={REACH_LABEL}>
-            From {spoken(capital.town)}, Azania’s capital · <strong className="font-semibold text-ink-700">{reachWord(fromCapital)} its reach</strong>
-          </p>
-          <Reach
-            blocks={fromCapital}
-            className="mt-1.5"
-            words={`${farWords(fromCapital)} from ${spoken(capital.town)}, Azania’s capital: ${reachWord(fromCapital)} Azania’s reach, which is ${CAPITAL_WAR_RADIUS.toLocaleString('en-GB')} blocks from its capital`}
-          />
-        </PanelSection>
-      ) : null}
-
       {nation ? (
-        <PanelSection title="Its nation">
-          <p className="text-[15px] leading-relaxed text-ink-700">
-            <NationLink nation={nation} />: {plural(nation.towns, 'town')}, {plural(nation.residents, 'resident')}.
-            {nation.capital && !town.capital ? (
-              <>
-                {' '}
-                Its capital is{' '}
-                <Link className={LINK} href={abroadHref(nation.capital.slug)}>
-                  {spoken(nation.capital.name)}
-                </Link>
-                .
-              </>
-            ) : town.capital ? ' This is its capital.' : null}
-          </p>
-        </PanelSection>
+        <ItsNation
+          capital={nation.capital ? { name: nation.capital.name, href: abroadHref(nation.capital.slug) } : null}
+          isCapital={town.capital}
+          nation={nation}
+        />
       ) : null}
 
       {articles?.length ? (
@@ -319,6 +256,8 @@ export function AbroadTownPanel({
           <ArticleLinks articles={articles} emptyNote="" />
         </PanelSection>
       ) : null}
+
+      <TownReach home={town.home} nation={town.nation} town={town.name} />
     </article>
   )
 }
@@ -329,8 +268,6 @@ export function NationPanel({
   relation,
   fit,
   members,
-  capital,
-  ours,
   photos,
   articles,
 }: {
@@ -339,9 +276,6 @@ export function NationPanel({
   relation: Relation | null
   fit: Bounds | null
   members: AbroadFacts[]
-  /** Azania's capital, and its towns, against which this nation's reach is measured, and Azania's against it. */
-  capital: HomeCapital
-  ours: OurTown[]
   /** Its photos (Abroad photos), read with the page; undefined while the page is on its way. */
   photos: Coming<MapPhoto[]>
   /** The papers' articles that name it (Articles → nations); undefined while the page is on its way. */
@@ -356,14 +290,6 @@ export function NationPanel({
   const banked = towns.filter((town) => town.bank !== null)
   const treasury = banked.reduce((sum, town) => sum + (town.bank ?? 0), 0)
   const ring = nationInk(nation.colour).line
-  // Each nation's reach: which of Azania's towns this nation may besiege, and which of its own Azania may.
-  const theirs = nation.capital
-    ? ours.filter((town) => town.home && blocksBetween(nation.capital!.home, town.home) <= CAPITAL_WAR_RADIUS)
-    : []
-  const reachable = capital
-    ? members.filter((town) => town.home && blocksBetween(capital.home, town.home) <= CAPITAL_WAR_RADIUS)
-    : []
-
   return (
     <article className="pb-6">
       <Arrival target={fit ? { bounds: fit } : null} />
@@ -445,68 +371,7 @@ export function NationPanel({
 
       <BeliefsSection beliefs={nation.beliefs} towns={towns.length} />
 
-      {nation.capital && capital ? (
-        <PanelSection hint={REACH_HINT} title="Its reach and Azania’s">
-          {/* The capitals' distance against the reach, then each side's towns within the other's, as pips with the names. */}
-          {(() => {
-            const between = blocksBetween(nation.capital.home, capital.home)
-            const theirName = spoken(nation.name)
-            const names = (list: { name: string }[]) => listed(list.map((town) => spoken(town.name)))
-            return (
-              <div className="space-y-3">
-                <div>
-                  <p className={REACH_LABEL}>
-                    {spoken(nation.capital.name)} to {spoken(capital.town)}, capital to capital
-                  </p>
-                  <Reach
-                    blocks={between}
-                    className="mt-1.5"
-                    words={`${spoken(nation.capital.name)}, ${theirName}’s capital, is ${farWords(between)} from ${spoken(capital.town)}, Azania’s: ${reachWord(between)} the ${CAPITAL_WAR_RADIUS.toLocaleString('en-GB')}-block reach`}
-                  />
-                </div>
-                {/* Each count as the capitals' line above: the label, the mark under it at the same distance, then the names; never the mark beside one label and under the next as the room decides. */}
-                <div>
-                  <p className={REACH_LABEL}>Within {theirName}’s reach</p>
-                  <div className="mt-1.5">
-                    <Pips done={theirs.length} of={ours.length} size="panel" words={`${theirs.length} of Azania’s ${ours.length} towns within ${theirName}’s reach`} />
-                  </div>
-                  <p className="mt-1 text-[14px] leading-relaxed text-ink-700">
-                    {theirs.length ? (
-                      theirs.map((town, index) => (
-                        <span key={town.slug}>
-                          {index ? (index === theirs.length - 1 ? ' and ' : ', ') : null}
-                          <Link className={LINK} href={townHref(town.slug)}>
-                            {spoken(town.name)}
-                          </Link>
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-ink-500">None of Azania’s towns.</span>
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className={REACH_LABEL}>Within Azania’s</p>
-                  <div className="mt-1.5">
-                    <Pips done={reachable.length} of={members.length} size="panel" words={`${reachable.length} of ${theirName}’s ${members.length} towns within Azania’s reach`} />
-                  </div>
-                  <p className="mt-1 text-[14px] leading-relaxed text-ink-700">
-                    {reachable.length ? (
-                      reachable.length <= 6 ? (
-                        `${names(reachable)}.`
-                      ) : (
-                        `${reachable.length === members.length ? 'All' : `${reachable.length}`} of its towns.`
-                      )
-                    ) : (
-                      <span className="text-ink-500">None of its towns.</span>
-                    )}
-                  </p>
-                </div>
-              </div>
-            )
-          })()}
-        </PanelSection>
-      ) : null}
+      <NationReach nation={nation.name} />
 
       {sites.length ? (
         <PanelSection
@@ -613,7 +478,7 @@ export function AbroadOffline({ what }: { what: 'town' | 'nation' }) {
       <h1 className="mt-1 font-display text-2xl leading-tight text-sea-950">Not to be seen just now</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-500">
         The rest of the world comes from the Rulercraft map, which isn’t answering, and Azeegle Maps hasn’t a copy of
-        it saved yet. Try again in a few minutes; Azania’s own towns are on the map as ever.
+        it saved yet. Try again in a few minutes.
       </p>
     </article>
   )

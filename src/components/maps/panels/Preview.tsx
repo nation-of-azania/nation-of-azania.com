@@ -11,7 +11,7 @@ import {
   type Abroad,
 } from '@/maps/abroad'
 import type { MapTown } from '@/maps/data'
-import { settlements, siteFacts } from '@/maps/sites'
+import { siteFacts } from '@/maps/sites'
 import type { MapSelection } from '@/maps/url'
 
 import { useMaps } from '../context'
@@ -71,8 +71,8 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
       if (abroad?.kind === 'town') {
         return (
           <AbroadTownPanel
+            about={undefined}
             articles={undefined}
-            capital={abroad.capital}
             nation={abroad.nation}
             photos={undefined}
             relation={relationWith(abroad.nation?.name, data.relations)}
@@ -93,11 +93,9 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
         return (
           <NationPanel
             articles={undefined}
-            capital={abroad.capital}
             fit={abroad.fit}
             members={abroad.members}
             nation={abroad.nation}
-            ours={settlements(data.towns).map((town) => ({ name: town.name, slug: town.slug, home: town.home }))}
             photos={undefined}
             relation={relationWith(abroad.nation.name, data.relations)}
           />
