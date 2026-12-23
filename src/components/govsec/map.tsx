@@ -14,25 +14,29 @@ import { BedrockMark } from '@/components/site/BedrockMark'
 
 import { AzeegleWordmark } from '../azeegle/Wordmark'
 import { useMaps } from '../maps/context'
-import { useStore } from '../maps/hooks'
+import { createStore, useMediaQuery, useStore } from '../maps/hooks'
 import { L, OVERLAY_PADDING, useLeaflet } from '../maps/leaflet/canvas'
 import { latLngIn, worldOf } from '../maps/leaflet/copies'
 import { PanelSection } from '../maps/panels/shared'
 import { TextButton } from '../maps/ui/chrome'
 import { Icon } from '../maps/ui/icons'
 import { WORLD_WIDTH } from '@/maps/source'
-import { NationView, placeWords, PlayerView, Standing, TownView, Verdict } from './files'
+import { NationView, PlayerView, Standing, TownView, Verdict } from './files'
 import { Findings } from './Finding'
-import type { GovSec, GovSecView } from './gate'
+import type { GovSec, GovSecPick, GovSecView } from './gate'
+import { GatheringRows, GatheringView, moodMark, PlaceName, ROUTE_NOTE, RouteRows } from './Ground'
+import { around, gatheringKey, gatheringsOf, MOODS, placeWords, routeKey, routesOf, tellsWays, travellersOf, type Mood, type NationRoute } from './places'
 import { Face, LINK, Named, OursTag, SureMark, Ways, type Way } from './marks'
+import { TRAIL_NOTE, TrailLog, TrailTrack, useTrail, type Cursor } from './Trail'
+import { clearOfKey, TrailOnMap, useLines, type MapDot, type MapLine } from './ways'
 import { agoWords, count, hasHome, hashOf, HOME, hourWords, isAbout, nationIn, playerIn, playersOf, same, serverHour, sessionNow, townIn, type Subject } from './words'
 
 import './govsec.css'
 
 /**
  * Azeegle GovSec on the map, fetched only for a cleared reader who has
- * opened it (./gate.tsx): the layer of where players are usually seen, its
- * key with the hour of the day, the files in the panel, and the sections
+ * opened it (./gate.tsx): the layer of where players are usually seen, where
+ * they gather and the trips they make, its key with the hour of the day, the files in the panel, and the sections
  * in the panels of the map's own pages.
  *
  * What the layer may say: at an hour, each player's places by the map's
@@ -74,6 +78,15 @@ function useWay(): Way {
 }
 
 /* The layer. */
+
+/** What's drawn of a player picked: where they usually are, their trail, or their usual trips. Kept from one player to the next. */
+type OwnDraw = 'places' | 'trail' | 'routes'
+const own = createStore<OwnDraw>('places')
+/** The stop of the trail looked at: stepped to in the key, drawn by the layer. */
+const cursor: Cursor = createStore<number | null>(null)
+const drawOf = (player: PlayerFile | null, wanted: OwnDraw): OwnDraw => (wanted === 'trail' && player?.trail ? 'trail' : wanted === 'routes' && player?.routes?.length ? 'routes' : 'places')
+
+const MOOD_INK: Record<Mood, string> = { battle: '#a93a26', clash: '#8a5a00', calm: '#2c6b93' }
 
 type Seen = { player: PlayerFile; chance: number; low: boolean }
 /** Somewhere players are usually seen, and which: a town's claims, or a stretch of open country. */
@@ -117,7 +130,8 @@ const PANE = 'az-govsec'
 /** The ring the map draws round Azanians' heads (maps/maps.css → .az-player-azanian). */
 const OURS_INK = '#d8962c'
 
-type Mark = { key: string; at: Point; spots: Spot[]; label: string; name: string; names: string[]; low: boolean; ink: string; glow: number; own?: boolean }
+/** `go` is what pressing it opens; one of a player's own places has none, and is gone to. */
+type Mark = { key: string; at: Point; label: string; name: string; names: string[]; low: boolean; ink: string; glow: number; go: GovSecPick | null; mood?: Mood }
 
 export function Layer() {
   const { map, version } = useLeaflet()
@@ -126,7 +140,9 @@ export function Layer() {
   const view = useStore(store)
   const player = pick?.kind === 'player' ? playerIn(report, pick.name) : null
   const inkOf = useMemo(() => (nation: string | null) => nationInk(nation ? world?.nationByName.get(nation)?.colour : null).line, [world])
-  const spots = useMemo(() => spotsOf(report, view), [report, view])
+  const spots = useMemo(() => (view.draw === 'places' ? spotsOf(report, view) : []), [report, view])
+  const gathered = useMemo(() => (view.draw === 'gatherings' ? gatheredAt(report, view) : []), [report, view])
+  const drawn = drawOf(player, useStore(own))
 
   // The pane, once: over the map's own marks, under the players' heads.
   useEffect(() => {
@@ -137,52 +153,74 @@ export function Layer() {
   const marks = useMemo((): Mark[] => {
     // Drawn afresh whenever the map settles (`version`), since what touches depends on the zoom.
     void version
+    if (player && drawn !== 'places') return []
     if (player)
       return player.places.map((place) => ({
         key: `own-${place.at.join()}`,
         at: place.at,
-        spots: [],
         label: `${Math.round(place.share * 100)}%`,
         name: place.town ? spoken(place.town) : place.near ? `Near ${spoken(place.near)}` : 'Open country',
         names: [player.name],
         low: player.sure === 'low',
         ink: player.ours ? OURS_INK : inkOf(player.nation),
         glow: 4 + place.share * 14,
-        own: true,
+        go: null,
       }))
-    const zoom = map.getZoom()
-    const groups: { x: number; y: number; spots: Spot[] }[] = []
-    for (const spot of [...spots].sort((a, b) => b.who.length - a.who.length)) {
-      const { x, y } = map.project(L.latLng(spot.at[1], spot.at[0]), zoom)
-      const near = groups.find((group) => Math.hypot(group.x - x, group.y - y) < TOUCHING)
-      if (near) near.spots.push(spot)
-      else groups.push({ x, y, spots: [spot] })
+    /** Those nearer each other on the page than a mark is wide, as one. */
+    const grouped = <T extends { at: Point }>(all: T[]): T[][] => {
+      const groups: { x: number; y: number; in: T[] }[] = []
+      for (const one of all) {
+        const { x, y } = map.project(L.latLng(one.at[1], one.at[0]), map.getZoom())
+        const near = groups.find((group) => Math.hypot(group.x - x, group.y - y) < TOUCHING)
+        if (near) near.in.push(one)
+        else groups.push({ x, y, in: [one] })
+      }
+      return groups.map((group) => group.in)
     }
-    return groups.map(({ spots: together }) => {
+    if (view.draw === 'gatherings')
+      return grouped(gathered).map((together) => {
+        const [first] = together
+        const mood = (['battle', 'clash', 'calm'] as const).find((one) => together.some((place) => place.mood === one))!
+        const most = Math.max(...together.map((place) => place.most))
+        return {
+          key: `gather-${gatheringKey(first)}`,
+          at: first.at,
+          label: String(most),
+          name: together.length > 1 ? `${count(together.length, 'gathering')} about here` : `${MOODS[mood].label}, ${placeWords(first)}`,
+          names: together.length > 1 ? [...new Set(together.map(placeWords))] : first.who.map((one) => one.name),
+          low: together.every((place) => place.sure === 'low'),
+          ink: MOOD_INK[mood],
+          glow: Math.min(22, 4 + 1.6 * most),
+          go: together.length > 1 ? { kind: 'gatherings', keys: together.map(gatheringKey) } : { kind: 'gathering', key: gatheringKey(first) },
+          mood,
+        }
+      })
+    return grouped([...spots].sort((a, b) => b.who.length - a.who.length)).map((together): Mark => {
       const who = together.flatMap((spot) => spot.who).sort((a, b) => b.chance - a.chance)
       const names = [...new Set(who.map((one) => one.player.name))]
       const nations = new Map<string | null, number>()
       for (const one of who) nations.set(one.player.nation, (nations.get(one.player.nation) ?? 0) + one.chance)
       const most = [...nations].sort((a, b) => b[1] - a[1])[0][0]
+      const name = together.length > 1 ? `${together[0].name} and ${count(together.length - 1, 'place')} nearby` : together[0].name
       return {
         key: together[0].at.join(),
         at: together[0].at,
-        spots: together,
         label: String(names.length),
-        name: together.length > 1 ? `${together[0].name} and ${count(together.length - 1, 'place')} nearby` : together[0].name,
+        name,
         names,
         low: who.every((one) => one.low),
         ink: who[0].player.ours ? OURS_INK : inkOf(most),
         glow: Math.min(26, 13 * Math.sqrt(who.reduce((sum, one) => sum + one.chance, 0))),
+        go: names.length === 1 ? { kind: 'player', name: names[0] } : { kind: 'here', at: name, names },
       }
     })
-  }, [map, version, spots, player, inkOf])
+  }, [map, version, view.draw, spots, gathered, player, drawn, inkOf])
 
   const act = useRef<(mark: Mark) => void>(() => {})
   useEffect(() => {
     act.current = (mark) => {
-      if (mark.own) return look({ centre: mark.at, zoom: 0, minZoom: true })
-      setPick(mark.names.length === 1 ? { kind: 'player', name: mark.names[0] } : { kind: 'here', at: mark.name, names: mark.names })
+      if (mark.go) setPick(mark.go)
+      else look({ centre: mark.at, zoom: 0, minZoom: true })
     }
   })
 
@@ -234,19 +272,68 @@ export function Layer() {
 
   // A player chosen: the map goes to where they're usually seen, all their places in view if they're near each other.
   const name = player?.name ?? null
+  useEffect(() => cursor.set(null), [name])
   const lookRef = useRef(look)
   useEffect(() => {
     lookRef.current = look
   })
   useEffect(() => {
-    if (!player?.places.length) return
+    if (!player?.places.length || drawn !== 'places') return
     const near = player.places.filter((place) => Math.hypot(place.at[0] - player.places[0].at[0], place.at[1] - player.places[0].at[1]) < 2500)
     const bounds = boundsOf(near.map((place) => place.at))
     if (near.length > 1 && bounds) lookRef.current({ bounds: { minX: bounds.minX - 200, maxX: bounds.maxX + 200, minZ: bounds.minZ - 200, maxZ: bounds.maxZ + 200 } })
     else lookRef.current({ centre: player.places[0].at, zoom: -1, minZoom: true })
     // By name: the file itself is the same for as long as the report is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name])
+  }, [name, drawn])
+
+  if (player && drawn === 'trail') return <TrailOnMap cursor={cursor} ink={player.ours ? OURS_INK : inkOf(player.nation)} player={player} />
+  if (player) return drawn === 'routes' ? <Routes fit inkOf={inkOf} routes={ownRoutes(player)} /> : null
+  return view.draw === 'routes' ? <Routes chosen={pick?.kind === 'routes' ? pick.key : null} inkOf={inkOf} onPick={(key) => setPick({ kind: 'routes', key })} routes={routesOf(report, view.nation)} /> : null
+}
+
+/** Gatherings as the key has them: of the nation chosen, seen at the hour chosen. */
+const gatheredAt = (report: Report, { hour, nation }: GovSecView) => gatheringsOf(report, nation).filter((place) => hour === null || place.hours[hour] > 0)
+
+const ownRoutes = (player: PlayerFile): NationRoute[] => (player.routes ?? []).map((route) => ({ ...route, players: 1, nation: player.nation ?? '', ours: Boolean(player.ours) }))
+
+/** Usual routes, wider for more trips, each in its nation's colour. */
+function Routes({ routes, inkOf, chosen, onPick, fit }: { routes: NationRoute[]; inkOf: (nation: string | null) => string; chosen?: string | null; onPick?: (key: string) => void; /** Goes to them, too. */ fit?: boolean }) {
+  const { look } = useMaps()
+  const id = routes.map(routeKey).join('|')
+  const pick = useRef(onPick)
+  useEffect(() => {
+    pick.current = onPick
+  })
+  const [lines, dots] = useMemo((): [MapLine[], MapDot[]] => {
+    const top = Math.max(1, ...routes.map((route) => route.trips))
+    const ink = (route: NationRoute) => (route.ours ? OURS_INK : inkOf(route.nation))
+    return [
+      routes.map((route) => ({
+        key: routeKey(route),
+        from: route.from.at,
+        to: route.to.at,
+        ink: ink(route),
+        weight: 2.5 + 5 * (route.trips / top),
+        dash: route.jump,
+        faint: Boolean(chosen) && chosen !== routeKey(route),
+        tip: `${placeWords(route.from)} and ${placeWords(route.to)}: ${count(route.trips, 'trip')}`,
+        pick: () => pick.current?.(routeKey(route)),
+      })),
+      routes.flatMap((route) => [route.from, route.to].map((end) => ({ key: end.at.join(), at: end.at, ink: ink(route), size: 5 }))),
+    ]
+    // By what they are: the list is made anew each time it's drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, chosen, inkOf])
+  useLines(lines, dots)
+  const lookRef = useRef(look)
+  useEffect(() => {
+    lookRef.current = look
+  })
+  useEffect(() => {
+    const bounds = fit && around(dots.map((dot) => dot.at))
+    if (bounds) lookRef.current({ bounds: clearOfKey(bounds) })
+  }, [fit, dots])
   return null
 }
 
@@ -254,11 +341,12 @@ export function Layer() {
 function dress(element: HTMLElement, mark: Mark) {
   element.className = 'gs-mark'
   element.toggleAttribute('data-low', mark.low)
-  element.toggleAttribute('data-own', Boolean(mark.own))
+  element.toggleAttribute('data-own', !mark.go)
   element.style.setProperty('--gs-ink', mark.ink)
   element.style.setProperty('--gs-glow', `${mark.glow.toFixed(1)}px`)
   const figure = document.createElement('b')
-  figure.textContent = mark.label
+  figure.innerHTML = mark.mood ? moodMark(mark.mood) : ''
+  figure.append(mark.label)
   const tip = document.createElement('span')
   tip.className = 'gs-mark-tip'
   const title = document.createElement('strong')
@@ -280,27 +368,32 @@ export function Key({ compact }: { compact: boolean }) {
   const setFolded = (next: boolean) => setFoldedFor({ pick, folded: next })
   // With a player's file open the map shows that player's places alone, and so does its key.
   const alone = pick?.kind === 'player' ? pick.name : null
-  const { hour, nation } = view
+  const file = alone ? playerIn(report, alone) : null
+  const { hour, nation, draw } = view
   const set = (next: Partial<GovSecView>) => store.set({ ...view, ...next })
   const nations = useMemo(() => report.nations.filter((one) => one.seen && !one.ours).sort((a, b) => a.name.localeCompare(b.name)), [report])
   const among = useMemo(() => playersOf(report, nation), [report, nation])
+  const gathered = useMemo(() => gatheringsOf(report, nation), [report, nation])
+  const routes = useMemo(() => routesOf(report, nation), [report, nation])
   const placed = useMemo(() => new Set(spotsOf(report, view).flatMap((spot) => spot.who.map((one) => one.player.name))).size, [report, view])
   const home = hasHome(report)
-  const reach = reachOf(among)
-  const onAt = useMemo(() => Array.from({ length: 24 }, (_, at) => (among.length && among.every((player) => player.hours[at] === null) ? null : among.reduce((sum, player) => sum + (player.hours[at] ?? 0), 0))), [among])
+  const reach = reachIn(report, nation, draw)
+  const byGathering = draw === 'gatherings'
+  const onAt = useMemo(() => Array.from({ length: 24 }, (_, at) => (byGathering ? gathered.reduce((sum, place) => sum + place.hours[at], 0) : among.length && among.every((player) => player.hours[at] === null) ? null : among.reduce((sum, player) => sum + (player.hours[at] ?? 0), 0))), [among, gathered, byGathering])
   const top = Math.max(0.1, ...onAt.map((value) => value ?? 0))
   const here = new Date(now).getUTCHours()
   const session = sessionNow(now)
-  const usual = (value: number | null) => (value === null ? 'no reading' : value < 0.5 ? 'hardly anyone usually on' : `about ${Math.round(value)} usually on`)
+  const usual = (value: number | null) => (byGathering ? `${value ? count(value, 'reading') : 'no reading'} of a gathering` : value === null ? 'no reading' : value < 0.5 ? 'hardly anyone usually on' : `about ${Math.round(value)} usually on`)
   const words = hour === null ? 'Any hour' : `${hourWords(hour)} UTC, ${hourWords(serverHour(hour, now))} server time`
   const shown = hour === null ? among.length : among.filter((player) => player.hours[hour]).length
+  const gatheredNow = gathered.filter((place) => hour === null || place.hours[hour] > 0).length
   const chip = (label: string, at: number | null) => (
     <button aria-pressed={hour === at} className="gs-chip" onClick={() => set({ hour: at })} type="button">
       {label}
     </button>
   )
   return (
-    <section aria-label="Azeegle GovSec" className={cn('gs pointer-events-auto max-w-full border border-sand-300 bg-sand-50 text-ink-900 shadow-[0_2px_10px_rgba(22,25,31,0.2)]', nation === HOME && 'gs-ours', compact ? 'w-[19.5rem]' : 'w-[22rem]')}>
+    <section aria-label="Azeegle GovSec" className={cn('gs gs-key pointer-events-auto max-w-full border border-sand-300 bg-sand-50 text-ink-900 shadow-[0_2px_10px_rgba(22,25,31,0.2)]', nation === HOME && 'gs-ours', compact ? 'w-[19.5rem]' : 'w-[22rem]')}>
       <div className="flex items-center gap-1 py-1 pl-3 pr-1">
         <a aria-label="Azeegle GovSec, the briefing" className="mr-auto text-azeegle-sea focus-visible:outline-saffron-500" href={BRIEFING}>
           <AzeegleWordmark className="h-[17px] w-auto" product="GovSec" productClassName="text-ink-500" />
@@ -313,17 +406,39 @@ export function Key({ compact }: { compact: boolean }) {
         </button>
       </div>
       {alone ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 pb-1.5 text-[15px] leading-snug">
-          <p className="min-w-0 truncate">
-            Only <b className="font-semibold">{alone}</b>
-          </p>
-          <button className={cn(LINK, 'min-h-8')} onClick={() => setPick(null)} type="button">
-            Show everyone
-          </button>
+        <div className="px-3 pb-2">
+          {/* On a phone the sheet says who it is, and has the way back; the map needs the room. */}
+          <div className={cn('flex flex-wrap items-center justify-between gap-x-3 text-[15px] leading-snug', compact && file && drawsOf(file).length > 1 && 'hidden')}>
+            <p className="min-w-0 truncate">
+              Only <b className="font-semibold">{alone}</b>
+            </p>
+            <button className={cn(LINK, 'min-h-8')} onClick={() => setPick(null)} type="button">
+              Show everyone
+            </button>
+          </div>
+          {file ? <Own compact={compact} player={file} report={report} /> : null}
         </div>
       ) : folded ? null : (
         <div className="px-3 pb-3">
-          <div className="flex gap-1.5">
+          {tellsWays(report) ? (
+            <div aria-label="What to draw" className="mb-2 flex border-b border-sand-300" role="group">
+              {(['places', 'gatherings', 'routes'] as const).map((one) => (
+                <button
+                  aria-pressed={draw === one}
+                  className="gs-tab"
+                  key={one}
+                  onClick={() => {
+                    set({ draw: one })
+                    if (pick) setPick(null)
+                  }}
+                  type="button"
+                >
+                  {{ places: 'Players', gatherings: 'Gatherings', routes: 'Routes' }[one]}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {draw === 'routes' || (byGathering && !gathered.length) ? null : <><div className="flex gap-1.5">
             {chip('Any hour', null)}
             {chip('Now', here)}
             {session.utc === here ? null : chip('Next session', session.utc)}
@@ -331,7 +446,7 @@ export function Key({ compact }: { compact: boolean }) {
           {nation === HOME ? <OursTag className="mt-2">Azania’s own, directors only</OursTag> : null}
           <p className="mt-2 text-[15px] leading-snug">
             <span className="font-semibold tabular-nums">{words}</span>
-            {hour === null ? <span className="text-ink-700">, {count(among.length, 'player')} on record</span> : <span className="text-ink-700">, {usual(onAt[hour])}</span>}
+            {hour === null ? <span className="text-ink-700">, {byGathering ? count(gathered.length, 'gathering') : count(among.length, 'player')} on record</span> : <span className="text-ink-700">, {usual(onAt[hour])}</span>}
           </p>
           <div className="gs-day" data-any={hour === null ? '' : undefined}>
             <div aria-hidden="true" className="gs-day-bars">
@@ -353,13 +468,13 @@ export function Key({ compact }: { compact: boolean }) {
               type="range"
               value={hour ?? here}
             />
-          </div>
+          </div></>}
           <label className="mt-2 flex items-center gap-2 text-[14px] text-ink-700">
             Nation
             <select className="min-h-9 min-w-0 flex-1 border border-sand-300 bg-sand-50 px-2 text-[15px] text-ink-900 focus-visible:outline-saffron-500" onChange={(event) => {
                 const chosen = event.target.value || null
                 set({ nation: chosen })
-                const reach = reachOf(playersOf(report, chosen))
+                const reach = reachIn(report, chosen, draw)
                 if (reach) look(reach)
               }} value={nation ?? ''}>
               {nations.length === 1 && !home ? null : <option value="">{home ? 'Everyone abroad' : 'Everyone'}</option>}
@@ -376,9 +491,15 @@ export function Key({ compact }: { compact: boolean }) {
             </select>
           </label>
           <div className="mt-2 flex gap-1.5">
-            <TextButton className="flex-1 px-2 py-1.5" onClick={() => setPick({ kind: 'list' })}>
-              {shown ? `List ${count(shown, 'player')}` : 'Nobody to list'}
-            </TextButton>
+            {draw === 'places' ? (
+              <TextButton className="flex-1 px-2 py-1.5" onClick={() => setPick({ kind: 'list' })}>
+                {shown ? `List ${count(shown, 'player')}` : 'Nobody to list'}
+              </TextButton>
+            ) : (draw === 'routes' ? routes.length : gatheredNow) ? (
+              <TextButton className="flex-1 px-2 py-1.5" onClick={() => setPick(draw === 'routes' ? { kind: 'routes', key: null } : { kind: 'gatherings', keys: null })}>
+                List {draw === 'routes' ? count(routes.length, 'route') : count(gatheredNow, 'gathering')}
+              </TextButton>
+            ) : null}
             {reach ? (
               <TextButton className="flex-1 px-2 py-1.5" onClick={() => look(reach)}>
                 See them all
@@ -386,7 +507,17 @@ export function Key({ compact }: { compact: boolean }) {
             ) : null}
           </div>
           <p className="mt-2 text-[13px] leading-snug text-ink-500">
-            {placed
+            {draw === 'gatherings'
+              ? gatheredNow
+                ? 'Three or more together, and the most there at once. Dashed: little to go on.'
+                : gathered.length
+                  ? 'No gathering seen at this hour.'
+                  : 'No gathering yet: it takes three players together in two readings.'
+              : draw === 'routes'
+                ? routes.length
+                  ? `${nation ? '' : 'The busiest of every nation. '}Trips made by two of a nation’s players or more, wider for more. Dashed: a teleport or a flight. Straight joins, not the roads.`
+                  : 'No usual route yet: it takes the same trip three times, on two days, by two of its players.'
+                : placed
               ? `${placed === shown ? 'Marked' : `${placed} of them marked`} where the map usually has them${hour === null ? '' : ' at this hour'}${placed === shown ? '' : '; it hasn’t shown the others'}. Dashed: little to go on.`
               : `The map hasn’t shown any of them${hour === null ? ' yet' : ' at this hour'}, so there are no marks.`}{' '}
             {count(report.online.days, 'day')} of hours, {count(report.days, 'day')} of places, worked out {agoWords(report.at, now)}.
@@ -397,19 +528,67 @@ export function Key({ compact }: { compact: boolean }) {
   )
 }
 
+const reachIn = (report: Report, nation: string | null, draw: GovSecView['draw']) => {
+  if (draw === 'places') return reachOf(playersOf(report, nation))
+  const bounds = around(draw === 'routes' ? routesOf(report, nation).flatMap((route) => [route.from.at, route.to.at]) : gatheringsOf(report, nation).map((place) => place.at))
+  return bounds && { bounds }
+}
+
+const drawsOf = (player: PlayerFile) => (['places', 'trail', 'routes'] as const).filter((one) => (one === 'trail' ? player.trail : one === 'routes' ? player.routes?.length : player.places.length))
+
+/** What to draw of the player picked, and, for their trail, the line of time to go along it by; on a phone that's in the sheet (Panel). */
+function Own({ player, report, compact }: { player: PlayerFile; report: Report; compact: boolean }) {
+  const drawn = drawOf(player, useStore(own))
+  const trail = useTrail(player)
+  const choices = drawsOf(player)
+  return (
+    <>
+      {choices.length > 1 ? (
+        <div aria-label="What to draw" className="mt-0.5 flex border-b border-sand-300" role="group">
+          {choices.map((one) => (
+            <button aria-pressed={drawn === one} className="gs-tab" key={one} onClick={() => own.set(one)} type="button">
+              {{ places: 'Usual places', trail: 'Three days', routes: 'Usual trips' }[one]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {drawn === 'trail' && trail && !compact ? (
+        <div className="pt-2">
+          <TrailTrack cursor={cursor} key={player.name} report={report} small trail={trail} />
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+/** The line of time at the head of a phone's sheet, under the map it moves on. */
+function TrailHere({ player, report }: { player: PlayerFile; report: Report }) {
+  const trail = useTrail(player)
+  return trail ? (
+    <div className="mt-2 border-b border-sand-300 px-4 pb-1">
+      <TrailTrack cursor={cursor} report={report} small trail={trail} />
+    </div>
+  ) : null
+}
+
 /* The panel. */
 
 /** What was picked on the layer, in the panel's place: a player's file, or the players at a mark or on at the hour. */
 export function Panel() {
-  const { now } = useMaps()
+  const { now, look } = useMaps()
   const { report, pick, setPick, view: store } = useGovSecHere()
-  const { hour, nation } = useStore(store)
+  const view = useStore(store)
+  const { hour, nation } = view
+  const drawn = useStore(own)
+  const wide = useMediaQuery('(min-width: 1024px)', true)
   const way = useWay()
   // The list a file was opened from, to go back to.
   const [from, setFrom] = useState<GovSec['pick']>(null)
   if (pick && pick.kind !== 'player' && pick !== from) setFrom(pick)
+  const [listed, setListed] = useState<GovSecPick | null>(null)
+  if (pick?.kind === 'gatherings' && pick !== listed) setListed(pick)
   const heading = useRef<HTMLHeadingElement>(null)
-  const id = pick ? (pick.kind === 'player' ? pick.name : pick.kind === 'here' ? pick.at : 'list') : null
+  const id = pick ? (pick.kind === 'player' ? pick.name : pick.kind === 'here' ? pick.at : pick.kind === 'gathering' ? pick.key : pick.kind) : null
   useEffect(() => heading.current?.focus({ preventScroll: true }), [id])
   if (!pick) return null
   const player = pick.kind === 'player' ? playerIn(report, pick.name) : null
@@ -433,7 +612,7 @@ export function Panel() {
         <article className={cn('gs pb-6', player?.ours && 'gs-ours')}>
           {from ? (
             <button className={cn(LINK, 'mx-4 mt-3 block text-[14px]')} onClick={() => setPick(from)} type="button">
-              Back to {from.kind === 'here' ? from.at : 'the list'}
+              Back to {from.kind === 'here' ? from.at : from.kind === 'gathering' ? 'the gathering' : 'the list'}
             </button>
           ) : null}
           {head(
@@ -447,9 +626,27 @@ export function Panel() {
             </>,
             <Face name={pick.name} px={40} />,
           )}
+          {player && !wide && drawn === 'trail' ? <TrailHere key={player.name} player={player} report={report} /> : null}
           <div className="mt-3 px-4">
             {player ? (
-              <PlayerView now={now} player={player} report={report} />
+              <PlayerView
+                now={now}
+                player={player}
+                report={report}
+                trail={
+                  <>
+                    <TrailLog player={player} report={report} />
+                    {drawn === 'trail' ? (
+                      <p className="mt-2 text-[14px] text-ink-700">It’s on the map now. Step through it {wide ? 'in GovSec’s key' : 'at the top of this file'}.</p>
+                    ) : (
+                      <TextButton className="mt-2 w-full" onClick={() => own.set('trail')}>
+                        Step through it on the map
+                      </TextButton>
+                    )}
+                    <p className="mt-2 text-[13px] leading-snug text-ink-500">{TRAIL_NOTE}</p>
+                  </>
+                }
+              />
             ) : (
               <p className="text-[15px] text-ink-700">There’s no file by that name that you can read.</p>
             )}
@@ -460,7 +657,94 @@ export function Panel() {
         </article>
       </Ways>
     )
-  const listed: Omit<Seen, 'low'>[] = (pick.kind === 'here' ? pick.names.flatMap((name) => playerIn(report, name) ?? []) : playersOf(report, nation))
+  if (pick.kind === 'gathering' || pick.kind === 'gatherings') {
+    const all = gatheringsOf(report, nation)
+    const place = pick.kind === 'gathering' ? all.find((one) => gatheringKey(one) === pick.key) : undefined
+    const some = pick.kind === 'gatherings' && pick.keys ? all.filter((one) => pick.keys!.includes(gatheringKey(one))) : gatheredAt(report, view)
+    const whose = nation ? ` of ${nation === HOME ? 'Azania’s own' : spoken(nation)}` : ''
+    return (
+      <Ways value={way}>
+        <article className={cn('gs pb-6', nation === HOME && 'gs-ours')}>
+          {place && listed ? (
+            <button className={cn(LINK, 'mx-4 mt-3 block text-[14px]')} onClick={() => setPick(listed)} type="button">
+              Back to the list
+            </button>
+          ) : null}
+          {place
+            ? head(<PlaceName place={place} />, `A gathering${whose || ', whoever they’re of'}.`)
+            : head('Gatherings', `${count(some.length, 'place')} where three or more${whose} were together${hour === null || (pick.kind === 'gatherings' && pick.keys) ? '' : ` from ${hourWords(hour)} to ${hourWords(hour + 1)} UTC`}.`)}
+          <div className="mt-3 px-4">
+            {place ? (
+              <GatheringView bare now={now} place={place} />
+            ) : (
+              <GatheringRows
+                now={now}
+                onPick={(one) => {
+                  setPick({ kind: 'gathering', key: gatheringKey(one) })
+                  look({ centre: one.at, zoom: -1, minZoom: true })
+                }}
+                places={some}
+              />
+            )}
+          </div>
+        </article>
+      </Ways>
+    )
+  }
+  if (pick.kind === 'routes') {
+    const routes = routesOf(report, nation)
+    const first = routes.filter((route) => routeKey(route) === pick.key)
+    const goers = first[0] ? travellersOf(report, first[0]) : []
+    const rows = (some: NationRoute[]) => (
+      <RouteRows
+        also={(_, at) => (
+          <span className="flex flex-wrap items-baseline gap-x-3 text-[14px]">
+            {nation ? null : <Named kind="nation" name={some[at].nation} />}
+            <button className={cn(LINK, 'min-h-8')} onClick={() => goTo(some[at])} type="button">
+              See it
+            </button>
+          </span>
+        )}
+        routes={some}
+        top={routes[0]?.trips}
+      />
+    )
+    const goTo = (route: NationRoute) => {
+      setPick({ kind: 'routes', key: routeKey(route) })
+      const bounds = around([route.from.at, route.to.at])
+      if (bounds) look({ bounds })
+    }
+    return (
+      <Ways value={way}>
+        <article className={cn('gs pb-6', nation === HOME && 'gs-ours')}>
+          {head(first.length ? 'A usual route' : 'Usual routes', first.length ? <Named kind="nation" name={first[0].nation} /> : nation ? `Of ${nation === HOME ? 'Azania’s own' : spoken(nation)}.` : 'The busiest, of every nation abroad.')}
+          <div className="mt-3 space-y-4 px-4">
+            {first.length ? (
+              <>
+                <RouteRows routes={first} top={routes[0].trips} />
+                {goers.length ? (
+                  <p className="text-[15px] leading-relaxed text-ink-700">
+                    Among them, by their own files:{' '}
+                    {goers.map((player, at) => (
+                      <span key={player.name}>
+                        {at ? (at === goers.length - 1 ? ' and ' : ', ') : null}
+                        <Named kind="player" name={player.name} />
+                      </span>
+                    ))}
+                    .
+                  </p>
+                ) : null}
+                <h2 className="border-t border-sand-300 pt-3 font-display text-lg text-sea-900">The others</h2>
+              </>
+            ) : null}
+            {rows(routes.filter((route) => !first.includes(route)))}
+            <p className="text-[13px] leading-snug text-ink-500">{ROUTE_NOTE}</p>
+          </div>
+        </article>
+      </Ways>
+    )
+  }
+  const players: Omit<Seen, 'low'>[] = (pick.kind === 'here' ? pick.names.flatMap((name) => playerIn(report, name) ?? []) : playersOf(report, nation))
     .map((one) => ({ player: one, chance: hour === null ? one.online.readings / Math.max(1, report.online.readings) : chanceOf(one, hour) }))
     .filter((one) => pick.kind === 'here' || one.chance > 0)
     .sort((a, b) => b.chance - a.chance)
@@ -468,9 +752,9 @@ export function Panel() {
   return (
     <Ways value={way}>
       <article className="gs pb-6">
-        {head(pick.kind === 'here' ? pick.at : hour === null ? 'Everyone on record' : 'Usually online', `${count(listed.length, 'player')}${pick.kind === 'list' && nation ? ` of ${nation === HOME ? 'Azania’s own' : spoken(nation)}` : ''}, and how often they were online ${when}.`)}
+        {head(pick.kind === 'here' ? pick.at : hour === null ? 'Everyone on record' : 'Usually online', `${count(players.length, 'player')}${pick.kind === 'list' && nation ? ` of ${nation === HOME ? 'Azania’s own' : spoken(nation)}` : ''}, and how often they were online ${when}.`)}
         <ul className="mt-3 divide-y divide-sand-300/70 px-4">
-          {listed.map(({ player: one, chance }) => (
+          {players.map(({ player: one, chance }) => (
             <li className="flex items-start gap-3 py-2.5" key={one.name}>
               <Face name={one.name} px={28} />
               <div className="min-w-0 flex-1 text-[15px] leading-snug">
@@ -555,7 +839,7 @@ export function Slot({ subject, className }: { subject: Subject; className?: str
               className="mt-3 w-full"
               onClick={() => {
                 const of = nation.ours ? HOME : nation.name
-                open({ nation: of, hour: null })
+                open({ nation: of, hour: null, draw: 'places' })
                 const reach = reachOf(playersOf(report, of))
                 if (reach) look(reach)
               }}

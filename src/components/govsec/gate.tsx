@@ -26,11 +26,11 @@ import { subjectOf, type Subject } from './words'
  * is then flown to where players are.
  */
 
-/** What the reader has open in the panel: a player's file, the players at a mark, or everyone on at the hour. */
-export type GovSecPick = { kind: 'player'; name: string } | { kind: 'here'; at: string; names: string[] } | { kind: 'list' }
+/** What the reader has open in the panel: a player's file, the players at a mark, or everyone on at the hour; one gathering, some of them (null for all shown), or the routes, one of them pressed. */
+export type GovSecPick = { kind: 'player'; name: string } | { kind: 'here'; at: string; names: string[] } | { kind: 'list' } | { kind: 'gathering'; key: string } | { kind: 'gatherings'; keys: string[] | null } | { kind: 'routes'; key: string | null }
 
-/** The hour of the day (UTC) the layer shows, null for any; and the one nation it shows: null for everyone abroad, `HOME` (./words.ts) for Azania's own. */
-export type GovSecView = { hour: number | null; nation: string | null }
+/** The hour of the day (UTC) the layer shows, null for any; and the one nation it shows: null for everyone abroad, `HOME` (./words.ts) for Azania's own; and what of them it draws. */
+export type GovSecView = { hour: number | null; nation: string | null; draw: 'places' | 'gatherings' | 'routes' }
 
 type Chunk = typeof import('./map')
 
@@ -69,7 +69,7 @@ export function useGovSec({ session, page, away, onOpen, onPick }: {
   const [chosen, setChosen] = useState(false)
   const [picked, setPicked] = useState<{ pick: GovSecPick; page: string } | null>(null)
   const [got, setGot] = useState<Pick<GovSec, 'status' | 'report' | 'chunk'>>({ status: 'idle', report: null, chunk: null })
-  const view = useMemo(() => createStore<GovSecView>({ hour: null, nation: null }), [])
+  const view = useMemo(() => createStore<GovSecView>({ hour: null, nation: null, draw: 'places' }), [])
   const asked = useRef(false)
   const load = useCallback(() => {
     if (asked.current) return

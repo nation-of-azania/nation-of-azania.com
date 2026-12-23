@@ -10,8 +10,12 @@ import { money } from '../maps/panels/shared'
 import { Attended, DaysExplorer, Peers, PlayerDays, PlayerWeek, SessionHistory, Timeline, WeekExplorer } from './explore'
 import { chartDays, countsOf } from './figures'
 import { Findings } from './Finding'
+import { Ground, GatheringRows, ROUTE_NOTE, RouteRows } from './Ground'
+import { gatheringsOf, placeWords, tellsWays } from './places'
 import { BattleRecord, WeekByDay } from './Record'
 import { HourStrip, LINK, Named, OursTag, Sessions, StanceTag, SureMark } from './marks'
+import { Ties } from './Ties'
+import { Trail } from './Trail'
 import { agoWords, compareHash, count, dayWords, homeOf, isAbout, peakOf, playersOf, HOME, quietOf, same, sessionNow, spanWords, YOUNG_DAYS, type Subject } from './words'
 import { hasWeb, PlayersWeb } from './Web'
 
@@ -23,7 +27,8 @@ import { hasWeb, PlayersWeb } from './Web'
  * When and where are two records, and each is said with its own evidence:
  * the hours from who was online, weeks of it, and the places from the map,
  * which is younger and has nobody who's hidden. The charts to look into
- * (./explore.tsx) are in the files alone, not in the map's sections.
+ * (./explore.tsx) are in the files alone, not in the map's sections; and the
+ * sketches (./Sketch.tsx) are on /govsec alone, the map being its own.
  */
 
 type Shown = { report: Report; now: number; brief?: boolean }
@@ -46,9 +51,6 @@ const About = ({ report, now, subject }: { report: Report; now: number; subject:
     </Section>
   )
 }
-
-/** A town, or the open country near one. */
-export const placeWords = ({ town, near }: { town: string | null; near: string | null }) => (town ? spoken(town) : near ? `open country near ${spoken(near)}` : 'open country')
 
 /** When a player is mostly online, as sure as its readings. */
 export function whenWords({ hours, online }: PlayerFile): string {
@@ -100,7 +102,12 @@ function Last({ player, now }: { player: PlayerFile; now: number }) {
   )
 }
 
-export function PlayerView({ player, report, now, brief, onMap }: Shown & { player: PlayerFile; onMap?: ReactNode }) {
+export function PlayerView({ player, report, now, brief, onMap, trail }: Shown & {
+  player: PlayerFile
+  onMap?: ReactNode
+  /** On the map, which draws the trail itself: what leads to it there, in the sketch's place. */
+  trail?: ReactNode
+}) {
   const rest = 1 - player.places.reduce((sum, place) => sum + place.share, 0)
   return (
     <div className="gs-file">
@@ -160,23 +167,24 @@ export function PlayerView({ player, report, now, brief, onMap }: Shown & { play
           </p>
         </Section>
       ) : null}
-      {player.places.length ? (
-        <Section title="Seen near them on the map">
-          {player.with.length ? (
-            <ul className="space-y-1.5">
-              {player.with.map((other) => (
-                <li className="text-[15px]" key={other.name}>
-                  <Named kind="player" name={other.name} />
-                  <span className="text-[14px] text-ink-500">
-                    {' '}
-                    {other.ours ? <OursTag /> : other.nation ? `of ${spoken(other.nation)}` : 'of no nation'}, {count(other.readings, 'reading')} over {count(other.days, 'day')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[15px] text-ink-500">Nobody often enough to name.</p>
-          )}
+      {player.routes?.length ? (
+        <Section title="Usual trips">
+          <RouteRows routes={player.routes} />
+          <p className="mt-2 text-[13px] text-ink-500">{ROUTE_NOTE}</p>
+        </Section>
+      ) : null}
+      {player.trail ? (
+        <Section className="gs-wide" title="The last three days">
+          {trail ?? <Trail player={player} report={report} />}
+        </Section>
+      ) : tellsWays(report) && player.last ? (
+        <Section title="The last three days">
+          <p className="text-[15px] text-ink-500">Nothing to draw yet: it takes three places in the last three days.</p>
+        </Section>
+      ) : null}
+      {player.places.length || player.with.length || player.fought ? (
+        <Section className="gs-wide" title="Whom they have to do with">
+          <Ties player={player} told={tellsWays(report)} />
         </Section>
       ) : null}
       {brief ? null : (
@@ -292,6 +300,7 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
           <PlayerRows now={now} players={residents} />
         </Section>
       ) : null}
+      <Gathered now={now} report={report} town={town.name} />
       <Section title="Visitors">
         {town.visitors.length ? (
           <ul className="divide-y divide-sand-300/60">
@@ -311,6 +320,51 @@ export function TownView({ town, report, now, brief }: Shown & { town: TownFile 
       </Section>
       {brief ? null : <About now={now} report={report} subject={{ kind: 'town', name: town.name }} />}
     </div>
+  )
+}
+
+/** Who gathers in a town, whoever they're of. */
+function Gathered({ town, report, now }: { town: string; report: Report; now: number }) {
+  const places = (report.gatherings ?? []).filter((place) => place.of === null && same(place.town, town))
+  if (!places.length) return null
+  return (
+    <Section title="Gatherings here">
+      <GatheringRows now={now} places={places} />
+    </Section>
+  )
+}
+
+/** Where a nation musters and the trips its players make: on a sketch in its file, as rows in the map's section. */
+function Mustering({ nation, report, now, brief }: Shown & { nation: NationFile }) {
+  const places = gatheringsOf(report, nation.ours ? HOME : nation.name)
+  const routes = nation.routes ?? []
+  if (!tellsWays(report)) return null
+  if (!places.length && !routes.length)
+    return brief ? null : (
+      <Section title="Where it musters">
+        <p className="text-[15px] text-ink-500">Nothing yet: it takes three of its players together in two readings, or a trip made three times by two of them.</p>
+      </Section>
+    )
+  if (brief)
+    return (
+      <Section title="Where it musters">
+        <GatheringRows now={now} places={places.slice(0, 3)} />
+        {routes.length ? <div className="mt-3"><RouteRows routes={routes.slice(0, 3)} /></div> : null}
+      </Section>
+    )
+  return (
+    <>
+      <Section className="gs-wide" title={places.length ? 'Where it musters' : 'Its usual trips'}>
+        <Ground now={now} places={places} report={report} routes={routes} />
+      </Section>
+      {routes.length ? (
+        <Section title={places.length ? 'Its usual trips' : 'The same in figures'}>
+          <More of={routes} show={6}>
+            {(some) => <RouteRows routes={some} top={routes[0].trips} />}
+          </More>
+        </Section>
+      ) : null}
+    </>
   )
 }
 
@@ -347,8 +401,9 @@ export function NationView({ nation, report, now, brief }: Shown & { nation: Nat
           <DaysExplorer daily={daily} players={players} report={report} />
         </Section>
       ) : null}
+      <Mustering brief={brief} nation={nation} now={now} report={report} />
       {!brief && hasWeb(players) ? (
-        <Section className="gs-wide" title="Often on at the same time">
+        <Section className="gs-wide" title="Who goes with whom">
           <PlayersWeb players={players} report={report} />
         </Section>
       ) : null}

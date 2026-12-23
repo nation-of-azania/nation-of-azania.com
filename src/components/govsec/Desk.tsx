@@ -18,6 +18,8 @@ import { Turnout, WeekExplorer, weekTogether } from './explore'
 import { HomeView, NationView, PlayerView, Standing, TownView } from './files'
 import { Finder } from './Finder'
 import { Findings } from './Finding'
+import { Ground } from './Ground'
+import { gatheringsOf, tellsWays } from './places'
 import { Face, LINK, nameOf, OursTag, sessionWords, strengthAt, Ways, type Way } from './marks'
 import { DashboardWeb, hasWeb } from './Web'
 import { agoWords, comparedOf, compareHash, count, fileOf, hashOf, homeOf, hourWords, inWords, listed, nationIn, playerIn, playersOf, sessionNow, subjectOf, townIn, YOUNG_DAYS, type Subject } from './words'
@@ -245,6 +247,7 @@ function Briefing({ report, now }: { report: Report; now: number }) {
   const abroad = playersOf(report, null)
   const week = weekTogether(nations)
   const strongest = strengthAt(report, sessionNow(now).hour).rows.slice(0, 3)
+  const places = gatheringsOf(report, null)
   const turnout = (
     <section aria-labelledby="gs-turnout">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -298,10 +301,24 @@ function Briefing({ report, now }: { report: Report; now: number }) {
         )}
       </div>
       {week ? <div className="mt-14">{turnout}</div> : null}
+      {tellsWays(report) ? (
+        <section aria-labelledby="gs-gather" className="mt-14">
+          <h2 className={H2} id="gs-gather">
+            Where people gather
+          </h2>
+          <div className="mt-4">
+            {places.length ? (
+              <Ground moods now={now} places={places} report={report} />
+            ) : (
+              <p className="text-[16px] text-ink-700">Nowhere yet: it takes three players together in two readings of the map, and there {report.readings === 1 ? 'has' : 'have'} been {count(report.readings, 'reading')}.</p>
+            )}
+          </div>
+        </section>
+      ) : null}
       {hasWeb(abroad) ? (
         <section aria-labelledby="gs-web" className="mt-14">
           <h2 className={H2} id="gs-web">
-            Often on at the same time
+            Who goes with whom
           </h2>
           <div className="mt-4">
             <DashboardWeb report={report} />

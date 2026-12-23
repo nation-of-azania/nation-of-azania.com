@@ -48,6 +48,7 @@ export function Finder({ report, now, onPick, fixed, placeholder = 'Find a playe
   const groups = open ? search(report, query, filter, now) : []
   const hits = groups.flatMap((group) => group.hits)
   const nations = useMemo(() => report.nations.filter((one) => !one.ours && one.seen).map((one) => one.name).sort((a, b) => a.localeCompare(b)), [report])
+  const fought = useMemo(() => report.players.some((one) => !one.ours && one.fought), [report])
   const next = sessionNow(now).hour
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export function Finder({ report, now, onPick, fixed, placeholder = 'Find a playe
     setActive(0)
   }
   const kind = chosen.only || chosen.nation ? 'player' : chosen.kind
-  const said = chosen.only === 'next' ? `Usually on at ${hourWords(next)}, server time` : chosen.only === 'quiet' ? 'Not online for a week or more' : !query.trim() && filter.kind !== 'nation' && filter.kind !== 'town' ? 'Last online' : null
+  const said = chosen.only === 'next' ? `Usually on at ${hourWords(next)}, server time` : chosen.only === 'quiet' ? 'Not online for a week or more' : chosen.only === 'fought' ? 'Most battles on record' : !query.trim() && filter.kind !== 'nation' && filter.kind !== 'town' ? 'Last online' : null
 
   return (
     <div
@@ -165,6 +166,11 @@ export function Finder({ report, now, onPick, fixed, placeholder = 'Find a playe
             <button aria-pressed={chosen.only === 'quiet'} className="gs-filter" onClick={() => narrow({ only: chosen.only === 'quiet' ? null : 'quiet' })} type="button">
               Went quiet
             </button>
+            {fought ? (
+              <button aria-pressed={chosen.only === 'fought'} className="gs-filter" onClick={() => narrow({ only: chosen.only === 'fought' ? null : 'fought' })} type="button">
+                Fought in battles
+              </button>
+            ) : null}
             <select aria-label="Players of a nation" className="gs-select" data-set={chosen.nation ? '' : undefined} onChange={(event) => narrow({ nation: event.target.value || null })} value={chosen.nation ?? ''}>
               <option value="">Of any nation</option>
               {nations.map((name) => (

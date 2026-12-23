@@ -146,13 +146,13 @@ export function isAbout(finding: Report['findings'][number], { kind, name }: Sub
   return finding.kind === 'gathering' ? finding.players.some((player) => same(player, name)) : 'player' in finding && same(finding.player, name)
 }
 
-/** What the search may be narrowed to. The two about players make it one of players. */
+/** What the search may be narrowed to. Those about players make it one of players. */
 export type Filter = {
   kind: Subject['kind'] | null
   /** Players of this nation; `HOME` for Azania's own. */
   nation: string | null
-  /** Usually on as the next battle session starts, or not on for a week after being on for days. */
-  only: 'next' | 'quiet' | null
+  /** Usually on as the next battle session starts, not on for a week after being on for days, or in the battle record. */
+  only: 'next' | 'quiet' | 'fought' | null
   /** Whom to leave out: for a comparison, those in it, and either Azania's own or everybody else. */
   without?: string[]
   side?: 'ours' | 'abroad'
@@ -213,6 +213,7 @@ export function search(report: Report, query: string, filter: Filter, now: numbe
   if (filter.nation) players = playersOf(report, filter.nation)
   if (filter.only === 'next') players = players.filter((one) => one.online.sure !== 'low' && !isQuiet(one, report.at) && (one.hours[utc] ?? 0) >= USUALLY).sort((a, b) => b.hours[utc]! - a.hours[utc]!)
   if (filter.only === 'quiet') players = players.filter((one) => isQuiet(one, report.at))
+  if (filter.only === 'fought') players = players.filter((one) => one.fought).sort((a, b) => b.fought! - a.fought!)
   if (needle || kind)
     put(
       'nation',
@@ -228,6 +229,7 @@ export function search(report: Report, query: string, filter: Filter, now: numbe
         line: `${one.town ? `${spoken(one.town)}${one.nation ? `, ${spoken(one.nation)}` : ''}` : 'Of no town'} · online ${agoWords(one.seen, now)}`,
         hours: one.hours,
         ...(filter.only === 'next' && { figure: `${Math.round(one.hours[utc]! * 100)}%` }),
+        ...(filter.only === 'fought' && { figure: count(one.fought!, 'battle') }),
       })),
     )
   if (needle || kind)

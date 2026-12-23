@@ -8,8 +8,9 @@
  */
 import { clearanceOf } from '../src/access/govsec'
 import { chunkOf, countsOf, EMPTY_DAY, mergeRecords, slotsRead, unpackSightings, withReading, type DayRecord } from '../src/govsec/record'
+import { legOf, unpackTrail, type Fight } from '../src/govsec/company'
 import { packBits } from '../src/maps/slots'
-import { chart, dayTownsOf, reportFor, reportOf, sureOf, TOP_SHARE, unchart, type Finding, type RecordedDay } from '../src/govsec/report'
+import { chart, dayTownsOf, reportFor, reportOf, sureOf, TOP_SHARE, unchart, type Finding, type RecordedDay, type Report } from '../src/govsec/report'
 import { withSlot } from '../src/lib/presence'
 import type { World, WorldTown } from '../src/maps/world'
 
@@ -161,5 +162,71 @@ check(named(scopedDirector) && !/Red[2-4K]/.test(JSON.stringify(scopedDirector.p
 const scoped = reportFor(report, clearanceOf({ ...analyst, clearedNations: ['blueland'] })!)
 check(scoped.players.length > 0 && !/Red/.test(JSON.stringify(scoped)), 'cleared for one nation, nothing of another’s is in the report')
 check(reportFor(report, { nations: ['Nowhere'], home: false }).players.length === 0, 'cleared for a nation that isn’t there, nothing is')
+
+// Company, fights and ways (src/govsec/company.ts).
+const vital = withReading(EMPTY_DAY, [{ name: 'Ann', x: 40, z: -40, health: 20, armor: 0 }, { name: 'Bo', x: 0, z: 0, health: 0, armor: 20 }, { name: 'Cy', x: 0, z: 0, health: null, armor: null }], 287)
+const [ann, bo, cy] = ['Ann', 'Bo', 'Cy'].map((name) => unpackSightings(vital.sightings[name])[0])
+check(ann.slot === 287 && ann.cx === 2 && ann.cz === -3 && ann.health === 1 && ann.armour === 0 && bo.health === 0 && bo.armour === 1, 'health and armour are kept beside the chunk')
+check(cy.health === undefined && cy.armour === undefined, 'and unknown stays unknown')
+
+type Someone = { name: string; x: number; z: number; health?: number }
+/** Five days read every quarter of an hour from noon, `who` saying where each is at each reading. */
+const quarters = (who: (day: number, i: number) => Someone[]): RecordedDay[] =>
+  Array.from({ length: 5 }, (_, d) => {
+    let record = EMPTY_DAY
+    for (let i = 0; i < 16; i++) record = withReading(record, who(d, i).map((one) => ({ armor: 20, health: 20, ...one })), 144 + i * 3)
+    return { day: dayAt(5 - d), read: record.read, sightings: record.sightings, counts: null }
+  })
+const made = (who: Parameters<typeof quarters>[0], fights: Fight[] = []) =>
+  reportOf({ now, days: quarters(who), fights, towns: [], world, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] })
+const tie = (from: Report, a: string, b: string) => from.players.find((one) => one.name === a)?.with.find((one) => one.name === b)
+const siege = (d: number, hour = 18): Fight => {
+  const start = Date.parse(`${dayAt(d)}T${hour}:00:00Z`)
+  const side = (names: string[], side: 'attackers' | 'defenders') => names.map((name) => ({ name, side, from: start, to: start + 1_800_000 }))
+  return { start, town: 'Blue', at: [20_032, 32], attacker: 'Redland', defender: 'Blueland', fighters: [...side(['RedKing', 'Red2'], 'attackers'), ...side(['BlueKing'], 'defenders')] }
+}
+
+const travellers = made((_, i) => [{ name: 'RedKing', x: 40_000 + 400 * (i % 8), z: 0 }, { name: 'BlueKing', x: 40_010 + 400 * (i % 8), z: 0 }])
+const friends = tie(travellers, 'RedKing', 'BlueKing')
+check(friends?.as === 'company' && friends.moved === 75 && friends.places! > 5 && friends.sure === 'fair', 'two who move on together keep company')
+const idle = tie(made(() => [{ name: 'RedKing', x: 40_000, z: 0 }, { name: 'BlueKing', x: 40_010, z: 0 }]), 'RedKing', 'BlueKing')
+check(idle?.meetings === 5 && idle.moved === 0 && idle.sure === 'low', 'left standing side by side for hours is one meeting a day, and little to go by')
+check(!tie(made(() => [{ name: 'Red2', x: 10_020, z: 20 }, { name: 'Red3', x: 10_030, z: 20 }]), 'Red2', 'Red3'), 'neighbours at home aren’t company')
+check(!tie(made(() => Array.from({ length: 12 }, (_, i) => ({ name: i ? `Guest${i}` : 'RedKing', x: 40_000 + i, z: 0 }))), 'RedKing', 'Guest1'), 'nor is a crowd')
+check(!tie(made(() => [{ name: 'RedKing', x: 40_000, z: 0 }, { name: 'BlueKing', x: 40_100, z: 0 }]), 'RedKing', 'BlueKing'), 'nor are people a hundred blocks apart')
+
+const war = [siege(1), siege(2), siege(3), siege(4)]
+const none = made(() => [], war)
+const passing = (health: number) => made((_, i) => (i % 8 === 0 ? [{ name: 'RedKing', x: 40_000, z: 0, health }, { name: 'BlueKing', x: 40_010, z: 0 }] : []), war.slice(0, 1))
+check(none.players.length === 0 && tie(passing(8), 'RedKing', 'BlueKing')?.clashes === 10 && tie(passing(8), 'RedKing', 'BlueKing')?.as === 'unclear', 'enemies near each other, one of them hurt: likely a fight, and no company')
+check(tie(passing(20), 'RedKing', 'BlueKing')?.unclear === 10, 'enemies near each other for a moment, unhurt: nobody knows')
+const peace = made((_, i) => (i < 6 ? [{ name: 'RedKing', x: 40_000, z: 0 }, { name: 'BlueKing', x: 40_010, z: 0 }] : []), war.slice(0, 1))
+check(tie(peace, 'RedKing', 'BlueKing')?.as === 'company', 'enemies who stay an hour, unhurt, are at peace')
+// By the banner, while the battle is on.
+const noon = [1, 2, 3, 4].map((d) => siege(d, 12))
+const battle = made((_, i) => (i < 4 ? [{ name: 'RedKing', x: 20_100, z: 100 }, { name: 'Red2', x: 20_100, z: 100 }, { name: 'BlueKing', x: 20_110, z: 100 }] : []), noon)
+const spread = made((_, i) => (i < 4 ? [0, 10, 20].map((dx, n) => ({ name: ['RedKing', 'Red2', 'BlueKing'][n], x: (i % 2 ? 19_920 : 20_150) + dx, z: 150 })) : []), noon)
+check(spread.gatherings!.filter((one) => one.of === null && one.mood === 'battle').map((one) => `${one.at} ${one.readings}`).join() === '20032,32 16', 'a siege’s battle is one place, wherever about the banner they are')
+check(tie(battle, 'RedKing', 'Red2')?.as === 'beside' && tie(battle, 'RedKing', 'BlueKing')?.as === 'against' && tie(battle, 'BlueKing', 'RedKing')?.against === 4, 'who fights beside whom, and against whom')
+// The fifth day's reading had no battle on.
+check(tie(battle, 'RedKing', 'BlueKing')!.readings === 4, 'being near each other in a battle is no meeting')
+check(battle.players.find((one) => one.name === 'RedKing')!.fought === 4, 'and how many battles they fought in')
+const field = battle.gatherings!.filter((one) => one.of === null)
+check(field.length === 2 && field.find((one) => one.mood === 'battle')?.readings === 16 && field.find((one) => one.mood === 'battle')?.people === 3, 'a battle is told apart from the same place at peace')
+
+const party = made((_, i) => (i < 4 ? ['Citizen', 'Red2', 'Red3', 'Red4'].map((name, n) => ({ name, x: 50_000 + n * 10, z: 0 })) : []))
+const seenBy = (level: Parameters<typeof reportFor>[1]) => reportFor(party, level).gatherings!
+const [abroadOnly, withOurs, brief] = [seenBy({ nations: null, home: false }), seenBy({ nations: null, home: true }), seenBy({ nations: ['Blueland'], home: false })]
+check(abroadOnly.filter((one) => one.of === null).map((one) => `${one.people} ${one.most} ${one.who.length}`).join() === '3 3 3' && !JSON.stringify(abroadOnly).includes('Citizen'), 'an analyst’s gatherings neither name nor count Azania’s own')
+check(withOurs.filter((one) => one.of === null).map((one) => one.people).join() === '4', 'a director’s have them, once')
+check(brief.length === 0 && seenBy({ nations: ['Redland'], home: false }).map((one) => one.of).join() === 'Redland', 'and someone cleared for one nation sees only its own')
+
+const commute = made((d, i) => [{ name: 'RedKing', x: i < 5 ? 10_032 : i < 8 ? 15_000 : 20_032, z: 32 }, { name: 'Red2', x: i < 8 ? 10_032 : 20_032, z: 32 }].filter(() => d < 4))
+const way = commute.players.find((one) => one.name === 'RedKing')!
+check(way.routes?.length === 2 && way.routes.every((one) => one.trips === 4 && one.days === 4), 'usual trips are known')
+check(commute.nations.find((one) => one.name === 'Redland')!.routes!.every((one) => one.players >= 2) === true, 'a nation’s by two of its players at least')
+const trail = unpackTrail(way.trail!)
+check(trail.length >= 3 && trail.every((stop, i) => !i || stop.from > trail[i - 1].to) && now - trail[0].to <= 3 * 86_400_000, 'three days’ trail packs and unpacks, in order')
+check(legOf(trail[0], trail[1]) === 'way' && legOf({ at: [0, 0], from: 0, to: 0 }, { at: [20_000, 0], from: 300_000, to: 300_000 }) === 'jump' && legOf({ at: [0, 0], from: 0, to: 0 }, { at: [50, 0], from: 7_200_000, to: 7_200_000 }) === 'gap', 'a way, a jump and a gap are told apart')
 
 process.exit(failed ? 1 : 0)

@@ -1,6 +1,7 @@
 import { TOP_SHARE, unchart, type Charted, type NationFile, type PlayerFile, type Report } from '@/govsec/report'
 import { RULES } from '@/maps/battle'
 
+import { tieWords } from './places'
 import { count, hourWords, serverHour } from './words'
 
 /**
@@ -98,15 +99,28 @@ function ordered(ids: string[], ties: Map<string, Map<string, number>>): string[
   return placed
 }
 
-type Pair = { a: PlayerFile; b: PlayerFile; readings: number; days: number; lift: number }
-/** Every two players often on at the same time, once, whichever of their files says so. Only those with a file: `players`. */
-function pairsOf(players: PlayerFile[]): Pair[] {
+/** What may tie two players: being online at the same time, company, or a side in battle. */
+export type Bond = 'online' | 'company' | 'beside' | 'against'
+/** Battles from which a side is a tie, whatever else the two are to each other. */
+const BATTLES = 3
+type Tied = { name: string; weight: number; words: string }
+function tiedTo(player: PlayerFile, bond: Bond): Tied[] {
+  if (bond === 'online') return (player.peers ?? []).map(({ name, readings, days, lift }) => ({ name, weight: readings, words: `${lift} times as often as by chance, ${count(readings, 'reading')} over ${count(days, 'day')}` }))
+  return player.with.flatMap((tie) => {
+    if (bond === 'company') return (tie.as ?? bond) === bond ? [{ name: tie.name, weight: tie.meetings === undefined ? tie.readings : tie.meetings + 2 * (tie.moved ?? 0), words: tieWords(tie) }] : []
+    const battles = tie[bond] ?? 0
+    return battles >= BATTLES ? [{ name: tie.name, weight: battles, words: `${count(battles, 'battle')}${tie.as === 'company' ? ', and they keep company outside them' : ''}` }] : []
+  })
+}
+export type Pair = { a: PlayerFile; b: PlayerFile; weight: number; words: string }
+/** Every two players tied so, once, whichever of their files says it. Only those with a file: `players`. */
+function pairsOf(players: PlayerFile[], bond: Bond): Pair[] {
   const known = new Map(players.map((player) => [player.name, player]))
   const pairs = new Map<string, Pair>()
   for (const a of players)
-    for (const { name, readings, days, lift } of a.peers ?? []) {
+    for (const { name, weight, words } of tiedTo(a, bond)) {
       const b = known.get(name)
-      if (b) pairs.set([a.name, name].sort().join('\n'), { a, b, readings, days, lift })
+      if (b) pairs.set([a.name, name].sort().join('\n'), { a, b, weight, words })
     }
   return [...pairs.values()]
 }
@@ -121,15 +135,15 @@ function webOf<T>(ids: string[], rowOf: (id: string) => T, tied: Iterable<[strin
   return { rows: order.map(rowOf), ties: list.map(([a, b, weight]) => ({ a: at.get(a)!, b: at.get(b)!, weight })) }
 }
 
-/** A tie between two nations is drawn from this many pairs of their players: nearly every two have one. */
+/** Two nations' players on at the same time are drawn from this many pairs: nearly every two have one. Any other tie is rare enough to be drawn from the first. */
 export const NATION_PAIRS = 3
 export type NationRow = { nation: string; own: number }
 
-/** The nations abroad, tied by how many pairs of their players are often on at the same time. */
-export function nationWeb(report: Report): Web<NationRow> {
+/** The nations abroad, tied by how many pairs of their players are. */
+export function nationWeb(report: Report, bond: Bond): Web<NationRow> {
   const between = new Map<string, [string, string, number]>()
   const own = new Map<string, number>()
-  for (const { a, b } of pairsOf(report.players.filter((player) => !player.ours))) {
+  for (const { a, b } of pairsOf(report.players.filter((player) => !player.ours), bond)) {
     if (!a.nation || !b.nation) continue
     if (a.nation === b.nation) own.set(a.nation, (own.get(a.nation) ?? 0) + 1)
     else {
@@ -138,23 +152,25 @@ export function nationWeb(report: Report): Web<NationRow> {
       between.set(id, [one, other, (between.get(id)?.[2] ?? 0) + 1])
     }
   }
-  const ties = [...between.values()].filter(([, , pairs]) => pairs >= NATION_PAIRS)
+  const ties = [...between.values()].filter(([, , pairs]) => pairs >= (bond === 'online' ? NATION_PAIRS : 1))
   const ids = [...new Set([...ties.flatMap(([a, b]) => [a, b]), ...own.keys()])]
   return webOf(ids, (nation) => ({ nation, own: own.get(nation) ?? 0 }), ties)
 }
 
+const FEW_OUTSIDE = 20
 export type PlayerRow = { player: PlayerFile; from: boolean }
 
-/** A nation's players and whoever from elsewhere is often on with two of them or more; never one of Azania's own, whose web is of themselves alone. */
-export function playerWeb(report: Report, members: PlayerFile[]): Web<PlayerRow> & { pairs: Pair[] } {
+/** A nation's players and whoever from elsewhere is tied to two of them or more (to one, where that makes few enough to read); never one of Azania's own, whose web is of themselves alone. */
+export function playerWeb(report: Report, members: PlayerFile[], bond: Bond): Web<PlayerRow> & { pairs: Pair[]; least: number } {
   const inside = new Set(members.map((player) => player.name))
-  const pairs = pairsOf(report.players.filter((player) => inside.has(player.name) || !player.ours)).filter(({ a, b }) => (members[0]?.ours ? inside.has(a.name) && inside.has(b.name) : inside.has(a.name) || inside.has(b.name)))
+  const pairs = pairsOf(report.players.filter((player) => inside.has(player.name) || !player.ours), bond).filter(({ a, b }) => (members[0]?.ours ? inside.has(a.name) && inside.has(b.name) : inside.has(a.name) || inside.has(b.name)))
   const met = new Map<string, number>()
   for (const { a, b } of pairs) if (inside.has(a.name) !== inside.has(b.name)) for (const one of [a, b]) if (!inside.has(one.name)) met.set(one.name, (met.get(one.name) ?? 0) + 1)
-  const kept = pairs.filter(({ a, b }) => [a, b].every((one) => inside.has(one.name) || met.get(one.name)! >= 2))
+  const least = bond !== 'online' && met.size <= FEW_OUTSIDE ? 1 : 2
+  const kept = pairs.filter(({ a, b }) => [a, b].every((one) => inside.has(one.name) || met.get(one.name)! >= least))
   const people = new Map(kept.flatMap(({ a, b }) => [a, b]).map((player) => [player.name, player]))
-  const web = webOf([...people.keys()], (name) => ({ player: people.get(name)!, from: !inside.has(name) }), kept.map(({ a, b, readings }) => [a.name, b.name, readings]))
-  return { ...web, pairs: kept }
+  const web = webOf([...people.keys()], (name) => ({ player: people.get(name)!, from: !inside.has(name) }), kept.map(({ a, b, weight }) => [a.name, b.name, weight]))
+  return { ...web, pairs: kept, least }
 }
 
 /** What an hour of the week rests on. */
