@@ -3,6 +3,7 @@ import { textOf, type Node } from '@/gazette/body'
 import { numberOf, shortForm } from '@/gazette/record'
 import type { Article, Page } from '@/payload-types'
 
+import { FIRST_ADDRESS, MOVED_TO } from './address'
 import { fromDatabase } from './database'
 import { contextHref, designOf, getSiteTree, topOf, type SiteTree } from './site'
 
@@ -16,7 +17,7 @@ import { contextHref, designOf, getSiteTree, topOf, type SiteTree } from './site
 export type Reference = { href: string; source: string; title: string | null }
 
 const SITE_HOSTS = new Set(
-  [process.env.NEXT_PUBLIC_SERVER_URL, 'https://nation-of-azania.com', 'https://nation-of-azania.vercel.app'].flatMap((url) => {
+  [process.env.NEXT_PUBLIC_SERVER_URL, `https://${FIRST_ADDRESS}`, MOVED_TO && `https://${MOVED_TO}`].flatMap((url) => {
     try {
       return url ? [new URL(url).host] : []
     } catch {

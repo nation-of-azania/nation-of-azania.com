@@ -56,6 +56,7 @@ import * as migration_20261222_232344_owner_outside from './20261222_232344_owne
 import * as migration_20261222_235000_emperor from './20261222_235000_emperor';
 import * as migration_20261223_003000_no_harbour from './20261223_003000_no_harbour';
 import * as migration_20261223_020000_gazette_numbers from './20261223_020000_gazette_numbers';
+import * as migration_20261223_030000_about_in_character from './20261223_030000_about_in_character';
 
 export const migrations = [
   {
@@ -347,5 +348,10 @@ export const migrations = [
     up: migration_20261223_020000_gazette_numbers.up,
     down: migration_20261223_020000_gazette_numbers.down,
     name: '20261223_020000_gazette_numbers',
+  },
+  {
+    up: migration_20261223_030000_about_in_character.up,
+    down: migration_20261223_030000_about_in_character.down,
+    name: '20261223_030000_about_in_character',
   },
 ];

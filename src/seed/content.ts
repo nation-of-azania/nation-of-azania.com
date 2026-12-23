@@ -588,8 +588,9 @@ export const morePinkContent = (): LexicalEditorState =>
 export const aboutContent = (): LexicalEditorState =>
   root(
     paragraph(
-      'Azania is a roleplay nation on the Rulercraft Minecraft server. This site is her ',
-      'official record: the Azania Gazette, where the government publishes its decrees, ',
+      'Azania is a nation in the heart of southern Africa, founded by Condorians and ',
+      'Canadians who were driven from their homes and started again together. This site is ',
+      'its official record: the Azania Gazette, where the government publishes its decrees, ',
       'news and documents, and the Azanian Times, the nation’s independent press.',
     ),
     heading('How the nation is led'),
@@ -599,8 +600,8 @@ export const aboutContent = (): LexicalEditorState =>
     ),
     heading('How to join'),
     paragraph(
-      'Visit Azania on the Rulercraft server (play.rulercraft.com) and speak with any ',
-      'resident, or ask the Emperor or the Co-Leader in game.',
+      'Builders and traders of good standing are always welcome. To settle here, speak ',
+      'with any resident, or ask the Emperor or the Co-Leader.',
     ),
     block(
       'callout',
