@@ -6,17 +6,17 @@ import { SITE_FEED_HREF } from '@/lib/site'
 import type { Context } from '@/payload-types'
 
 import './azeegle.css'
-import { Coast } from './Coast'
 import { Coverage } from './Coverage'
 import { Gov } from './Gov'
 import { carried, Newsstand } from './Newsstand'
 import { Nobody } from './Nobody'
+import { Townscape } from './Townscape'
 import { Watched } from './Watched'
 import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
 
 /**
  * Azeegle's front page: the company that keeps Azania, and the parts of
- * the nation it keeps. From the top: the coast under its light, the maps,
+ * the nation it keeps. From the top: the town under its light, the maps,
  * the Government's branch with the Gazette, the other papers with their
  * latest, how it began, and the small print.
  *
@@ -30,8 +30,12 @@ import { AzeegleSymbol, AzeegleWordmark } from './Wordmark'
 const PILL =
   'inline-flex h-12 items-center rounded-full px-5 font-azeegle text-[1.0625rem] sm:px-6 sm:text-lg font-medium transition-colors focus-visible:outline-azeegle-ink'
 const H2 = 'font-azeegle text-[2.5rem] font-medium leading-[1.05] tracking-[-0.01em] text-azeegle-ink md:text-5xl'
-/** The coast's place at the foot of the sky: cropped to the point on a phone, the whole of it from there up. */
-const COAST = 'absolute -bottom-px left-[-19rem] w-[49rem] max-w-none md:left-0 md:w-full'
+/**
+ * The town's place at the foot of the sky. On a phone it is cropped to the
+ * sun and the lamp; a wider window sees more of the town, from the right
+ * edge leftwards, until the whole picture fits at md and grows with it.
+ */
+const TOWN = 'absolute -bottom-px left-[max(-19rem,calc(100%-49rem))] w-[49rem] max-w-none md:left-0 md:w-full'
 
 type FrontProps = {
   papers: Paper[]
@@ -72,7 +76,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
 
       <main>
         <Watched className="relative overflow-clip bg-azeegle-sky">
-          <Coast className={COAST} spare={rebels != null} />
+          <Townscape className={TOWN} spare={rebels != null} />
           <div className="relative mx-auto max-w-6xl px-6 pb-[19rem] pt-40 md:min-h-[min(54vw+10rem,62rem)] md:pb-[24vw] md:pt-[clamp(8.5rem,13vw,12rem)]">
             <h1 className="max-w-[36rem] font-azeegle text-[3.5rem] font-semibold leading-[0.98] tracking-[-0.02em] md:text-[clamp(4rem,7.4vw,6.5rem)]">
               We keep Azania.
@@ -89,7 +93,7 @@ export function Front({ papers, towns, rebels }: FrontProps) {
               </a>
             </div>
           </div>
-          {rebels ? <Nobody className={COAST} context={rebels} /> : null}
+          {rebels ? <Nobody className={TOWN} context={rebels} /> : null}
         </Watched>
 
         <Coverage towns={towns} />

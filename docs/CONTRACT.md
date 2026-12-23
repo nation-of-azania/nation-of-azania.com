@@ -129,6 +129,9 @@ lighthouse on Founders' Point, the sailors, the Charter, the Council.
 - "Harbour" fits only as a refuge, which is how the motto is read: *portus
   omnibus*, a haven for all.
 - The nation is built around the sun, its main theme. A great river is being dug.
+- The crest (`src/components/site/Crest.tsx`) is the sun in an open gate: an
+  arch, which stands because its two sides lean on each other, with the sun's
+  rays for its stones, and the river running out of it.
 - It is led by Emperor Ravellen, with IPaaat as Co-Leader.
 
 ## Model3D block requirements (Stream B)

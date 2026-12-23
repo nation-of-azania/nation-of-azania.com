@@ -1,6 +1,6 @@
 'use client'
 
-import { HarbourLight } from '@/components/site/HarbourLight'
+import { SunOverLand } from '@/components/site/SunOverLand'
 import { LinkButton } from '@/components/site/LinkButton'
 import { TryAgain } from '@/components/site/TryAgain'
 
@@ -43,7 +43,7 @@ export default function PageError({ error, unstable_retry }: Props) {
           </LinkButton>
         </div>
       </main>
-      <HarbourLight className="block shrink-0" />
+      <SunOverLand className="block shrink-0" />
     </div>
   )
 }

@@ -5,17 +5,22 @@ import { cn } from '@/blocks/components/shared'
 import { SymbolShapes } from './Wordmark'
 
 /**
- * The coast Azeegle keeps, along the foot of its front page's sky: the
- * town, the sun on the water, and the light on Founders' Point, which is
- * the company's own A (./mark.ts). Every window is the eye of the name's
- * "e", a half dome with a half sun on its sill. Nobody has remarked on it.
+ * The town Azeegle keeps, along the foot of its front page's sky: high
+ * inland, with the flat-topped mountains behind it, the sun over them, and
+ * the new river past its door. Over it all stands the company's first
+ * lamp, which is its own A (./mark.ts). Every window is the eye of the
+ * name's "e", a half dome with a half sun on its sill. Nobody has remarked
+ * on it.
  *
- * 1440 by 470, the quay and the horizon at 400. Decorative.
+ * 1440 by 470; the houses stand at 400. What a phone shows is 558 to 1219
+ * across (./Front.tsx), so that is where the sun, the lamp and the river
+ * between them are. Decorative.
  */
 
 export const WIDTH = 1440
 export const HEIGHT = 470
-const QUAY = 400
+/** Where the houses stand. */
+const GROUND = 400
 
 type House = {
   x: number
@@ -38,8 +43,10 @@ const PEACH = 'fill-coral-300'
 const LAMP = 'fill-azeegle-lamp'
 const SHOAL = 'fill-azeegle-shoal'
 const SEA = 'fill-azeegle-sea'
+/** The mountains: a day's walk of the same sky in front of them. */
+const FAR = 'fill-[color-mix(in_srgb,var(--color-azeegle-shoal)_34%,var(--color-azeegle-sky))]'
 
-/** Left to right along the quay; those further back first. */
+/** Left to right along the bank; those further back first. */
 const BACK: House[] = [
   { x: 104, w: 84, h: 182, wall: SHOAL, roof: 'dome', floors: [1], from: 24 },
   { x: 318, w: 84, h: 196, wall: SEA, roof: 'flat', floors: [2, 2, 2], from: 30 },
@@ -60,7 +67,7 @@ const FRONT: House[] = [
 /** Where a house's window stands: its floor from the top, and its place in the row. */
 const windowAt = ({ x, w, h, floors, from }: House, floor: number, index: number) => ({
   x: x + w / 2 + (index - (floors[floor] - 1) / 2) * 36,
-  y: QUAY - h + from + 14 + floor * 42,
+  y: GROUND - h + from + 14 + floor * 42,
 })
 
 /**
@@ -85,15 +92,15 @@ function Window({ x, y }: { x: number; y: number }) {
 
 function Building({ house }: { house: House }) {
   const { x, w, h, wall, roof, roofFill, floors, door } = house
-  const top = QUAY - h
+  const top = GROUND - h
   const r = w / 2
   return (
     <g>
       {roof === 'dome' ? (
-        <path className={wall} d={`M${x} ${QUAY}V${top + r}A${r} ${r} 0 0 1 ${x + w} ${top + r}V${QUAY}Z`} />
+        <path className={wall} d={`M${x} ${GROUND}V${top + r}A${r} ${r} 0 0 1 ${x + w} ${top + r}V${GROUND}Z`} />
       ) : (
         <>
-          <path className={wall} d={`M${x} ${QUAY}V${top}H${x + w}V${QUAY}Z`} />
+          <path className={wall} d={`M${x} ${GROUND}V${top}H${x + w}V${GROUND}Z`} />
           {roof === 'gable' ? (
             <path className={roofFill} d={`M${x - 8} ${top + 1}L${x + r} ${top - r * 0.62}L${x + w + 8} ${top + 1}Z`} />
           ) : (
@@ -107,17 +114,27 @@ function Building({ house }: { house: House }) {
         )),
       )}
       {door ? (
-        <path className="fill-azeegle-ink" d={`M${x + r - 11} ${QUAY}v-20a11 11 0 0 1 22 0v20Z`} />
+        <path className="fill-azeegle-ink" d={`M${x + r - 11} ${GROUND}v-20a11 11 0 0 1 22 0v20Z`} />
       ) : null}
     </g>
   )
 }
 
-/** A line of the crest's barry-wavy sea: `n` waves of 48 from x. */
-const waves = (x: number, y: number, n: number) => `M${x} ${y}q12 -9 24 0t24 0${'t24 0t24 0'.repeat(n - 1)}`
+/** An aloe in flower, its foot at (x, y). */
+function Aloe({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size})`}>
+      <path className="fill-coral-400" d="M-3 -24L0 -50L3 -24ZM-12 -20L-14 -42L-6 -22ZM12 -20L14 -42L6 -22Z" />
+      <path
+        className="fill-azeegle-deep"
+        d="M-4 0V-10Q-18 -8 -24 -20Q-14 -16 -8 -16Q-16 -20 -17 -31Q-8 -26 -4 -18L0 -34L4 -18Q8 -26 17 -31Q16 -20 8 -16Q14 -16 24 -20Q18 -8 4 -10V0Z"
+      />
+    </g>
+  )
+}
 
 /** `spare` leaves one window out, for whoever draws it instead. */
-export function Coast({ className, spare }: { className?: string; spare?: boolean }) {
+export function Townscape({ className, spare }: { className?: string; spare?: boolean }) {
   return (
     <svg
       aria-hidden="true"
@@ -141,14 +158,23 @@ export function Coast({ className, spare }: { className?: string; spare?: boolea
         </linearGradient>
       </defs>
 
-      {/* The light, over the town and out to sea: from the lamp room, past the edges of the picture. */}
+      {/* The light, over the town and out over the country, at noon: from the lamp room, past the edges of the picture. */}
       <g className="az-beam">
         <path d="M1124 136L0 -400V70L1124 166Z" fill="url(#az-beam-west)" />
         <path d="M1124 136L2100 -200V330L1124 166Z" fill="url(#az-beam-east)" />
       </g>
 
-      {/* The sun, half up on the water between the town and the point. */}
-      <path className="fill-azeegle-lamp" d={`M876 ${QUAY}a76 76 0 0 1 152 0Z`} />
+      {/* The sun, over the gap in the mountains that the river comes through. */}
+      <circle className="fill-azeegle-glow" cx="908" cy="270" r="100" />
+      <circle className="fill-azeegle-lamp" cx="908" cy="270" r="72" />
+      <path
+        className={FAR}
+        d="M0 420V338L52 332L74 300H214L236 330L300 344L332 318L342 296H500L516 322L590 346H676L700 326L712 306H822L840 336L870 346H1000L1026 336L1046 314H1142L1160 338L1216 348L1240 316L1250 290H1392L1406 314L1440 330V420Z"
+      />
+
+      {/* The grassland, far and near. */}
+      <path className="fill-saffron-200" d={`M0 ${HEIGHT}V376Q180 366 420 372T926 374T1440 368V${HEIGHT}Z`} />
+      <path className="fill-saffron-300" d={`M0 ${HEIGHT}V${GROUND}H900Q1180 392 1440 404V${HEIGHT}Z`} />
 
       {BACK.map((house) => (
         <Building house={spare && house === SPARE ? { ...house, floors: [] } : house} key={house.x} />
@@ -157,31 +183,37 @@ export function Coast({ className, spare }: { className?: string; spare?: boolea
         <Building house={house} key={house.x} />
       ))}
 
-      {/* The sea, the quay's wall, and the point. */}
-      <path className="fill-azeegle-sea" d={`M0 ${QUAY}H${WIDTH}V${HEIGHT}H0Z`} />
-      <path className="fill-sand-200" d={`M0 ${QUAY}H868V${QUAY + 12}H0Z`} />
-      <path className="fill-azeegle-deep" d={`M1006 ${QUAY + 14}L1048 ${QUAY - 30}Q1056 ${QUAY - 38} 1068 ${QUAY - 38}H1184Q1196 ${QUAY - 38} 1204 ${QUAY - 30}L1250 ${QUAY + 14}Z`} />
+      {/* The new river: out of the mountains, past the town, and as far on as it has been dug. */}
+      <path
+        className="fill-azeegle-sea"
+        d={`M898 372C898 381 926 383 926 391C926 400 876 399 868 ${GROUND + 12}H0V${HEIGHT}H590C586 456 650 450 750 449H1226V441H1244V433H1262V425H1040C990 425 954 422 954 411C954 401 974 400 974 390C974 379 922 381 912 372Z`}
+      />
+      {/* The wall the town put along it. */}
+      <path className="fill-sand-200" d={`M0 ${GROUND}H868V${GROUND + 12}H0Z`} />
+
+      {/* The hill, and the lamp on it. */}
+      <path className="fill-saffron-500" d={`M966 ${GROUND + 14}L998 ${GROUND - 31}Q1003 ${GROUND - 38} 1014 ${GROUND - 38}H1234Q1245 ${GROUND - 38} 1250 ${GROUND - 31}L1282 ${GROUND + 14}Z`} />
       <g className="text-azeegle-sea" transform="translate(954.4 40) scale(5.3)">
         <SymbolShapes />
       </g>
 
-      {/* A boat, homeward. */}
-      <g transform="translate(24 6)">
-        <path className="fill-white" d="M1296 392V318Q1346 346 1350 392Z" />
-        <path className="fill-coral-400" d="M1288 392V336Q1258 362 1254 392Z" />
-        <path className="fill-azeegle-ink" d="M1240 398H1366Q1356 420 1334 420H1272Q1250 420 1240 398Z" />
+      {/* The company's digger at the end of it, and somebody in the cab. */}
+      <g transform="translate(1370 431) scale(0.92)">
+        <path className="fill-saffron-500" d="M38 8Q58 -30 80 -20T130 8Z" />
+        <path className="fill-white" d="M-20 -30V-64Q-20 -72 -12 -72H24V-30Z" />
+        <path className="fill-coral-400" d="M-20 -40H50Q60 -40 60 -30V-10H-20Z" />
+        <path className="stroke-coral-400" d="M-10 -28L-52 -84L-84 -44" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="11" />
+        <path className="fill-azeegle-ink" d="M-100 -46H-70V-32A15 15 0 0 1 -100 -32Z" />
+        <rect className="fill-azeegle-ink" height="20" rx="10" width="92" x="-28" y="-12" />
       </g>
+      <Window x={1372} y={386} />
 
-      <g
-        className="stroke-white/35"
-        fill="none"
-        strokeLinecap="round"
-        strokeWidth="4"
-      >
-        <path d={waves(60, 438, 4)} />
-        <path d={waves(420, 450, 3)} />
-        <path d={waves(700, 434, 3)} />
-        <path d={waves(1070, 448, 3)} />
+      <Aloe x={1010} y={468} />
+      <Aloe x={1190} y={470} size={0.8} />
+
+      {/* The current. */}
+      <g className="stroke-white/35" fill="none" strokeLinecap="round" strokeWidth="4">
+        <path d="M60 438H170M210 438H236M330 452H470M540 434H640M690 434H706M120 458H190M860 437H980M1030 437H1052" />
       </g>
     </svg>
   )
