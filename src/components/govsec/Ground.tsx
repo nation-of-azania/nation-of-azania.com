@@ -1,14 +1,16 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import type { GatheringPlace, Report, Route } from '@/govsec/report'
 import { spoken } from '@/maps/data'
+import type { Point } from '@/maps/geo'
+import { mapsHref } from '@/maps/url'
 
-import { gatheringKey, MOODS, placeWords, routeKey, type Mood } from './places'
+import { apart, gatheringKey, MOODS, placeWords, routeKey, type Mood } from './places'
 import { HourStrip, Named, OursTag, SureMark } from './marks'
-import { Sketch } from './Sketch'
+import { Sketch, type View } from './Sketch'
 import { agoWords, count, spanWords, peakOf } from './words'
 
 /**
@@ -34,7 +36,7 @@ export const PlaceName = ({ place }: { place: { town: string | null; near: strin
   place.town ? <Named kind="town" name={place.town} /> : place.near ? <>Open country near <Named kind="town" name={place.near} /></> : <>Open country</>
 
 /** Who, when, how often and in what mood. */
-export function GatheringView({ place, now, bare }: { place: GatheringPlace; now: number; bare?: boolean }) {
+export function GatheringView({ place, now, bare, children }: { place: GatheringPlace; now: number; bare?: boolean; /** What leads on from it, under what was seen. */ children?: ReactNode }) {
   const { mood, most, people, readings, days, sure, last, hours, who } = place
   return (
     <div>
@@ -56,6 +58,7 @@ export function GatheringView({ place, now, bare }: { place: GatheringPlace; now
         Up to {most} there at once, {count(people, 'different player', 'different players')} in all. Last seen {agoWords(last, now)}, at X {place.at[0]} Z {place.at[1]}.
       </p>
       <SureMark className="mb-3 mt-1" days={days} readings={readings} sure={sure} />
+      {children}
       <HourStrip hours={hours} now={now} sure={sure} unit="times">
         UTC. How many of its readings fell in each hour.
       </HourStrip>
@@ -163,6 +166,37 @@ export const ROUTE_NOTE = 'A trip is from one place they stayed at to the next, 
 const FIRST = 6
 /** A gathering's mark on the sketch, in pixels: wider for more at once. */
 const wide = ({ most }: GatheringPlace) => Math.min(44, 18 + 1.8 * most)
+/** A mark for several at once. */
+const SEVERAL = 38
+/** The live map open at a spot, with GovSec on, at some 1,600 blocks across a page. */
+const liveAt = (at: Point) => `${mapsHref({ at: { centre: at, zoom: -2 } })}#govsec`
+
+type Bunch = { at: Point; /** Where it's drawn: beside its spot, where another stands on that. */ shown: Point; size: number; places: GatheringPlace[] }
+/** Gatherings whose marks would lie on one another, as one, at the busiest's; looked at as near as it goes, each on its own, moved apart. */
+function bunched(places: GatheringPlace[], { scale, nearest }: View): Bunch[] {
+  const bunches: Bunch[] = []
+  for (const place of [...places].sort((a, b) => b.readings - a.readings || b.most - a.most)) {
+    const size = wide(place)
+    const near = nearest ? null : bunches.find((one) => apart(one.at, place.at) / scale < (Math.max(one.size, one.places.length > 1 ? SEVERAL : 0) + size) / 2)
+    if (near) near.places.push(place)
+    else bunches.push({ at: place.at, shown: place.at, size, places: [place] })
+  }
+  for (const one of bunches) if (one.places.length > 1) one.size = SEVERAL
+  if (nearest)
+    for (let round = 0; round < 40; round++)
+      bunches.forEach((a, i) => {
+        for (const b of bunches.slice(i + 1)) {
+          const [gap, least] = [apart(a.shown, b.shown), ((a.size + b.size) / 2 + 6) * scale]
+          if (gap >= least) continue
+          const [x, z] = gap ? [(b.shown[0] - a.shown[0]) / gap, (b.shown[1] - a.shown[1]) / gap] : [1, 0]
+          const by = (least - gap) / 2
+          a.shown = [a.shown[0] - x * by, a.shown[1] - z * by]
+          b.shown = [b.shown[0] + x * by, b.shown[1] + z * by]
+        }
+      })
+  return bunches
+}
+const FIERCEST: Mood[] = ['battle', 'clash', 'calm']
 
 /** Gatherings on a sketch, with the routes under them, the one chosen told beside it, and all of them as a list. */
 export function Ground({ report, now, places, routes = [], moods }: { report: Report; now: number; places: GatheringPlace[]; routes?: (Route & { players?: number })[]; moods?: boolean }) {
@@ -171,8 +205,56 @@ export function Ground({ report, now, places, routes = [], moods }: { report: Re
   const shown = mood ? places.filter((place) => place.mood === mood) : places
   const place = shown.find((one) => gatheringKey(one) === chosen) ?? shown[0]
   const heaviest = Math.max(1, ...routes.map((route) => route.trips))
-  const kinds = (['battle', 'clash', 'calm'] as const).filter((one) => places.some((other) => other.mood === one))
+  const kinds = FIERCEST.filter((one) => places.some((other) => other.mood === one))
   const rows = (some: GatheringPlace[]) => <GatheringRows chosen={place ? gatheringKey(place) : null} now={now} onPick={(one) => setChosen(gatheringKey(one))} places={some} />
+  const mark = ({ at, shown, size, places: here }: Bunch, view: View, placed: (at: Point) => CSSProperties) => {
+    const [one] = here
+    const style = { ...placed(shown), ['--gs-size' as string]: `${size}px` }
+    if (here.length > 1) {
+      const worst = FIERCEST.find((mood) => here.some((other) => other.mood === mood))!
+      return (
+        <button
+          aria-label={`${here.length} gatherings about ${placeWords(one)}${worst === 'calm' ? '' : `, ${MOODS[worst].label.toLowerCase()} among them`}: look closer`}
+          className="gs-gather gs-several"
+          data-has={place && here.includes(place) ? '' : undefined}
+          data-mood={worst}
+          key={gatheringKey(one)}
+          onClick={() => {
+            if (!here.includes(place)) setChosen(gatheringKey(one))
+            view.look(here.map((other) => other.at))
+          }}
+          style={style}
+          type="button"
+        >
+          {worst === 'calm' ? null : <MoodMark mood={worst} />}
+          {here.length}
+        </button>
+      )
+    }
+    const [from, to] = [placed(at), placed(shown)]
+    return (
+      <span className="contents" key={gatheringKey(one)}>
+        {apart(at, shown) / view.scale > size / 2 ? (
+          <svg aria-hidden="true" className="gs-leader">
+            <line x1={from.left} x2={to.left} y1={from.top} y2={to.top} />
+            <circle cx={from.left} cy={from.top} r={3} />
+          </svg>
+        ) : null}
+        <button
+          aria-label={`${placeWords(one)}: ${MOODS[one.mood].label}, up to ${one.most}`}
+          aria-pressed={one === place}
+          className="gs-gather"
+          data-low={one.sure === 'low' ? '' : undefined}
+          data-mood={one.mood}
+          onClick={() => setChosen(gatheringKey(one))}
+          style={style}
+          type="button"
+        >
+          <MoodMark mood={one.mood} />
+        </button>
+      </span>
+    )
+  }
   return (
     <div>
       {moods && kinds.length > 1 ? (
@@ -194,30 +276,13 @@ export function Ground({ report, now, places, routes = [], moods }: { report: Re
             fit={[...shown.map((one) => one.at), ...routes.flatMap((route) => [route.from.at, route.to.at])]}
             focus={place?.at}
             lines={routes.map((route) => ({ key: routeKey(route), from: route.from.at, to: route.to.at, kind: route.jump ? 'jump' : 'way', width: 1.5 + 3 * (route.trips / heaviest) }))}
-            marks={shown.map((one) => ({ at: one.at, size: wide(one) }))}
+            marks={(view) => bunched(shown, view).map(({ shown, size }) => ({ at: shown, size }))}
             report={report}
           >
-            {(at) =>
-              // The large first, so that the small stand on them.
-              [...shown].sort((a, b) => b.most - a.most).map((one) => (
-                <button
-                  aria-label={`${placeWords(one)}: ${MOODS[one.mood].label}, up to ${one.most}`}
-                  aria-pressed={one === place}
-                  className="gs-gather"
-                  data-low={one.sure === 'low' ? '' : undefined}
-                  data-mood={one.mood}
-                  key={gatheringKey(one)}
-                  onClick={() => setChosen(gatheringKey(one))}
-                  style={{ ...at(one.at), ['--gs-size' as string]: `${wide(one)}px` }}
-                  type="button"
-                >
-                  <MoodMark mood={one.mood} />
-                </button>
-              ))
-            }
+            {(at, view) => bunched(shown, view).map((bunch) => mark(bunch, view, at))}
           </Sketch>
           <p className="mt-2 text-[13px] leading-snug text-ink-500">
-            {shown.length ? 'Three or more within some 50 blocks of each other, in two readings or more. Larger: more at once. Dashed: little to go on.' : ''}
+            {shown.length ? `Three or more within some 50 blocks of each other, in two readings or more. Larger: more at once. Dashed: little to go on.${shown.length > 1 ? ' A number: so many places close together; press it to look closer.' : ''}` : ''}
             {routes.length ? ` ${shown.length ? 'Lines are usual trips, thicker for more. ' : ''}${ROUTE_NOTE}` : ''}
           </p>
           {shown.length > 1 ? (
@@ -234,7 +299,11 @@ export function Ground({ report, now, places, routes = [], moods }: { report: Re
         </div>
         {place ? (
           <div className="gs-ground-said">
-            <GatheringView key={gatheringKey(place)} now={now} place={place} />
+            <GatheringView key={gatheringKey(place)} now={now} place={place}>
+              <a className="gs-live" href={liveAt(place.at)}>
+                See this spot on the live map
+              </a>
+            </GatheringView>
           </div>
         ) : null}
       </div>
