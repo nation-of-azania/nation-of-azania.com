@@ -4,7 +4,7 @@ import { RULES, serverClock, sessionClock } from '../maps/battle'
 import type { Relation } from '../maps/data'
 import { inOutlines, type Point } from '../maps/geo'
 import type { Stance } from '../maps/registry'
-import { SLOT_MINUTES, SLOTS, bitsOf, hasSlot } from '../maps/slots'
+import { SLOT_MINUTES, SLOTS, bitsOf, dayOf, hasSlot } from '../maps/slots'
 import type { World, WorldTown } from '../maps/world'
 import { middleOf, slotsRead, unpackSightings, type DaySightings } from './record'
 
@@ -40,6 +40,11 @@ const FINDINGS_TOLD = 60
 const WILDS = 256
 const DAY = 86_400_000
 
+/** Someone's week and usual company at the keyboard are drawn from this many days online; less is only noise. */
+const CHART_DAYS = 5
+/** On together: at least this many readings on this many days, and this many times what their usual hours and days would give by chance. */
+const PEERS = { readings: 36, days: 6, lift: 1.5, told: 6 }
+
 export type Sure = 'low' | 'fair' | 'good'
 /** How sure a finding is, by what it rests on. */
 export const sureOf = (readings: number, days: number): Sure =>
@@ -65,6 +70,20 @@ export type Place = { town: string | null; near: string | null; at: Point; readi
 /** What a figure rests on. */
 export type Basis = { readings: number; days: number; sure: Sure }
 
+/**
+ * Figures for charts, one character each so that the report stays small:
+ * `-` for nothing read, else 0–z for 0 to 35. A week is 168 of them, from
+ * Monday 00:00 UTC by the hour; `daily` has one for each day of
+ * `Report.charts.days`. `unchart` reads them.
+ */
+export type Charted = string
+const TOP = 35
+export const chart = (values: (number | null)[]): Charted =>
+  values.map((value) => (value === null ? '-' : Math.max(value > 0 ? 1 : 0, Math.min(TOP, Math.round(value))).toString(36))).join('')
+/** The figures of a chart, as they were put in: counts as they are, shares as 0–1 with `of` TOP_SHARE. */
+export const unchart = (charted: Charted, of = 1): (number | null)[] => [...charted].map((char) => (char === '-' ? null : parseInt(char, 36) / of))
+export const TOP_SHARE = TOP
+
 /** Azania's own, for a director's eyes. */
 type Ours = { ours?: true }
 
@@ -83,6 +102,14 @@ export type PlayerFile = Ours & Basis & {
   hours: (number | null)[]
   online: Basis
   with: (Ours & { name: string; nation: string | null; readings: number; days: number })[]
+  /** The share (of TOP_SHARE) of the readings they were online in, by the hour of the week; for those with enough days. */
+  week?: Charted
+  /** The same day by day. */
+  daily?: Charted
+  /** How many of the battle sessions read, by their hour, they were online for at some time. */
+  attended?: { hour: number; came: number; of: number }[]
+  /** Those online at the same time far more often than both's hours and days would give by chance: `lift` times as often. Says nothing of where. */
+  peers?: (Ours & { name: string; nation: string | null; readings: number; days: number; lift: number })[]
 }
 
 /** A battle session by the server's clock: how many of a nation (or a town without one) were online, on average and at most. */
@@ -98,6 +125,12 @@ export type NationFile = Ours & {
   sessions: SessionCount[]
   /** Its residents online by the hour (UTC), on average; null where nothing was read. */
   hours: (number | null)[]
+  /** On average by the hour of the week, to a tenth. */
+  week?: (number | null)[]
+  /** How many different residents were online each day. */
+  daily?: Charted
+  /** The most online at once in each battle session, day by day (the UTC day it began on). */
+  history?: { hour: number; most: Charted }[]
 }
 
 export type TownFile = Ours & {
@@ -113,6 +146,8 @@ export type TownFile = Ours & {
   /** For a town without a nation, its own; else its nation's say it. */
   sessions: SessionCount[] | null
   hours: (number | null)[]
+  /** How many different residents were online each day. */
+  daily?: Charted
   /** People from elsewhere seen in its claims. */
   visitors: (Ours & { name: string; nation: string | null; readings: number; days: number; last: number })[]
 }
@@ -141,6 +176,8 @@ export type Report = {
   readings: number
   /** The same of the record of who was online. */
   online: { since: string | null; days: number; readings: number }
+  /** What the charts' figures are counted along; missing from a report made before there were any, as are the figures themselves. */
+  charts?: { days: string[] }
   findings: Finding[]
   players: PlayerFile[]
   towns: TownFile[]
@@ -152,6 +189,12 @@ export const dayTownsOf = (world: World): DayTowns =>
     world.towns.filter((town) => town.kind === 'town').map((town) => [town.id ?? town.name, [town.name, town.nation, town.ruler, town.residents, town.chunks, town.bank]]),
   )
 
+/** How many bits of a word are set. */
+const ones = (word: number): number => {
+  word -= (word >>> 1) & 0x55555555
+  word = (word & 0x33333333) + ((word >>> 2) & 0x33333333)
+  return (((word + (word >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24
+}
 const round = (value: number, places = 2) => Math.round(value * 10 ** places) / 10 ** places
 const key = (name: string) => name.toLowerCase()
 const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -274,14 +317,28 @@ export function reportOf({
   const hourOf = (ms: number) => Math.floor(ms / 3_600_000) % 24
   const readAt = new Array<number>(24).fill(0)
   /** When each was online: by the hour, on how many readings and days, and last. */
-  const on = new Map<string, { hours: number[]; readings: number; days: Set<string>; last: number }>()
-  for (const { ms, day, ids } of onlineInOrder) {
+  const on = new Map<string, { hours: number[]; week: number[]; daily: number[]; bits: Uint32Array; readings: number; days: Set<string>; last: number }>()
+  const chartDays = [...new Set(onlineInOrder.map((reading) => reading.day))]
+  const dayIndex = new Map(chartDays.map((day, index) => [day, index]))
+  const zeros = (length: number) => new Array<number>(length).fill(0)
+  /** The hour of the week (UTC) from Monday 00:00; 1 January 1970 was a Thursday. */
+  const weekHourOf = (ms: number) => (Math.floor(ms / 3_600_000) + 72) % 168
+  const readInWeek = zeros(168)
+  const readOn = zeros(chartDays.length)
+  for (const [index, { ms, day, ids }] of onlineInOrder.entries()) {
     const hour = hourOf(ms)
+    const weekHour = weekHourOf(ms)
+    const date = dayIndex.get(day)!
     readAt[hour]++
+    readInWeek[weekHour]++
+    readOn[date]++
     for (const id of ids) {
       let one = on.get(id)
-      if (!one) on.set(id, (one = { hours: new Array<number>(24).fill(0), readings: 0, days: new Set(), last: 0 }))
+      if (!one) on.set(id, (one = { hours: zeros(24), week: zeros(168), daily: zeros(chartDays.length), bits: new Uint32Array(Math.ceil(onlineInOrder.length / 32)), readings: 0, days: new Set(), last: 0 }))
       one.hours[hour]++
+      one.week[weekHour]++
+      one.daily[date]++
+      one.bits[index >> 5] |= 1 << (index & 31)
       one.readings++
       one.days.add(day)
       one.last = ms
@@ -319,6 +376,50 @@ export function reportOf({
     const sorted = all.sort((a, b) => b[1].readings - a[1].readings)
     const [ours, abroad] = [true, false].map((which) => sorted.filter(([id]) => isAzanian(id) === which).slice(0, many))
     return [...abroad, ...ours].sort((a, b) => b[1].readings - a[1].readings)
+  }
+
+  // Who's on when who else is: more than their hours, and more than the days they play, would have it.
+  const peers = new Map<string, [string, { readings: number; days: number; lift: number }][]>()
+  const regulars = [...on].filter(([, times]) => times.days.size >= PEERS.days && times.readings >= PEERS.readings)
+  regulars.forEach(([a, one], i) => {
+    for (const [b, other] of regulars.slice(i + 1)) {
+      let readings = 0
+      for (let word = 0; word < one.bits.length; word++) readings += ones(one.bits[word] & other.bits[word])
+      if (readings < PEERS.readings) continue
+      const chance = (mine: number[], theirs: number[], read: number[]) => mine.reduce((sum, count, at) => sum + (read[at] ? (count * theirs[at]) / read[at] : 0), 0)
+      const lift = readings / Math.max(chance(one.hours, other.hours, readAt), chance(one.daily, other.daily, readOn))
+      if (lift < PEERS.lift) continue
+      const together = new Set<string>()
+      onlineInOrder.forEach(({ day }, index) => {
+        if (one.bits[index >> 5] & other.bits[index >> 5] & (1 << (index & 31))) together.add(day)
+      })
+      if (together.size < PEERS.days) continue
+      for (const [id, whom] of [[a, b], [b, a]]) peers.set(id, [...(peers.get(id) ?? []), [whom, { readings, days: together.size, lift: round(lift, 1) }]])
+    }
+  })
+
+  // The session a reading fell in, by the server's clock, worked out once an hour of the record.
+  const sessionAt = new Map<number, { hour: number; start: number } | null>()
+  const sessionOf = (ms: number) => {
+    const hour = Math.floor(ms / 3_600_000)
+    if (!sessionAt.has(hour)) {
+      const clock = sessionClock(hour * 3_600_000)
+      sessionAt.set(hour, clock.on ? { hour: serverClock(clock.start).hour, start: clock.start } : null)
+    }
+    return sessionAt.get(hour)!
+  }
+  /** The sessions read, by their hour, and which of them each player was on for. */
+  const sessionsHeld = new Map<number, Set<number>>()
+  const came = new Map<string, Map<number, Set<number>>>()
+  const put = (map: Map<number, Set<number>>, hour: number, start: number) => map.set(hour, (map.get(hour) ?? new Set<number>()).add(start))
+  for (const { ms, ids } of onlineInOrder) {
+    const session = sessionOf(ms)
+    if (!session) continue
+    put(sessionsHeld, session.hour, session.start)
+    for (const id of ids) {
+      if (!came.has(id)) came.set(id, new Map())
+      put(came.get(id)!, session.hour, session.start)
+    }
   }
 
   const players: PlayerFile[] = []
@@ -362,12 +463,26 @@ export function reportOf({
         [...(company.get(id) ?? [])].filter(([, pair]) => pair.readings >= COMPANY_READINGS && pair.days.size >= 2),
         5,
       ).map(([other, pair]) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), readings: pair.readings, days: pair.days.size })),
+      ...(times.days.size >= CHART_DAYS && {
+        week: chart(times.week.map((count, at) => (readInWeek[at] ? (count / readInWeek[at]) * TOP_SHARE : null))),
+        daily: chart(times.daily.map((count, at) => (count / readOn[at]) * TOP_SHARE)),
+        attended: RULES.sessionHours.flatMap((hour) => {
+          const of = sessionsHeld.get(hour)?.size
+          return of ? [{ hour, came: came.get(id)?.get(hour)?.size ?? 0, of }] : []
+        }),
+      }),
+      ...(peers.has(id) && {
+        peers: mostOf(
+          peers.get(id)!.sort((a, b) => b[1].readings * Math.log(b[1].lift) - a[1].readings * Math.log(a[1].lift)).slice(0, 4 * PEERS.told),
+          PEERS.told,
+        ).map(([other, pair]) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), ...pair })),
+      }),
     })
   }
   players.sort((a, b) => b.seen - a.seen || a.name.localeCompare(b.name))
 
   // How many of each town and nation were on at each reading, counted in one pass: by the hour, and by the session it fell in.
-  type Tally = { onAt: number[]; sessions: Map<number, { total: number; most: number }> }
+  type Tally = { onAt: number[]; week: number[]; days: Set<string>[]; sessions: Map<number, { total: number; most: number; byDay: Map<number, number> }> }
   const tallies = new Map<string, Tally>()
   const sessionRead = new Map<number, { readings: number; days: Set<string> }>()
   const groupsOf = new Map<string, string[]>()
@@ -380,33 +495,33 @@ export function reportOf({
     }
     return known
   }
-  // The session, by the server's clock, is worked out once an hour of the record.
-  const sessionAt = new Map<number, number | null>()
   for (const { ms, day, ids } of onlineInOrder) {
-    const hour = Math.floor(ms / 3_600_000)
-    if (!sessionAt.has(hour)) {
-      const clock = sessionClock(hour * 3_600_000)
-      sessionAt.set(hour, clock.on ? serverClock(clock.start).hour : null)
-    }
-    const session = sessionAt.get(hour)!
-    if (session !== null) {
-      const read = sessionRead.get(session) ?? { readings: 0, days: new Set<string>() }
+    const session = sessionOf(ms)
+    if (session) {
+      const read = sessionRead.get(session.hour) ?? { readings: 0, days: new Set<string>() }
       read.readings++
       read.days.add(day)
-      sessionRead.set(session, read)
+      sessionRead.set(session.hour, read)
     }
     const counts = new Map<string, number>()
-    for (const id of ids) for (const group of groups(id)) counts.set(group, (counts.get(group) ?? 0) + 1)
+    const date = dayIndex.get(day)!
+    for (const id of ids)
+      for (const group of groups(id)) {
+        counts.set(group, (counts.get(group) ?? 0) + 1)
+        if (!tallies.has(group)) tallies.set(group, { onAt: zeros(24), week: zeros(168), days: chartDays.map(() => new Set<string>()), sessions: new Map() })
+        tallies.get(group)!.days[date].add(id)
+      }
     for (const [group, count] of counts) {
-      const tally = tallies.get(group) ?? { onAt: new Array<number>(24).fill(0), sessions: new Map<number, { total: number; most: number }>() }
+      const tally = tallies.get(group)!
       tally.onAt[hourOf(ms)] += count
-      if (session !== null) {
-        const entry = tally.sessions.get(session) ?? { total: 0, most: 0 }
+      tally.week[weekHourOf(ms)] += count
+      if (session) {
+        const entry = tally.sessions.get(session.hour) ?? { total: 0, most: 0, byDay: new Map<number, number>() }
         entry.total += count
         entry.most = Math.max(entry.most, count)
-        tally.sessions.set(session, entry)
+        entry.byDay.set(session.start, Math.max(entry.byDay.get(session.start) ?? 0, count))
+        tally.sessions.set(session.hour, entry)
       }
-      tallies.set(group, tally)
     }
   }
   /** The residents of a town (`town:<id>`) or nation (`nation:<key>`) online at each session, and by the hour. */
@@ -420,6 +535,20 @@ export function reportOf({
         return [{ hour, average: round(total / read.readings, 1), most, readings: read.readings, days: read.days.size, sure: sureOf(read.readings, read.days.size) }]
       }),
       hours: readAt.map((read, hour) => (read ? round((tally?.onAt[hour] ?? 0) / read, 1) : null)),
+    }
+  }
+
+  const dailyOf = (group: string): Charted => chart(chartDays.map((_, at) => tallies.get(group)?.days[at].size ?? 0))
+  /** A nation's figures for its charts: the hour of the week, day by day, and each battle session by the day it began on. */
+  const chartsOf = (group: string): Pick<NationFile, 'week' | 'daily' | 'history'> => {
+    const tally = tallies.get(group)
+    return {
+      week: readInWeek.map((read, at) => (read ? round((tally?.week[at] ?? 0) / read, 1) : null)),
+      daily: dailyOf(group),
+      history: RULES.sessionHours.map((hour) => {
+        const held = new Map([...(sessionsHeld.get(hour) ?? [])].map((start) => [dayOf(start), start]))
+        return { hour, most: chart(chartDays.map((day) => (held.has(day) ? (tally?.sessions.get(hour)?.byDay.get(held.get(day)!) ?? 0) : null))) }
+      }),
     }
   }
 
@@ -456,6 +585,7 @@ export function reportOf({
       rulerSeen: lastSeen(town.ruler),
       sessions: town.nation ? null : strong.sessions,
       hours: strong.hours,
+      daily: dailyOf(`town:${town.id ?? town.name}`),
       visitors: mostOf([...(visits.get(town) ?? [])], 8)
         .map(([id, guest]) => ({ name: names.get(id)!, nation: nationOf(id), ...(isAzanian(id) && { ours: true as const }), readings: guest.readings, days: guest.days.size, last: guest.last })),
     }
@@ -470,6 +600,7 @@ export function reportOf({
       residents: nation.residents,
       seen: players.filter((player) => sameNation(player.nation, nation.name)).length,
       ...strength(`nation:${nationKey(nation.name)}`),
+      ...chartsOf(`nation:${nationKey(nation.name)}`),
     }))
 
   // What's new.
@@ -566,6 +697,7 @@ export function reportOf({
     days: new Set(readings.map((reading) => reading.day)).size,
     readings: readings.length,
     online: { since: onlineSince, days: new Set(onlineInOrder.map((reading) => reading.day)).size, readings: onlineInOrder.length },
+    charts: { days: chartDays },
     findings: told,
     players,
     towns,
@@ -587,7 +719,7 @@ export function reportFor(report: Report, { nations, home }: Clearance): Report 
   return {
     ...report,
     findings: report.findings.filter((finding) => may(finding) && (!cleared || finding.ours || finding.kind !== 'moved' || ((!finding.from || abroad(finding.from)) && (!finding.to || abroad(finding.to))))),
-    players: report.players.filter(may).map((player) => ({ ...player, with: player.with.filter(may) })),
+    players: report.players.filter(may).map((player) => ({ ...player, with: player.with.filter(may), ...(player.peers && { peers: player.peers.filter(may) }) })),
     towns: report.towns.filter(may).map((town) => ({ ...town, visitors: town.visitors.filter(may) })),
     nations: report.nations.filter((nation) => (nation.ours ? home : abroad(nation.name))),
   }

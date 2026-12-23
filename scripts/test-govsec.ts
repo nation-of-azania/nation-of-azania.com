@@ -9,7 +9,7 @@
 import { clearanceOf } from '../src/access/govsec'
 import { chunkOf, countsOf, EMPTY_DAY, mergeRecords, slotsRead, unpackSightings, withReading, type DayRecord } from '../src/govsec/record'
 import { packBits } from '../src/maps/slots'
-import { dayTownsOf, reportFor, reportOf, sureOf, type Finding, type RecordedDay } from '../src/govsec/report'
+import { chart, dayTownsOf, reportFor, reportOf, sureOf, TOP_SHARE, unchart, type Finding, type RecordedDay } from '../src/govsec/report'
 import { withSlot } from '../src/lib/presence'
 import type { World, WorldTown } from '../src/maps/world'
 
@@ -114,6 +114,28 @@ check(joined.towns.find((one) => one.name === 'New')?.ours === true && joined.pl
 const left = reportOf({ now, days: days.slice(-1), towns: [], world: { ...world, towns: [...towns, town('Old', 'Azania', 40_000, ['Loyal']), town('Lost', 'Redland', 50_000, ['Turncoat'])] }, ours: ['Cape', 'Old', 'Lost'].map((name) => ({ townyId: `id-${name}`, name })), relations: [] })
 check(!left.nations.find((one) => one.name === 'Redland')!.ours && !left.players.some((one) => one.nation === 'Redland' && one.ours), 'and one gone over doesn’t make its new nation Azania’s')
 check(reportOf({ now, days: [], online: [{ day: 'nonsense', slots: { X: packBits(new Uint8Array(36).fill(255)) } }, { day: dayAt(1), slots: null }], towns: [], world, ours: [], relations: [] }).players.length === 0, 'an unreadable day counts for nothing')
+
+// The charts' figures: twenty days on which Pal1 and Pal2 are on in the same two hours, a different two each day, while Steady always is.
+check(chart([null, 0, 0.2, 7, 99]) === '-017z' && unchart('-017z', TOP_SHARE).join() === `,0,${1 / 35},0.2,1`, 'a chart keeps nothing read, none and hardly any apart')
+const pals = Array.from({ length: 20 }, (_, i) => ({
+  day: dayAt(20 - i),
+  slots: Array.from({ length: 24 }, (_, hour) => hour).reduce(
+    (slots, hour) => withSlot(slots, ['Steady', ...(hour === i || hour === (i + 7) % 24 ? ['RedKing', 'Red2'] : []), ...(hour === (i + 3) % 24 ? ['Citizen'] : [])], hour * 12),
+    {} as Record<string, string>,
+  ),
+}))
+const drawn = reportOf({ now, days: [], online: pals, towns: [], world, ours: [{ townyId: 'id-Cape', name: 'Cape' }], relations: [] })
+const pal = drawn.players.find((one) => one.name === 'RedKing')!
+const steady = drawn.players.find((one) => one.name === 'Steady')!
+check(drawn.charts?.days.length === 20 && steady.daily === 'z'.repeat(20) && steady.week?.length === 168 && !/[^z-]/.test(steady.week), 'someone always on is on in every hour of the week, every day')
+check(steady.attended?.length === 3 && steady.attended.every((one) => one.came === one.of && one.of >= 19), 'and came to every battle session')
+check(pal.peers?.map((one) => one.name).join() === 'Red2' && pal.peers[0].days === 20 && pal.peers[0].lift > 5 && !steady.peers, 'who’s on when another is, but not with someone who always is')
+const pair = drawn.nations.find((one) => one.name === 'Redland')!
+check(pair.daily === '2'.repeat(20) && pair.week?.length === 168 && pair.history?.length === 3 && pair.history.every((one) => one.most.length === 20 && /^[02-]+$/.test(one.most)), 'a nation day by day, and at each session')
+check(drawn.towns.find((one) => one.name === 'Red')?.daily === '2'.repeat(20), 'and a town')
+const mates = { ...drawn, players: drawn.players.map((one) => (one === pal ? { ...one, peers: [...one.peers!, { name: 'Citizen', nation: 'Azania', ours: true as const, readings: 40, days: 9, lift: 3 }] } : one)) }
+check(!/Citizen/.test(JSON.stringify(reportFor(mates, clearanceOf({ role: 'resident', clearance: 'analyst' })!))), 'an analyst isn’t told that one of Azania’s own is on with them')
+
 
 // Who may read it.
 const analyst = { role: 'resident', clearance: 'analyst' } as const
