@@ -135,7 +135,7 @@ export function useGovSec({ session, page, away, onOpen, onPick }: {
   return useMemo(() => (cleared ? { ...got, on, open, close, load, pick, setPick, view, home } : null), [cleared, got, on, open, close, load, pick, setPick, view, home])
 }
 
-/** GovSec's button, beside the map's others: Azeegle's lighthouse, lit. */
+/** GovSec's button, beside the map's others: Azeegle's lamp, lit. */
 export function GovSecButton({ govsec }: { govsec: GovSec | null }) {
   if (!govsec) return null
   const label = govsec.on ? 'Hide Azeegle GovSec' : 'Azeegle GovSec: where players are usually seen'
