@@ -88,6 +88,8 @@ export function TownPanel({
         />
       </div>
 
+      <GovSecSlot lead subject={{ kind: 'town', name: town.name }} />
+
       <TownSiege townyId={town.townyId} />
       <WaitingAsks town={{ id: town.id, key: town.townyId }} />
 

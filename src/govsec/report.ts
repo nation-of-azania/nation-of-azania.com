@@ -30,6 +30,8 @@ import { middleOf, slotsRead, unpackSightings, type DaySightings } from './recor
 const COMPANY = { meetings: 2, readings: 4, days: 2, moved: 3, battles: 3 }
 /** Of company, of those fought beside and of those fought against, this many are told, from abroad and from Azania each. */
 const TIES_TOLD = 5
+/** Of the nations whose sieges someone fought at, this many are told. */
+const WARS_TOLD = 8
 /** A trail goes back this far, with this many stops at most. */
 const TRAIL = { ms: 3 * 86_400_000, stops: 32, least: 3 }
 /** A route is usual from this many trips on two days; a nation's, by two of its players at least. */
@@ -120,10 +122,11 @@ export type PlayerFile = Ours & Basis & {
   /** For each hour of the day (UTC), the share of its readings they were online in, 0–1; null where none was made. What it rests on is `online`. */
   hours: (number | null)[]
   online: Basis
-  /** Those they have to do with: `readings` near one another on `days`; the rest (src/govsec/company.ts → Tie) and what it comes to are missing from a report made before they were told. */
-  with: (Ours & { name: string; nation: string | null; readings: number; days: number; sure?: Sure; as?: TieKind } & Partial<Omit<Tie, 'readings' | 'days'>>)[]
-  /** Battles they fought in. */
+  /** Those they have to do with (`formerly`: fought against, before the two came to be of one nation): `readings` near one another on `days`; the rest (src/govsec/company.ts → Tie) and what it comes to are missing from a report made before they were told. */
+  with: (Ours & { name: string; nation: string | null; readings: number; days: number; sure?: Sure; as?: TieKind; formerly?: true } & Partial<Omit<Tie, 'readings' | 'days'>>)[]
+  /** Battles they fought in, and in how many at each nation's sieges they were on its side and on the other. */
   fought?: number
+  wars?: (Ours & { nation: string; for: number; against: number })[]
   /** Where they've been these three days (src/govsec/company.ts → unpackTrail). */
   trail?: Trail
   routes?: Route[]
@@ -203,6 +206,13 @@ export type TownFile = Ours & {
   visitors: (Ours & { name: string; nation: string | null; readings: number; days: number; last: number })[]
 }
 
+/**
+ * What there is between two nations: battles their fighters were in on one
+ * side and on opposite ones (each nation of the time), when the last was,
+ * and how many pairs of their players keep company.
+ */
+export type Between = Ours & { a: string; b: string; beside: number; against: number; last: number | null; company: number }
+
 /** What a finding is of, by its kind; its nation, Azania's stance to it, and how much it weighs beside the others go with it. */
 type Found =
   | { kind: 'gathering'; near: string; at: Point; players: string[]; first: number; last: number; readings: number }
@@ -230,6 +240,7 @@ export type Report = {
   /** What the charts' figures are counted along; missing from a report made before there were any, as are the figures themselves. */
   charts?: { days: string[] }
   gatherings?: GatheringPlace[]
+  between?: Between[]
   findings: Finding[]
   players: PlayerFile[]
   towns: TownFile[]
@@ -451,8 +462,16 @@ export function reportOf({
       return [false, true]
         .flatMap((which) => sorted.filter(({ other }) => isAzanian(other) === which).slice(0, TIES_TOLD))
         .sort((a, b) => closeness(id, b) - closeness(id, a))
-        .map(({ other, tie }) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), ...tie, as, sure: sureOfTie(as, tie) }))
+        .map(({ other, tie }) => ({ name: names.get(other)!, nation: nationOf(other), ...(isAzanian(other) && { ours: true as const }), ...tie, as, sure: sureOfTie(as, tie), ...(tie.against > 0 && sameNation(nationOf(id), nationOf(other)) && { formerly: true as const }) }))
     })
+
+  const warsOf = (id: string): NonNullable<PlayerFile['wars']> => {
+    const all = [...company.sides.get(id)!.values()].sort((a, b) => b.for + b.against - a.for - a.against)
+    const isHome = (name: string) => sameNation(name, homeNation)
+    return [false, true].flatMap((ours) =>
+      all.filter(({ name }) => isHome(name) === ours).slice(0, WARS_TOLD).map(({ name, ...sides }) => ({ nation: name, ...(ours && { ours: true as const }), ...sides })),
+    )
+  }
 
   // How they get about: the trips each makes, and each nation's.
   type Trips = { from: End; to: End; trips: number; jumps: number; days: Set<string>; players: Set<string> }
@@ -571,7 +590,7 @@ export function reportOf({
       hours: times.hours.map((count, hour) => (readAt[hour] ? round(count / readAt[hour]) : null)),
       online: { readings: times.readings, days: times.days.size, sure: sureOf(times.readings, times.days.size) },
       with: withOf(id),
-      ...(company.fought.has(id) && { fought: company.fought.get(id)! }),
+      ...(company.fought.has(id) && { fought: company.fought.get(id)!, wars: warsOf(id) }),
       ...waysOf(id),
       ...(times.days.size >= CHART_DAYS && {
         week: chart(times.week.map((count, at) => (readInWeek[at] ? (count / readInWeek[at]) * TOP_SHARE : null))),
@@ -714,6 +733,24 @@ export function reportOf({
       routes: usual(nationTrips.get(nationKey(nation.name)), ROUTE.nation, 2),
     }))
 
+  // What there is between nations: in battle, and by the company their players keep.
+  const nationName = new Map(world.nations.map((nation) => [nationKey(nation.name), nation.name]))
+  const pairs = new Map<string, Omit<Between, 'a' | 'b'>>([...company.nations].map(([pair, tie]) => [pair, { ...tie, company: 0 }]))
+  for (const [id, list] of ties)
+    for (const { other, as } of list) {
+      const [a, b] = [nationOf(id), nationOf(other)]
+      // Each tie is held by both of its players.
+      if (as !== 'company' || id > other || !a || !b || sameNation(a, b)) continue
+      const pair = [nationKey(a), nationKey(b)].sort().join('\n')
+      const known = pairs.get(pair) ?? { beside: 0, against: 0, last: null, company: 0 }
+      pairs.set(pair, { ...known, company: known.company + 1 })
+    }
+  const between = [...pairs].flatMap(([pair, tie]): Between[] => {
+    const [a, b] = pair.split('\n').map((id) => nationName.get(id))
+    return a && b ? [{ a, b, ...((sameNation(a, homeNation) || sameNation(b, homeNation)) && { ours: true as const }), ...tie }] : []
+  })
+  between.sort((one, other) => other.beside + other.against - one.beside - one.against || other.company - one.company)
+
   // Where people gather, told anew for each who may be told: a nation's own, everyone from abroad, and, where Azania's were there too, everyone.
   const placesOf = (of: string | null, among: (id: string) => boolean, many: number, ours = false): GatheringPlace[] =>
     company
@@ -842,6 +879,7 @@ export function reportOf({
     online: { since: onlineSince, days: new Set(onlineInOrder.map((reading) => reading.day)).size, readings: onlineInOrder.length },
     charts: { days: chartDays },
     gatherings: gatheringPlaces,
+    between,
     findings: told,
     players,
     towns,
@@ -866,11 +904,15 @@ export function reportFor(report: Report, { nations, home }: Clearance): Report 
     one.of === null && cleared ? false : one.ours ? home : (one.of === null || abroad(one.of)) && !(one.of === null && fuller.has(placeKey(one))),
   )
   if (!nations && home) return { ...report, ...(gatherings && { gatherings }) }
+  // Azania's own beside another nation still needs that one cleared.
+  const ourNation = report.nations.find((nation) => nation.ours)?.name ?? null
+  const between = report.between?.filter(({ a, b, ours }) => (!ours || home) && [a, b].every((nation) => (home && sameNation(nation, ourNation)) || abroad(nation)))
   return {
     ...report,
     ...(gatherings && { gatherings }),
+    ...(between && { between }),
     findings: report.findings.filter((finding) => may(finding) && (!cleared || finding.ours || finding.kind !== 'moved' || ((!finding.from || abroad(finding.from)) && (!finding.to || abroad(finding.to))))),
-    players: report.players.filter(may).map((player) => ({ ...player, with: player.with.filter(may), ...(player.peers && { peers: player.peers.filter(may) }) })),
+    players: report.players.filter(may).map((player) => ({ ...player, with: player.with.filter(may), ...(player.peers && { peers: player.peers.filter(may) }), ...(player.wars && { wars: player.wars.filter(may) }) })),
     towns: report.towns.filter(may).map((town) => ({ ...town, visitors: town.visitors.filter(may) })),
     nations: report.nations.filter((nation) => (nation.ours ? home : abroad(nation.name))),
   }

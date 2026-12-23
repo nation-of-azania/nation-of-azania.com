@@ -211,6 +211,21 @@ check(tie(battle, 'RedKing', 'Red2')?.as === 'beside' && tie(battle, 'RedKing', 
 // The fifth day's reading had no battle on.
 check(tie(battle, 'RedKing', 'BlueKing')!.readings === 4, 'being near each other in a battle is no meeting')
 check(battle.players.find((one) => one.name === 'RedKing')!.fought === 4, 'and how many battles they fought in')
+const nationsAt = (fight: Fight, then: Record<string, string | null>): Fight => ({ ...fight, fighters: fight.fighters.map((one) => ({ ...one, nation: then[one.name] ?? null })) })
+const asThen = { RedKing: 'Redland', Red2: 'Redland', BlueKing: 'Blueland' }
+const fightsNow = noon.map((fight) => nationsAt(fight, asThen))
+const by = (from: Report, name: string) => from.players.find((one) => one.name === name)!
+const crowd = (d: number, i: number) => (d < 4 && i < 4 ? ['RedKing', 'Red2', 'Red3', 'BlueKing'].map((name) => ({ name, x: 20_100, z: 100 })) : [])
+const wars = made(crowd, fightsNow)
+check(JSON.stringify(by(wars, 'RedKing').wars) === JSON.stringify([{ nation: 'Redland', for: 4, against: 0 }, { nation: 'Blueland', for: 0, against: 4 }]), 'for whom they fought, and against whom')
+check(wars.between!.map((one) => `${one.a} ${one.b} ${one.against} ${one.beside}`).join() === 'Blueland Redland 4 0' || wars.between!.map((one) => `${one.b} ${one.a} ${one.against} ${one.beside}`).join() === 'Blueland Redland 4 0', 'which nations fight each other')
+// Red2 was a Bluelander then, and fought for it.
+const turned = noon.map((fight) => nationsAt({ ...fight, fighters: fight.fighters.map((one) => (one.name === 'Red2' ? { ...one, side: 'defenders' as const } : one)) }, { ...asThen, Red2: 'Blueland' }))
+const since = made(crowd, turned)
+check(tie(since, 'RedKing', 'Red2')?.formerly === true && tie(since, 'RedKing', 'Red2')?.against === 4 && !tie(since, 'RedKing', 'BlueKing')?.formerly, 'two of one nation who fought each other did before they were')
+const mistold = made(crowd, turned.map((fight) => nationsAt(fight, asThen)))
+check(!tie(mistold, 'RedKing', 'Red2')?.against && mistold.between!.every((one) => one.a !== one.b), 'and two of one nation at the time never fought each other')
+check(reportFor(wars, { nations: ['Redland'], home: false }).between!.length === 0 && reportFor(wars, { nations: null, home: false }).between!.length === 1, 'what’s between two nations takes clearance for both')
 const field = battle.gatherings!.filter((one) => one.of === null)
 check(field.length === 2 && field.find((one) => one.mood === 'battle')?.readings === 16 && field.find((one) => one.mood === 'battle')?.people === 3, 'a battle is told apart from the same place at peace')
 

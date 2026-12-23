@@ -13,11 +13,12 @@ import { Findings } from './Finding'
 import { Ground, GatheringRows, ROUTE_NOTE, RouteRows } from './Ground'
 import { gatheringsOf, placeWords, tellsWays } from './places'
 import { BattleRecord, WeekByDay } from './Record'
+import { NationRelations } from './Relations'
+import { facingsIn } from './sides'
 import { HourStrip, LINK, Named, OursTag, Sessions, StanceTag, SureMark } from './marks'
 import { Ties } from './Ties'
 import { Trail } from './Trail'
 import { agoWords, compareHash, count, dayWords, homeOf, isAbout, peakOf, playersOf, HOME, quietOf, same, sessionNow, spanWords, YOUNG_DAYS, type Subject } from './words'
-import { hasWeb, PlayersWeb } from './Web'
 
 /**
  * The files: a player's, a town's and a nation's, each what GovSec made of
@@ -183,7 +184,7 @@ export function PlayerView({ player, report, now, brief, onMap, trail }: Shown &
         </Section>
       ) : null}
       {player.places.length || player.with.length || player.fought ? (
-        <Section className="gs-wide" title="Whom they have to do with">
+        <Section className="gs-wide" title="Friends and opponents">
           <Ties player={player} told={tellsWays(report)} />
         </Section>
       ) : null}
@@ -371,6 +372,7 @@ function Mustering({ nation, report, now, brief }: Shown & { nation: NationFile 
 export function NationView({ nation, report, now, brief }: Shown & { nation: NationFile }) {
   const players = playersOf(report, nation.ours ? HOME : nation.name)
   const daily = countsOf(nation.daily)
+  const facings = facingsIn(report, nation.name)
   const towns = report.towns.filter((town) => (nation.ours ? town.ours : same(town.nation, nation.name))).sort((a, b) => b.residents - a.residents)
   return (
     <div className="gs-file">
@@ -401,12 +403,12 @@ export function NationView({ nation, report, now, brief }: Shown & { nation: Nat
           <DaysExplorer daily={daily} players={players} report={report} />
         </Section>
       ) : null}
-      <Mustering brief={brief} nation={nation} now={now} report={report} />
-      {!brief && hasWeb(players) ? (
-        <Section className="gs-wide" title="Who goes with whom">
-          <PlayersWeb players={players} report={report} />
+      {!brief && facings.length ? (
+        <Section className="gs-wide" title="Friends and opponents">
+          <NationRelations facings={facings} nation={nation.name} now={now} report={report} />
         </Section>
       ) : null}
+      <Mustering brief={brief} nation={nation} now={now} report={report} />
       <About now={now} report={report} subject={{ kind: 'nation', name: nation.name }} />
       {players.length ? (
         <Section title={`${count(players.length, 'player')}, last online first`}>

@@ -58,7 +58,8 @@ export type Fight = {
   at: Point
   attacker: string
   defender: string
-  fighters: { name: string; side: 'attackers' | 'defenders'; from: number; to: number }[]
+  /** `nation`: the one they were of at the time, null for none, undefined for not known. */
+  fighters: { name: string; side: 'attackers' | 'defenders'; from: number; to: number; nation?: string | null }[]
 }
 
 /** A battle's row (src/collections/maps/Battles.ts) as a Fight; null for one that says too little. */
@@ -72,8 +73,8 @@ export function fightOf(row: { startedAt: string; town?: string | null; attacker
     at: [banner[0], banner[1]],
     attacker: row.attacker ?? '',
     defender: row.defender ?? '',
-    fighters: (row.fighters as Fighter[]).flatMap(({ name, side, zone, first, last }) =>
-      side === 'other' || zone < 60 || first === null || last === null ? [] : [{ name, side, from: start + first * 1000, to: start + last * 1000 }],
+    fighters: (row.fighters as Fighter[]).flatMap(({ name, side, zone, first, last, nation }) =>
+      side === 'other' || zone < 60 || first === null || last === null ? [] : [{ name, side, from: start + first * 1000, to: start + last * 1000, ...(nation !== undefined && { nation }) }],
     ),
   }
 }
@@ -89,7 +90,7 @@ export type Tie = {
   /** Of the meetings, those of enemies: with one of them hurt, and without anything to tell. */
   clashes: number
   unclear: number
-  /** Battles fought in at the same time, on one side and on opposite ones. */
+  /** Battles fought in at the same time, on one side and on opposite ones; never opposite for two of one nation at the time, whose sides were then told wrong. */
   beside: number
   against: number
 }
@@ -137,11 +138,20 @@ function enemies(fights: Fight[], nationOf: (id: string) => string | null, ties:
   }
 }
 
+/** Battles at one nation's sieges (or a town's of no nation), on its side and on the other. */
+export type Sides = { name: string; for: number; against: number }
+/** Battles two nations' fighters were in together, on one side or on opposite ones, and when the last was (ms). */
+export type NationTie = { beside: number; against: number; last: number }
+
 export type Company = {
   /** By the two, in lower case and in order, a line each. */
   ties: Map<string, Tie>
   /** In how many battles each fought. */
   fought: Map<string, number>
+  /** For and against whom each fought, by the nation's key. */
+  sides: Map<string, Map<string, Sides>>
+  /** Nations' ties in battle, by their two keys, in order, a line each. */
+  nations: Map<string, NationTie>
   gatherings: (among: (id: string) => boolean) => Gathering[]
 }
 
@@ -154,11 +164,41 @@ export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Re
   }
 
   const fought = new Map<string, number>()
+  const sides = new Map<string, Map<string, Sides>>()
+  const nations = new Map<string, NationTie>()
+  const nationThen = ({ name, nation }: Fight['fighters'][number]) => (nation === undefined ? nationOf(lower(name)) : nation)
+  for (const { attacker, defender, fighters, start } of fights) {
+    // Whom each fought for and against, by whose siege it was; and each nation's side, which is that of most of its fighters.
+    const lean = new Map<string, number>()
+    for (const one of fighters) {
+      const mine = sides.get(lower(one.name)) ?? new Map<string, Sides>()
+      for (const [name, theirs] of [[attacker, 'attackers'], [defender, 'defenders']] as const) {
+        if (!name) continue
+        const sum = mine.get(nationKey(name)) ?? { name, for: 0, against: 0 }
+        sum[one.side === theirs ? 'for' : 'against']++
+        mine.set(nationKey(name), sum)
+      }
+      sides.set(lower(one.name), mine)
+      const nation = nationThen(one)
+      if (nation) lean.set(nationKey(nation), (lean.get(nationKey(nation)) ?? 0) + (one.side === 'attackers' ? 1 : -1))
+    }
+    const sided = [...lean].filter(([, by]) => by)
+    sided.forEach(([a, one], i) => {
+      for (const [b, other] of sided.slice(i + 1)) {
+        const tie = nations.get(pairOf(a, b)) ?? { beside: 0, against: 0, last: 0 }
+        tie[one > 0 === other > 0 ? 'beside' : 'against']++
+        tie.last = Math.max(tie.last, start)
+        nations.set(pairOf(a, b), tie)
+      }
+    })
+  }
   for (const { fighters } of fights)
     fighters.forEach((one, i) => {
       fought.set(lower(one.name), (fought.get(lower(one.name)) ?? 0) + 1)
       for (const other of fighters.slice(i + 1)) {
         if (Math.min(one.to, other.to) - Math.max(one.from, other.from) < 60_000) continue
+        const [mine, theirs] = [nationThen(one), nationThen(other)]
+        if (one.side !== other.side && mine && theirs && nationKey(mine) === nationKey(theirs)) continue
         tieOf(pairOf(lower(one.name), lower(other.name)))[one.side === other.side ? 'beside' : 'against']++
       }
     })
@@ -264,7 +304,7 @@ export function companyOf({ readings, fights, nationOf, homeOf }: { readings: Re
     }))
   }
 
-  return { ties, fought, gatherings }
+  return { ties, fought, sides, nations, gatherings }
 }
 const sumApart = (one: Here, group: Here[]) => group.reduce((sum, other) => sum + apart(one.at, other.at), 0)
 
