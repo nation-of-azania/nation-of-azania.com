@@ -46,7 +46,9 @@ import type { Company, CompanyTie } from '../payload-types'
  *   agree for a player who has no account. What's said of someone who agreed
  *   can't be changed behind their back: a new role or share asks them again;
  * - whoever is named may leave at any time, and no company comes to own
- *   itself, through however many others.
+ *   itself, through however many others;
+ * - its name on a shop of the map or on a foreign paper is there by a keeper's
+ *   word, and its keeper takes it off again.
  *
  * Changes to the register run one at a time, in a transaction of their own
  * (`alone`), so two at once can't share out more than the whole, close a
@@ -363,6 +365,15 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
         return answer(await save(req, company.id, { offeredTo: null }))
       }
       case 'unlink': {
+        if (sent.paper !== undefined) {
+          const id = Number(sent.paper)
+          const paper = Number.isInteger(id) ? await req.payload.findByID({ collection: 'press-licences', id, depth: 0, disableErrors: true, overrideAccess: true, req }) : null
+          const owner = idOf(paper?.company)
+          if (!paper || owner === null) throw refuse('It isn’t linked any more.', 404)
+          const company = await kept(asker, owner)
+          await req.payload.update({ collection: 'press-licences', id, data: { company: null }, depth: 0, overrideAccess: true, req })
+          return answer(company)
+        }
         const id = Number(sent.place)
         const place = Number.isInteger(id) ? await req.payload.findByID({ collection: 'places', id, depth: 0, disableErrors: true, overrideAccess: true, req }) : null
         const of = idOf(place?.company)

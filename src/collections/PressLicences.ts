@@ -16,6 +16,7 @@ import { getScope } from '../access/scope'
 import { isForeignDesign } from '../contexts/designs'
 import { slugify } from '../fields/slug'
 import { refreshSite } from '../hooks/refreshSite'
+import { remakeBusiness } from '../lib/remakeBusiness'
 import { playerNames } from '../maps/cartography'
 import { holdsPlace, LENGTHS, LICENCE_STATES, LIMITS, mayBecome, NAME, nameTrouble, needsReason, OUTLETS, webAddress, type LicenceState } from '../press/licence'
 import type { PressLicence, User } from '../payload-types'
@@ -263,7 +264,11 @@ const carryOut: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) =>
   }
   if (changed && licence.state === 'withdrawn') await takeDown(req, licence.id, licence.reason ?? 'The licence was withdrawn.')
   // Readers see something of a licence only once it was granted.
-  if (licence.number) refreshSite()
+  if (licence.number) {
+    refreshSite()
+    // A company's page lists the papers it owns.
+    if (licence.company || previousDoc?.company) remakeBusiness()
+  }
   return doc
 }
 
@@ -336,6 +341,17 @@ export const PressLicences: CollectionConfig = {
         },
         { name: 'home', type: 'text', label: 'Nation', required: true, maxLength: LENGTHS.home[1], admin: { width: '50%', description: 'Where the firm is from, or its town if that has none. The branch in Azeegle News is named after it, so correct it before granting.' } },
       ],
+    },
+    {
+      // Whose paper it is, among the companies of Azeegle Business: optional, and the firm's to say (src/lib/pressOffice.ts → setOwner).
+      name: 'company',
+      type: 'relationship',
+      relationTo: 'companies',
+      label: 'Owned by',
+      index: true,
+      access: staffWrite,
+      // No filterOptions: they'd be checked at every change, and a company that closed would keep staff from suspending the licence.
+      admin: { description: 'The company in the register of Azeegle Business that owns the paper, if any. Its holder names one they keep; readers see it while that company is open.' },
     },
     { name: 'people', type: 'textarea', label: 'Who runs it', required: true, maxLength: LENGTHS.people[1], admin: { description: 'In the applicant’s words. Only staff and the firm see it.' } },
     {

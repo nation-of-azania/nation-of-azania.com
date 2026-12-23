@@ -709,6 +709,10 @@ export interface PressLicence {
    */
   home: string;
   /**
+   * The company in the register of Azeegle Business that owns the paper, if any. Its holder names one they keep; readers see it while that company is open.
+   */
+  company?: (number | null) | Company;
+  /**
    * In the applicant’s words. Only staff and the firm see it.
    */
   people: string;
@@ -743,6 +747,88 @@ export interface PressLicence {
   decidedAt?: string | null;
   decidedBy?: (number | null) | User;
   openKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * The register at /business. Players found their own; to take one out of it, strike it at /business/desk.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "companies".
+ */
+export interface Company {
+  id: number;
+  name: string;
+  nameKey?: string | null;
+  /**
+   * Its address, /business/…. From its name if left empty.
+   */
+  slug: string;
+  state: 'registered' | 'closed' | 'struck';
+  /**
+   * Why it was struck. Its keeper reads this.
+   */
+  reason?: string | null;
+  motto?: string | null;
+  about?: string | null;
+  trade:
+    | 'food'
+    | 'farming'
+    | 'mining'
+    | 'timber'
+    | 'building'
+    | 'tools'
+    | 'magic'
+    | 'goods'
+    | 'fashion'
+    | 'transport'
+    | 'press'
+    | 'leisure'
+    | 'services'
+    | 'holding'
+    | 'other';
+  awning: 'sea' | 'lamp' | 'sky' | 'deep' | 'coral' | 'blossom' | 'leaf' | 'clay' | 'plum';
+  sign:
+    | 'sun'
+    | 'bread'
+    | 'cup'
+    | 'wheat'
+    | 'fish'
+    | 'egg'
+    | 'pickaxe'
+    | 'gem'
+    | 'axe'
+    | 'log'
+    | 'brick'
+    | 'hammer'
+    | 'sword'
+    | 'shield'
+    | 'bottle'
+    | 'book'
+    | 'lantern'
+    | 'flower'
+    | 'thread'
+    | 'cart'
+    | 'chest'
+    | 'key';
+  /**
+   * The town it’s at home in, as the Rulercraft map writes it.
+   */
+  town?: string | null;
+  /**
+   * That town, by Towny’s id.
+   */
+  townKey?: string | null;
+  /**
+   * The account that looks after its page. Not shown to readers.
+   */
+  keeper?: (number | null) | User;
+  /**
+   * The player its keeper is handing it to, until they take it.
+   */
+  offeredTo?: string | null;
+  registeredAt?: string | null;
+  closedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -931,88 +1017,6 @@ export interface Place {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
-}
-/**
- * The register at /business. Players found their own; to take one out of it, strike it at /business/desk.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "companies".
- */
-export interface Company {
-  id: number;
-  name: string;
-  nameKey?: string | null;
-  /**
-   * Its address, /business/…. From its name if left empty.
-   */
-  slug: string;
-  state: 'registered' | 'closed' | 'struck';
-  /**
-   * Why it was struck. Its keeper reads this.
-   */
-  reason?: string | null;
-  motto?: string | null;
-  about?: string | null;
-  trade:
-    | 'food'
-    | 'farming'
-    | 'mining'
-    | 'timber'
-    | 'building'
-    | 'tools'
-    | 'magic'
-    | 'goods'
-    | 'fashion'
-    | 'transport'
-    | 'press'
-    | 'leisure'
-    | 'services'
-    | 'holding'
-    | 'other';
-  awning: 'sea' | 'lamp' | 'sky' | 'deep' | 'coral' | 'blossom' | 'leaf' | 'clay' | 'plum';
-  sign:
-    | 'sun'
-    | 'bread'
-    | 'cup'
-    | 'wheat'
-    | 'fish'
-    | 'egg'
-    | 'pickaxe'
-    | 'gem'
-    | 'axe'
-    | 'log'
-    | 'brick'
-    | 'hammer'
-    | 'sword'
-    | 'shield'
-    | 'bottle'
-    | 'book'
-    | 'lantern'
-    | 'flower'
-    | 'thread'
-    | 'cart'
-    | 'chest'
-    | 'key';
-  /**
-   * The town it’s at home in, as the Rulercraft map writes it.
-   */
-  town?: string | null;
-  /**
-   * That town, by Towny’s id.
-   */
-  townKey?: string | null;
-  /**
-   * The account that looks after its page. Not shown to readers.
-   */
-  keeper?: (number | null) | User;
-  /**
-   * The player its keeper is handing it to, until they take it.
-   */
-  offeredTo?: string | null;
-  registeredAt?: string | null;
-  closedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * Shown on Azeegle Maps (/maps) while upcoming, and kept afterwards.
@@ -2061,6 +2065,7 @@ export interface PressLicencesSelect<T extends boolean = true> {
   covers?: T;
   publisher?: T;
   home?: T;
+  company?: T;
   people?: T;
   state?: T;
   reason?: T;

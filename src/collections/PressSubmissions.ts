@@ -12,6 +12,7 @@ import {
 import { hasRole, isEditorOrAdmin, isEditorOrAdminField, type Role } from '../access'
 import { branchOf, DAY_MS, idOf, lastPublication, licenceFor, madeSince, refusal } from '../access/press'
 import { can, contextIdsWith, getScope } from '../access/scope'
+import { remakeBusiness } from '../lib/remakeBusiness'
 import { hasSubstance, LIMITS, SUBMISSION_STATES, VOW } from '../press/licence'
 
 /**
@@ -82,8 +83,12 @@ const carryOut: CollectionAfterChangeHook = async ({ doc, previousDoc, operation
   const article = idOf(doc.article)
   // Already at work: the article itself changed first (Articles.ts → settlePress).
   if (article == null || req.context[PRESS_AT_WORK]) return doc
-  if (operation === 'create') await put(req, article, 'published')
-  else if (doc.state !== 'passed' && previousDoc?.state === 'passed') await put(req, article, 'draft')
+  const down = operation !== 'create' && doc.state !== 'passed' && previousDoc?.state === 'passed'
+  if (operation !== 'create' && !down) return doc
+  await put(req, article, down ? 'draft' : 'published')
+  // A branch opens with its first article and closes with its last, and the page of the company that owns the paper leads there.
+  const { totalDocs } = await req.payload.count({ collection: 'press-licences', where: { and: [{ id: { equals: idOf(doc.firm) } }, { company: { exists: true } }] }, req })
+  if (totalDocs) remakeBusiness()
   return doc
 }
 

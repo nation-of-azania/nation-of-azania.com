@@ -5,11 +5,12 @@ import { revalidatePath } from 'next/cache'
 import { headers as nextHeaders } from 'next/headers'
 import { APIError, getPayload, ValidationError } from 'payload'
 
-import { withdraw } from '@/lib/pressOffice'
+import { setOwner, withdraw } from '@/lib/pressOffice'
 
 /**
- * What a firm does from its own page: apply for a licence, publish an
- * article or put up a link, and take one down again. Each runs as the person
+ * What a firm does from its own page: apply for a licence, say which company
+ * owns the paper, publish an article or put up a link, and take one down
+ * again. Each runs as the person
  * signed in, so the collections' own rules decide
  * (src/collections/PressLicences.ts, PressSubmissions.ts, NewsLinks.ts), and
  * their own words are shown when they refuse.
@@ -57,6 +58,20 @@ export async function applyForLicence(_: PressFormState, formData: FormData): Pr
   }
   revalidatePath('/account/press')
   return { ok: true, message: 'Your application is with the Government.' }
+}
+
+/** Which company owns the paper (`company`, its id), or none (empty). */
+export async function nameOwner(_: PressFormState, formData: FormData): Promise<PressFormState> {
+  const { payload, user } = await asked()
+  if (!user) return signedOut
+  const company = String(formData.get('company') ?? '')
+  try {
+    await setOwner(payload, user, company === '' ? null : Number(company) || -1)
+  } catch (error) {
+    return refused(error)
+  }
+  revalidatePath('/account/press')
+  return { ok: true, message: company === '' ? 'Saved. The paper names no owner.' : 'Saved.' }
 }
 
 /** For a firm with its own website: a headline, a line and an address there, shown at once. */

@@ -68,6 +68,7 @@ import * as migration_20261223_201400_azeegle_first from './20261223_201400_azee
 import * as migration_20261223_210108_open_register_and_press from './20261223_210108_open_register_and_press';
 import * as migration_20261223_210300_azeegle_holding from './20261223_210300_azeegle_holding';
 import * as migration_20261223_210400_press_answers_for_itself from './20261223_210400_press_answers_for_itself';
+import * as migration_20261223_231322_paper_owner from './20261223_231322_paper_owner';
 
 export const migrations = [
   {
@@ -419,5 +420,10 @@ export const migrations = [
     up: migration_20261223_210400_press_answers_for_itself.up,
     down: migration_20261223_210400_press_answers_for_itself.down,
     name: '20261223_210400_press_answers_for_itself',
+  },
+  {
+    up: migration_20261223_231322_paper_owner.up,
+    down: migration_20261223_231322_paper_owner.down,
+    name: '20261223_231322_paper_owner'
   },
 ];

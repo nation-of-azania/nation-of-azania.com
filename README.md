@@ -490,6 +490,12 @@ may write in Azania.
    after it. A grant finds or opens the branch, gives the firm's people
    *Write drafts* there and makes their bylines. Staff can add other accounts
    as writers on the licence. Don't set any of this by hand.
+   **An owner**, if the firm likes: whoever holds the licence names a company
+   of Azeegle Business they keep, on `/account/press`. Azeegle News then says
+   whose the paper is, and the company's page lists it. Who owns that company,
+   players or other companies, the register says. Its keeper can take its name
+   off a paper at their desk, and staff can set any on the licence. While a
+   company is closed or struck, readers aren't told of it.
 3. **Publish.** The firm publishes an article from its sidebar or from
    `/account/press`, and it's up at once; so is a change to one, drafted
    beside it and published the same way. A firm with its own website puts up
@@ -902,7 +908,8 @@ and a share has no price: the server has its own trading.
   much as it likes, each with a **Chest shop** flag when a chest shop there
   sells it in the game. There are no prices: nobody would keep them right. It
   may also belong to a company. Whoever may change the place sets both, and
-  only a company's keeper puts its name on one. The search finds an item or a
+  only a company's keeper puts its name on one. A foreign paper may belong to
+  one in the same way (Azeegle News, above). The search finds an item or a
   company. The Rulercraft map says nothing of chest shops, so the flag is a
   player's word.
 - **Azeegle's own** (`src/business/azeegle.ts`, written down by migrations):

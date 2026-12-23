@@ -12,6 +12,7 @@ import { abroadHref, placeHref, townHref } from '@/maps/url'
 import type { Company, CompanyTie, User } from '@/payload-types'
 
 import { fromDatabase } from './database'
+import { branchHref, getBranches, getFirms, type Firm } from './press'
 
 /**
  * What the pages of Azeegle Business read. The register's own pages are the
@@ -49,11 +50,17 @@ export type CompanyEntry = CompanyMark & {
   shops: number
   registeredAt: string | null
 }
+/** A paper from another nation, licensed for Azeegle News, that a company owns. */
+export type PaperLine = Pick<Firm, 'id' | 'name' | 'motto' | 'covers' | 'home' | 'number' | 'suspendedAt' | 'host'> & {
+  /** Where it's read: its nation's branch of Azeegle News, once something is up there, or its own website (`host` says which). */
+  href: string | null
+}
 export type CompanyPage = CompanyEntry & {
   about: string | null
   closedAt: string | null
   staff: StaffLine[]
   places: ShopLine[]
+  papers: PaperLine[]
   /** The companies it owns, or has a share in, closed ones among them. */
   owns: { company: CompanyMark; state: 'registered' | 'closed'; share: number | null }[]
 }
@@ -147,6 +154,8 @@ export async function getCompany(slug: string): Promise<CompanyPage | null> {
   const places = entry.shops
     ? await fromDatabase(async (payload) => (await payload.find({ collection: 'places', where: { company: { equals: company.id } }, sort: 'name', ...ALL, depth: 1 })).docs, [])
     : []
+  const papers = (await getFirms()).filter((firm) => firm.owner?.id === company.id)
+  const branches = papers.some(({ branch }) => branch !== null) ? await getBranches() : []
   return {
     ...entry,
     about: company.about ?? null,
@@ -167,6 +176,10 @@ export async function getCompany(slug: string): Promise<CompanyPage | null> {
         wares: readWares(place.wares) ?? [],
         photo: first && typeof first === 'object' ? mapPhoto(first) : null,
       }
+    }),
+    papers: papers.map(({ id, name, motto, covers, home, number, suspendedAt, host, website, branch }): PaperLine => {
+      const open = branches.find((candidate) => candidate.id === branch)
+      return { id, name, motto, covers, home, number, suspendedAt, host, href: open ? branchHref(open) : website }
     }),
     owns: read.ties
       .flatMap((tie) => {
@@ -192,6 +205,8 @@ export type DeskCompany = CompanyMark & {
   offeredTo: string | null
   ties: DeskTie[]
   shops: { id: number; name: string; href: string }[]
+  /** The papers licensed for Azeegle News that say it owns them. Whoever holds the licence said so; its keeper may take its name off. */
+  papers: { id: number; name: string; home: string }[]
 }
 /** A company as the staff's list has it: whose it is, who founded or keeps it, and since when. */
 export type LedgerLine = CompanyMark & { state: State; reason: string | null; owners: string[]; keeper: string | null; since: string }
@@ -213,10 +228,11 @@ export type Desk = {
 export async function getDesk(payload: Payload, user: User): Promise<Desk> {
   const names = playerNames(user as Parameters<typeof playerNames>[0])
   const staff = hasRole(user, 'editor', 'admin')
-  const [all, ties, places] = await Promise.all([
+  const [all, ties, places, papers] = await Promise.all([
     payload.find({ collection: 'companies', sort: 'createdAt', ...ALL }),
     payload.find({ collection: 'company-ties', sort: 'createdAt', ...ALL }),
     payload.find({ collection: 'places', where: { company: { exists: true } }, sort: 'name', ...ALL, select: { company: true, name: true } }),
+    payload.find({ collection: 'press-licences', where: { and: [{ company: { exists: true } }, { state: { in: ['granted', 'suspended'] } }] }, sort: 'name', ...ALL, select: { company: true, name: true, home: true } }),
   ])
   const byId = new Map(all.docs.map((company) => [company.id, company]))
   const own = all.docs.filter((company) => idOf(company.keeper) === user.id)
@@ -248,6 +264,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
         }
       }),
     shops: places.docs.filter((place) => idOf(place.company) === company.id).map(({ id, name }) => ({ id, name, href: placeHref(id) })),
+    papers: papers.docs.filter((paper) => idOf(paper.company) === company.id).map(({ id, name, home }) => ({ id, name, home })),
   })
 
   const others = ties.docs.flatMap((tie) => {

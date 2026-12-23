@@ -1,7 +1,8 @@
-import type { CollectionBeforeDeleteHook, CollectionBeforeValidateHook, CollectionConfig, Field, FieldAccess, Where } from 'payload'
+import type { CollectionBeforeDeleteHook, CollectionBeforeValidateHook, CollectionConfig, Field, FieldAccess, PayloadRequest, Where } from 'payload'
 
 import { hasRole, isEditorOrAdmin, isEditorOrAdminField } from '../access'
 import { ABOUT_MAX, AWNINGS, isPublic, MOTTO_MAX, NAME_MAX, nameKey, REASON_MAX, ROLE_MAX, SIGNS, slugOf, STATES, TRADES } from '../business/rules'
+import { refreshSite } from '../hooks/refreshSite'
 import { remakeBusiness } from '../lib/remakeBusiness'
 
 /**
@@ -32,8 +33,15 @@ const AGREED: Where[] = [
   { or: [{ holder: { exists: false } }, { 'holder.state': { in: ['registered', 'closed'] } }] },
 ]
 
-/** A tie needs both its ends: they go before the company does. */
+/** Azeegle News names the company that owns a paper: made again when that company changes or goes, and only if there is such a paper. */
+async function refreshPapers(req: PayloadRequest, company: number | string): Promise<void> {
+  const { totalDocs } = await req.payload.count({ collection: 'press-licences', where: { company: { equals: company } }, overrideAccess: true, req })
+  if (totalDocs) refreshSite()
+}
+
+/** A tie needs both its ends: they go before the company does. A shop or a paper of its stays, without its name (the database sees to that). */
 const untie: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  await refreshPapers(req, id)
   await req.payload.delete({ collection: 'company-ties', where: { or: [{ company: { equals: id } }, { holder: { equals: id } }] }, overrideAccess: true, req })
 }
 
@@ -56,8 +64,9 @@ export const Companies: CollectionConfig = {
     beforeValidate: [fromName],
     beforeDelete: [untie],
     afterChange: [
-      ({ doc, previousDoc }) => {
+      async ({ doc, operation, previousDoc, req }) => {
         if (isPublic(doc.state) || isPublic(previousDoc?.state)) remakeBusiness()
+        if (operation === 'update' && (['name', 'slug', 'state'] as const).some((key) => doc[key] !== previousDoc?.[key])) await refreshPapers(req, doc.id)
         return doc
       },
     ],

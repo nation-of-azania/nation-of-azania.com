@@ -10,9 +10,12 @@
  */
 import config from '@payload-config'
 import { GRAPHQL_POST } from '@payloadcms/next/routes'
-import { getPayload, handleEndpoints, type Payload } from 'payload'
+import { createLocalReq, getPayload, handleEndpoints, type Payload } from 'payload'
 
-import { getPressOffice, withdraw } from '../src/lib/pressOffice'
+import { doBusiness, type BusinessAct, type Sent } from '../src/lib/business'
+import { getCompany, getDesk } from '../src/lib/businessPages'
+import { getFirms } from '../src/lib/press'
+import { getPressOffice, setOwner, withdraw } from '../src/lib/pressOffice'
 import { LIMITS } from '../src/press/licence'
 import { heading, paragraph, root } from '../src/seed/lexical'
 
@@ -440,6 +443,52 @@ try {
   const { docs: after } = await payload.find({ collection: 'news-links', where: { firm: { equals: licenceW.id } }, depth: 0 })
   check(after.length === 3 && after.every(({ state }) => state !== 'passed') && !(await reads(visitor, one.id)), 'and its links with it', after.map(({ state }) => state))
   refused(await link$(publisherW, { url: `${site}/four` }), 'it puts up no more')
+
+  // ── Whose paper it is ───────────────────────────────────────────────────────
+  const trade = async (who: Who, act: BusinessAct, sent: Sent) => doBusiness(await createLocalReq({ user: await person$(who) }, payload), act, sent)
+  const own$ = async (who: Who, company: number | null) => setOwner(payload, await person$(who), company).then(() => 'done', (error) => error.message as string)
+  const found = async (who: Who, name: string) => (await trade(who, 'found', { name: `${name} ${stamp}`, trade: 'press', awning: 'lamp', sign: 'book', town: '', motto: '', about: '' })).company!
+  undo.unshift(async () => {
+    await payload.delete({ collection: 'companies', where: { name: { like: stamp } } })
+  })
+  const [house, stranger] = [await found(publisherA, 'Test House'), await found(publisherB, 'Test Rival')]
+  const firm = async () => (await getFirms()).find(({ id }) => id === licenceA.id)
+  const ownerNow = async () => idOf((await payload.findByID({ collection: 'press-licences', id: licenceA.id, depth: 0 })).company) ?? null
+  const papers = async (slug: string) => (await getCompany(slug))?.papers.map(({ name }) => name).join()
+  for (const [who, asker] of [...everyone, ['the firm', publisherA], ['the other firm', publisherB]] as [string, Who][])
+    refused(await rest(asker, 'PATCH', `/press-licences/${licenceA.id}`, { company: house.id }), `${who} can’t name its owner on the licence itself`)
+  check((await own$(outsider, house.id)) !== 'done' && (await own$(helper, house.id)) !== 'done', 'nor does anyone who holds no licence')
+  check((await own$(publisherA, stranger.id)) !== 'done' && (await own$(publisherA, 987654321)) !== 'done' && (await ownerNow()) === null, 'the holder names no company somebody else keeps')
+  const choice = await getPressOffice(payload, await person$(publisherA))
+  check(choice.mayName && choice.companies.map(({ id }) => id).join() === String(house.id) && !choice.licence?.owner, 'they’re offered their own', choice.companies)
+  check((await own$(publisherA, house.id)) === 'done' && (await ownerNow()) === house.id, 'and name it')
+  check((await firm())?.owner?.href === `/business/${house.slug}` && (await getPressOffice(payload, await person$(publisherA))).licence?.owner?.open === true, 'readers of Azeegle News are told', await firm())
+  const page = (await getCompany(house.slug))?.papers[0]
+  check(page?.name === firmA && page.home === `Testland ${stamp}` && page.host === null, 'and the company’s page lists the paper', page)
+  check((await papers(stranger.slug)) === '', 'no other company’s does')
+  await trade(publisherA, 'close', { id: house.id })
+  check(!(await firm())?.owner && (await getPressOffice(payload, await person$(publisherA))).licence?.owner?.open === false && (await papers(house.slug)) === '', 'a closed company isn’t named to readers, and the firm sees so')
+  check((await getPressOffice(payload, await person$(publisherA))).companies.length === 0, 'nor offered')
+  accepted(await rest(editor, 'PATCH', `/press-licences/${licenceA.id}`, { state: 'suspended', reason: 'A test of the rules.' }), 'which keeps staff from nothing: they suspend the licence')
+  accepted(await rest(editor, 'PATCH', `/press-licences/${licenceA.id}`, { state: 'granted' }), 'and grant it again')
+  await trade(publisherA, 'reopen', { id: house.id })
+  check((await firm())?.owner?.id === house.id, 'open again, it is')
+  // Handed to someone else, it still owns the paper, and either of them may end that.
+  await trade(publisherA, 'offer', { id: house.id, player: player('B') })
+  await trade(publisherB, 'take', { id: house.id })
+  check((await ownerNow()) === house.id && (await own$(publisherA, house.id)) === 'done', 'handed over, the company still owns the paper')
+  const desk = async (who: Who) => (await getDesk(payload, await person$(who))).companies.flatMap((company) => company.papers.map(({ id }) => id)).join()
+  check((await desk(publisherB)) === String(licenceA.id) && (await desk(publisherA)) === '', 'its new keeper sees the paper at their desk')
+  check(await trade(publisherA, 'unlink', { paper: licenceA.id }).then(() => false, () => true), 'whoever kept it before doesn’t take its name off there')
+  await trade(publisherB, 'unlink', { paper: licenceA.id })
+  check((await ownerNow()) === null && !(await firm())?.owner, 'its keeper does')
+  check((await own$(publisherA, house.id)) !== 'done', 'and it isn’t put back without them')
+  accepted(await rest(editor, 'PATCH', `/press-licences/${licenceA.id}`, { company: house.id }), 'staff may name any')
+  check((await own$(publisherA, null)) === 'done' && (await ownerNow()) === null, 'and the firm may say it has no owner')
+  const passing = await found(publisherA, 'Test Fleeting')
+  check((await own$(publisherA, passing.id)) === 'done', 'a company founded today may own it')
+  await trade(publisherA, 'discard', { id: passing.id })
+  check((await ownerNow()) === null && (await firm())?.name === firmA, 'taken out of the register, it leaves the paper as it was')
 
   // ── Suspended, granted again, withdrawn ─────────────────────────────────────
   accepted(await rest(editor, 'PATCH', `/press-licences/${licenceA.id}`, { state: 'suspended', reason: 'A test of the rules.' }), 'the licence is suspended')

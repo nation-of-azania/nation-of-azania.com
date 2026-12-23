@@ -2,6 +2,7 @@ import { cache } from 'react'
 
 import { isForeignDesign } from '@/contexts/designs'
 import type { Article, Context, NewsLink, PressLicence } from '@/payload-types'
+import { companyHref } from '@/business/rules'
 import { hostOf, licenceNumber, type Outlet } from '@/press/licence'
 
 import { fromDatabase } from './database'
@@ -35,6 +36,10 @@ export type Firm = {
   grantedAt: string | null
   /** The day it was suspended, while it is: nothing new appears, what was passed stays. */
   suspendedAt: string | null
+  /** The company that owns it, while that is open in the register of Azeegle Business. */
+  owner: { id: number; name: string; href: string } | null
+  /** Its nation's branch, for a firm that publishes with Azeegle. */
+  branch: number | null
 }
 
 const idOf = (value: number | { id: number } | null | undefined) => (typeof value === 'number' ? value : value?.id)
@@ -49,8 +54,13 @@ export const getFirms = cache(async (): Promise<Firm[]> =>
       pagination: false,
       limit: 0,
       depth: 0,
-      select: { name: true, motto: true, covers: true, publisher: true, home: true, outlet: true, website: true, year: true, number: true, grantedAt: true, decidedAt: true, state: true },
+      select: { name: true, motto: true, covers: true, publisher: true, home: true, outlet: true, website: true, year: true, number: true, grantedAt: true, decidedAt: true, state: true, company: true, context: true },
     })
+    const owned = [...new Set(docs.flatMap((licence) => idOf(licence.company) ?? []))]
+    const { docs: companies } = owned.length
+      ? await payload.find({ collection: 'companies', where: { and: [{ id: { in: owned } }, { state: { equals: 'registered' } }] }, pagination: false, limit: 0, depth: 0, select: { name: true, slug: true } })
+      : { docs: [] }
+    const owners = new Map(companies.map(({ id, name, slug }) => [id, { id, name, href: companyHref(slug) }]))
     return (docs as PressLicence[]).map(
       (licence): Firm => ({
         id: licence.id,
@@ -65,6 +75,8 @@ export const getFirms = cache(async (): Promise<Firm[]> =>
         number: licenceNumber(licence),
         grantedAt: licence.grantedAt ?? null,
         suspendedAt: licence.state === 'suspended' ? (licence.decidedAt ?? null) : null,
+        owner: owners.get(idOf(licence.company) ?? -1) ?? null,
+        branch: licence.outlet === 'azeegle' ? (idOf(licence.context) ?? null) : null,
       }),
     )
   }, []),

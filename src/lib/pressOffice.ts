@@ -1,10 +1,11 @@
-import type { Payload, Where } from 'payload'
+import { APIError, type Payload, type Where } from 'payload'
 
 import { hasRole } from '@/access'
 import { playerNames } from '@/maps/cartography'
 import type { Article, NewsLink, PressLicence, PressSubmission, User } from '@/payload-types'
 import { holdsPlace, licenceNumber, LIMITS, type LicenceState, type LinkState, type Outlet } from '@/press/licence'
 
+import { companyHref } from '@/business/rules'
 import { articleHref } from '@/components/site/format'
 import { getBranches } from './press'
 import { contextHref } from './site'
@@ -36,6 +37,8 @@ export type OwnLicence = {
   href: string | null
   /** They hold it; otherwise they only write for it. */
   holder: boolean
+  /** The company it says owns it. `open`: readers are told; a company that closed or was struck isn't named to them. */
+  owner: { id: number; name: string; href: string; open: boolean } | null
 }
 
 export type OwnPiece = {
@@ -86,6 +89,10 @@ export type PressOffice = {
   writeHref: string | null
   /** Whether they may put up links now. */
   mayLink: boolean
+  /** Whether they may say which company owns it: whoever holds the licence, while it's open or waiting for a decision. */
+  mayName: boolean
+  /** The registered companies they keep, by name, to choose the owner from. */
+  companies: { id: number; name: string }[]
 }
 
 const idOf = (value: number | { id: number } | null | undefined) => (typeof value === 'number' ? value : value?.id)
@@ -100,13 +107,17 @@ export async function getPressOffice(payload: Payload, user: User): Promise<Pres
   const open = licences.find((licence) => holdsPlace(licence.state))
   const latest = open ?? licences[0]
   const contexts = licences.map((licence) => idOf(licence.context)).filter((id): id is number => id != null)
-  const [pieces, links, branches] = await Promise.all([
+  const mayName = open != null && idOf(open.holder) === user.id
+  const ownerId = idOf(latest?.company)
+  const [pieces, links, branches, companies, owner] = await Promise.all([
     contexts.length ? getPieces(payload, as, user, contexts) : [],
     licences.some((licence) => licence.outlet === 'website')
       ? // Nobody but staff may search links by who put them up, so this asks as the site, for their own alone.
         payload.find({ collection: 'news-links', where: { and: [{ submittedBy: { equals: user.id } }, { state: { not_equals: 'withdrawn' } }] }, sort: '-createdAt', depth: 0, pagination: false, limit: 0 }).then(({ docs }) => docs.map(ownLink))
       : [],
     contexts.length ? getBranches() : [],
+    mayName ? companiesOf(payload, user) : [],
+    ownerId != null ? payload.findByID({ collection: 'companies', id: ownerId, depth: 0, disableErrors: true, select: { name: true, slug: true, state: true } }) : null,
   ])
 
   const recent = licences.filter((licence) => idOf(licence.holder) === user.id && Date.now() - Date.parse(licence.createdAt) < MONTH_MS).length
@@ -139,6 +150,7 @@ export async function getPressOffice(payload: Payload, user: User): Promise<Pres
       decidedAt: licence.decidedAt ?? null,
       href: branch ? contextHref(branch) : null,
       holder: idOf(licence.holder) === user.id,
+      owner: owner ? { id: owner.id, name: owner.name, href: companyHref(owner.slug), open: owner.state === 'registered' } : null,
     }
   }
   return {
@@ -150,8 +162,42 @@ export async function getPressOffice(payload: Payload, user: User): Promise<Pres
     pieces,
     links,
     mayLink: latest?.state === 'granted' && latest.outlet === 'website',
+    mayName,
+    companies,
     writeHref: latest?.state === 'granted' && latest.outlet === 'azeegle' ? '/admin/collections/articles/create' : null,
   }
+}
+
+/** The registered companies an account keeps, by name. */
+const companiesOf = async (payload: Payload, user: User): Promise<{ id: number; name: string }[]> => {
+  const { docs } = await payload.find({
+    collection: 'companies',
+    where: { and: [{ keeper: { equals: user.id } }, { state: { equals: 'registered' } }] },
+    sort: 'name',
+    limit: 0,
+    pagination: false,
+    depth: 0,
+    select: { name: true },
+  })
+  return docs.map(({ id, name }) => ({ id, name }))
+}
+
+/**
+ * Whoever holds a licence says which company owns the paper, or that none
+ * does (null). Only a registered company they keep: that is its keeper's
+ * word for it, so nobody is told to own a paper they know nothing of. Who
+ * owns that company, the register says (/business). As the site, since they
+ * may change nothing else of a licence.
+ */
+export async function setOwner(payload: Payload, user: User, company: number | null): Promise<void> {
+  const { docs } = await payload.find({ collection: 'press-licences', where: { holder: { equals: user.id } }, depth: 0, pagination: false, limit: 0 })
+  const licence = docs.find(({ state }) => holdsPlace(state))
+  if (!licence) throw new APIError('Only whoever holds a licence, or has applied for one, says who owns the paper.', 403, null, true)
+  if (company === (idOf(licence.company) ?? null)) return
+  if (company !== null && !(await companiesOf(payload, user)).some(({ id }) => id === company)) {
+    throw new APIError('Choose a company you keep, one that’s open in the register.', 403, null, true)
+  }
+  await payload.update({ collection: 'press-licences', id: licence.id, data: { company }, user, depth: 0 })
 }
 
 /**
