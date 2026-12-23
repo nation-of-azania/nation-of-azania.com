@@ -475,7 +475,7 @@ export interface User {
    */
   mapBarred?: boolean | null;
   /**
-   * Someone who signed themselves up adds no photos until this is ticked.
+   * Someone who joined by invitation adds no photos until this is ticked.
    */
   photographer?: boolean | null;
   /**
@@ -618,7 +618,7 @@ export interface Town {
   createdAt: string;
 }
 /**
- * Links that let a player of Rulercraft, from any nation, make an account. Save one, then copy its link.
+ * Links that let a player of Rulercraft make an account, whether from Azania or any other nation. Name the player, save, then send them the link.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invites".
@@ -626,9 +626,16 @@ export interface Town {
 export interface Invite {
   id: number;
   /**
-   * Who it’s for, to know which is which (“Brasil’s mayors”). Only admins see it.
+   * Who you’re inviting: you vouch that the link goes to them, and the account they make has this name on it. If the name lives in one of Azania’s towns they count as Azania’s own, else as a player from elsewhere; that follows them when they move. Leave it empty for a link several people may use: their accounts start without a player, and you add each name under Users.
    */
-  note: string;
+  player?: string | null;
+  /**
+   * To know which is which (“Brasil’s mayors”). Only admins see it. With a name above, it may stay empty.
+   */
+  note?: string | null;
+  /**
+   * With a name above, always one.
+   */
   most: number;
   expiresAt: string;
   /**
@@ -2034,6 +2041,7 @@ export interface ListChangesSelect<T extends boolean = true> {
  * via the `definition` "invites_select".
  */
 export interface InvitesSelect<T extends boolean = true> {
+  player?: T;
   note?: T;
   most?: T;
   expiresAt?: T;

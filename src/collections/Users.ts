@@ -136,7 +136,7 @@ export const Users: CollectionConfig = {
           value: 'guest',
         },
         {
-          label: 'Player: signed themselves up; a member while they live in one of Azania’s towns',
+          label: 'Player: joined by invitation, from any nation; a member while they live in one of Azania’s towns',
           value: 'player',
         },
         { label: 'Editor: publish in every context', value: 'editor' },
@@ -242,7 +242,7 @@ export const Users: CollectionConfig = {
           defaultValue: false,
           access: { create: isAdminField, update: isAdminField },
           admin: {
-            description: 'Someone who signed themselves up adds no photos until this is ticked.',
+            description: 'Someone who joined by invitation adds no photos until this is ticked.',
             condition: (data) => data?.role === 'player',
           },
         },

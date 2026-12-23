@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Crest } from '@/components/site/Crest'
 import { FlagTick } from '@/components/site/FlagTick'
 
-/** The pages at the door, beside the sign-in: a new account, and a way back into one. Kept short at the top, since a phone beside the game has the walk to show. */
+/** The pages at the door, beside the sign-in: a new account, and a way back into one. Kept short at the top, since a phone beside the game may have a walk to show. */
 export function Entrance({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
   return (
     <main className="min-h-screen bg-sand-50 px-4 pb-16 pt-8 text-ink-900 sm:px-6 sm:pt-12">

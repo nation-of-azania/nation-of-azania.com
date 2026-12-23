@@ -170,8 +170,9 @@ account never write a word. In order:
 1. **You in the game**: a card for each name they play under, with its head,
    the town it lives in (or rules) and its nation, linked to their pages on
    Azeegle Maps, under a picture of the town's own ground; and what they may
-   do on the map, in plain words; and **Your players**, where they add or
-   change a name by walking (below).
+   do on the map, in plain words; and **Your players**, the names on their
+   account, which an admin adds or changes (or they do, while walks are on:
+   *Sign-up*, below).
 2. **What you've drawn**: their places, roads and events, newest first, with
    the town, in any nation; and what's been taken off the map, of theirs or
    by them, to put back while it's kept.
@@ -192,8 +193,8 @@ a few small queries, and an account without a player name never reads the
 world.
 
 Everyone manages their own account there, not in the admin panel. The names
-they play under are added by walking in the game (*Sign-up*, below), or typed
-in by an admin (Users → *Java name* and *Bedrock name*), since on Azeegle Maps
+they play under come from their invitation, or are typed in by an admin
+(Users → *Java name* and *Bedrock name*), since on Azeegle Maps
 they decide which towns someone lives in, and so may draw in: nobody may claim
 another player's name. The Java name (`minecraftName` in the
 code) is also their head on bylines (byline profiles follow a change). The
@@ -205,10 +206,9 @@ towns count as theirs; either name may be left empty
 Changing the password asks for the current one and
 signs every other device out (`src/app/(frontend)/account/actions.ts`). The
 actions run as the signed-in user with access control on, so nobody can
-change their own access level. A forgotten password, or sign-in name, is got
-back at `/login/reset` by the same walk; the accounts that run the site
-(admins, editors, diplomats, GovSec's and those who may publish), and any
-without a player name, are reset by an admin under **Administration → Users**.
+change their own access level. A forgotten password, or sign-in name, is an
+admin's to see to, under **Administration → Users**: they set a new password
+and tell the player, who changes it on their own page.
 
 Being signed in means nothing by itself: a guest is signed in too. Payload's
 own defaults say otherwise, so what they leave open is closed in the
@@ -231,12 +231,38 @@ however the request arrives.
 
 ### Sign-up
 
-Accounts are for players of any nation, by invitation. An admin makes one
-under **Administration → Invitations** (how many accounts it's good for, and
-until when) and sends its link, `/join/<code>`. Whoever opens it picks their
-player from those online, walks to a spot near them in the game and then to a
-second, and chooses a sign-in name and a password. No email is asked for, and
-nothing about the real person.
+Accounts are for players of any nation, by invitation, and only admins
+invite. Under **Administration → Invitations** they enter the player's
+Minecraft name (with the dot, for Bedrock), save, and send the link,
+`/join/<code>`. Whoever opens it chooses a sign-in name and a password, and
+the account is made with that name on it. No email is asked for, and nothing
+about the real person. The admin vouches for the name: until it's used, the
+link is as good as the account, so it goes to that player alone.
+
+**Azania's own and everyone else** are invited the same way. An account made
+by invitation is a *Player*: it counts as a member of Azania while the name on
+it lives in one of Azania's towns, as the Rulercraft map lists them, and as
+someone from elsewhere otherwise, and that follows them when they move. An
+admin may still make someone a *Resident*, a member wherever they live.
+*May add photos* is ticked by hand, too (Users → Azeegle Maps).
+
+**An invitation without a name** is good for as many accounts as it says (a
+whole town, say). Each person tells their name in the game, which becomes the
+account's display name and nothing more: the player is theirs, and with it
+their town on the map, once an admin has entered the name under Users.
+
+One account a player: nobody is invited, or gets in, whose player already has
+one. An invitation's places are counted in one step by the database
+(`takePlace` in `src/lib/invites.ts`), so a rush can't overfill it.
+
+#### Proving a player by walking (off)
+
+Until 23 December 2026 nobody vouched: whoever opened an invitation walked to
+two spots in the game to prove which player they were, and a player could
+add a name, or get back a password, the same way. It's **turned off for now**
+by `WALKS_ON` in `src/maps/walk.ts`; the server refuses every step of it, and
+the pages say to ask an admin. Set to `true`, it all works again, for
+invitations that name nobody. How it works:
 
 **What the walk proves**: that whoever is at the page can move that player,
 now. The spots are random, 24 to 44 blocks apart and told one at a time, and

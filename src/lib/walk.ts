@@ -4,11 +4,13 @@ import type { Payload, Where } from 'payload'
 
 import { MINECRAFT_NAME } from '../fields/minecraftName'
 import { WORLD_LIMIT, type Point } from '../maps/geo'
-import { isBedrockName, type LivePlayers } from '../maps/players'
-import { onSpot, PROOF_MS, WALK_LEAST, WALK_MOST, WALK_MS, type Walk, type WalkAnswer, type WalkPurpose } from '../maps/walk'
+import type { LivePlayers } from '../maps/players'
+import { onSpot, PROOF_MS, WALK_LEAST, WALK_MOST, WALK_MS, WALKS_OFF, WALKS_ON, type Walk, type WalkAnswer, type WalkPurpose } from '../maps/walk'
 import type { User } from '../payload-types'
 
+import { giveBack, openInvite, passwordErrors, signInErrors, takePlace, type FinishAnswer } from './invites'
 import { feed } from './livePlayers'
+import { accountsOf, nameField } from './playerAccounts'
 
 /**
  * Proving which player someone is, without anyone vouching for them: they
@@ -25,6 +27,9 @@ import { feed } from './livePlayers'
  * the accounts that could do harm (staff, diplomats, GovSec's) aren't
  * opened this way at all.
  *
+ * Turned off for now (WALKS_ON in src/maps/walk.ts): nothing here is asked
+ * for, and the actions refuse it (src/app/(frontend)/join/actions.ts).
+ *
  * What it can't tell: a Java name given up and taken by someone else. The
  * feed carries names only.
  */
@@ -34,9 +39,6 @@ const A_DAY: Record<WalkPurpose, number> = { join: 8, link: 8, reset: 6 }
 /** Walks begun in a day by everyone together, past which something is wrong. */
 const A_DAY_ALL = 400
 const DAY_MS = 86_400_000
-export const MIN_PASSWORD_LENGTH = 10
-export const USERNAME = /^[a-z0-9][a-z0-9_-]{2,29}$/i
-
 export type Tools = { read: () => Promise<LivePlayers>; wait: (ms: number) => Promise<void> }
 let reader: (() => Promise<LivePlayers>) | null = null
 const LIVE: Tools = {
@@ -56,29 +58,6 @@ function spotFrom([x, z]: Point): Point {
   const far = randomInt(WALK_LEAST, WALK_MOST + 1)
   const within = (value: number) => Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, Math.round(value)))
   return [within(x + Math.cos(angle) * far), within(z + Math.sin(angle) * far)]
-}
-
-/** The accounts a player's name is on, in any case. */
-export async function accountsOf(payload: Payload, player: string): Promise<User[]> {
-  const field = isBedrockName(player) ? 'bedrockName' : 'minecraftName'
-  const { docs } = await payload.find({
-    collection: 'users',
-    // `like` finds it in any case, and in longer names too: those are left out below.
-    where: { [field]: { like: player } },
-    limit: 0,
-    pagination: false,
-    depth: 0,
-  })
-  return docs.filter((user) => user[field]?.trim().toLowerCase() === player.toLowerCase())
-}
-
-/** The invitation this code opens, if it still does. */
-export async function openInvite(payload: Payload, code: string): Promise<{ id: number } | null> {
-  if (!/^[\w-]{8,40}$/.test(code)) return null
-  const { docs } = await payload.find({ collection: 'invites', where: { code: { equals: code } }, limit: 1, depth: 0 })
-  const invite = docs[0]
-  if (!invite || invite.closed || Date.parse(invite.expiresAt) <= Date.now() || (invite.used ?? 0) >= invite.most) return null
-  return { id: invite.id }
 }
 
 function walkOf(row: { token: string; player: string; purpose: WalkPurpose; spots: unknown; reached: number; expiresAt: string }): Walk {
@@ -102,6 +81,7 @@ export async function beginWalk(
   { purpose, player, code, user }: { purpose: WalkPurpose; player: string; code?: string; user?: number },
   tools: Tools = LIVE,
 ): Promise<WalkAnswer> {
+  if (!WALKS_ON && tools === LIVE) return no(WALKS_OFF)
   if (!MINECRAFT_NAME.test(player)) return no('Choose your player from the list.')
   const invite = purpose === 'join' ? await openInvite(payload, code ?? '') : null
   if (purpose === 'join' && !invite) return no('This invitation has been used or has run out. Ask whoever sent it for a new one.')
@@ -192,18 +172,7 @@ async function spend(payload: Payload, proof: Proof): Promise<boolean> {
   return docs.length === 1
 }
 
-export type FinishAnswer = { ok: true; username: string } | { ok: false; message?: string; errors?: Record<string, string>; over?: boolean }
-
 const WALK_OVER: FinishAnswer = { ok: false, message: 'The walk has run out. Start again and it’ll be quick.', over: true }
-
-export function passwordErrors(password: string, confirm: string): Record<string, string> {
-  return {
-    ...(password.length < MIN_PASSWORD_LENGTH ? { password: `Use at least ${MIN_PASSWORD_LENGTH} characters.` } : {}),
-    ...(confirm !== password ? { confirm: 'The two passwords don’t match.' } : {}),
-  }
-}
-
-const nameField = (player: string) => (isBedrockName(player) ? { bedrockName: player } : { minecraftName: player })
 
 /** A new account for the player who walked. */
 export async function finishJoin(
@@ -212,33 +181,36 @@ export async function finishJoin(
 ): Promise<FinishAnswer> {
   const proof = await proofOf(payload, token, 'join')
   if (!proof || proof.invite === null) return WALK_OVER
-  const errors = passwordErrors(password, confirm)
+  const errors = await signInErrors(payload, { username, password, confirm }, proof.player)
   const plain = username.trim().toLowerCase()
-  if (!USERNAME.test(plain)) errors.username = '3 to 30 letters, digits, dashes or underscores.'
-  // Anyone can see a player's name, and five wrong passwords lock an account: the sign-in name is one only they know.
-  else if (plain === proof.player.toLowerCase().replace(/^\./, '')) errors.username = 'Choose something other than your player name: everyone can see that one.'
-  else if ((await payload.count({ collection: 'users', where: { username: { equals: plain } } })).totalDocs) errors.username = 'That one is taken.'
   if (Object.keys(errors).length) return { ok: false, errors }
   if ((await accountsOf(payload, proof.player)).length) {
     return { ok: false, message: `${proof.player} already has an account. If it’s yours and you’ve lost the password, reset it from the sign-in page.` }
   }
   const invite = await payload.findByID({ collection: 'invites', id: proof.invite, depth: 0, disableErrors: true })
-  if (!invite || invite.closed || (invite.used ?? 0) >= invite.most) return { ok: false, message: 'This invitation has just been used up. Ask for a new one.' }
-  if (!(await spend(payload, proof))) return WALK_OVER
-  await payload.update({ collection: 'invites', id: invite.id, data: { used: (invite.used ?? 0) + 1 }, depth: 0 })
-  await payload.create({
-    collection: 'users',
-    data: {
-      username: plain,
-      password,
-      name: proof.player.replace(/^\./, ''),
-      role: 'player',
-      ...nameField(proof.player),
-      invite: invite.id,
-      walkedAt: new Date().toISOString(),
-    },
-    depth: 0,
-  })
+  if (!invite || invite.closed || !(await takePlace(payload, invite.id))) return { ok: false, message: 'This invitation has just been used up. Ask for a new one.' }
+  try {
+    if (!(await spend(payload, proof))) {
+      await giveBack(payload, invite.id)
+      return WALK_OVER
+    }
+    await payload.create({
+      collection: 'users',
+      data: {
+        username: plain,
+        password,
+        name: proof.player.replace(/^\./, ''),
+        role: 'player',
+        ...nameField(proof.player),
+        invite: invite.id,
+        walkedAt: new Date().toISOString(),
+      },
+      depth: 0,
+    })
+  } catch (error) {
+    await giveBack(payload, invite.id)
+    throw error
+  }
   return { ok: true, username: plain }
 }
 

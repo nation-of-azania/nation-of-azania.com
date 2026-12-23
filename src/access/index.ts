@@ -6,10 +6,10 @@ import { anyLivesAmong, playerNames, type CartographyAccount } from '../maps/car
  * Access levels (src/collections/Users.ts → role). A guest is a writer from
  * outside Azania: like a resident, the contexts granted are all they reach,
  * and, not being a member, they never see what members see (lists shown to
- * members, src/access/lists.ts). A player signed themselves up, from any
- * nation, by proving a player's name in the game (src/lib/walk.ts): they are
- * a member while that player lives in one of Azania's towns, and not when
- * they don't.
+ * members, src/access/lists.ts). A player joined by invitation, from any
+ * nation, with a player's name an admin vouched for (src/lib/invites.ts) or
+ * they proved in the game (src/lib/walk.ts): they are a member while that
+ * player lives in one of Azania's towns, and not when they don't.
  */
 export type Role = 'guest' | 'player' | 'resident' | 'editor' | 'admin'
 

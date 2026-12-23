@@ -23,6 +23,7 @@ import { findAbroad, getDrawn, getHoldings, getPlayer, getTrashed, townNames, un
 import { getSiteTree } from '@/lib/site'
 import { signedIn } from '@/lib/signedIn'
 import { mayDraw } from '@/maps/cartography'
+import { WALKS_ON } from '@/maps/walk'
 import type { Article, Profile, User } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Your account' }
@@ -88,7 +89,7 @@ export default async function AccountPage() {
   if (!user) redirect('/login?next=/account')
 
   const hasDesk = canUseAdmin(user)
-  // Admins type names in; everyone else proves theirs by walking (PlayerNames).
+  // Admins type names in; everyone else proves theirs by walking, or while walks are off asks an admin (PlayerNames).
   const maySetNames = user.role === 'admin'
   const displayName = user.name ?? user.username ?? 'player'
 
@@ -138,7 +139,7 @@ export default async function AccountPage() {
             )}
             <MapRights abroad={abroad} player={player} />
           </div>
-          <PlayerNames names={{ java: user.minecraftName ?? null, bedrock: user.bedrockName ?? null }} />
+          <PlayerNames names={{ java: user.minecraftName ?? null, bedrock: user.bedrockName ?? null }} own={maySetNames} />
         </section>
 
         <section aria-labelledby="your-places" className="mt-16">
@@ -201,14 +202,14 @@ export default async function AccountPage() {
                 {' '}
                 Your player names are{' '}
                 <a className="font-medium text-sea-700 underline decoration-sea-700/30 underline-offset-[3px] hover:text-sea-900" href="#your-players">
-                  added by walking in the game
+                  {WALKS_ON ? 'added by walking in the game' : 'added and changed by an admin'}
                 </a>
-                . If you can’t, an admin can set them for you.
+                .{WALKS_ON ? ' If you can’t, an admin can set them for you.' : null}
               </>
             )}
           </p>
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[repeat(2,minmax(0,1fr))]">
-            {/* A name proved by walking is set beside this form: then it starts again from what's saved. */}
+            {/* A name proved by walking, or added by an admin, is set beside this form: then it starts again from what's saved. */}
             <DetailsForm
               key={`${user.minecraftName ?? ''}|${user.bedrockName ?? ''}`}
               bedrockName={user.bedrockName ?? ''}
