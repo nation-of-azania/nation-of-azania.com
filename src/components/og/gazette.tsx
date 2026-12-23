@@ -23,12 +23,13 @@ import {
 import { CARD, COLOR, FACE, HEAD_PX, PICTURE } from './tokens'
 
 /**
- * The Gazette's card: the name on the flag's red, with the sun rising beside
- * it from a yellow bar, and under it a page of the Gazette, the painted strip
+ * The Gazette's card: the name on its red, with the sun rising beside it
+ * from a yellow bar, and under it a page of the Gazette, the painted strip
  * with the entry's number down the left and its title large beside it. Red
- * paint is a decree in force, orange the record, yellow who Azania is, as on
- * the site (src/components/gazette/gazette.css). The front page's own card is
- * the flag itself, with the name above the sun. An office in a style keeps
+ * paint is a decree in force, orange the record, yellow who Azania is, in the
+ * paints of the site (src/components/gazette/gazette.css); the sun alone is
+ * the flag's own orange. The front page's own card is the flag in the same
+ * paints, with the name above the sun. An office in a style keeps
  * its paper, its inks and its title face: the strip stays the Government's.
  */
 
@@ -102,7 +103,7 @@ const Name = ({ size, children = 'Azania Gazette', style }: { size: number; chil
 
 function Masthead() {
   return (
-    <div style={{ ...col, flexShrink: 0, height: TOP, background: COLOR.flagRed }}>
+    <div style={{ ...col, flexShrink: 0, height: TOP, background: COLOR.gazetteRed }}>
       <div style={{ ...row, flex: 1 }}>
         {/* In the strip's column, over the year. */}
         <div style={{ ...row, alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'flex-end', width: STRIP, paddingRight: INNER }}>
@@ -110,7 +111,7 @@ function Masthead() {
         </div>
         <Name size={46} style={{ marginLeft: PAD.left }} />
       </div>
-      <div style={{ height: 14, background: COLOR.flagYellow }} />
+      <div style={{ height: 14, background: COLOR.gazetteYellow }} />
     </div>
   )
 }
@@ -184,10 +185,10 @@ function Title({ children, size, dress, lines }: { children: string; size: numbe
 
 /** The strip's paint for each way an entry can stand, and what is printed on it: a withdrawn decree's figure is painted over. */
 const PAINT = {
-  'in-force': { paint: COLOR.flagRed, on: COLOR.white, figure: COLOR.white },
-  'on-record': { paint: COLOR.flagOrange, on: COLOR.sea950, figure: COLOR.sea950 },
-  withdrawn: { paint: COLOR.flagOrange, on: COLOR.sea950, figure: COLOR.gazetteOver },
-  draft: { paint: COLOR.flagOrange, on: COLOR.sea950, figure: COLOR.sea950 },
+  'in-force': { paint: COLOR.gazetteRed, on: COLOR.white, figure: COLOR.white },
+  'on-record': { paint: COLOR.gazetteOrange, on: COLOR.sea950, figure: COLOR.sea950 },
+  withdrawn: { paint: COLOR.gazetteOrange, on: COLOR.sea950, figure: COLOR.gazetteOver },
+  draft: { paint: COLOR.gazetteOrange, on: COLOR.sea950, figure: COLOR.sea950 },
 }
 
 function Entry({ card, dress }: { card: ArticleCard; dress: Dress }) {
@@ -215,7 +216,7 @@ function Entry({ card, dress }: { card: ArticleCard; dress: Dress }) {
                 style={{
                   marginRight: 22,
                   fontWeight: card.standing === 'on-record' ? 400 : 700,
-                  color: card.standing === 'in-force' ? COLOR.flagRed : dress.ink,
+                  color: card.standing === 'in-force' ? COLOR.gazetteRed : dress.ink,
                 }}
               >
                 {card.stands}
@@ -265,7 +266,7 @@ function Place({ card, dress }: { card: PlaceCard; dress: Dress }) {
   const signs = card.sections.length && !page && !register ? card.sections.join(', ') : null
   return (
     <Sheet
-      paint={page ? COLOR.flagYellow : COLOR.flagOrange}
+      paint={page ? COLOR.gazetteYellow : COLOR.gazetteOrange}
       side={
         card.emblem ? (
           <EmblemImage size={200} src={card.emblem} />
@@ -299,11 +300,11 @@ function Front() {
   const sun = Math.round(CARD.height * 0.594)
   const words: CSSProperties = { ...col, flexShrink: 0, height: half, padding: '0 56px' }
   return (
-    <Canvas background={COLOR.flagRed} fontFamily={FACE.encodeSans} color={COLOR.sea950}>
-      <div style={{ ...words, background: COLOR.flagRed }}>
+    <Canvas background={COLOR.gazetteRed} fontFamily={FACE.encodeSans} color={COLOR.sea950}>
+      <div style={{ ...words, background: COLOR.gazetteRed }}>
         <Name size={104} style={{ marginTop: 16, marginLeft: -2 }} />
       </div>
-      <div style={{ ...words, justifyContent: 'flex-end', background: COLOR.flagYellow }}>
+      <div style={{ ...words, justifyContent: 'flex-end', background: COLOR.gazetteYellow }}>
         <div style={{ display: 'block', marginBottom: 24, fontSize: 28, fontWeight: 700, lineHeight: 1.3 }}>{CREED}</div>
       </div>
       <div style={{ ...row, position: 'absolute', left: (CARD.width - sun) / 2, top: half - sun / 2 }}>

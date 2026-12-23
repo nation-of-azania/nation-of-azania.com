@@ -45,9 +45,9 @@ const DRESS: Partial<Record<Design, Dress>> = {
   gazette: {
     short: 'Gazette',
     relation: 'A public service, run by Azeegle Gov.',
-    // 93px tall like the others: the name on the flag's red, and the sun rising over the strip from the yellow bar.
+    // 93px tall like the others: the name on the Gazette's red, and the sun rising over the strip from the yellow bar.
     nameplate: () => (
-      <span className="block border-b-[9px] border-flag-yellow bg-flag-red text-white">
+      <span className="block border-b-[9px] border-gazette-yellow bg-gazette-red text-white">
         <span className="flex h-[84px] items-center">
           <span className="flex w-16 shrink-0 justify-center self-end">
             <Sun className="block h-7 w-14" risen />
@@ -61,7 +61,7 @@ const DRESS: Partial<Record<Design, Dress>> = {
       </span>
     ),
     // The painted strip runs down the sheet as it does the paper, the number of each entry on it.
-    sheet: 'bg-linear-to-r from-flag-orange from-[4rem] to-white to-[4rem] font-encode text-sea-950',
+    sheet: 'bg-linear-to-r from-gazette-orange from-[4rem] to-white to-[4rem] font-encode text-sea-950',
     text: 'pl-20! pr-5!',
     margin: (article, lead) => <Numbered article={article} lead={lead} />,
     rule: 'border-[#b4c0c8]',
@@ -129,8 +129,8 @@ function Numbered({ article, lead }: { article: Headline; lead: boolean }) {
         // Down over the rule under it, so that two of one paint are one piece.
         lead ? '-top-6 bottom-[calc(-1.5rem-1px)] pt-6 text-[52px]' : 'bottom-[calc(-1rem-1px)] top-0 pt-4 text-[34px]',
         narrow ? 'font-stretch-condensed' : 'font-stretch-expanded',
-        standing === 'in-force' ? 'bg-flag-red text-white' : 'bg-flag-orange',
-        standing === 'withdrawn' ? 'text-[#853b00]' : standing !== 'in-force' && 'text-sea-950',
+        standing === 'in-force' ? 'bg-gazette-red text-white' : 'bg-gazette-orange',
+        standing === 'withdrawn' ? 'text-gazette-over' : standing !== 'in-force' && 'text-sea-950',
       )}
     >
       <span style={{ marginRight: `${-edge}em` }}>

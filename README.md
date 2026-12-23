@@ -315,11 +315,12 @@ in `src/components/designs/` (`types.ts` lists what a design renders).
 
 **Gazette** is the Government's official record (`src/components/gazette`),
 printed like a public sign: white paper, one family of type (Encode Sans),
-and the flag's three colours, each with one meaning.
+and the flag's three colours, each with one meaning and softened to be read
+beside.
 
 - **The strip says what an entry is.** Every page has a painted strip down its
-  left edge with the entry's number on it: red for a decree in force, orange
-  for what is on the record, yellow for who Azania is. A decree that was
+  left edge with the entry's number on it: red for a decree in force, a light
+  orange for what is on the record, yellow for who Azania is. A decree that was
   withdrawn turns orange, and its number is painted over. The line above the
   title says it in words, "In force since 29 October 2026", so nothing hangs
   on the colour alone.

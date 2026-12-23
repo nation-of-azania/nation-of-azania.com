@@ -88,10 +88,12 @@ must look right on the sand background without external wrappers.
 - Accent: `saffron-600…100` (sunset ochre; hairlines, eyebrows, the crest on sea grounds).
 - Seal: `coral-700/600` (reef coral; pinned documents, warnings, the wax seal).
 - National colours: `flag-red`, `flag-yellow`, `flag-orange`, the paints of the
-  flag of Azania (see Azania's story). They are the Gazette's colours, and
-  elsewhere only the flag's own: the tick (`<FlagTick />`) and the ribbon over
-  the account pages, red above yellow. The flag's shapes are in
+  flag of Azania (see Azania's story). They are for the flag itself and what is
+  small: the tick (`<FlagTick />`), the sun wherever it is drawn, and the ribbon
+  over the account pages, red above yellow. The flag's shapes are in
   `src/components/site/Flag.tsx`, for the pages and the share cards.
+- The Azania Gazette: `gazette-red`, `gazette-orange`, `gazette-yellow`, the same
+  three softened for large areas, and `gazette-over`, a number painted over.
 - The Azanian Times: `cinnabar` (its one red; `cinnabar-line` for a hairline on
   it), `news-50…900` (newsprint, hairlines and ink).
 - Azeegle Maps' second colour: `lagoon-700…300`.
@@ -133,11 +135,15 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
 - **Colours:** ink `#0a1b2a` on white, `#3f5160` for what is secondary, hairlines
   `#b4c0c8`, and the flag's three, flat: red for the masthead and for what is
   in force, orange for what is on the record, yellow for who Azania is, for the
-  bar under the masthead and for the footer. Text is white on red and ink on
-  orange and yellow; orange is never text, nor is anything white on it. The
-  number of a withdrawn decree is painted over in `#853b00`. No shadows, round
-  corners or double rules, and no tints but behind a passage picked out: the
-  paragraph a link opened, a draft's notice, a panel.
+  bar under the masthead and for the footer. They cover a lot of the page, so
+  they are softer than the flag's own: red `#b62e23`, orange `#ffcb90`, a light
+  apricot, and yellow `#ffd13a`. The record is quieter than what is in force:
+  red is the strongest thing on a page, and the sun, in the flag's own orange,
+  is the only vivid orange. Text is white on red and ink on orange and yellow;
+  orange is never text, nor is anything white on it. The number of a withdrawn
+  decree is painted over in `#a0521b`. No shadows, round corners or double
+  rules, and no tints but behind a passage picked out: the paragraph a link
+  opened, a draft's notice, a panel.
 - **The flag:** the top of the front page is the flag, the red masthead over the
   yellow band with the sun on the line between them. On every other page the
   sun is half risen over the yellow bar. There is one sun a page, always on the
@@ -150,7 +156,10 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
   every page, 17% of a phone and never under 52 px. `--paint` is its colour and
   `--on` what is printed on it (`.gz-red`, `.gz-orange`, `.gz-yellow`, `.gz-dark`,
   `.gz-unpainted`, and `.gz-over` for a number painted over); paint always has a
-  word beside it that says the same.
+  word beside it that says the same. From 1440 px an entry's paint keeps to the
+  216 px beside the paper, and the strip goes on to the screen's edge in the
+  record's orange, so a wide screen has no more red than a laptop. Only the
+  front page's yellow band runs from edge to edge.
 - **Type:** Encode Sans, one variable file. Text at 100% width, titles 112%
   and ExtraBold, the name and the numbers at 125%. Numbers of two figures and
   more are set at 75%, so that any number fills the strip (`src/gazette/figures.ts`).
@@ -169,8 +178,10 @@ typographic, sun-bleached rather than gilded. Not a startup landing page.
   face and a mark before its name.
 - **Outside the site:** the share card (`src/components/og/gazette.tsx`), the
   sheet on Azeegle's stand and the feed's page (`public/feed.xsl`) repeat the
-  strip, the name, the sun and the yellow bar, with values of their own. The
-  front page's card is the flag itself, with the name on its red.
+  strip, the name, the sun and the yellow bar, in the same colours. The cards
+  and the feed's page have values of their own: change them with the sheet's.
+  The front page's card is the flag in the Gazette's colours, with the name on
+  its red.
 
 ## Azania's story
 

@@ -28,7 +28,7 @@ type Props = {
 }
 
 /**
- * The Gazette's masthead, in the red of the flag: the name as wide as the
+ * The Gazette's masthead, red like the top of the flag: the name as wide as the
  * page on its front, where the yellow band below has the sun
  * (src/components/designs/gazette/Home.tsx), and small on every other page,
  * where the sun rises beside it from a bar of yellow. The shell is a layout,

@@ -36,7 +36,7 @@ const VOICES: Record<
   }
 > = {
   // Under a rule of ink, like a schedule set into the text. The warm tint and
-  // the alert's are a breath of the flag's yellow and red; the alert's rule is
+  // the alert's are a breath of the Gazette's yellow and red; the alert's rule is
   // the red of what is in force.
   gazette: {
     label: 'text-[17px] leading-normal font-bold text-(--ink)',

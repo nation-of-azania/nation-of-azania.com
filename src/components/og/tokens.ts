@@ -70,13 +70,16 @@ export const COLOR = {
   // Seal: the red of roof tiles and sealing wax.
   coral700: '#a63727',
   coral600: '#bb4631',
-  // The flag of Azania (src/components/site/Flag.tsx): red above, yellow below, an orange sun. The Gazette's paints.
+  // The flag of Azania (src/components/site/Flag.tsx): red above, yellow below, an orange sun.
   flagRed: '#ca1a0a',
   flagYellow: '#ffce00',
   flagOrange: '#f9801d',
-  // The Azania Gazette: its quiet ink, and a number painted over (src/components/gazette/gazette.css).
+  // The Azania Gazette: the flag's three as it prints them, a number painted over, and its quiet ink (src/components/gazette/gazette.css).
+  gazetteRed: '#b62e23',
+  gazetteOrange: '#ffcb90',
+  gazetteYellow: '#ffd13a',
+  gazetteOver: '#a0521b',
   gazetteSoft: '#3f5160',
-  gazetteOver: '#853b00',
   // The Azanian Times: black ink and cinnabar on newsprint.
   cinnabar: '#a3271a',
   cinnabarLine: '#d98a80',
@@ -155,7 +158,7 @@ export const DRUM_COLOR: Record<Drum, string> = {
  * registry's verdigris, the underground's violet.
  */
 export const DESIGN_THEME: Record<Design, string> = {
-  gazette: COLOR.flagRed,
+  gazette: COLOR.gazetteRed,
   times: COLOR.cinnabar,
   international: COLOR.verdigris700,
   underground: COLOR.aniline700,
