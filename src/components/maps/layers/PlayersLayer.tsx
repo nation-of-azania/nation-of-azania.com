@@ -10,6 +10,7 @@ import { sameNation } from '@/maps/abroad'
 import { captureEndsAt, townOfName, type Captures } from '@/maps/battle'
 import { spoken, type MapData } from '@/maps/data'
 import type { Point } from '@/maps/geo'
+import type { Insets } from '@/maps/globe'
 import { diedBetween, jumpedBetween, type Fix } from '@/maps/motion'
 import { isBedrockName, MAX_ARMOR, MAX_HEALTH, TELEPORT_BLOCKS, type LivePlayer } from '@/maps/players'
 import { WORLD_WIDTH } from '@/maps/source'
@@ -330,6 +331,7 @@ export function PlayersLayer({
   named,
   war = null,
   pick = null,
+  covered,
 }: {
   store: Store<LiveState>
   data: MapData
@@ -343,6 +345,8 @@ export function PlayersLayer({
   war?: WarHeads | null
   /** A player chosen elsewhere (the player list): their card opens as if their head were clicked. */
   pick?: Store<{ name: string } | null> | null
+  /** What covers the map's head and foot on a phone (the controls, the sheet), which the card keeps clear of; null on a wide screen. */
+  covered?: () => Insets | null
 }) {
   const { map, version } = useLeaflet()
   const ours = useMemo(() => (mine ? people.filter((town) => sameNation(town.nation, mine)) : []), [people, mine])
@@ -352,6 +356,7 @@ export function PlayersLayer({
   const [chosen, setChosen] = useState<string | null>(null)
   const chosenRef = useLatest(chosen)
   const warRef = useLatest(war)
+  const coveredRef = useLatest(covered)
   const cardRef = useRef<HTMLDivElement>(null)
   // The copy of the world the card stands in: beside the head clicked, as long as that's on the page (worldBeside).
   const cardWorld = useRef<number | null>(null)
@@ -379,7 +384,11 @@ export function PlayersLayer({
   // The war's own card is the sidebar: the small one stands aside while the view is on.
   const picked = war ? null : chosen
 
-  /** Where the chosen player's card sits: beside the head, to the right, else the left, else below. */
+  /**
+   * Where the chosen player's card sits: beside the head, to the right, else the left, else below. On a phone, between
+   * the controls and the sheet: nudged up or down beside the head (the nib stays on the head), hung above it where
+   * there's no room below, and no taller than the room, its foot scrolling. A head panned out of there takes it along.
+   */
   const placeCard = () => {
     const card = cardRef.current
     const entry = chosenRef.current ? entries.current.get(chosenRef.current) : null
@@ -388,17 +397,37 @@ export function PlayersLayer({
     const p = map.latLngToContainerPoint(latLngIn(map, entry.spot, cardWorld.current))
     const size = map.getSize()
     const width = card.offsetWidth
-    const margin = 8
     const gap = BOX_PX / 2 + 8
-    if (p.x + gap + width <= size.x - margin) {
+    const cover = coveredRef.current?.() ?? null
+    const ceiling = (cover?.top ?? 0) + 4
+    const floor = size.y - (cover?.bottom ?? 0) - 8
+    card.style.maxHeight = cover ? `${Math.max(96, floor - ceiling)}px` : ''
+    const margin = cover ? 4 : 8
+    // The zoom buttons' column stands at a phone's right edge.
+    const right = size.x - (cover ? 60 : margin)
+    const height = cover ? card.offsetHeight : 0
+    // Beside the head: centred on it, or as near that as the room allows while still touching it.
+    let y = `${p.y}px) translateY(-50%`
+    if (cover) {
+      const room = Math.max(ceiling, Math.min(p.y - height / 2, floor - height))
+      const top = Math.max(p.y - height + 14, Math.min(room, p.y - 14))
+      card.style.setProperty('--az-nib-y', `${p.y - top}px`)
+      y = `${top}px`
+    } else card.style.removeProperty('--az-nib-y')
+    if (p.x + gap + width <= right) {
       card.dataset.side = 'right'
-      card.style.transform = `translate(${p.x + gap}px, ${p.y}px) translateY(-50%)`
+      card.style.transform = `translate(${p.x + gap}px, ${y})`
     } else if (p.x - gap - width >= margin) {
       card.dataset.side = 'left'
-      card.style.transform = `translate(${p.x - gap - width}px, ${p.y}px) translateY(-50%)`
+      card.style.transform = `translate(${p.x - gap - width}px, ${y})`
+    } else if (cover && p.y + gap + height > floor && p.y - gap - height >= ceiling) {
+      card.dataset.side = 'above'
+      const x = Math.min(Math.max(p.x - width / 2, 8), size.x - width - 8)
+      card.style.setProperty('--az-nib', `${p.x - x}px`)
+      card.style.transform = `translate(${x}px, ${p.y - gap - height}px)`
     } else {
       card.dataset.side = 'below'
-      const x = Math.min(Math.max(p.x - width / 2, margin), size.x - width - margin)
+      const x = Math.min(Math.max(p.x - width / 2, 8), size.x - width - 8)
       card.style.setProperty('--az-nib', `${p.x - x}px`)
       card.style.transform = `translate(${x}px, ${p.y + gap}px)`
     }
@@ -739,20 +768,23 @@ export function PlayersLayer({
       if (event.key === 'Escape') close()
     }
     // A viewreset is the map re-based a world over (leaflet/home.ts): the head stands again, so the card follows it.
-    map.on('move zoom viewreset', follow)
+    map.on('move zoom viewreset resize', follow)
     map.on('zoomstart', hide)
     map.on('zoomend', show)
     map.on('click', close)
     window.addEventListener('keydown', onKey)
     placeCardRef.current()
     return () => {
-      map.off('move zoom viewreset', follow)
+      map.off('move zoom viewreset resize', follow)
       map.off('zoomstart', hide)
       map.off('zoomend', show)
       map.off('click', close)
       window.removeEventListener('keydown', onKey)
     }
   }, [picked, map, placeCardRef])
+
+  // The sheet drawn up or down under the card.
+  useEffect(() => placeCardRef.current(), [covered, placeCardRef])
 
   if (!enabled || !picked) return null
   return <PlayerCard data={data} mine={mine} name={picked} onClose={() => setChosen(null)} people={people} ref={cardRef} store={store} />
@@ -798,12 +830,12 @@ function PlayerCard({
   return (
     <div
       aria-label={`${name}, online`}
-      className="az-chip az-player-card pointer-events-auto absolute left-0 top-0 z-[500] w-64 border border-sand-300 bg-sand-50 text-ink-900 shadow-[0_2px_8px_rgba(22,25,31,0.18)]"
+      className="az-chip az-player-card pointer-events-auto absolute left-0 top-0 z-[500] flex w-64 flex-col border border-sand-300 bg-sand-50 text-ink-900 shadow-[0_2px_8px_rgba(22,25,31,0.18)]"
       data-side="right"
       ref={ref}
       role="dialog"
     >
-      <div className="flex items-start gap-2.5 px-3 pt-2.5">
+      <div className="flex shrink-0 items-start gap-2.5 px-3 pt-2.5">
         <span className="az-player-portrait mt-0.5 shrink-0" data-mine={town && mine && sameNation(town.nation, mine) ? '' : undefined}>
           <PlayerHead key={name} name={name} />
         </span>
@@ -840,39 +872,41 @@ function PlayerCard({
           <Icon className="h-3.5 w-3.5" name="close" />
         </button>
       </div>
-      <div className="mt-2 border-t border-sand-300/70 px-3 py-2 font-mono text-[12px] tracking-[0.06em] text-ink-500 tabular-nums">
-        <p className="flex items-baseline gap-x-3">
-          <span>
-            <span className="opacity-70">X</span> {x} <span className="ml-1 opacity-70">Y</span> {y}{' '}
-            <span className="ml-1 opacity-70">Z</span> {z}
-          </span>
-          <button
-            aria-label={`Copy ${place}`}
-            className="inline-flex items-center gap-1 text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900"
-            onClick={() => copy(place)}
-            type="button"
-          >
-            <Icon className="h-3 w-3" name={copied ? 'check' : 'copy'} />
-            <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-          </button>
-        </p>
-        {route ? (
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-body text-[13px] tracking-normal text-ink-700">
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <div className="mt-2 border-t border-sand-300/70 px-3 py-2 font-mono text-[12px] tracking-[0.06em] text-ink-500 tabular-nums">
+          <p className="flex items-baseline gap-x-3">
+            <span>
+              <span className="opacity-70">X</span> {x} <span className="ml-1 opacity-70">Y</span> {y}{' '}
+              <span className="ml-1 opacity-70">Z</span> {z}
+            </span>
             <button
-              aria-label={`Copy ${route.command}`}
-              className="inline-flex items-center gap-1 font-mono text-[12px] tracking-[0.06em] text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900"
-              onClick={() => copyWay(route.command)}
+              aria-label={`Copy ${place}`}
+              className="inline-flex items-center gap-1 text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900"
+              onClick={() => copy(place)}
               type="button"
             >
-              <Icon className="h-3 w-3" name={copiedWay ? 'check' : 'copy'} />
-              <span aria-live="polite">{copiedWay ? 'Copied' : route.command}</span>
+              <Icon className="h-3 w-3" name={copied ? 'check' : 'copy'} />
+              <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
             </button>
-            {route.then ? <span className="text-ink-500">{route.then}</span> : null}
-            {route.publicSpawn === false ? <span className="w-full text-[12px] italic text-saffron-600">{privateSpawnNote(route)}</span> : null}
           </p>
-        ) : null}
+          {route ? (
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-body text-[13px] tracking-normal text-ink-700">
+              <button
+                aria-label={`Copy ${route.command}`}
+                className="inline-flex items-center gap-1 font-mono text-[12px] tracking-[0.06em] text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900"
+                onClick={() => copyWay(route.command)}
+                type="button"
+              >
+                <Icon className="h-3 w-3" name={copiedWay ? 'check' : 'copy'} />
+                <span aria-live="polite">{copiedWay ? 'Copied' : route.command}</span>
+              </button>
+              {route.then ? <span className="text-ink-500">{route.then}</span> : null}
+              {route.publicSpawn === false ? <span className="w-full text-[12px] italic text-saffron-600">{privateSpawnNote(route)}</span> : null}
+            </p>
+          ) : null}
+        </div>
+        <GovSecSlot className="mx-3 mb-2.5" ours={Boolean(town)} subject={{ kind: 'player', name }} />
       </div>
-      <GovSecSlot className="mx-3 mb-2.5" ours={Boolean(town)} subject={{ kind: 'player', name }} />
     </div>
   )
 }
