@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 
+import { cn } from '@/blocks/components/shared'
 import { companyHref, TRADES } from '@/business/rules'
 import { Shopfront } from '@/components/business/Shopfront'
 import { Wares } from '@/components/business/Wares'
@@ -18,10 +19,10 @@ import { PanelSection } from './shared'
  * company's own page.
  */
 
-function CompanyLink({ company, note }: { company: MapCompany; note: string }) {
+export function CompanyLink({ company, note, className }: { company: MapCompany; note: string; className?: string }) {
   return (
     <Link
-      className="group flex items-center gap-3 border border-sand-300 bg-sand-50 px-3 py-2.5 transition-colors hover:border-sea-700 hover:bg-sand-100"
+      className={cn('group flex items-center gap-3 border border-sand-300 bg-sand-50 px-3 py-2.5 transition-colors hover:border-sea-700 hover:bg-sand-100', className)}
       href={companyHref(company.slug)}
       prefetch={false}
     >
@@ -37,10 +38,14 @@ function CompanyLink({ company, note }: { company: MapCompany; note: string }) {
   )
 }
 
-/** On a place's page: roughly what it sells, and the company it belongs to. Nothing when it has neither. */
+/**
+ * On a place's page: roughly what it sells, and the company it belongs to.
+ * Nothing when it has neither. A company that owns the place is named once,
+ * as its owner, with what an owner may do (./standing.tsx → Ownership).
+ */
 export function ShopOf({ place }: { place: MapPlace }) {
   const { data } = useMaps()
-  const company = place.company === null ? null : (data.companies.find((candidate) => candidate.id === place.company) ?? null)
+  const company = place.company === null || place.companyOwns ? null : (data.companies.find((candidate) => candidate.id === place.company) ?? null)
   if (!place.wares.length && !company) return null
   return (
     <div className="mt-4 space-y-4 px-4">

@@ -16,7 +16,10 @@ import { livesAmong, playerNames, type CartographyAccount } from './cartography'
  *   description and its hours, for as long as they live in the town. The
  *   mayor may also name someone from outside it, of any nation or none (an
  *   embassy's ambassador): theirs until the mayor says otherwise, wherever
- *   they live.
+ *   they live;
+ * - or the owner is a company (src/business/rules.ts), by the mayor's word
+ *   too. Whoever keeps the company writes the same of the place, wherever
+ *   they live, and a company handed on takes its places along.
  *
  * Nothing taken away is gone at once (see TRASH_DAYS). Pure, for the server
  * (src/access/standing.ts) and the map in the browser alike. Tested by
@@ -45,6 +48,8 @@ export type Entry = {
   owner: string | null
   /** The mayor named an owner who lives elsewhere. */
   ownerOutside: boolean
+  /** The place's owner is a company in the register, and the asker keeps it. */
+  keepsOwner: boolean
 }
 
 type PlayerAccount = (CartographyAccount & { mapBarred?: boolean | null; photographer?: boolean | null }) | null
@@ -66,7 +71,7 @@ export function changeLevel(names: readonly string[], town: TownPeople | null, e
   if (!town) return null
   const lives = livesIn(names, town)
   if (lives && (entry.mine || (rulesIn(names, town) && isOneOf(entry.madeUnder, names)))) return 'all'
-  return isOneOf(entry.owner, names) && (lives || entry.ownerOutside) ? 'words' : null
+  return entry.keepsOwner || (isOneOf(entry.owner, names) && (lives || entry.ownerOutside)) ? 'words' : null
 }
 
 /** Whether they may take it away: what they added, wherever they live now, and anything in a town they rule. */

@@ -104,6 +104,14 @@ export const Places: CollectionConfig = {
       admin: { position: 'sidebar', description: 'A resident who says it’s theirs, until the mayor answers.' },
     },
     {
+      // The company the resident above says it belongs to; empty when they mean themselves.
+      name: 'companyAsked',
+      type: 'relationship',
+      relationTo: 'companies',
+      access: { create: () => false, update: isEditorOrAdminField },
+      admin: { position: 'sidebar', description: 'The company they say owns it, if it isn’t themselves.', condition: (data) => Boolean(data?.ownerAsked) },
+    },
+    {
       // What's sold here, made up or in a chest shop (src/business/rules.ts → Ware): the map's search finds it by them.
       name: 'wares',
       type: 'json',
@@ -117,6 +125,15 @@ export const Places: CollectionConfig = {
       relationTo: 'companies',
       index: true,
       admin: { position: 'sidebar', description: 'The company it belongs to.' },
+    },
+    {
+      // The town's word that the company above owns the place, in a player's stead: whoever keeps it writes the place's words (src/lib/ownership.ts).
+      name: 'companyOwns',
+      type: 'checkbox',
+      label: 'That company owns it',
+      defaultValue: false,
+      access: { create: isEditorOrAdminField, update: isEditorOrAdminField },
+      admin: { position: 'sidebar', description: 'Then no player is its owner, and whoever keeps the company may write its name, description and hours.' },
     },
     pointField({ name: 'point', label: 'Pin', required: true, height: true, description: 'Where the pin stands, in blocks.' }),
     pathField({

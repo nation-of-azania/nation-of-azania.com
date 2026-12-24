@@ -5,8 +5,9 @@ import { changeOwnership, type OwnershipAct } from '@/lib/ownership'
 import { remakeFeature } from '@/lib/remake'
 
 /**
- * POST { place, act, player? }: whose place it is (src/lib/ownership.ts).
- * Answers { owner, ownerOutside, ownerAsked }, or { message } when refused.
+ * POST { place, act, player?, company? }: whose place it is (src/lib/ownership.ts).
+ * Answers { owner, ownerOutside, ownerAsked, company, companyOwns,
+ * companyAsked }, or { message } when refused.
  */
 
 export const runtime = 'nodejs'
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic'
 const ACTS = ['ask', 'withdraw', 'release', 'grant', 'decline', 'clear']
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { place?: unknown; act?: unknown; player?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { place?: unknown; act?: unknown; player?: unknown; company?: unknown } | null
   const id = Number(body?.place)
   if (!Number.isInteger(id) || !ACTS.includes(String(body?.act))) return Response.json({ message: 'Say which place, and what to do.' }, { status: 400 })
   const payload = await getPayload({ config })
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
     const { place, ...answer } = await changeOwnership(req, id, {
       act: body!.act,
       player: typeof body!.player === 'string' ? body!.player.slice(0, 20) : undefined,
+      company: Number.isInteger(body!.company) ? body!.company : undefined,
     } as OwnershipAct)
     await remakeFeature(req, 'places', place)
     return Response.json(answer, { headers: { 'Cache-Control': 'no-store' } })

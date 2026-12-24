@@ -12,6 +12,7 @@ import {
   type MapRoad,
   type MapViewData,
   type Relation,
+  type Whose,
 } from '@/maps/data'
 import type { Described } from '@/lib/describe'
 import type { RoadLanes } from '@/maps/lanes'
@@ -187,10 +188,11 @@ async function savePhotosAbroad(owner: AbroadOwner, photos: number[]): Promise<M
 
 export const api = {
   /** Who the visitor is, as the Registry has them; null when signed out. Throws when it can't be reached. */
-  me: async (): Promise<unknown> => {
+  /** The account signed in, and the companies it keeps. */
+  me: async (): Promise<{ user: unknown; keeps: number[] }> => {
     // /session answers a visitor who isn't signed in without starting Payload (src/app/(frontend)/session/route.ts).
-    const body = await request<{ user?: unknown }>('/session', { cache: 'no-store' })
-    return body.user ?? null
+    const body = await request<{ user?: unknown; keeps?: number[] }>('/session?keeps', { cache: 'no-store' })
+    return { user: body.user ?? null, keeps: body.keeps ?? [] }
   },
   savePlace: async (id: number | null, data: PlaceInput): Promise<MapPlace> => {
     // Depth 1, so the saved place comes back with its photos' files.
@@ -301,8 +303,8 @@ export const api = {
   restore: (collection: 'places' | 'roads' | 'events', id: number) =>
     write<unknown>('PATCH', `/api/${collection}/${id}?depth=0&trash=true`, { deletedAt: null }),
   /** Whose place it is (src/lib/ownership.ts); resolves to how it now stands. */
-  ownership: (place: number, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', player?: string) =>
-    request<{ owner: string | null; ownerOutside: boolean; ownerAsked: string | null }>('/maps/ownership', { method: 'POST', body: JSON.stringify({ place, act, player }) }),
+  ownership: (place: number, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', whose?: Whose) =>
+    request<Pick<MapPlace, 'owner' | 'ownerOutside' | 'ownerAsked' | 'company' | 'companyOwns' | 'companyAsked'>>('/maps/ownership', { method: 'POST', body: JSON.stringify({ place, act, ...whose }) }),
   view: async (id: number): Promise<MapViewData | null> => {
     const doc = await request<MapView>(`/api/map-views/${id}?depth=0`)
     return mapView(doc)

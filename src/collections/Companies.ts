@@ -4,6 +4,7 @@ import { hasRole, isEditorOrAdmin, isEditorOrAdminField } from '../access'
 import { ABOUT_MAX, AWNINGS, isPublic, MOTTO_MAX, NAME_MAX, nameKey, REASON_MAX, ROLE_MAX, SIGNS, slugOf, STATES, TRADES } from '../business/rules'
 import { refreshSite } from '../hooks/refreshSite'
 import { remakeBusiness } from '../lib/remakeBusiness'
+import { SERVERS_OWN } from './maps/shared'
 
 /**
  * The companies of Azeegle Business (src/business/rules.ts), and who they
@@ -39,9 +40,22 @@ async function refreshPapers(req: PayloadRequest, company: number | string): Pro
   if (totalDocs) refreshSite()
 }
 
-/** A tie needs both its ends: they go before the company does. A shop or a paper of its stays, without its name (the database sees to that). */
+/** The places on the map that name a company, by id. */
+async function placesOf(req: PayloadRequest, company: number): Promise<number[]> {
+  const { docs } = await req.payload.find({ collection: 'places', where: { company: { equals: company } }, select: {}, limit: 0, pagination: false, depth: 0, overrideAccess: true, req })
+  return docs.map(({ id }) => id)
+}
+
+/**
+ * A tie needs both its ends: they go before the company does. A shop or a
+ * paper of its stays, without its name; a place it owned is nobody's, and
+ * one it was asked for isn't asked for any more.
+ */
 const untie: CollectionBeforeDeleteHook = async ({ id, req }) => {
   await refreshPapers(req, id)
+  const places = { collection: 'places', depth: 0, trash: true, overrideAccess: true, req, context: { [SERVERS_OWN]: true } } as const
+  await req.payload.update({ ...places, where: { company: { equals: id } }, data: { company: null, companyOwns: false } })
+  await req.payload.update({ ...places, where: { companyAsked: { equals: id } }, data: { ownerAsked: null, companyAsked: null } })
   await req.payload.delete({ collection: 'company-ties', where: { or: [{ company: { equals: id } }, { holder: { equals: id } }] }, overrideAccess: true, req })
 }
 
@@ -65,8 +79,9 @@ export const Companies: CollectionConfig = {
     beforeDelete: [untie],
     afterChange: [
       async ({ doc, operation, previousDoc, req }) => {
-        if (isPublic(doc.state) || isPublic(previousDoc?.state)) remakeBusiness()
-        if (operation === 'update' && (['name', 'slug', 'state'] as const).some((key) => doc[key] !== previousDoc?.[key])) await refreshPapers(req, doc.id)
+        const renamed = operation === 'update' && (['name', 'slug', 'state'] as const).some((key) => doc[key] !== previousDoc?.[key])
+        if (isPublic(doc.state) || isPublic(previousDoc?.state)) remakeBusiness(renamed ? await placesOf(req, doc.id) : [])
+        if (renamed) await refreshPapers(req, doc.id)
         return doc
       },
     ],

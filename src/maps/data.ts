@@ -88,6 +88,9 @@ export const PHOTOS_MAX = 6
  */
 export type MapPhoto = { id: number; alt: string; url: string; width: number | null; height: number | null; thumb: string; card: string; /** The player who added it, by their name in the game. */ addedBy: string | null }
 
+/** Whose a place is, as it's said to the server (src/lib/ownership.ts): a player's by name, or a company's by id. */
+export type Whose = { player: string } | { company: number }
+
 /** Who added something, and the town holding it by Towny's id, in any nation (src/maps/standing.ts). */
 export type Added = { addedBy: string | null; townKey: string | null }
 
@@ -99,6 +102,10 @@ export type MapPlace = Added & {
   /** The mayor named an owner from outside the town: theirs wherever they live. */
   ownerOutside: boolean
   ownerAsked: string | null
+  /** The owner is `company`, by the mayor's word, and no player. */
+  companyOwns: boolean
+  /** The company `ownerAsked` says the place belongs to, by id; null when it's their own they mean. */
+  companyAsked: number | null
   id: number
   name: string
   category: PlaceCategory
@@ -202,6 +209,8 @@ export type MapRights = {
   playsAs: string[]
   /** The names they may add under by where they live; none when an admin keeps them from the map (src/maps/standing.ts). */
   actsAs: string[]
+  /** The registered companies they keep, by id, whose places' words are theirs to write; none when kept from the map. */
+  keeps: number[]
   /** Whether their photos may go on the map. */
   photos: boolean
   /** May draw map views for articles. */
@@ -220,6 +229,7 @@ export const NO_RIGHTS: MapRights = {
   mayorOf: [],
   playsAs: [],
   actsAs: [],
+  keeps: [],
   photos: false,
   views: false,
   diplomacy: false,
@@ -244,11 +254,17 @@ export const mayAddHere = (rights: MapRights, town: number | null, people: TownP
  */
 export function rightsOver(
   rights: MapRights,
-  entry: Added & { town: number | null; owner?: string | null; ownerOutside?: boolean },
+  entry: Added & { town: number | null; owner?: string | null; ownerOutside?: boolean; company?: number | null; companyOwns?: boolean },
   people: TownPeople | null,
 ): { change: 'all' | 'words' | null; remove: boolean } {
   if (mayEditIn(rights, entry.town)) return { change: 'all', remove: true }
-  const seen = { mine: rights.actsAs.some((name) => name === entry.addedBy), madeUnder: people?.ruler ?? null, owner: entry.owner ?? null, ownerOutside: entry.ownerOutside ?? false }
+  const seen = {
+    mine: rights.actsAs.some((name) => name === entry.addedBy),
+    madeUnder: people?.ruler ?? null,
+    owner: entry.owner ?? null,
+    ownerOutside: entry.ownerOutside ?? false,
+    keepsOwner: Boolean(entry.companyOwns && entry.company != null && rights.keeps.includes(entry.company)),
+  }
   return { change: changeLevel(rights.actsAs, people, seen), remove: mayTakeAway(rights.actsAs, people, seen) }
 }
 
@@ -261,15 +277,17 @@ export function rightsOver(
  * cartographers of the nation and up, and anyone granted a context to
  * write in; the diplomacy is for admins and diplomats; and the names they
  * play under say which towns abroad they live in, whose photos they may set
- * (src/maps/photos.ts → mayPictureAbroad). The pages themselves
+ * (src/maps/photos.ts → mayPictureAbroad). `keeps` is the companies they
+ * keep, which /session says beside the account. The pages themselves
  * are cached for everyone alike, so this is the only thing about a visitor
  * the map needs.
  */
-export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[] = []): MapRights {
+export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[] = [], keeps: readonly number[] = []): MapRights {
   const account = user as (CartographyAccount & {
     id?: number
     name?: string
     diplomat?: boolean | null
+    mapBarred?: boolean | null
     contextAccess?: { context?: number | { id: number } | null; level?: string | null }[] | null
   }) | null
   if (!account || typeof account.id !== 'number') return NO_RIGHTS
@@ -288,6 +306,7 @@ export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[
     mayorOf: mayorTowns(account),
     playsAs: playerNames(account),
     actsAs: actingNames(account),
+    keeps: account.mapBarred ? [] : [...keeps],
     photos: mayAddPhotos(account),
     views,
     diplomacy,
@@ -412,6 +431,8 @@ export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace
     owner: place.owner ?? null,
     ownerOutside: place.ownerOutside === true,
     ownerAsked: place.ownerAsked ?? null,
+    companyOwns: place.companyOwns === true && idOf(place.company) !== null,
+    companyAsked: idOf(place.companyAsked),
     ...addedOf(place),
     photos: photosOf(place, photos),
     point: [place.point.x, place.point.z],

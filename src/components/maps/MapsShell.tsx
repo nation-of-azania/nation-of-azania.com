@@ -212,6 +212,9 @@ const SLOW_MS = 8000
 /** How long to wait before asking the Registry again who the visitor is, attempt by attempt. */
 const RIGHTS_RETRIES = [0, 1500, 4000]
 
+/** Nobody signed in. */
+const VISITOR = { user: null as unknown, keeps: [] as number[] }
+
 /** Steps of undo kept for one editing session. */
 const HISTORY_LIMIT = 100
 
@@ -305,9 +308,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
   // since the page is the same for everyone. A flaky connection is no answer:
   // the question is asked again, with a pause between tries, and only the
   // Registry's own word turns a signed-in person into a visitor.
-  // The account as /session gave it; the rights are worked out from it and Azania's towns (the ones they live in).
-  const [session, setSession] = useState<unknown>(null)
-  const rights = useMemo<MapRights>(() => mapRightsOf(session, data.towns), [session, data.towns])
+  // The account as /session gave it, and the companies it keeps; the rights are worked out from them and Azania's towns (the ones they live in).
+  const [{ user: session, keeps }, setSession] = useState<{ user: unknown; keeps: number[] }>(VISITOR)
+  const rights = useMemo<MapRights>(() => mapRightsOf(session, data.towns, keeps), [session, data.towns, keeps])
   const [rightsStatus, setRightsStatus] = useState<RightsStatus>('asking')
   const [rightsAttempt, setRightsAttempt] = useState(0)
   useEffect(() => {
@@ -316,16 +319,16 @@ export function MapsShell({ data: served, children }: ShellProps) {
     const ask = (attempt: number) =>
       api
         .me()
-        .then((user) => {
+        .then((found) => {
           if (cancelled) return
-          setSession(user)
+          setSession(found)
           setRightsStatus('known')
         })
         .catch((error: unknown) => {
           if (cancelled) return
           // The Registry answered, and said no: a visitor.
           if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-            setSession(null)
+            setSession(VISITOR)
             setRightsStatus('known')
           } else if (attempt + 1 < RIGHTS_RETRIES.length) {
             handle = window.setTimeout(() => ask(attempt + 1), RIGHTS_RETRIES[attempt + 1])
@@ -1272,8 +1275,8 @@ export function MapsShell({ data: served, children }: ShellProps) {
 
   /** Whose place it is: asked, answered or given up, and shown at once as the server now has it. */
   const own = useCallback<MapsActions['own']>(
-    async (place, act, player) => {
-      const now = await api.ownership(place.id, act, player)
+    async (place, act, whose) => {
+      const now = await api.ownership(place.id, act, whose)
       // The place's own page is made again by the route itself; the rest say it within their quarter of an hour.
       keepChange({ kind: 'place', id: place.id, item: { ...place, ...now }, known: place.updatedAt ?? '' })
     },

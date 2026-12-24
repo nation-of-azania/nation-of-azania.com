@@ -36,13 +36,14 @@ const refused = async (work: Promise<unknown>, status?: number) =>
 
 // ── The rules themselves ─────────────────────────────────────────────────────
 const town = { ruler: 'Mayor', people: ['Baker', '.Pocket'] }
-const entry = (more: object = {}) => ({ mine: false, madeUnder: 'Mayor', owner: null, ownerOutside: false, ...more })
+const entry = (more: object = {}) => ({ mine: false, madeUnder: 'Mayor', owner: null, ownerOutside: false, keepsOwner: false, ...more })
 check(livesIn(['baker'], town) && livesIn(['Mayor'], town) && livesIn(['.pocket'], town) && !livesIn(['Pocket'], town), 'residents and the mayor live in a town, in any case; a dot matters')
 check(changeLevel(['Mayor'], town, entry()) === 'all' && changeLevel(['Mayor'], town, entry({ madeUnder: 'Before' })) === null, 'a mayor changes what was added under them, not before them')
 check(mayTakeAway(['Mayor'], town, entry({ madeUnder: 'Before' })) && !mayTakeAway(['Baker'], town, entry()), 'a mayor may take away anything; a resident only their own')
 check(changeLevel(['Baker'], town, entry({ owner: 'Baker' })) === 'words' && changeLevel(['Gone'], town, entry({ mine: true })) === null && mayTakeAway(['Gone'], town, entry({ mine: true })), 'an owner has the words; who left the town only takes theirs away')
 check(ownerStanding('Baker', town, false) === 'owner' && ownerStanding('Gone', town, false) === 'former' && ownerStanding('Baker', null, false) === 'former' && ownerStanding('Baker', undefined, false) === 'unknown', 'an owner who left, or whose town fell, is a former one')
 check(ownerStanding('Envoy', town, true) === 'owner' && ownerStanding('Envoy', null, true) === 'former' && changeLevel(['Envoy'], town, entry({ owner: 'Envoy', ownerOutside: true })) === 'words' && changeLevel(['Envoy'], town, entry({ owner: 'Envoy' })) === null, 'an owner named from outside stays one while the town stands')
+check(changeLevel(['Keeper'], town, entry({ keepsOwner: true })) === 'words' && changeLevel([], null, entry({ keepsOwner: true })) === null && !mayTakeAway(['Keeper'], town, entry({ keepsOwner: true })), 'whoever keeps the company that owns a place has its words, wherever they live, while the town stands')
 check(!mayAddPhotos({ role: 'player' }) && mayAddPhotos({ role: 'player', photographer: true }) && mayAddPhotos({ role: 'resident' }) && !mayAddPhotos({ role: 'player', photographer: true, mapBarred: true }), 'photos need an admin’s word from those who signed themselves up')
 
 const payload = await getPayload({ config })
@@ -124,7 +125,7 @@ try {
   check(await refused(change(mayor, bakery.id, { name: 'Conquered' }), 403), 'a mayor who came after doesn’t rewrite it')
 
   // ── Owning ─────────────────────────────────────────────────────────────────
-  const own = async (user: Asker, act: string, player?: string) => changeOwnership(await createLocalReq({ user }, payload), bakery.id, { act, player } as never)
+  const own = async (user: Asker, act: string, whose?: string | number) => changeOwnership(await createLocalReq({ user }, payload), bakery.id, { act, ...(typeof whose === 'number' ? { company: whose } : { player: whose }) } as never)
   check(await refused(own(stranger, 'ask'), 403), 'a stranger can’t say it’s theirs')
   check((await own(neighbour, 'ask')).ownerAsked === java(abroad)[1], 'a resident can')
   check(await refused(own(neighbour, 'grant'), 403), 'but not confirm it')
@@ -143,6 +144,71 @@ try {
   check(local.owner === java(abroad)[1] && !local.ownerOutside, 'a resident named after is a resident')
   await change(neighbour, bakery.id, { name: 'Neighbour’s' })
   check((await own(neighbour, 'release')).owner === null, 'the owner can give it up')
+
+  // ── A company as the owner ─────────────────────────────────────────────────
+  const register = async (name: string, keeper: number | null, state = 'registered') => {
+    const doc = await payload.create({ collection: 'companies', data: { name: `${name} ${stamp}`, state, keeper } as never, depth: 0 })
+    undo.unshift(() => payload.delete({ collection: 'companies', where: { id: { equals: doc.id } } }))
+    return doc.id
+  }
+  const house = await register('Bread House', stranger.id)
+  const corner = await register('Corner Shops', neighbour.id)
+  const [shut, azeegles] = [await register('Shut', stranger.id, 'closed'), await register('Nobody’s Own', null)]
+  const now = async () => {
+    const place = await raw(bakery.id)
+    return { owner: place.owner ?? null, company: place.companyOwns ? place.company : null, linked: place.company ?? null, asked: place.ownerAsked ?? null, askedFor: place.companyAsked ?? null }
+  }
+  check(await refused(own(stranger, 'ask', house), 403), 'who lives elsewhere can’t ask for a company of theirs')
+  check(await refused(own(neighbour, 'ask', house), 403), 'nor a resident for one somebody else keeps')
+  await own(neighbour, 'ask', corner)
+  check((await now()).askedFor === corner && (await now()).company === null && (await refused(own(baker, 'ask'), 409)), 'a resident asks for a company they keep, and others wait')
+  await own(mayor, 'decline')
+  check((await now()).asked === null && (await now()).askedFor === null, 'the mayor may say no')
+  await own(neighbour, 'ask', corner)
+  await own(mayor, 'grant')
+  check((await now()).company === corner && (await now()).owner === null && (await now()).asked === null, 'or yes: the company owns it, and no player')
+  const byKeeper = await change(neighbour, bakery.id, { name: 'Corner bakery', company: null, category: 'bank' })
+  check(byKeeper.name === 'Corner bakery' && byKeeper.category === 'shop' && byKeeper.company === corner && byKeeper.companyOwns === true, 'its keeper writes the place’s words, and an edit doesn’t change whose it is')
+  check((await refused(own(stranger, 'release'), 403)) && (await refused(change(stranger, bakery.id, { name: 'Mine' }), 403)), 'nobody else does')
+  await payload.update({ collection: 'companies', id: corner, data: { keeper: stranger.id } })
+  check((await change(stranger, bakery.id, { name: 'Handed on' })).name === 'Handed on' && (await refused(change(neighbour, bakery.id, { name: 'Mine' }), 403)), 'handed on, a company takes its places along')
+  await payload.update({ collection: 'companies', id: corner, data: { state: 'closed' } })
+  check(await refused(change(stranger, bakery.id, { name: 'Closed' }), 403), 'closed, it has no say')
+  await payload.update({ collection: 'companies', id: corner, data: { state: 'registered', keeper: neighbour.id } })
+  await payload.update({ collection: 'users', id: neighbour.id, data: { mapBarred: true } })
+  const barredKeeper = { ...neighbour, mapBarred: true }
+  check((await refused(change(barredKeeper, bakery.id, { name: 'Barred' }), 403)) && (await refused(own(barredKeeper, 'release'), 403)), 'nor has a keeper who’s kept from the map')
+  await payload.update({ collection: 'users', id: neighbour.id, data: { mapBarred: false } })
+  check((await refused(own(neighbour, 'grant', house), 403)) && (await refused(own(mayor, 'grant', shut), 404)) && (await refused(own(mayor, 'grant', azeegles), 403)), 'only the mayor names one, in the register, and kept by somebody')
+  await own(mayor, 'grant', house)
+  check((await now()).company === house && (await change(stranger, bakery.id, { name: 'Bread House' })).name === 'Bread House', 'from anywhere')
+  await own(mayor, 'grant', java(abroad)[1])
+  check((await now()).owner === java(abroad)[1] && (await now()).linked === null, 'given to a player after it, it isn’t the company’s shop either')
+  await own(admin, 'grant', azeegles)
+  check((await now()).company === azeegles, 'staff name one nobody keeps')
+  await own(mayor, 'clear')
+  check((await now()).company === null && (await now()).linked === null, 'the mayor may say it’s nobody’s')
+  await own(mayor, 'grant', house)
+  await own(stranger, 'release')
+  check((await now()).company === null && (await now()).linked === null, 'its keeper may give it up')
+  await own(neighbour, 'ask', corner)
+  await payload.delete({ collection: 'companies', id: corner })
+  check((await now()).asked === null, 'a company gone from the register isn’t asked for any more')
+  await own(mayor, 'grant', house)
+  await payload.delete({ collection: 'companies', id: house })
+  check(!(await raw(bakery.id)).companyOwns && (await now()).linked === null, 'nor owns anything')
+  const next = await register('Next', baker.id)
+  await payload.db.updateOne({ collection: 'places', id: bakery.id, data: { madeUnder: abroad.ruler } })
+  await change(baker, bakery.id, { company: next, companyOwns: true })
+  await change(baker, bakery.id, { companyOwns: true })
+  await payload.db.updateOne({ collection: 'places', id: bakery.id, data: { madeUnder: 'SomeoneBefore' } })
+  check((await now()).linked === next && (await now()).company === null, 'and a shop linked to another isn’t that one’s until the mayor says so')
+  await change(admin, bakery.id, { companyOwns: true, owner: 'Somebody' })
+  check((await now()).company === next && (await now()).owner === null, 'staff set it in the admin: one owner, never two')
+  await change(admin, bakery.id, { owner: java(abroad)[1] })
+  check((await now()).owner === java(abroad)[1] && (await now()).company === null && (await now()).linked === next, 'whichever they name last')
+  await change(neighbour, bakery.id, { name: 'Neighbour’s' })
+  await own(neighbour, 'release')
 
   // ── Describing a town ──────────────────────────────────────────────────────
   const said = async (user: Asker, town: Parameters<typeof describe>[1], text: string) => describe(await createLocalReq({ user }, payload), town, text)

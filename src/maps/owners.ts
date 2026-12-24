@@ -1,6 +1,6 @@
 import type { Abroad } from './abroad'
 import { worldSlug } from './abroad'
-import { spoken, type MapData } from './data'
+import { spoken, type MapCompany, type MapData } from './data'
 import { isPlayerName, type TownPeople } from './standing'
 import { abroadHref, nationHref, townHref } from './url'
 
@@ -8,8 +8,9 @@ import { abroadHref, nationHref, townHref } from './url'
  * Everyone a mayor may name as a place's owner (src/lib/ownership.ts), found
  * by name in what the browser already holds: the town's own residents, then
  * players anywhere, by their name or by the town or nation they live in (an
- * embassy is thought of as China's before it's anybody's). Nothing is asked
- * of the server. Pure; tested by `pnpm test:homes`.
+ * embassy is thought of as China's before it's anybody's); and the companies
+ * of the register, by their name. Nothing is asked of the server. Pure;
+ * tested by `pnpm test:homes`.
  */
 
 export type Placed = { name: string; href: string }
@@ -91,7 +92,7 @@ export function knownPlayers(data: Pick<MapData, 'towns'>, world: Abroad | null)
 export const playerNamed = (name: string, data: Pick<MapData, 'towns'>, world: Abroad | null): Player | null => knownPlayers(data, world).players.get(key(name)) ?? null
 
 /** How many are given of each: a screenful. The rest are found by typing more. */
-const MOST = { residents: 30, elsewhere: 8, groups: 3, group: 6 }
+const MOST = { residents: 30, elsewhere: 8, groups: 3, group: 6, companies: 6 }
 /** A nation or a town is looked for from this many letters on: two would find a dozen. */
 const GROUP_FROM = 3
 
@@ -143,4 +144,29 @@ export function findOwners(typed: string, town: TownPeople, { players, nations, 
     exact,
     unheard: !exact && isPlayerName(query) ? query : null,
   }
+}
+
+export type CompaniesFound = {
+  /** The company the place is a shop of already, when it's among those asked for: the likeliest. */
+  linked: MapCompany | null
+  /** The others by that name, the closest first; unasked, those at home in the town. */
+  others: MapCompany[]
+  /** How many more go by that name. */
+  more: number
+  /** The one of exactly this name, found above. */
+  exact: MapCompany | null
+}
+
+/** The companies a mayor may mean by what they've typed so far, among those they may name. `linked`: the place's own, by id. */
+export function findCompanies(typed: string, companies: readonly MapCompany[], { linked, townKey }: { linked: number | null; townKey: string | null }): CompaniesFound {
+  const query = typed.trim()
+  const needle = plain(query)
+  const closeness = (name: string) => (plain(name) === needle ? 0 : plain(name).startsWith(needle) || plain(name).includes(` ${needle}`) ? 1 : 2)
+  const called = companies.filter((company) => plain(company.name).includes(needle))
+  const own = called.find((company) => company.id === linked) ?? null
+  const rest = called
+    .filter((company) => company !== own && (needle || (townKey !== null && company.townKey === townKey)))
+    .sort((a, b) => closeness(a.name) - closeness(b.name) || a.name.localeCompare(b.name))
+  const others = rest.slice(0, MOST.companies)
+  return { linked: own, others, more: rest.length - others.length, exact: needle ? ([...(own ? [own] : []), ...others].find((company) => plain(company.name) === needle) ?? null) : null }
 }

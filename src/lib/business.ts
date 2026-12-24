@@ -379,7 +379,7 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
         const of = idOf(place?.company)
         if (!place || of === null) throw refuse('It isn’t linked any more.', 404)
         const company = await kept(asker, of)
-        await req.payload.update({ collection: 'places', id, data: { company: null }, depth: 0, overrideAccess: true, req, context: { [SERVERS_OWN]: true } })
+        await req.payload.update({ collection: 'places', id, data: { company: null, companyOwns: false }, depth: 0, overrideAccess: true, req, context: { [SERVERS_OWN]: true } })
         return answer(company)
       }
     }

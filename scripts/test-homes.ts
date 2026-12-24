@@ -8,7 +8,7 @@ import type { Abroad, AbroadTown } from '../src/maps/abroad'
 import type { MapRights, MapTown } from '../src/maps/data'
 import type { Outline } from '../src/maps/geo'
 import { groundsOf, homesOf, isAzanias, isMayorOf, startIn, townOf, wayAbroad, withinGrounds } from '../src/maps/homes'
-import { findOwners, knownPlayers, playerNamed } from '../src/maps/owners'
+import { findCompanies, findOwners, knownPlayers, playerNamed } from '../src/maps/owners'
 
 let failed = false
 function check(ok: boolean, what: string): void {
@@ -72,6 +72,14 @@ check(names([...search('li').elsewhere, ...search('li').groups.flatMap(({ people
 check(names(search('dri', ['Drifter', 'Karrion']).elsewhere) === 'Drifter' && search('ruler1').exact === null, 'someone in no town while they’re online, and no site’s bot')
 check(search('Nobody_Knows').unheard === 'Nobody_Knows' && search('not a name').unheard === null, 'a name nobody has may be used, a sentence may not')
 check(playerNamed('karrion', data, wide)?.nation?.href === '/maps/nation/greater-china' && playerNamed('Baker', data, null)?.town?.href === '/maps/town/our_town', 'where an owner is from, Azania’s without the world')
+
+const firm = (id: number, name: string, townKey: string | null = null) => ({ id, name, slug: name.toLowerCase(), awning: 'sea', sign: 'key', trade: 'goods', townKey }) as const
+const firms = [firm(1, 'Corner Shops', 'bb'), firm(2, 'Smith'), firm(3, 'The Corner Café'), firm(4, 'Lantern Tea', 'bb')]
+const firmsOf = (typed: string, linked: number | null = null) => findCompanies(typed, firms, { linked, townKey: 'bb' })
+const called = ({ linked, others }: ReturnType<typeof firmsOf>) => [...(linked ? [`${linked.name}!`] : []), ...others.map(({ name }) => name)].join()
+check(called(firmsOf('')) === 'Corner Shops,Lantern Tea' && called(firmsOf('', 3)) === 'The Corner Café!,Corner Shops,Lantern Tea' && firmsOf('').exact === null, 'unasked, the place’s own company first, then those at home in the town')
+check(called(firmsOf('corner')) === 'Corner Shops,The Corner Café' && called(firmsOf('cafe', 3)) === 'The Corner Café!' && called(firmsOf('tea', 3)) === 'Lantern Tea', 'typing finds companies anywhere by a part of their name, the place’s own among them only when it’s meant')
+check(firmsOf('SMITH').exact?.id === 2 && firmsOf('smit').exact === null && search('smith').exact?.name === 'Smith', 'a company may have a player’s name, and each is told by its own')
 
 if (failed) {
   console.error('\nSome checks failed.')

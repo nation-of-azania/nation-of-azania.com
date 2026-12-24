@@ -949,6 +949,10 @@ export interface Place {
    */
   ownerAsked?: string | null;
   /**
+   * The company they say owns it, if it isn’t themselves.
+   */
+  companyAsked?: (number | null) | Company;
+  /**
    * What’s sold here: [{ "item": "Bread", "chest": true }, …]; chest when a chest shop sells it in the game.
    */
   wares?:
@@ -964,6 +968,10 @@ export interface Place {
    * The company it belongs to.
    */
   company?: (number | null) | Company;
+  /**
+   * Then no player is its owner, and whoever keeps the company may write its name, description and hours.
+   */
+  companyOwns?: boolean | null;
   /**
    * Where the pin stands, in blocks.
    */
@@ -2192,8 +2200,10 @@ export interface PlacesSelect<T extends boolean = true> {
   owner?: T;
   ownerOutside?: T;
   ownerAsked?: T;
+  companyAsked?: T;
   wares?: T;
   company?: T;
+  companyOwns?: T;
   point?:
     | T
     | {

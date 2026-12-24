@@ -4,9 +4,13 @@ import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { cn } from '@/blocks/components/shared'
-import type { Added, MapPlace, MapTown } from '@/maps/data'
+import { OWN } from '@/business/azeegle'
+import { companyHref, TRADES } from '@/business/rules'
+import { Shopfront, SignMark } from '@/components/business/Shopfront'
+import type { Added, MapCompany, MapPlace, MapTown, Whose } from '@/maps/data'
 import { isMayorOf, refOfOurs, startIn, townOf, type TownRef } from '@/maps/homes'
-import { findOwners, knownPlayers, playerNamed, type Player } from '@/maps/owners'
+import { findCompanies, findOwners, knownPlayers, playerNamed, type Player } from '@/maps/owners'
+import { sellsWares } from '@/maps/registry'
 import { isOneOf, livesIn, ownerStanding } from '@/maps/standing'
 import { placeHref } from '@/maps/url'
 
@@ -21,13 +25,14 @@ import { Icon } from '../ui/icons'
 import { PlayerName } from '../ui/PlayerName'
 import { AboutActions, useAbout, useMayWrite } from './About'
 import type { Coming } from './coming'
+import { CompanyLink } from './Companies'
 import { EventsList } from './islands'
 import { aboutOurs, PanelSection, PlaceRow } from './shared'
 
 /**
  * Whose is what, in the panels: the town something is in, in any nation,
- * who added it, whose place it is, and what a town's own people may do
- * there (src/maps/standing.ts). All of it is worked out in the browser from
+ * who added it, whose place it is (a player's or a company's), and what a
+ * town's own people may do there (src/maps/standing.ts). All of it is worked out in the browser from
  * the nation's data and the world's reading, since the pages are cached for
  * everyone alike and may be from before the reader's own last change.
  */
@@ -96,12 +101,15 @@ function useAsking() {
 const intoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'nearest' })
 
 const OWNER_HINT =
-  'Whose place it is, as the town’s mayor says: someone who lives here, or somebody from elsewhere, as with an embassy. The owner writes its name, description and opening times here. It’s a note on this map and changes nothing in the game.'
+  'Whose place it is, as the town’s mayor says: someone who lives here, somebody from elsewhere (as with an embassy), or a company on Azeegle Business. The owner, or whoever looks after the company, writes its name, description and opening times here. It’s a note on this map and changes nothing in the game.'
+
+const OWNER_LABEL = 'font-label text-[11px] uppercase tracking-[0.18em] text-ink-500'
 
 /**
- * Whose place it is. Everyone sees the owner; someone who lives in the town
- * can say it's theirs, and take that back; the mayor answers, or names
- * someone outright, from the town or from anywhere.
+ * Whose place it is. Everyone sees the owner, a player or a company;
+ * someone who lives in the town can say it's theirs, or a company's they
+ * keep, and take that back; the mayor answers, or names someone outright,
+ * from the town or from anywhere.
  */
 export function Ownership({ place }: { place: MapPlace }) {
   const { data, world, rights, mayEdit, over, own } = useMaps()
@@ -121,19 +129,34 @@ export function Ownership({ place }: { place: MapPlace }) {
     opener.current?.focus({ preventScroll: true })
     intoView(section.current)
   }, [named, naming])
+  /** An owner who lives here is asking for it to go to somebody else of theirs. */
+  const [passing, setPassing] = useState(false)
+  const passer = useRef<HTMLButtonElement>(null)
   const town = townOf(place, data, world)
   const names = rights.actsAs
   const { owner, ownerAsked } = place
+  // A company owns it while it's in the register; one that has left is nobody to name.
+  const firm = place.companyOwns ? (data.companies.find(({ id }) => id === place.company) ?? null) : null
+  const lapsed = place.companyOwns && !firm
+  const keeper = Boolean(firm && rights.keeps.includes(firm.id))
   const standing = ownerStanding(owner, town, place.ownerOutside)
   // An owner from elsewhere, and where that is; nothing for one the map doesn't know.
   const from = owner && standing === 'owner' && town && !livesIn([owner], town) ? playerNamed(owner, data, world) : null
   const mine = isOneOf(owner, names)
   const asked = isOneOf(ownerAsked, names)
+  const askedFirm = place.companyAsked === null ? null : (data.companies.find(({ id }) => id === place.companyAsked) ?? null)
   const answers = Boolean(town && (isMayorOf(rights, town) || mayEdit(town.id)))
   // Someone else's ask stands while they live there; the mayor's answer comes first.
   const taken = Boolean(ownerAsked && !asked && town && livesIn([ownerAsked], town))
-  const offers = Boolean(town?.settled && !answers && !mine && !asked && !taken && standing !== 'owner' && livesIn(names, town))
-  if (!owner && !asked && !answers && !offers) return null
+  const me = town?.settled && !answers && !asked && !taken ? (names.find((name) => livesIn([name], town)) ?? null) : null
+  const kept = me ? data.companies.filter(({ id }) => rights.keeps.includes(id) && id !== firm?.id) : []
+  const offers = Boolean(me && !mine && !keeper && standing !== 'owner' && !firm)
+  // Theirs already, one way or the other: it may go to a company they keep, or from one to themselves.
+  const passes = Boolean(me && (mine || keeper) && (keeper || kept.length))
+  const shown = Boolean(owner || firm)
+  if (!shown && !asked && !answers && !offers) return null
+  const mayor = town?.ruler ? <strong className="font-semibold">{town.ruler}</strong> : 'The mayor'
+  const sayWhose = (whose: Whose | null, then?: () => void) => ask(() => own(place, 'ask', whose ?? undefined), then)
 
   return (
     <section aria-label="Whose place it is" className="mt-4 border-y border-sand-300 px-4 py-3" ref={section}>
@@ -141,7 +164,7 @@ export function Ownership({ place }: { place: MapPlace }) {
         <div className="flex items-center gap-3">
           <Head className={standing === 'former' ? 'opacity-60 grayscale' : undefined} name={owner} px={32} />
           <div className="min-w-0 flex-1">
-            <p className="font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">
+            <p className={OWNER_LABEL}>
               {standing === 'former' ? 'Formerly' : 'Owner'}
               <HintMark label="About the owner" text={OWNER_HINT} />
             </p>
@@ -174,10 +197,39 @@ export function Ownership({ place }: { place: MapPlace }) {
         </div>
       ) : null}
 
+      {firm ? (
+        <>
+          <p className={OWNER_LABEL}>
+            {/* A town that's gone leaves nothing to own. */}
+            {town === null ? 'Formerly' : 'Owner'}
+            <HintMark label="About the owner" text={OWNER_HINT} />
+          </p>
+          <CompanyLink className="mt-1.5" company={firm} note={`${TRADES[firm.trade]} · on Azeegle Business`} />
+          {keeper ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="min-w-0 flex-1 basis-48 text-[14px] leading-snug text-ink-500">
+                You look after {firm.name}{over(place).change ? ', so this place’s name, description and opening times are yours to write' : ''}.
+              </p>
+              <TextButton aria-label={`${place.name} isn’t ${firm.name}’s now`} className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'release'))}>
+                Not ours now
+              </TextButton>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
       {asked ? (
-        <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', owner && 'mt-3')}>
+        <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', shown && 'mt-3')}>
           <p className="min-w-0 flex-1 basis-48 text-[14px] leading-snug text-ink-700">
-            You’ve said this place is yours. {town?.ruler ? <strong className="font-semibold">{town.ruler}</strong> : 'The mayor'} still has to say yes.
+            {place.companyAsked === null ? (
+              <>You’ve said this place is yours. {mayor} still has to say yes.</>
+            ) : askedFirm ? (
+              <>
+                You’ve said this place belongs to <strong className="font-semibold">{askedFirm.name}</strong>. {mayor} still has to say yes.
+              </>
+            ) : (
+              'You said this place belongs to a company that has left the register since, so nobody can say yes.'
+            )}
           </p>
           <TextButton className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'withdraw'))}>
             Never mind
@@ -185,36 +237,78 @@ export function Ownership({ place }: { place: MapPlace }) {
         </div>
       ) : null}
 
-      {offers && town ? (
-        <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', owner && 'mt-3')}>
-          <p className="min-w-0 flex-1 basis-48 text-[14px] leading-snug text-ink-500">
-            Is it yours? Once {town.ruler ?? 'the mayor'} says yes,{' '}
-            {over(place).change === 'all' ? 'your name goes here as its owner.' : 'you can write its name, description and opening times.'}
-          </p>
-          <TextButton className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'ask'))}>
-            {busy ? 'Asking…' : 'This is mine'}
-          </TextButton>
-        </div>
+      {offers && town && me ? (
+        kept.length ? (
+          <div className={cn(shown && 'mt-3')}>
+            <p className="text-[14px] leading-snug text-ink-500">Is it yours, or a company’s you look after? {mayor} has the last word.</p>
+            <SayWhose busy={busy} kept={kept} label="Whose it is" me={me} onSay={sayWhose} start={kept.some(({ id }) => id === place.company) ? place.company : null} />
+          </div>
+        ) : (
+          <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', shown && 'mt-3')}>
+            <p className="min-w-0 flex-1 basis-48 text-[14px] leading-snug text-ink-500">
+              Is it yours? Once {town.ruler ?? 'the mayor'} says yes,{' '}
+              {over(place).change === 'all' ? 'your name goes here as its owner.' : 'you can write its name, description and opening times.'}
+            </p>
+            <TextButton className={PRESS} disabled={busy} onClick={() => sayWhose(null)}>
+              {busy ? 'Asking…' : 'This is mine'}
+            </TextButton>
+          </div>
+        )
+      ) : null}
+
+      {passes && me ? (
+        passing ? (
+          <div className="mt-3" ref={intoView}>
+            <p className="text-[14px] font-semibold text-ink-900">Whose should it be?</p>
+            <SayWhose
+              busy={busy}
+              focus
+              kept={kept}
+              label="Whose it should be"
+              me={keeper ? me : null}
+              onCancel={() => {
+                setPassing(false)
+                requestAnimationFrame(() => passer.current?.focus())
+              }}
+              onSay={sayWhose}
+              start={null}
+            />
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="min-w-0 flex-1 basis-48 text-[14px] leading-snug text-ink-500">
+              {mine ? 'Should it be a company’s you look after instead?' : kept.length ? 'Should it be your own, or another company’s, instead?' : 'Should it be your own instead?'}
+            </p>
+            <TextButton className={PRESS} disabled={busy} onClick={() => setPassing(true)} ref={passer}>
+              Pass it on
+            </TextButton>
+          </div>
+        )
       ) : null}
 
       {answers && town ? (
         <>
-          {ownerAsked ? <Ask className={owner ? 'mt-3' : undefined} place={place} town={town} /> : null}
+          {ownerAsked ? <Ask className={shown ? 'mt-3' : undefined} place={place} town={town} /> : null}
           {naming ? (
             <NameOwner
               busy={busy}
-              className={owner || ownerAsked ? 'mt-3' : undefined}
+              className={shown || ownerAsked ? 'mt-3' : undefined}
               onClose={close}
-              onName={(player) => ask(() => own(place, 'grant', player), close)}
+              onName={(whose) => ask(() => own(place, 'grant', whose), close)}
+              place={place}
               town={town}
             />
           ) : (
-            <div className={cn('flex flex-wrap items-center gap-2', (owner || ownerAsked) && 'mt-3')}>
-              {owner || ownerAsked ? null : <p className="min-w-0 flex-1 basis-40 text-[14px] text-ink-500">No player is named as its owner.</p>}
+            <div className={cn('flex flex-wrap items-center gap-2', (shown || ownerAsked) && 'mt-3')}>
+              {shown || ownerAsked ? null : (
+                <p className="min-w-0 flex-1 basis-40 text-[14px] leading-snug text-ink-500">
+                  {lapsed ? 'The company that owned it has left the register, so nobody is named as its owner.' : 'Nobody is named as its owner.'}
+                </p>
+              )}
               <TextButton className={PRESS} disabled={busy} onClick={() => setNaming(true)} ref={opener}>
-                <Icon className="h-3.5 w-3.5" name="user" /> {owner ? 'Change the owner' : 'Name its owner'}
+                <Icon className="h-3.5 w-3.5" name="user" /> {shown ? 'Change the owner' : 'Name its owner'}
               </TextButton>
-              {owner && !mine ? (
+              {(owner || place.companyOwns) && !mine && !keeper ? (
                 <TextButton className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'clear'))}>
                   Nobody’s now
                 </TextButton>
@@ -228,13 +322,89 @@ export function Ownership({ place }: { place: MapPlace }) {
   )
 }
 
-/** Someone's word that a place is theirs, for the mayor to answer: yes, or no. */
+/**
+ * A resident who keeps a company says whose the place is: their own (`me`,
+ * their name here; null where that isn't to be chosen) or one of the
+ * companies. Asking for a company puts their name beside it for all to see,
+ * as asking for themselves does, and that's said before they ask.
+ */
+function SayWhose({
+  me,
+  kept,
+  start,
+  label,
+  busy,
+  focus = false,
+  onSay,
+  onCancel,
+}: {
+  me: string | null
+  kept: MapCompany[]
+  /** The company to offer first; null for the first there is. */
+  start: number | null
+  label: string
+  busy: boolean
+  /** Opened by a press: the keyboard goes to the choice. */
+  focus?: boolean
+  onSay: (whose: Whose | null, then?: () => void) => void
+  onCancel?: () => void
+}) {
+  const [chosen, setChosen] = useState<number | null>(start ?? (me ? null : (kept[0]?.id ?? null)))
+  const id = useId()
+  return (
+    <>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <select
+          aria-describedby={chosen === null ? undefined : `${id}-seen`}
+          aria-label={label}
+          autoFocus={focus}
+          className={cn(FIELD, 'h-11 min-w-0 flex-1 basis-40')}
+          onChange={(event) => setChosen(event.target.value ? Number(event.target.value) : null)}
+          value={chosen ?? ''}
+        >
+          {me ? <option value="">Mine · {me}</option> : null}
+          {kept.map((company) => (
+            <option key={company.id} value={company.id}>
+              {company.name}
+            </option>
+          ))}
+        </select>
+        <TextButton className={PRESS} disabled={busy} onClick={() => onSay(chosen === null ? null : { company: chosen })}>
+          {busy ? 'Asking…' : 'Ask the mayor'}
+        </TextButton>
+        {onCancel ? (
+          <TextButton className={PRESS} disabled={busy} onClick={onCancel}>
+            Cancel
+          </TextButton>
+        ) : null}
+      </div>
+      {chosen === null ? null : (
+        <p className="mt-1.5 text-[13px] leading-snug text-ink-500" id={`${id}-seen`}>
+          Everyone will see that you asked for it.
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Someone's word that a place is theirs, or a company's, for the mayor to answer: yes, or no. */
 function Ask({ place, town, link = false, className }: { place: MapPlace; town: TownRef; /** On the town's page: the place by name, and the way to it. */ link?: boolean; className?: string }) {
-  const { own } = useMaps()
+  const { data, own } = useMaps()
   const { busy, ask, refusal } = useAsking()
   const player = place.ownerAsked
   if (!player) return null
-  const lives = livesIn([player], town)
+  const forFirm = place.companyAsked !== null
+  const firm = forFirm ? (data.companies.find(({ id }) => id === place.companyAsked) ?? null) : null
+  // A company is wherever it is: whoever asked for it may have moved since.
+  const lives = forFirm || livesIn([player], town)
+  const mayGrant = forFirm ? firm !== null : lives
+  const called = link ? (
+    <Link className={cn(LINK, 'font-semibold')} href={placeHref(place.id)}>
+      {place.name}
+    </Link>
+  ) : (
+    'this place'
+  )
   return (
     <div className={className}>
       <div className="flex items-start gap-3">
@@ -242,24 +412,42 @@ function Ask({ place, town, link = false, className }: { place: MapPlace; town: 
         <div className="min-w-0 flex-1">
           <p className="text-[15px] leading-snug text-ink-900">
             <strong className="break-words font-semibold">{player}</strong>{' '}
-            {lives ? 'says' : 'has moved away, but had said'}{' '}
-            {link ? (
-              <Link className={cn(LINK, 'font-semibold')} href={placeHref(place.id)}>
-                {place.name}
-              </Link>
+            {firm ? (
+              <>
+                says {called} belongs to{' '}
+                <Link className={cn(LINK, 'font-semibold')} href={companyHref(firm.slug)} prefetch={false}>
+                  <SignMark className="mb-0.5 me-0.5 inline h-4 w-4" sign={firm.sign} />
+                  {firm.name}
+                </Link>
+                .
+              </>
+            ) : forFirm ? (
+              <>said {called} belongs to a company, which has left the register since.</>
             ) : (
-              'this place'
-            )}{' '}
-            {lives ? 'is theirs.' : 'was theirs.'}
+              <>
+                {lives ? 'says' : 'has moved away, but had said'} {called} {lives ? 'is theirs.' : 'was theirs.'}
+              </>
+            )}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {lives ? (
-              <TextButton aria-label={`Yes, ${place.name} is ${player}’s`} className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'grant', player))} tone="primary">
-                <Icon className="h-3.5 w-3.5" name="check" /> Yes, it is
+            {mayGrant ? (
+              <TextButton
+                aria-label={firm ? `Yes, ${place.name} belongs to ${firm.name}` : `Yes, ${place.name} is ${player}’s`}
+                className={PRESS}
+                disabled={busy}
+                onClick={() => ask(() => own(place, 'grant', firm ? { company: firm.id } : { player }))}
+                tone="primary"
+              >
+                <Icon className="h-3.5 w-3.5" name="check" /> {firm ? 'Yes, it does' : 'Yes, it is'}
               </TextButton>
             ) : null}
-            <TextButton aria-label={lives ? `No, ${place.name} isn’t ${player}’s` : undefined} className={PRESS} disabled={busy} onClick={() => ask(() => own(place, 'decline'))}>
-              {lives ? 'No, it isn’t' : 'Clear it'}
+            <TextButton
+              aria-label={!mayGrant ? undefined : firm ? `No, ${place.name} doesn’t belong to ${firm.name}` : `No, ${place.name} isn’t ${player}’s`}
+              className={PRESS}
+              disabled={busy}
+              onClick={() => ask(() => own(place, 'decline'))}
+            >
+              {!mayGrant ? 'Clear it' : firm ? 'No, it doesn’t' : 'No, it isn’t'}
             </TextButton>
           </div>
         </div>
@@ -280,47 +468,77 @@ function whereabouts({ town, nation, mayor, leads }: Player): string {
 const GROUP = 'sticky top-0 z-10 border-b border-sand-300 bg-sand-100 px-3 py-1.5'
 const MORE = 'px-3 py-2 text-[13px] text-ink-500'
 
+/** One to choose in the list, by a key of its own: a player and a company may go by one name. */
+type Choice = { key: string; whose: Whose }
+const playerChoice = (name: string): Choice => ({ key: `player:${name.toLowerCase()}`, whose: { player: name } })
+const companyChoice = (company: MapCompany): Choice => ({ key: `company:${company.id}`, whose: { company: company.id } })
+
 /**
- * Names a place's owner: the town's residents, offered at once, and players
- * from anywhere as the mayor types, by their own name or by their town's or
- * nation's (src/maps/owners.ts). A name nobody has can be used too, since
- * someone in no town is on no list, but it's said that the map doesn't know
- * it. The arrows walk the list; Enter takes only what's lit, and nothing is
- * lit of itself but the very name that was typed.
+ * Names a place's owner: the company it's a shop of already, first, then
+ * the town's residents, offered at once, and players and companies from
+ * anywhere as the mayor types, by their own name or, for players, by their
+ * town's or nation's (src/maps/owners.ts). A name nobody has can be used
+ * too, since someone in no town is on no list, but it's said that the map
+ * doesn't know it. The arrows walk the list; Enter takes only what's lit,
+ * and nothing is lit of itself but the very name that was typed.
  */
-function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; busy: boolean; onName: (player: string) => void; onClose: () => void; className?: string }) {
-  const { data, world, worldStatus, liveStore } = useMaps()
+function NameOwner({
+  place,
+  town,
+  busy,
+  onName,
+  onClose,
+  className,
+}: {
+  place: MapPlace
+  town: TownRef
+  busy: boolean
+  onName: (whose: Whose) => void
+  onClose: () => void
+  className?: string
+}) {
+  const { data, world, worldStatus, liveStore, rights } = useMaps()
   const live = useStore(liveStore)
   // The players move every few seconds; who they are seldom changes.
   const online = live.status === 'live' ? live.players.map(({ name }) => name).join(' ') : ''
   const [query, setQuery] = useState('')
-  /** What the arrows have lit, in lower case; null while they haven't been used on what's typed. */
+  /** What the arrows have lit, by its key; null while they haven't been used on what's typed. */
   const [walked, setWalked] = useState<string | null>(null)
   const id = useId()
   const found = useMemo(() => findOwners(query, town, knownPlayers(data, world), online ? online.split(' ') : []), [query, town, data, world, online])
+  // Azeegle's own are kept by nobody, who could say no: they're the staff's to give (src/lib/ownership.ts).
+  const nameable = useMemo(() => data.companies.filter(({ slug }) => rights.staff || !OWN.has(slug)), [data.companies, rights.staff])
+  const firms = useMemo(() => findCompanies(query, nameable, { linked: place.company, townKey: place.townKey }), [query, nameable, place.company, place.townKey])
 
-  const options = [...found.residents, ...found.elsewhere, ...found.groups.flatMap(({ people }) => people)].map(({ name }) => name)
-  if (found.unheard) options.push(found.unheard)
-  const lit = options.find((name) => name.toLowerCase() === walked) ?? found.exact?.name ?? null
-  const optionId = (name: string) => `${id}-${options.indexOf(name)}`
+  // In the order they're drawn.
+  const options: Choice[] = [
+    ...(firms.linked ? [companyChoice(firms.linked)] : []),
+    ...[...found.residents, ...found.elsewhere].map(({ name }) => playerChoice(name)),
+    ...firms.others.map(companyChoice),
+    ...found.groups.flatMap(({ people }) => people).map(({ name }) => playerChoice(name)),
+    ...(found.unheard ? [playerChoice(found.unheard)] : []),
+  ]
+  const typedExactly = found.exact ? playerChoice(found.exact.name).key : firms.exact ? companyChoice(firms.exact).key : null
+  const lit = options.find(({ key }) => key === walked) ?? options.find(({ key }) => key === typedExactly) ?? null
+  const optionId = (key: string) => `${id}-${options.findIndex((choice) => choice.key === key)}`
   const walk = (step: 1 | -1) => {
     if (options.length === 0) return
     const at = lit === null ? (step === 1 ? -1 : options.length) : options.indexOf(lit)
     const next = options[Math.min(options.length - 1, Math.max(0, at + step))]
-    setWalked(next.toLowerCase())
-    document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' })
+    setWalked(next.key)
+    document.getElementById(optionId(next.key))?.scrollIntoView({ block: 'nearest' })
   }
-  const pick = (name: string) => {
-    if (!busy) onName(name)
+  const pick = ({ whose }: Choice) => {
+    if (!busy) onName(whose)
   }
-  const option = (name: string, children: ReactNode) => (
+  const option = (choice: Choice, children: ReactNode) => (
     <div
-      aria-selected={name === lit}
+      aria-selected={choice.key === lit?.key}
       // Clear of the heading that stays at the top, when the arrows come back up to it.
-      className={cn('flex min-h-11 scroll-mt-8 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-[15px]', name === lit ? 'bg-sea-100/70' : 'hover:bg-sand-100')}
-      id={optionId(name)}
-      key={name}
-      onClick={() => pick(name)}
+      className={cn('flex min-h-11 scroll-mt-8 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-[15px]', choice.key === lit?.key ? 'bg-sea-100/70' : 'hover:bg-sand-100')}
+      id={optionId(choice.key)}
+      key={choice.key}
+      onClick={() => pick(choice)}
       // The field keeps the keyboard.
       onMouseDown={(event) => event.preventDefault()}
       role="option"
@@ -330,7 +548,7 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
   )
   const person = (player: Player, here = false) =>
     option(
-      player.name,
+      playerChoice(player.name),
       <>
         <Head name={player.name} px={24} />
         <span className="min-w-0 flex-1">
@@ -338,6 +556,18 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
           {here ? null : <span className="block truncate text-[13px] leading-snug text-ink-500">{whereabouts(player)}</span>}
         </span>
         {here && player.name === town.ruler ? <span className={EYEBROW}>Mayor</span> : null}
+      </>,
+    )
+  // A shopfront where a player has a face, and the word for it, so that neither is taken for the other.
+  const company = (firm: MapCompany, note: string) =>
+    option(
+      companyChoice(firm),
+      <>
+        <Shopfront awning={firm.awning} className="h-7 w-auto shrink-0" low sign={firm.sign} trade={firm.trade} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{firm.name}</span>
+          <span className="block truncate text-[13px] leading-snug text-ink-500">Company · {note}</span>
+        </span>
       </>,
     )
   const group = (title: string, children: ReactNode) => (
@@ -357,7 +587,7 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
         <label className="min-w-0 flex-1" htmlFor={id}>
           <span className="text-[14px] font-semibold text-ink-900">Whose is it?</span>
           <input
-            aria-activedescendant={lit ? optionId(lit) : undefined}
+            aria-activedescendant={lit ? optionId(lit.key) : undefined}
             aria-autocomplete="list"
             aria-controls={`${id}-list`}
             aria-describedby={`${id}-help`}
@@ -382,7 +612,7 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
               } else return
               event.preventDefault()
             }}
-            placeholder="A player, town or nation"
+            placeholder="A player, company, town or nation"
             role="combobox"
             spellCheck={false}
             type="text"
@@ -394,9 +624,10 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
         </TextButton>
       </div>
       <p className="mt-1.5 text-[13px] leading-snug text-ink-500" id={`${id}-help`}>
-        They can live anywhere. For an embassy, try its nation’s name.
+        A player from anywhere, or a company on Azeegle Business. For an embassy, try its nation’s name.
       </p>
-      <div aria-label="Players" className="mt-2 max-h-72 overflow-y-auto border border-sand-300" id={`${id}-list`} role="listbox">
+      <div aria-label="Players and companies" className="mt-2 max-h-72 overflow-y-auto border border-sand-300" id={`${id}-list`} role="listbox">
+        {firms.linked ? group('Its company', company(firms.linked, sellsWares(place.category) ? 'this place is its shop already' : 'this place is part of it already')) : null}
         {found.residents.length
           ? group(
               `In ${town.name}`,
@@ -415,6 +646,15 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
               </>,
             )
           : null}
+        {firms.others.length
+          ? group(
+              typed ? 'Companies' : 'Companies at home here',
+              <>
+                {firms.others.map((firm) => company(firm, TRADES[firm.trade]))}
+                {firms.more ? <p className={MORE}>and {firms.more} more: type a little further.</p> : null}
+              </>,
+            )
+          : null}
         {found.groups.map(({ name, people, more }) =>
           group(
             `People of ${name}`,
@@ -426,7 +666,7 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
         )}
         {found.unheard
           ? option(
-              found.unheard,
+              playerChoice(found.unheard),
               <>
                 <Icon className="mx-1 h-4 w-4 shrink-0 text-ink-400" name="user" />
                 <span className="min-w-0 flex-1">
@@ -442,7 +682,9 @@ function NameOwner({ town, busy, onName, onClose, className }: { town: TownRef; 
           : null}
         {options.length === 0 ? (
           <p className="px-3 py-2.5 text-[14px] text-ink-500">
-            {typed ? 'Nobody is called that. A player’s name has only letters, numbers and _, and a Bedrock one starts with a dot.' : 'Type the player’s name.'}
+            {typed
+              ? 'No player or company is called that. A player’s name has only letters, numbers and _, and a Bedrock one starts with a dot.'
+              : 'Type a player’s name, or a company’s.'}
           </p>
         ) : null}
       </div>

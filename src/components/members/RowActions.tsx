@@ -118,17 +118,25 @@ export function PutBack({ collection, id, name }: { collection: 'places' | 'road
 
 const ownership = (place: number, act: string) => () => send('POST', '/maps/ownership', { place, act })
 
-/** A place that's theirs: they can give it up. */
-export function LetGo({ id, name }: { id: number; name: string }) {
+/** A place that's theirs, or (`company`) a company's they keep: they can give it up. */
+export function LetGo({ id, name, company }: { id: number; name: string; company: string | null }) {
   return (
     <Actions
       actions={[
-        {
-          label: 'Not mine any more',
-          says: `${name} isn’t mine any more`,
-          sure: { question: 'Give it up?', yes: 'Yes, give it up' },
-          run: ownership(id, 'release'),
-        },
+        company
+          ? {
+              label: 'Not ours any more',
+              says: `${name} doesn’t belong to ${company} any more`,
+              // Said first, since the place stops being its shop as well.
+              sure: { question: 'Give it up? The company’s name comes off the place too.', yes: 'Yes, give it up' },
+              run: ownership(id, 'release'),
+            }
+          : {
+              label: 'Not mine any more',
+              says: `${name} isn’t mine any more`,
+              sure: { question: 'Give it up?', yes: 'Yes, give it up' },
+              run: ownership(id, 'release'),
+            },
       ]}
     />
   )
@@ -139,13 +147,14 @@ export function StopAsking({ id, name }: { id: number; name: string }) {
   return <Actions actions={[{ label: 'Never mind', says: `Stop asking for ${name}`, run: ownership(id, 'withdraw') }]} />
 }
 
-/** A mayor's answer to a resident who says a place is theirs. */
-export function Answer({ id, name, player, mayGrant }: { id: number; name: string; player: string; mayGrant: boolean }) {
+/** A mayor's answer to a resident who says a place is theirs, or (`company`) a company's. The server gives it to whichever they asked for. */
+export function Answer({ id, name, player, company, mayGrant }: { id: number; name: string; player: string; company: string | null; mayGrant: boolean }) {
+  const whose = company ?? player
   return (
     <Actions
       actions={[
-        ...(mayGrant ? [{ label: 'Yes, it’s theirs', says: `Yes, ${name} belongs to ${player}`, main: true, run: ownership(id, 'grant') }] : []),
-        { label: 'No', says: `No, ${name} doesn’t belong to ${player}`, run: ownership(id, 'decline') },
+        ...(mayGrant ? [{ label: company ? 'Yes, it does' : 'Yes, it’s theirs', says: `Yes, ${name} belongs to ${whose}`, main: true, run: ownership(id, 'grant') }] : []),
+        { label: 'No', says: `No, ${name} doesn’t belong to ${whose}`, run: ownership(id, 'decline') },
       ]}
     />
   )

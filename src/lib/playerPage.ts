@@ -1,5 +1,6 @@
 import type { Payload, Where } from 'payload'
 
+import { idOf } from '@/access/press'
 import { worldTowns, type StandingTown } from '@/access/standing'
 import { abroadOf, homeNationOf, worldSlug } from '@/maps/abroad'
 import { livesAmong, mayDrawIn, playerNames, type CartographyAccount } from '@/maps/cartography'
@@ -14,6 +15,7 @@ import { abroadHref, eventHref, nationHref, placeHref, roadHref, townHref } from
 import { unpackWorld, type PackedWorld, type WorldTown } from '@/maps/world'
 import type { Town, User } from '@/payload-types'
 
+import { companiesKept } from './kept'
 import { getWorld } from './world'
 
 /**
@@ -438,13 +440,17 @@ export type Owned = {
   category: PlaceCategory
   href: string
   town: string | null
-  /** Whose it is, or who asks. */
-  player: string
+  /** Whose it is, or who asks; null when a company they keep owns it. */
+  player: string | null
+  /** The company that owns it, or that whoever asks says does; null for a player's own. */
+  company: string | null
+  /** That company has left the register since it was asked for: no mayor can give it the place. */
+  companyGone: boolean
   /** For a place that's theirs: whether it still is (src/maps/standing.ts → ownerStanding). */
   standing: 'owner' | 'former' | 'unknown'
 }
 
-/** Places they own, ones they've said are theirs, and, for a mayor, what residents ask of them. */
+/** Places they own, or a company they keep does; ones they've said are theirs; and, for a mayor, what residents ask of them. */
 export type Holdings = { owned: Owned[]; asked: Owned[]; answers: Owned[]; mayor: boolean; known: boolean }
 
 const OWNED_MOST = 60
@@ -458,21 +464,28 @@ const OWNED_MOST = 60
 export async function getHoldings(payload: Payload, player: Player): Promise<Holdings> {
   const none: Holdings = { owned: [], asked: [], answers: [], mayor: false, known: true }
   const { names } = player
-  if (names.length === 0) return none
+  const me = player.rights.user?.id
+  if (names.length === 0 || me === undefined) return none
   try {
     const isTheirs = (name: string | null | undefined): name is string => Boolean(name) && livesAmong(name!, names)
     const read = (where: Where) =>
       payload.find({
         collection: 'places',
         where,
-        select: { name: true, category: true, townKey: true, owner: true, ownerOutside: true, ownerAsked: true },
+        select: { name: true, category: true, townKey: true, owner: true, ownerOutside: true, ownerAsked: true, company: true, companyOwns: true, companyAsked: true },
         sort: 'name',
         limit: OWNED_MOST,
         depth: 0,
       })
+    const kept = new Map((await companiesKept(payload, me)).map(({ id, name }) => [id, name]))
     const [{ docs: mine }, { docs: ours }] = await Promise.all([
       // `like` finds a name in any case, and in longer ones too, which are left out below.
-      read({ or: names.flatMap((name): Where[] => [{ owner: { like: name } }, { ownerAsked: { like: name } }]) }),
+      read({
+        or: [
+          ...names.flatMap((name): Where[] => [{ owner: { like: name } }, { ownerAsked: { like: name } }]),
+          ...(kept.size ? [{ and: [{ companyOwns: { equals: true } }, { company: { in: [...kept.keys()] } }] }] : []),
+        ],
+      }),
       payload.find({
         collection: 'towns',
         where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }] },
@@ -484,7 +497,9 @@ export async function getHoldings(payload: Payload, player: Player): Promise<Hol
     ])
     const towns = new Map<string, Pick<StandingTown, 'name'> & TownPeople>()
     for (const town of ours) if (town.townyId) towns.set(town.townyId, { name: town.name, ruler: town.ruler ?? null, people: strings(town.residents) })
-    const theirs = mine.filter((place) => isTheirs(place.owner) || isTheirs(place.ownerAsked))
+    /** The company of theirs that owns a place; null for none. */
+    const keptOwner = (place: (typeof mine)[number]) => (place.companyOwns ? (kept.get(idOf(place.company) ?? -1) ?? null) : null)
+    const theirs = mine.filter((place) => isTheirs(place.owner) || isTheirs(place.ownerAsked) || keptOwner(place) !== null)
     let known = true
     if (unplaced(player).length > 0 || theirs.some(({ townKey }) => townKey && !towns.has(townKey))) {
       const world = await worldTowns({ context: {} }).catch(() => null)
@@ -496,10 +511,19 @@ export async function getHoldings(payload: Payload, player: Player): Promise<Hol
     const ruled = [...towns].filter(([, town]) => rulesIn(acting, town)).map(([key]) => key)
     const asks = ruled.length ? (await read({ and: [{ townKey: { in: ruled } }, { ownerAsked: { exists: true } }] })).docs : []
 
-    const entry = (place: (typeof mine)[number], name: string, outside = false): Owned => {
+    // The companies asked for by others, or handed on since: their names, only when there are any.
+    const askedFor = [...theirs, ...asks].flatMap((place) => (place.ownerAsked ? (idOf(place.companyAsked) ?? []) : [])).filter((id) => !kept.has(id))
+    const others = askedFor.length
+      ? (await payload.find({ collection: 'companies', where: { id: { in: askedFor } }, select: { name: true, state: true }, limit: 0, pagination: false, depth: 0 })).docs
+      : []
+    const companyNames = new Map([...kept, ...others.map(({ id, name }) => [id, name] as const)])
+    const gone = new Set(others.flatMap(({ id, state }) => (state === 'registered' ? [] : [id])))
+
+    const entry = (place: (typeof mine)[number], player: string | null, company: string | null, outside = false): Owned => {
       const town = place.townKey ? towns.get(place.townKey) : null
       const category = isPlaceCategory(place.category) ? place.category : 'other'
-      const standing = ownerStanding(name, town ?? (known ? null : undefined), outside)
+      // A company is wherever it is: only the town's end is the end of what it owns there.
+      const standing = ownerStanding(company ?? player, town ?? (known ? null : undefined), outside || company !== null)
       return {
         id: place.id,
         name: place.name,
@@ -507,15 +531,22 @@ export async function getHoldings(payload: Payload, player: Player): Promise<Hol
         category,
         href: placeHref(place.id),
         town: town ? spoken(town.name) : null,
-        player: name,
+        player,
+        company,
+        companyGone: player !== null && company !== null && gone.has(idOf(place.companyAsked) ?? -1),
         standing: standing === 'none' ? 'unknown' : standing,
       }
     }
+    const ask = (place: (typeof mine)[number], player: string) => entry(place, player, companyNames.get(idOf(place.companyAsked) ?? -1) ?? null)
     return {
-      owned: theirs.flatMap((place) => (isTheirs(place.owner) ? [entry(place, place.owner, place.ownerOutside === true)] : [])),
-      asked: theirs.flatMap((place) => (isTheirs(place.ownerAsked) ? [entry(place, place.ownerAsked)] : [])),
+      owned: theirs.flatMap((place) => {
+        const company = keptOwner(place)
+        if (company !== null) return [entry(place, null, company)]
+        return isTheirs(place.owner) ? [entry(place, place.owner, null, place.ownerOutside === true)] : []
+      }),
+      asked: theirs.flatMap((place) => (isTheirs(place.ownerAsked) ? [ask(place, place.ownerAsked)] : [])),
       // Someone who has moved away since can't be given it, but the ask can still be turned down.
-      answers: asks.flatMap((place) => (place.ownerAsked && !isTheirs(place.ownerAsked) ? [entry(place, place.ownerAsked)] : [])),
+      answers: asks.flatMap((place) => (place.ownerAsked && !isTheirs(place.ownerAsked) ? [ask(place, place.ownerAsked)] : [])),
       mayor: ruled.length > 0,
       known,
     }

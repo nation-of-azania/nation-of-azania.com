@@ -136,6 +136,9 @@ try {
     check((await refused(cat, 'unlink', { place: place.id })) === 403, 'only its keeper takes it off from the desk')
     await act(ann, 'unlink', { place: place.id })
     check(!(await payload.findByID({ collection: 'places', id: place.id, depth: 0 })).company, 'and it’s off')
+    await payload.update({ collection: 'places', id: place.id, data: { company: bakery.id, companyOwns: true } })
+    await act(ann, 'unlink', { place: place.id })
+    check(!(await payload.findByID({ collection: 'places', id: place.id, depth: 0 })).companyOwns, 'also off one the town says it owns')
     await link(mapper, bakery.id)
   } finally {
     await payload.delete({ collection: 'places', id: place.id })

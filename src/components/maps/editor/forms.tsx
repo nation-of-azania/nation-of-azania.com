@@ -313,9 +313,10 @@ export function PlaceForm({
   onClose,
   onSaved,
 }: EditorPanelProps & { editor: Extract<Editor, { kind: 'place' }> }) {
-  const { rights, grounds } = useMaps()
+  const { data, rights, grounds } = useMaps()
   const removing = useRemoving('place', editor.id)
   const { draft } = editor
+  const owned = data.places.some((place) => place.id === editor.id && place.companyOwns)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** A photo wasn't sent, so nothing was saved: its row says why, and the button offers another go. */
@@ -500,7 +501,7 @@ export function PlaceForm({
           />
         </Field>
         {/* The company first: choosing one can bring the wares' field in, below it. */}
-        <CompanyField onChange={(company) => onChange({ ...editor, draft: { ...draft, company } })} value={draft.company} />
+        <CompanyField onChange={(company) => onChange({ ...editor, draft: { ...draft, company } })} owned={owned} value={draft.company} />
         {asksWares(draft.category, draft.company, draft.wares) ? (
           <WaresField onChange={(wares) => onChange({ ...editor, draft: { ...draft, wares } })} rows={draft.wares} />
         ) : null}
@@ -979,14 +980,16 @@ export function EventForm({
 }
 
 /**
- * A place's owner's few words about it: its name, what it is, when it's
- * open. Where it stands, its kind and its photos are for whoever added it
- * and the town's mayor, so this is a small form of its own and nothing is
- * drawn.
+ * A place's owner's few words about it, or those of whoever keeps the
+ * company that owns it: its name, what it is, when it's open. Where it
+ * stands, its kind and its photos are for whoever added it and the town's
+ * mayor, so this is a small form of its own and nothing is drawn.
  */
 export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelProps & { editor: Extract<Editor, { kind: 'words' }> }) {
   const { data } = useMaps()
-  const category = data.places.find((place) => place.id === editor.id)?.category
+  const place = data.places.find((candidate) => candidate.id === editor.id)
+  const category = place?.category
+  const owned = place?.companyOwns === true
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async () => {
@@ -1009,7 +1012,7 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
     }
   }
   return (
-    <EditorFrame eyebrow="Your place" onClose={onClose} title={editor.name.trim() || 'No name yet'}>
+    <EditorFrame eyebrow={owned ? 'Your company’s place' : 'Your place'} onClose={onClose} title={editor.name.trim() || 'No name yet'}>
       <div className="space-y-4">
         <Field label="Name">
           <input className={FIELD} maxLength={80} onChange={(event) => onChange({ ...editor, name: event.target.value })} value={editor.name} />
@@ -1032,7 +1035,7 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
             value={editor.hours}
           />
         </Field>
-        <CompanyField onChange={(company) => onChange({ ...editor, company })} value={editor.company} />
+        <CompanyField onChange={(company) => onChange({ ...editor, company })} owned={owned} value={editor.company} />
         {asksWares(category, editor.company, editor.wares) ? <WaresField onChange={(wares) => onChange({ ...editor, wares })} rows={editor.wares} /> : null}
       </div>
       <p className="mt-4 text-[13px] leading-snug text-ink-500">To move it, or change what kind of place it is, ask the town’s mayor.</p>

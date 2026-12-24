@@ -18,7 +18,8 @@ import { Icon } from '../ui/icons'
  * shop there really sells, and the company it belongs to, among the asker's
  * own registered ones
  * (Azeegle Business). The companies are asked for once, as the editor
- * opens; the picker isn't there when there are none and none is set.
+ * opens; the picker isn't there when there are none and none is set, nor
+ * while the company owns the place by the mayor's word.
  */
 
 /** Whether a place's editor asks what it sells: a shop, anything of a company's (an office has products too), or one with rows already typed. */
@@ -122,7 +123,28 @@ function useOwnCompanies(): { id: number; name: string }[] | null {
   return companies
 }
 
-export function CompanyField({ value, onChange }: { value: number | null; onChange: (company: number | null) => void }) {
+export function CompanyField({ value, owned = false, onChange }: { value: number | null; /** The town says this company owns the place. */ owned?: boolean; onChange: (company: number | null) => void }) {
+  const { rights } = useMaps()
+  // An owner isn't changed by an edit, but by the staff's (src/collections/maps/shared.ts): nothing to choose, and nothing to ask for.
+  return owned && !rights.staff ? <OwnedBy company={value} /> : <CompanyChoice onChange={onChange} value={value} />
+}
+
+/** In the picker's place while a company owns the place: whose it is, and where that's changed. */
+function OwnedBy({ company }: { company: number | null }) {
+  const { data } = useMaps()
+  const name = data.companies.find(({ id }) => id === company)?.name
+  if (!name) return null
+  return (
+    <div>
+      <p className={LABEL}>Company</p>
+      <p className="mt-1.5 text-[14px] leading-snug text-ink-700">
+        <strong className="font-semibold text-ink-900">{name}</strong> owns this place, as the town’s mayor says. That’s changed on the place’s own page, not here.
+      </p>
+    </div>
+  )
+}
+
+function CompanyChoice({ value, onChange }: { value: number | null; onChange: (company: number | null) => void }) {
   const { data } = useMaps()
   const own = useOwnCompanies()
   const id = useId()
@@ -135,7 +157,7 @@ export function CompanyField({ value, onChange }: { value: number | null; onChan
       <label className={LABEL} htmlFor={id}>
         Company
         <span className="ms-1.5 font-normal normal-case tracking-normal text-ink-400">optional</span>
-        <HintMark label="About the company" text="Whose it is, among your registered companies on Azeegle Business. Its page there lists this place, and this place links to it." />
+        <HintMark label="About the company" text="Whose shop it is, among your registered companies on Azeegle Business. Its page there lists this place, and this place links to it. Whether the company owns the place is for the town’s mayor to say." />
       </label>
       <select className={`${FIELD} mt-1.5 h-11`} id={id} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)} value={value ?? ''}>
         <option value="">No company</option>

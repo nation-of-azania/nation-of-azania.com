@@ -294,7 +294,7 @@ export function PlaceActions({ place, className }: { place: MapPlace; className?
     <FeatureActions
       className={className}
       edit={may.change === 'all' ? () => editPlace(place) : may.change === 'words' ? () => editWords(place) : null}
-      editLabel={may.change === 'words' ? 'Edit your place' : 'Edit or move'}
+      editLabel={may.change === 'words' ? (place.companyOwns ? 'Edit this place' : 'Edit your place') : 'Edit or move'}
       removing={may.remove ? { name: calledIt('place', place), remove: () => remove('place', place.id) } : null}
     />
   )

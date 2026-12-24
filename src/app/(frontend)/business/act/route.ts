@@ -2,6 +2,7 @@ import config from '@payload-config'
 import { APIError, createLocalReq, getPayload } from 'payload'
 
 import { ACTS, doBusiness, type BusinessAct } from '@/lib/business'
+import { companiesKept } from '@/lib/kept'
 
 /**
  * POST { act, … }: something a player does with their companies
@@ -21,17 +22,7 @@ export async function GET(request: Request) {
   const payload = await getPayload({ config })
   const { user } = await payload.auth({ headers: request.headers })
   if (!user) return Response.json({ companies: [] }, { headers: NO_STORE })
-  const { docs } = await payload.find({
-    collection: 'companies',
-    where: { and: [{ keeper: { equals: user.id } }, { state: { equals: 'registered' } }] },
-    sort: 'name',
-    limit: 0,
-    pagination: false,
-    depth: 0,
-    select: { name: true },
-    overrideAccess: true,
-  })
-  return Response.json({ companies: docs.map(({ id, name }) => ({ id, name })) }, { headers: NO_STORE })
+  return Response.json({ companies: await companiesKept(payload, user.id) }, { headers: NO_STORE })
 }
 
 export async function POST(request: Request) {

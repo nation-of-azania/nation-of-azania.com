@@ -101,7 +101,7 @@ export function PlacePanel({
 
       <ShopOf place={place} />
 
-      <Ownership key={`${place.owner}/${place.ownerAsked}`} place={place} />
+      <Ownership key={`${place.owner}/${place.ownerAsked}/${place.companyOwns ? place.company : ''}/${place.companyAsked}`} place={place} />
 
       <div className="mt-4 px-4">
         <Facts

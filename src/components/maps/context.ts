@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react'
 
 import type { Abroad } from '@/maps/abroad'
-import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapViewData, Relation, rightsOver } from '@/maps/data'
+import type { MapData, MapEvent, MapPlace, MapRights, MapRoad, MapViewData, Relation, rightsOver, Whose } from '@/maps/data'
 import type { Bounds, Outline } from '@/maps/geo'
 import type { Insets } from '@/maps/globe'
 import type { TownRef } from '@/maps/homes'
@@ -77,7 +77,7 @@ export type MapsActions = {
   /** What they may do with something on the map (src/maps/data.ts → rightsOver). */
   over: (entry: MapPlace | MapRoad | MapEvent) => ReturnType<typeof rightsOver>
   /** Says whose place it is (src/lib/ownership.ts). Rejects with the server's reason. */
-  own: (place: MapPlace, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', player?: string) => Promise<void>
+  own: (place: MapPlace, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', whose?: Whose) => Promise<void>
   /** The towns they live in, in any nation; none until the world has come, abroad. */
   homes: readonly TownRef[]
   /** The ground they may draw on; null for anywhere (src/maps/homes.ts → groundsOf). */
