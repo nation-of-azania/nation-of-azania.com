@@ -71,6 +71,7 @@ import * as migration_20261223_210400_press_answers_for_itself from './20261223_
 import * as migration_20261223_231322_paper_owner from './20261223_231322_paper_owner';
 import * as migration_20261224_160840_company_owners from './20261224_160840_company_owners';
 import * as migration_20261229_193000_year_in_review_draft from './20261229_193000_year_in_review_draft';
+import * as migration_20261229_200000_drop_year_in_review from './20261229_200000_drop_year_in_review';
 
 export const migrations = [
   {
@@ -437,5 +438,10 @@ export const migrations = [
     up: migration_20261229_193000_year_in_review_draft.up,
     down: migration_20261229_193000_year_in_review_draft.down,
     name: '20261229_193000_year_in_review_draft',
+  },
+  {
+    up: migration_20261229_200000_drop_year_in_review.up,
+    down: migration_20261229_200000_drop_year_in_review.down,
+    name: '20261229_200000_drop_year_in_review'
   },
 ];
