@@ -4,10 +4,12 @@
  * touch, taken away again, how far along it all is, finished by itself once
  * the last gap closes, and lying where they were on the ground when the
  * course is redrawn, carried on or turned about. And how wide a river is
- * along its course (src/maps/waters.ts).
+ * along its course (src/maps/waters.ts), and that every point of a long one
+ * can be got at in the editor (src/components/maps/editor/points.ts).
  *
  *   pnpm test:works
  */
+import { FEW_POINTS, roomFor } from '../src/components/maps/editor/points'
 import { pathLength, roadCourse, type Point } from '../src/maps/geo'
 import { parseWidths, waterAreas, widthAt, widthsOnGround, widthsProblem, withoutWidthAt, withWidestAs, withWidthAt } from '../src/maps/waters'
 import { builtProblem, courseWorks, keptOnGround, openStretches, parseBuilt, progressOf, settled, tidyStretches, withBuilt, withOpened, type Stretch } from '../src/maps/works'
@@ -93,6 +95,18 @@ check('and nothing is lost or doubled between them', Math.abs(pieces.reduce((sum
 check('its width stays where it was on the ground', widthsOnGround([[0, 30], [150, 80]], laid(straight), laid([[-100, 0], [0, 0], [200, 0]])), [[100, 30], [250, 80]])
 check('and turned about', widthsOnGround([[0, 30], [150, 80]], laid(straight), laid([[200, 0], [0, 0]])), [[50, 80], [200, 30]])
 check('a river that may go on isn’t finished by its last gap closing', [settled([[0, 100]], 100, true), settled([[0, 100]], 100)], [[[0, 100]], null])
+
+// The points of a long river in the editor: 60 of them, 10 blocks apart.
+const long: Point[] = Array.from({ length: 60 }, (_, i) => [i * 10, 0])
+const page = (ppb: number, from = -1e4, to = 1e4) => ({ project: ([x, z]: Point): [number, number] => [x * ppb, z * ppb], bounds: { minX: from, maxX: to, minZ: -100, maxZ: 100 } })
+const shown = (room: ReturnType<typeof roomFor>) => [room.handles.size, room.dots.length, room.pluses.size]
+check('a line of few points shows them all, however far out', shown(roomFor(long.slice(0, FEW_POINTS), page(0.1))), [40, 0, 40])
+// A pair for the way back to the start too, which only an outline has.
+check('close in, each point of a long one has its handle, and each pair its “+”', shown(roomFor(long, page(8))), [60, 0, 60])
+check('further out there’s a handle where there’s room, a dot for the rest', shown(roomFor(long, page(1))), [30, 30, 1])
+check('its two ends always have theirs', [1, 0.3, 0.05].map((ppb) => [0, 59].map((i) => roomFor(long, page(ppb)).handles.has(i))), [[true, true], [true, true], [true, true]])
+check('nothing off the page', [...roomFor(long, page(8, 95, 135)).handles], [10, 11, 12, 13])
+check('the one in hand stays, whatever the room', [roomFor(long, page(1)).handles.has(1), roomFor(long, page(1), [1, null]).handles.has(1)], [false, true])
 
 console.log(failed ? `\n${failed} failed` : '\nall ok')
 process.exit(failed ? 1 : 0)

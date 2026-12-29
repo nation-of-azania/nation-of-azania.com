@@ -2035,6 +2035,10 @@ it asks again of its own accord when the browser comes back online.
     first if it was the start). Clicking a point twice, right-clicking it,
     or *Delete* removes it; a line keeps at least two points, an outline or
     an area three;
+  - **a line of many points** (over 40: a river, a freehand stroke) shows as
+    many handles as there's room for on the page and a dot for each of the
+    others (`editor/points.ts` → `roomFor`), so closer in every one of them
+    can be dragged;
   - **at the world's edge** (`editor/edge.ts`) a pin, or a line's first
     point, goes down on either side of the seam, at the real spot, and
     what's drawn stays on the side it was drawn as the map moves. A pin

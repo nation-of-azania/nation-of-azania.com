@@ -39,7 +39,7 @@ import { editorWantsClicks, markingWorks, type Editor, type RoadDraft } from '..
 import { worksWords } from '../ui/Works'
 import type { EdgeOf, OnEdge } from './edge'
 import { finished } from './finish'
-import { insertPoint, midpoints, movePoint, nearestOnPath, removePoint } from './points'
+import { insertPoint, midpoints, movePoint, nearestOnPath, removePoint, roomFor } from './points'
 import {
   betweenPoints,
   builtOf,
@@ -76,9 +76,6 @@ type Props = {
 /** Where the tools draw, for whatever is pressed on the map: the copy of the world, and what a drag there is a part of (./edge.ts). */
 const Drawn = createContext<Pick<Props, 'world' | 'onHold' | 'onEdge'> & { what: EdgeOf } | null>(null)
 
-/** Points a highlight may have before its handles thin out and the "+" marks are left off. */
-const HANDLED_POINTS = 40
-
 /**
  * Each press of the pointer, from down to release, is numbered. The changes
  * a drag makes carry its number, and the shell undoes them as one step.
@@ -97,7 +94,10 @@ type PressHandlers = {
  * Pointer handling for something drawn on the overlay: the map holds still
  * while it's pressed, the element keeps the pointer till release, and the
  * map's own click never follows. Native listeners, since the element must
- * stop Leaflet's drag before it starts. A finger's wobble isn't a drag. A
+ * stop Leaflet's drag before it starts; the drag and its release are heard
+ * on the window, since what's dragged may be gone from the page by then (a
+ * stretch closed up, a point with no room left), and the map must move
+ * again all the same. A finger's wobble isn't a drag. A
  * drag past the world's edge stops at the edge, with a note saying why,
  * unless what's dragged (`part`, if not what the tools have in hand) is a
  * point alone: that goes over it, to the same spot of the real world, and
@@ -144,20 +144,22 @@ function usePress<T extends SVGElement>(ref: RefObject<T | null>, handlers: Pres
       element.setPointerCapture(event.pointerId)
       latest.current.onDown?.(at(event), press)
       const onMove = (move: PointerEvent) => {
+        if (move.pointerId !== event.pointerId) return
         if (!moved && Math.hypot(move.clientX - startX, move.clientY - startY) < 3) return
         moved = true
         latest.current.onMove?.(at(move), press)
       }
       const onUp = (up: PointerEvent) => {
-        element.removeEventListener('pointermove', onMove)
-        element.removeEventListener('pointerup', onUp)
-        element.removeEventListener('pointercancel', onUp)
+        if (up.pointerId !== event.pointerId) return
+        window.removeEventListener('pointermove', onMove, true)
+        window.removeEventListener('pointerup', onUp, true)
+        window.removeEventListener('pointercancel', onUp, true)
         if (wasDragging) map.dragging.enable()
         latest.current.onUp?.(up, moved, press)
       }
-      element.addEventListener('pointermove', onMove)
-      element.addEventListener('pointerup', onUp)
-      element.addEventListener('pointercancel', onUp)
+      window.addEventListener('pointermove', onMove, true)
+      window.addEventListener('pointerup', onUp, true)
+      window.addEventListener('pointercancel', onUp, true)
     }
     element.addEventListener('pointerdown', onPointerDown)
     return () => element.removeEventListener('pointerdown', onPointerDown)
@@ -182,6 +184,7 @@ function Handle({
   title,
   onDown,
   onDrag,
+  onHeld,
   onPick,
   onRemove,
 }: {
@@ -196,6 +199,8 @@ function Handle({
   title?: string
   onDown?: (press: number) => void
   onDrag: (point: Point, press: number) => void
+  /** Pressed, and let go again. */
+  onHeld?: (held: boolean) => void
   /** A click or tap without a drag; `again` when it's the second within a moment. */
   onPick?: (event: PointerEvent, again: boolean) => void
   /** A right click. */
@@ -205,9 +210,13 @@ function Handle({
   const lastPick = useRef(0)
   const remove = useLatest(onRemove)
   usePress(ref, {
-    onDown: (_, press) => onDown?.(press),
+    onDown: (_, press) => {
+      onHeld?.(true)
+      onDown?.(press)
+    },
     onMove: onDrag,
     onUp: (event, moved) => {
+      onHeld?.(false)
       if (moved) return
       const now = performance.now()
       const again = now - lastPick.current < 400
@@ -360,7 +369,9 @@ type LineOps = {
  * The grammar every line shares, drawn over it: a handle on each point to
  * drag, a "+" halfway between each pair, the line itself pressed to add a
  * point exactly there, and the picked point ringed. A road passes its
- * course so the "+" and the ghost sit on the bends.
+ * course so the "+" and the ghost sit on the bends. A line of many points
+ * shows as many as there's room for where the map stands, all of them once
+ * it's close enough, and a dot for each of the others.
  */
 function LineHandles({
   projection,
@@ -394,9 +405,8 @@ function LineHandles({
   ops: LineOps
   pointTitle?: string
 }) {
-  const many = points.length > HANDLED_POINTS
-  // A freehand stroke with hundreds of points gets a handle at each end and every few along.
-  const step = many ? Math.max(1, Math.floor(points.length / 12)) : 1
+  const [held, setHeld] = useState<number | null>(null)
+  const { handles, dots, pluses } = roomFor(points, projection, [held, picked])
   const find =
     locate ??
     ((at: Point) => {
@@ -419,9 +429,13 @@ function LineHandles({
           projection={projection}
         />
       ) : null}
-      {editable && !many
+      {dots.map((index) => {
+        const [x, y] = projection.project(points[index])
+        return <circle cx={x} cy={y} fill={GROUND.whitewash} key={`dot-${index}`} pointerEvents="none" r={2.5} stroke={colour} strokeWidth={1.5} />
+      })}
+      {editable
         ? (between ?? midpoints(points, closed)).map((point, i) =>
-            point ? (
+            point && pluses.has(i) ? (
               <Handle
                 colour={colour}
                 key={`plus-${i}`}
@@ -436,11 +450,12 @@ function LineHandles({
           )
         : null}
       {points.map((point, index) =>
-        index % step === 0 || index === points.length - 1 ? (
+        handles.has(index) ? (
           <Handle
             colour={colour}
             key={index}
             onDrag={(next, press) => ops.move(index, next, press)}
+            onHeld={(down) => setHeld(down ? index : null)}
             onPick={(event, again) => {
               if (again && canRemove) ops.remove(index)
               else ops.pick(index, event)
@@ -908,11 +923,24 @@ function WorksMarks({
  * its line, dragged away from the line to open it out there, towards it to
  * draw it in. Both banks move together, the line staying down the middle.
  * Only once the water is wide enough on the page to tell a bank's grip
- * from the point's own; before that, the one Width in the panel does.
+ * from the point's own; before that, the one Width in the panel does. The
+ * grips in hand stay, however narrow it's drawn, so it can be opened again.
  */
-function BankGrip({ at, projection, colour, onDrag }: { at: Point; projection: Projection; colour: string; onDrag: (at: Point, press: number) => void }) {
+function BankGrip({
+  at,
+  projection,
+  colour,
+  onDrag,
+  onHeld,
+}: {
+  at: Point
+  projection: Projection
+  colour: string
+  onDrag: (at: Point, press: number) => void
+  onHeld: (held: boolean) => void
+}) {
   const ref = useRef<SVGGElement>(null)
-  usePress(ref, { onMove: onDrag }, 'alone')
+  usePress(ref, { onDown: () => onHeld(true), onMove: onDrag, onUp: () => onHeld(false) }, 'alone')
   const [x, y] = projection.project(at)
   return (
     <g className="az-handle az-works" ref={ref}>
@@ -929,14 +957,17 @@ function BankGrip({ at, projection, colour, onDrag }: { at: Point; projection: P
 function BankMarks({ draft, projection, colour, onWidths }: { draft: RoadDraft; projection: Projection; colour: string; onWidths: (widths: WidthSpot[], press: number) => void }) {
   const widths = useMemo(() => widthsOf(draft), [draft])
   const course = useMemo(() => roadPoints(draft), [draft])
+  const [held, setHeld] = useState<number | null>(null)
   if (!widths || course.length < 2) return null
+  const { handles } = roomFor(draft.line, projection, [held])
   return (
     <>
       {draft.line.map((point, index) => {
+        if (!handles.has(index)) return null
         const s = distanceAlong(course, point)
         const wide = widthAt(widths, s)
         // Too near the point's own handle to be told from it, or pressed apart from it.
-        if ((wide / 2) * projection.ppb < 26) return null
+        if (index !== held && (wide / 2) * projection.ppb < 26) return null
         const banks = acrossCourse(course, s, wide / 2, wide / 2)
         const middle = banks && ([(banks[0][0] + banks[1][0]) / 2, (banks[0][1] + banks[1][1]) / 2] as Point)
         return banks && middle
@@ -946,6 +977,7 @@ function BankMarks({ draft, projection, colour, onWidths }: { draft: RoadDraft; 
                 colour={colour}
                 key={`${index}-${side}`}
                 onDrag={(at, press) => onWidths(withWidthAt(widths, s, clampWidth(2 * Math.hypot(at[0] - middle[0], at[1] - middle[1]))), press)}
+                onHeld={(down) => setHeld(down ? index : null)}
                 projection={projection}
               />
             ))

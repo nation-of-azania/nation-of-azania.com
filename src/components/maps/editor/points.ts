@@ -1,4 +1,4 @@
-import type { Point } from '@/maps/geo'
+import type { Bounds, Point } from '@/maps/geo'
 
 /**
  * Editing a line of points, whatever it belongs to — a road, a place's
@@ -69,4 +69,43 @@ export function samePoints(a: Point[], b: Point[]): boolean {
   if (a === b) return true
   if (a.length !== b.length) return false
   return a.every((p, i) => p === b[i] || (p[0] === b[i][0] && p[1] === b[i][1]))
+}
+
+/** A line with no more points than this shows them all, wherever the map stands. */
+export const FEW_POINTS = 40
+/** In px on the page: how far apart the handles of a line of many points are, how long a stretch is to carry a "+", and how far apart its dots are. */
+const ROOM = { handle: 20, plus: 44, dot: 7 }
+
+/**
+ * Which of a line's points get a handle, which only a dot, and which pairs
+ * (by the first one's index; an outline's last with its first) a "+" halfway. All of them, for a line of few
+ * points; of many (a river, a freehand stroke), those on the page that have
+ * room there, so that closer in every one of them is there to be dragged.
+ * The ends come first, and those named in `always` (the one in hand, the
+ * one picked) are in whatever the room.
+ */
+export function roomFor(
+  points: Point[],
+  page: { project: (point: Point) => [number, number]; bounds: Bounds },
+  always: (number | null)[] = [],
+): { handles: Set<number>; dots: number[]; pluses: Set<number> } {
+  const all = points.map((_, i) => i)
+  if (points.length <= FEW_POINTS) return { handles: new Set(all), dots: [], pluses: new Set(all) }
+  const { minX, maxX, minZ, maxZ } = page.bounds
+  const seen = all.filter((i) => points[i][0] >= minX && points[i][0] <= maxX && points[i][1] >= minZ && points[i][1] <= maxZ)
+  const at = new Map(seen.map((i) => [i, page.project(points[i])]))
+  const clear = (i: number, taken: Iterable<number>, room: number) => {
+    const [x, y] = at.get(i)!
+    for (const j of taken) if (Math.hypot(at.get(j)![0] - x, at.get(j)![1] - y) < room) return false
+    return true
+  }
+  const handles = new Set(always.filter((i): i is number => i != null && at.has(i)))
+  for (const i of [0, points.length - 1, ...seen]) if (at.has(i) && !handles.has(i) && clear(i, handles, ROOM.handle)) handles.add(i)
+  const dots: number[] = []
+  for (const i of seen) if (!handles.has(i) && clear(i, [...handles, ...dots], ROOM.dot)) dots.push(i)
+  const length = (i: number) => {
+    const [a, b] = [at.get(i), at.get((i + 1) % points.length)]
+    return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
+  }
+  return { handles, dots, pluses: new Set(seen.filter((i) => length(i) >= ROOM.plus)) }
 }

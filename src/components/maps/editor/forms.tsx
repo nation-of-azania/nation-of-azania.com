@@ -36,6 +36,7 @@ import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
 import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
 import { asksWares, CompanyField, WaresField } from './ShopFields'
+import { FEW_POINTS } from './points'
 import { builtOf, meetingsOf, otherRoads, townOfDraft, widthsOf, withBuiltAs, withKeptJunctions, withWidthsAs } from './road'
 import { WorksEditor } from './WorksEditor'
 
@@ -99,7 +100,7 @@ function LaneEndGlyph() {
  * map, so whoever opens a road has it a hover away and the panel keeps
  * its room for the form.
  */
-export function LineHowTo({ curved, what }: { curved?: boolean; what: 'road' | 'outline' }) {
+export function LineHowTo({ curved, what, noun = what }: { curved?: boolean; what: 'road' | 'outline'; noun?: string }) {
   return (
     <HintMark
       label="How the points are edited"
@@ -114,7 +115,7 @@ export function LineHowTo({ curved, what }: { curved?: boolean; what: 'road' | '
           <li className="flex gap-2">
             <HandleGlyph kind="plus" />
             <span>
-              <strong>Press the {what}</strong> itself{curved ? ', on the bend,' : ''} or a <strong>+</strong> to add a point right there;
+              <strong>Press the {noun}</strong> itself{curved ? ', on the bend,' : ''} or a <strong>+</strong> to add a point right there;
               drag it into place.
             </span>
           </li>
@@ -598,6 +599,7 @@ export function RoadForm({
   const built = useMemo(() => builtOf(draft), [draft])
   const widths = useMemo(() => (draft.kind === 'canal' ? widthsOf(draft) : null), [draft])
   const marking = markingWorks(editor)
+  const noun = draft.kind === 'canal' ? 'river' : draft.kind === 'rail' ? 'railway' : 'road'
   const course = useMemo(() => roadPoints(draft), [draft])
   const setBuilt = (stretches: Stretch[] | null, gesture?: number) => onChange({ ...editor, draft: withBuiltAs(draft, stretches) }, gesture)
   // A new one starts with nothing done, and goes straight to marking once there's a road to mark; ticked off, it's finished.
@@ -674,13 +676,14 @@ export function RoadForm({
         <>
           {editor.drawing ? (
             <Notice>
-              Click along the road, point by point{curved ? '; the bends follow' : ''}. Double-click,
+              Click along the {noun}, point by point{curved ? '; the bends follow' : ''}. Double-click,
               or press Enter, to finish. Backspace takes the last point back.
             </Notice>
           ) : (
             <Notice>
               The course is edited on the map.
-              <LineHowTo curved={curved} what="road" />
+              {draft.line.length > FEW_POINTS ? ' It has many points: zoom in to see each one.' : null}
+              <LineHowTo curved={curved} noun={noun} what="road" />
             </Notice>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
