@@ -271,7 +271,7 @@ export const Users: CollectionConfig = {
           access: { create: isAdminField, update: isAdminField },
           admin: {
             description:
-              'Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it.',
+              'Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it, and it reviews no places.',
             condition: (data) => data?.role !== 'editor',
           },
         },

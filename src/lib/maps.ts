@@ -29,10 +29,12 @@ import {
 import { spawnsFrom } from '@/maps/claims'
 import type { AbroadPhotoRow } from '@/maps/photos'
 import type { Outline } from '@/maps/geo'
+import { showReviews, type PlaceReviews } from '@/maps/reviews'
 import { isStance, isTownKind, type Stance } from '@/maps/registry'
 import type { Article, Town as TownDoc } from '@/payload-types'
 
 import { fromDatabase } from './database'
+import { reviewsOf } from './reviews'
 
 /**
  * Read-side data for Azania Maps' pages (src/app/(frontend)/maps): the
@@ -199,6 +201,12 @@ export async function getArticlesAboutNation(name: string, limit = 8): Promise<A
     })
     return docs
   }, [])
+}
+
+/** What players say of a place, for its page: read as the page renders, so no reader costs anything. */
+export async function getPlaceReviews(data: MapData, place: MapPlace): Promise<PlaceReviews> {
+  const company = data.companies.find(({ id }) => id === place.company)?.slug ?? null
+  return fromDatabase((payload) => reviewsOf(payload, place, company), showReviews([], false, 0))
 }
 
 export type CensusPoint = { date: string; residents: number; chunks: number }

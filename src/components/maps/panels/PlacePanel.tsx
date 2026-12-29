@@ -6,6 +6,7 @@ import type { MapPlace } from '@/maps/data'
 import { PlaceIcon } from '@/maps/icons'
 import { ringArea } from '@/maps/geo'
 import { PLACE_CATEGORIES, PLACE_GROUPS } from '@/maps/registry'
+import type { PlaceReviews } from '@/maps/reviews'
 import { siteFacts, siteTitle } from '@/maps/sites'
 import { townOf, wayAbroad } from '@/maps/homes'
 
@@ -31,10 +32,13 @@ import { AddedBy, Ownership, TownOf } from './standing'
 export function PlacePanel({
   place: served,
   papers,
+  reviews,
 }: {
   place: MapPlace
   /** The papers' coverage, drawn. */
   papers: Coming<ReactNode>
+  /** What players say of it. */
+  reviews: Coming<PlaceReviews>
 }) {
   const { data, world } = useMaps()
   const place = data.places.find((candidate) => candidate.id === served.id) ?? served

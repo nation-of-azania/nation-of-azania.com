@@ -26,6 +26,7 @@ import { Walks } from './collections/Walks'
 import { Events } from './collections/maps/Events'
 import { MapViews } from './collections/maps/MapViews'
 import { Places } from './collections/maps/Places'
+import { Reviews } from './collections/maps/Reviews'
 import { Roads } from './collections/maps/Roads'
 import { TownCensus } from './collections/maps/TownCensus'
 import { Battles } from './collections/maps/Battles'
@@ -128,6 +129,7 @@ export default buildConfig({
     Towns,
     AbroadPhotos,
     Places,
+    Reviews,
     Roads,
     Events,
     MapViews,

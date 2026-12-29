@@ -53,7 +53,7 @@ export function Preview({ selection }: { selection: MapSelection | null }) {
     }
     case 'place': {
       const place = data.places.find((candidate) => candidate.id === selection.id)
-      return place ? <PlacePanel papers={undefined} place={place} /> : <Unknown kind="Place" />
+      return place ? <PlacePanel papers={undefined} place={place} reviews={undefined} /> : <Unknown kind="Place" />
     }
     case 'road': {
       const road = data.roads.find((candidate) => candidate.id === selection.id)

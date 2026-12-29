@@ -79,6 +79,7 @@ export interface Config {
     towns: Town;
     'abroad-photos': AbroadPhoto;
     places: Place;
+    reviews: Review;
     roads: Road;
     events: Event;
     'map-views': MapView;
@@ -117,6 +118,7 @@ export interface Config {
     towns: TownsSelect<false> | TownsSelect<true>;
     'abroad-photos': AbroadPhotosSelect<false> | AbroadPhotosSelect<true>;
     places: PlacesSelect<false> | PlacesSelect<true>;
+    reviews: ReviewsSelect<false> | ReviewsSelect<true>;
     roads: RoadsSelect<false> | RoadsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     'map-views': MapViewsSelect<false> | MapViewsSelect<true>;
@@ -490,7 +492,7 @@ export interface User {
    */
   cartography?: ('none' | 'town' | 'nation' | 'world') | null;
   /**
-   * Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it.
+   * Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it, and it reviews no places.
    */
   mapBarred?: boolean | null;
   /**
@@ -1212,6 +1214,41 @@ export interface AbroadPhoto {
   createdAt: string;
 }
 /**
+ * What players say of places. Only admins see who wrote what. To take one down, tick “Taken down”; to stop someone writing more, tick “Kept from the map” on their account.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  /**
+   * Nobody sees it any more, and its writer can’t change it or write another here.
+   */
+  hidden?: boolean | null;
+  place?: (number | null) | Place;
+  /**
+   * As given. Azeegle’s own places show five all the same. Empty: checked in, nothing written yet.
+   */
+  stars?: number | null;
+  words?: string | null;
+  /**
+   * The name they chose. Empty: “A visitor”.
+   */
+  pen?: string | null;
+  /**
+   * The player who checked in. Readers never see it.
+   */
+  player?: string | null;
+  author?: (number | null) | User;
+  visitUntil?: string | null;
+  /**
+   * Readers see the month.
+   */
+  writtenAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Drawn on Azeegle Maps (/maps) by mayors and cartographers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1781,6 +1818,10 @@ export interface PayloadLockedDocument {
         value: number | Place;
       } | null)
     | ({
+        relationTo: 'reviews';
+        value: number | Review;
+      } | null)
+    | ({
         relationTo: 'roads';
         value: number | Road;
       } | null)
@@ -2224,6 +2265,23 @@ export interface PlacesSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect<T extends boolean = true> {
+  hidden?: T;
+  place?: T;
+  stars?: T;
+  words?: T;
+  pen?: T;
+  player?: T;
+  author?: T;
+  visitUntil?: T;
+  writtenAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
