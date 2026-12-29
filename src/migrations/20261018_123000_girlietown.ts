@@ -13,10 +13,13 @@ import { ITALIC, paragraph, root, text } from '../seed/lexical'
  *  - two sample articles under IPaaat's own bylines, so the style can be seen
  *    on both papers before Casi writes her first
  *
- * It goes through the local API, so the collections' hooks compute paths and
- * labels and check everything as the admin panel would. Anything that
- * already exists is reused, and Casi's account is looked up by name: when it
- * can't be found unambiguously, her access is left for an admin to grant.
+ * The contexts and the byline are plain SQL, naming only the columns there are
+ * at this point: the local API reads every column of today's schema, which on
+ * a fresh database later migrations have yet to add. Accounts and articles go
+ * through it all the same, which production, the one database that had any
+ * here, has long done. Anything that already exists is reused, and Casi's
+ * account is looked up by name: when it can't be found unambiguously, her
+ * access is left for an admin to grant.
  */
 
 const CASI = 'DefinitelyCasi'
@@ -24,7 +27,7 @@ const CASI = 'DefinitelyCasi'
 const log = (payload: Payload, message: string) => payload.logger.info(`[girlietown] ${message}`)
 
 /** Up to two matches: enough to tell one from none or several. */
-async function lookup<TSlug extends 'contexts' | 'users' | 'profiles' | 'articles'>(
+async function lookup<TSlug extends 'users' | 'articles'>(
   payload: Payload,
   req: PayloadRequest,
   collection: TSlug,
@@ -34,54 +37,56 @@ async function lookup<TSlug extends 'contexts' | 'users' | 'profiles' | 'article
   return docs
 }
 
+type Context = { id: number; name: string; path: string }
+
+async function topLevel(db: MigrateUpArgs['db'], slug: string): Promise<Context | undefined> {
+  const { rows } = await db.execute(sql`SELECT "id", "name", "path" FROM "contexts" WHERE "slug" = ${slug} AND "parent_id" IS NULL LIMIT 1`)
+  return rows[0] as Context | undefined
+}
+
 async function ensureContext(
+  db: MigrateUpArgs['db'],
   payload: Payload,
-  req: PayloadRequest,
   parent: number,
   data: { name: string; slug: string; tagline: string },
-) {
-  const [found] = await lookup(payload, req, 'contexts', {
-    and: [{ slug: { equals: data.slug } }, { parent: { equals: parent } }],
-  })
+): Promise<Context> {
+  const { rows } = await db.execute(sql`SELECT "id", "name", "path" FROM "contexts" WHERE "slug" = ${data.slug} AND "parent_id" = ${parent} LIMIT 1`)
+  const found = rows[0] as Context | undefined
   if (found) {
     log(payload, `context ${found.path} exists, kept as it is`)
     return found
   }
-  const created = await payload.create({
-    collection: 'contexts',
-    data: { ...data, parent, style: 'blossom', listed: true },
-    depth: 0,
-    req,
-  })
+  // Path and label as the Contexts hook computes them (src/collections/Contexts.ts → placeInTree).
+  const { rows: made } = await db.execute(sql`
+    INSERT INTO "contexts" ("name", "slug", "parent_id", "tagline", "style", "listed", "path", "label")
+    SELECT ${data.name}, ${data.slug}, "id", ${data.tagline}, 'blossom', true, "path" || '/' || ${data.slug}, "label" || ' › ' || ${data.name}
+    FROM "contexts" WHERE "id" = ${parent}
+    RETURNING "id", "name", "path"`)
+  const created = made[0] as Context
   log(payload, `created context ${created.path} (Cherry Blossom)`)
   return created
 }
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   // A fresh database has no accounts while migrations run (the production
-  // bootstrap makes them afterwards), and reading users or articles through
-  // the local API would expect columns later migrations add. So on a fresh
-  // database only the contexts and Casi's byline are set up.
+  // bootstrap makes them afterwards): only the contexts and Casi's byline are
+  // set up there.
   const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
   const accounts = Boolean((rows[0] as { any?: boolean } | undefined)?.any)
 
-  const [gov] = await lookup(payload, req, 'contexts', {
-    and: [{ slug: { equals: 'gov' } }, { parent: { exists: false } }],
-  })
-  const [times] = await lookup(payload, req, 'contexts', {
-    and: [{ slug: { equals: 'times' } }, { parent: { exists: false } }],
-  })
+  const gov = await topLevel(db, 'gov')
+  const times = await topLevel(db, 'times')
   if (!gov || !times) {
     log(payload, 'Government or the Times is missing; nothing set up')
     return
   }
 
-  const girlieTown = await ensureContext(payload, req, gov.id, {
+  const girlieTown = await ensureContext(db, payload, gov.id, {
     name: 'GirlieTown',
     slug: 'girlietown',
     tagline: 'A town of Azania, under the cherry trees',
   })
-  const girlieTea = await ensureContext(payload, req, times.id, {
+  const girlieTea = await ensureContext(db, payload, times.id, {
     name: 'GirlieTea',
     slug: 'girlietea',
     tagline: 'A column from GirlieTown',
@@ -124,24 +129,22 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
     log(payload, `${CASI} is "${casi.username}", already ${casi.role}; no grants needed`)
   }
 
-  const [profile] = await lookup(payload, req, 'profiles', {
-    and: [{ name: { equals: CASI } }, { title: { equals: 'GirlieTown' } }],
-  })
-  if (profile) {
-    log(payload, `profile ${profile.label} exists, kept as it is`)
+  const { rows: profiles } = await db.execute(sql`SELECT "label" FROM "profiles" WHERE "name" = ${CASI} AND "title" = 'GirlieTown' LIMIT 1`)
+  if (profiles[0]) {
+    log(payload, `profile ${(profiles[0] as { label: string }).label} exists, kept as it is`)
   } else {
-    const created = await payload.create({
-      collection: 'profiles',
-      data: {
-        name: CASI,
-        title: 'GirlieTown',
-        contexts: [girlieTown.id, girlieTea.id],
-        ...(casi ? { owner: casi.id } : { minecraftName: CASI }),
-      },
-      depth: 0,
-      req,
-    })
-    log(payload, `created profile ${created.label}`)
+    // Head and label as the Profiles hooks fill them in (src/collections/Profiles.ts): an owner's own name, if there's an owner.
+    const minecraftName = casi ? casi.minecraftName || null : CASI
+    const label = `${CASI} · GirlieTown (${girlieTown.name}, ${girlieTea.name})`
+    const { rows: made } = await db.execute(sql`
+      INSERT INTO "profiles" ("name", "title", "minecraft_name", "owner_id", "active", "label")
+      VALUES (${CASI}, 'GirlieTown', ${minecraftName}, ${casi?.id ?? null}, true, ${label})
+      RETURNING "id"`)
+    const { id } = made[0] as { id: number }
+    await db.execute(sql`
+      INSERT INTO "profiles_rels" ("order", "parent_id", "path", "contexts_id")
+      VALUES (1, ${id}, 'contexts', ${girlieTown.id}), (2, ${id}, 'contexts', ${girlieTea.id})`)
+    log(payload, `created profile ${label}`)
   }
 
   // Samples under IPaaat's own bylines (Co-Leader, Editor-in-Chief), which the
