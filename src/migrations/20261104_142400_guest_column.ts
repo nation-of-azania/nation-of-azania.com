@@ -24,7 +24,8 @@ import { ITALIC, paragraph, root, text } from '../seed/lexical'
  *
  * Anything that already exists is kept as it is; an existing account named
  * 3zys keeps its password. On a fresh database, which has no accounts while
- * migrations run, only the column is made.
+ * migrations run, only the column is made, in plain SQL: the local API would
+ * expect columns of contexts that later migrations add.
  */
 
 const WRITER = '3zys'
@@ -43,7 +44,7 @@ const HASH =
 
 const log = (payload: Payload, message: string) => payload.logger.info(`[guest column] ${message}`)
 
-async function lookup<TSlug extends 'contexts' | 'users' | 'profiles'>(payload: Payload, req: PayloadRequest, collection: TSlug, where: Where) {
+async function lookup<TSlug extends 'users' | 'profiles'>(payload: Payload, req: PayloadRequest, collection: TSlug, where: Where) {
   const { docs } = await payload.find({ collection, where, limit: 2, depth: 0, req })
   return docs
 }
@@ -52,36 +53,33 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
   const accounts = Boolean((rows[0] as { any?: boolean } | undefined)?.any)
 
-  const [times] = await lookup(payload, req, 'contexts', { and: [{ slug: { equals: 'times' } }, { parent: { exists: false } }] })
+  const { rows: papers } = await db.execute(sql`SELECT "id" FROM "contexts" WHERE "slug" = 'times' AND "parent_id" IS NULL LIMIT 1`)
+  const times = papers[0] as { id: number } | undefined
   if (!times) {
     log(payload, 'the Times is missing; nothing set up')
     return
   }
 
-  let [column] = await lookup(payload, req, 'contexts', { and: [{ slug: { equals: 'guest' } }, { parent: { equals: times.id } }] })
+  const { rows: columns } = await db.execute(sql`SELECT "id", "path" FROM "contexts" WHERE "slug" = 'guest' AND "parent_id" = ${times.id} LIMIT 1`)
+  let column = columns[0] as { id: number; path: string } | undefined
   if (column) log(payload, `context ${column.path} exists, kept as it is`)
   else {
-    column = await payload.create({
-      collection: 'contexts',
-      data: {
-        name: 'Guest Column',
-        slug: 'guest',
-        parent: times.id,
-        style: STYLE,
-        listed: true,
-        tagline: 'Writers from beyond Azania, in the Times',
-        intro: root(
-          paragraph(
-            'The Guest Column is where the Azanian Times hosts writers from beyond Azania: mayors, ',
-            'citizens and observers of other nations, or of none. Their articles are reviewed and ',
-            'published by the Times’ editors.',
-          ),
-          paragraph(text('The views in the Guest Column are its writers’ own, not the Times’ or Azania’s.', ITALIC)),
-        ),
-      },
-      depth: 0,
-      req,
-    })
+    const intro = root(
+      paragraph(
+        'The Guest Column is where the Azanian Times hosts writers from beyond Azania: mayors, ',
+        'citizens and observers of other nations, or of none. Their articles are reviewed and ',
+        'published by the Times’ editors.',
+      ),
+      paragraph(text('The views in the Guest Column are its writers’ own, not the Times’ or Azania’s.', ITALIC)),
+    )
+    // Path and label as the Contexts hook computes them (src/collections/Contexts.ts → placeInTree).
+    const { rows: made } = await db.execute(sql`
+      INSERT INTO "contexts" ("name", "slug", "parent_id", "style", "listed", "tagline", "intro", "path", "label")
+      SELECT 'Guest Column', 'guest', "id", ${STYLE}, true, 'Writers from beyond Azania, in the Times', ${JSON.stringify(intro)}::jsonb,
+        "path" || '/guest', "label" || ' › Guest Column'
+      FROM "contexts" WHERE "id" = ${times.id}
+      RETURNING "id", "path"`)
+    column = made[0] as { id: number; path: string }
     log(payload, `created context ${column.path} (${STYLE} style)`)
   }
 
