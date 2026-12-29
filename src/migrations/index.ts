@@ -72,6 +72,7 @@ import * as migration_20261223_231322_paper_owner from './20261223_231322_paper_
 import * as migration_20261224_160840_company_owners from './20261224_160840_company_owners';
 import * as migration_20261229_193000_year_in_review_draft from './20261229_193000_year_in_review_draft';
 import * as migration_20261229_194423_place_reviews from './20261229_194423_place_reviews';
+import * as migration_20261229_200000_drop_year_in_review from './20261229_200000_drop_year_in_review';
 
 export const migrations = [
   {
@@ -443,5 +444,10 @@ export const migrations = [
     up: migration_20261229_194423_place_reviews.up,
     down: migration_20261229_194423_place_reviews.down,
     name: '20261229_194423_place_reviews'
+  },
+  {
+    up: migration_20261229_200000_drop_year_in_review.up,
+    down: migration_20261229_200000_drop_year_in_review.down,
+    name: '20261229_200000_drop_year_in_review'
   },
 ];
