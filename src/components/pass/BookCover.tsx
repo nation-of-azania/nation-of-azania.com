@@ -45,7 +45,6 @@ const LAMP = '#f6a81f'
 
 /** The themes' own cloth and foil; a theme not drawn yet is bound in plain slate. */
 const THEME_LOOK: Record<string, { cloth: string; foil: string }> = {
-  portals: { cloth: '#3b1c63', foil: '#ead9ff' },
   stargates: { cloth: '#10293f', foil: '#cfe6f3' },
 }
 
@@ -116,17 +115,6 @@ function Emblem({ book, foil, ghost, id }: { book: CoverBook; foil: string; ghos
         {ghost ? null : <path d="M14 38A13 13 0 0 1 40 38Z" fill={LAMP} />}
         <path d={sign} fill="none" stroke={ghost ? foil : INK} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} transform="translate(0 5) scale(1.55)" />
         <path d="M-50 38H50" stroke={ghost ? foil : INK} strokeLinecap="round" strokeWidth={3.5} />
-      </>
-    )
-  }
-  if (book.key === 'portals') {
-    return (
-      <>
-        {/* A portal's frame of blocks, and what swirls in it. */}
-        <rect fill={ghost ? 'none' : '#a855f7'} fillOpacity={0.55} height={56} width={34} x={-17} y={-26} />
-        <path {...line} d="M-31-40H31V44H-31ZM-17-26H17V30H-17Z" strokeWidth={3} />
-        <path {...line} d="M-31-12H-17M-31 16H-17M17-12H31M17 16H31M-3-40V-26M3 30V44" strokeWidth={1.5} />
-        <path {...line} d="M-9-14Q0-22 8-12Q13-2 2 2Q-8 6-6 14Q-2 22 9 18M-10 2Q-6-6 2-6M4 12Q10 10 10 4" strokeWidth={2} />
       </>
     )
   }

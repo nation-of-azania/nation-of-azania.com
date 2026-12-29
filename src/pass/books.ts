@@ -26,11 +26,10 @@ export const BOOKS_MAX = 5
 export const TITLE_MAX = NAME_MAX
 export const BLURB_MAX = 240
 
-/** Books of one kind of place, wherever in Azania it is. */
-export const THEMES = {
-  portals: { name: 'Nether portals', category: 'portal' },
-  stargates: { name: 'Stargates', category: 'stargate' },
-} as const satisfies Record<string, { name: string; category: PlaceCategory }>
+/** Books of one kind of place, wherever in Azania it is. A stargate is as often on the map as the Nether portal it is, so the two are one kind here. */
+export const THEMES: Record<string, { name: string; categories: readonly PlaceCategory[] }> = {
+  stargates: { name: 'Stargates', categories: ['stargate', 'portal'] },
+}
 
 export type StampBook = {
   /** "town-12", a theme's own, or "book-7" for a company's. */
@@ -86,8 +85,8 @@ export function booksOf(places: readonly BookPlace[], towns: readonly { id: numb
         const halls = of.filter(({ category, underConstruction }) => category === 'townhall' && !underConstruction)
         return of.length ? [book(of, halls.length ? halls : of, { key: `town-${id}`, kind: 'town', name, ...plain })] : []
       }),
-    ...Object.entries(THEMES).flatMap(([key, { name, category }]) => {
-      const of = open.filter((place) => place.category === category)
+    ...Object.entries(THEMES).flatMap(([key, { name, categories }]) => {
+      const of = open.filter(({ category }) => categories.includes(category))
       return of.length ? [book(of, of, { key, kind: 'theme', name, ...plain })] : []
     }),
     ...made.map(({ id, name, blurb, cover, company, start, places: stops, out }) => book(known(stops), known([start]), { key: `book-${id}`, kind: 'company', name, blurb, company, cover }, out)),

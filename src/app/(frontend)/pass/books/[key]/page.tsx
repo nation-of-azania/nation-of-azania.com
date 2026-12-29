@@ -40,8 +40,7 @@ const Count = (n: number, one: string, more?: string) => count(n, one, more).rep
 /** What a book is, in a sentence, where its maker wrote none. */
 function about(book: StampBook, n: number): string {
   if (book.kind === 'town') return `Every place in ${book.name} that has a stamp: ${count(n, 'place')} just now. Towns grow, and so does the book.`
-  if (book.key === 'portals') return `Every Nether portal on the map of Azania, ${count(n, 'portal')} just now. The quick way round, taken the slow way.`
-  if (book.key === 'stargates') return `Every stargate on the map of Azania, ${count(n, 'gate')} just now. You arrive at once. Collecting them takes longer.`
+  if (book.key === 'stargates') return `Every stargate and Nether portal on the map of Azania, ${count(n, 'gate')} just now. You arrive at once. Collecting them takes longer.`
   if (book.kind === 'theme') return `${book.name}, wherever in Azania they are: ${count(n, 'place')} just now.`
   return `A tour of ${count(book.places.length, 'place')}, put together by ${book.company?.name ?? 'a company'}.`
 }

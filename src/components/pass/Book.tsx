@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 
 import { useMediaQuery } from '@/components/maps/hooks'
 import { eventHref, placeHref } from '@/maps/url'
-import { bookHref, progressOf, saidName, THEMES, type HeldBook, type ShownBook, type StampBook } from '@/pass/books'
+import { bookHref, progressOf, saidName, type HeldBook, type ShownBook, type StampBook } from '@/pass/books'
 import { hashOf, kindLabel, PAPER, seedOf, shapeOf, spokenDate, type StampShape } from '@/pass/look'
 import { passHref, type Pass, type PassPlace, type ShownStamp, type Stamp as StampOf } from '@/pass/pass'
 
@@ -628,11 +628,10 @@ function clueOf(book: StampBook, places: Map<number, PassPlace>): string {
   const [first] = starts
   if (!first) return 'Nobody is giving it out just now.'
   const anywhere = starts.length > 1 && starts.length === book.places.length - book.building.length
-  if (book.kind === 'theme') return `Any ${book.key in THEMES ? PLACE_WORD[book.key] ?? 'of its places' : 'of its places'} hands it over: the first you stamp.`
-  if (book.kind === 'town') return anywhere ? `${book.name} has no town hall yet, so any place there hands it over.` : `Ask at ${first.name}${starts.length > 1 ? ', or the town’s other hall' : ''}.`
+  if (book.kind === 'theme') return `Any ${book.key === 'stargates' ? 'stargate or Nether portal' : 'of its places'} hands it over: the first you stamp.`
+  if (book.kind === 'town') return anywhere ? `${book.name} has no town hall yet, so any place there hands it over.` : `Ask at ${starts.slice(0, 3).map(({ name }) => name).join(' or ')}.`
   return `Ask at ${first.name}${first.townName ? `, ${first.townName}` : ''}.${book.company ? ` A tour by ${book.company.name}.` : ''}`
 }
-const PLACE_WORD: Record<string, string> = { portals: 'Nether portal', stargates: 'stargate' }
 
 /**
  * The shelf under the pass: the stamp books in it, each with how full it is

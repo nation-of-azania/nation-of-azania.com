@@ -34,8 +34,9 @@ const map1 = [at(1, 'townhall', 5), at(2, 'cafe', 5), at(3, 'residence', 5), at(
 const towns = [{ id: 7, name: 'Little_Rock' }, { id: 5, name: 'Bigtown' }, { id: 6, name: 'Twain' }, { id: 8, name: 'Empty' }]
 const tour: MadeBook = { id: 3, name: 'The Long Way', blurb: null, cover: { awning: 'sea', sign: 'cup' }, company: { id: 1, name: 'Co', slug: 'co' }, start: 6, places: [8, 99, 2, 3, 6], out: true }
 const books = booksOf(map1, towns, [tour])
-check(same(books.map(({ key, out, starts, places }) => [key, out, starts, places]), [['town-5', true, [1], [1, 2, 4, 5]], ['town-7', true, [9, 10, 11], [9, 10, 11]], ['town-6', false, [6, 7], [6, 7]], ['portals', true, [4, 7, 8], [4, 7, 8]], ['book-3', true, [6], [8, 2, 6]]]),
-  'a town’s book is at its town hall, or anywhere in one without; two places make none; portals have one, and a tour keeps its order without homes or what’s gone')
+check(same(books.map(({ key, out, starts, places }) => [key, out, starts, places]), [['town-5', true, [1], [1, 2, 4, 5]], ['town-7', true, [9, 10, 11], [9, 10, 11]], ['town-6', false, [6, 7], [6, 7]], ['stargates', true, [4, 7, 8], [4, 7, 8]], ['book-3', true, [6], [8, 2, 6]]]),
+  'a town’s book is at its town hall, or anywhere in one without; two places make none; stargates have one, and a tour keeps its order without homes or what’s gone')
+check(same(booksOf([at(1, 'portal', null), at(2, 'stargate', null), at(3, 'portal', 5, true), at(4, 'stargate', 5)], [], []).map(({ key, out, places: of }) => [key, out, of]), [['stargates', true, [1, 2, 3, 4]]]), 'stargates and Nether portals are one book, however they’re filed')
 check(books[0].name === 'Bigtown' && books[1].name === 'Little Rock' && same(books[0].building, [5]), 'with the town’s name as it’s said')
 check([{ ...tour, out: false }, { ...tour, start: 99 }, { ...tour, start: null }, { ...tour, places: [8, 2] }].every((made) => booksOf(map1, towns, [made]).at(-1)!.out === false), 'a tour that’s withdrawn, begins nowhere or lost its places isn’t given out')
 check(same([booksAt(books, 6).given.map(({ key }) => key), booksAt(books, 2).within.map(({ key }) => key)], [['book-3'], ['town-5', 'book-3']]), 'what a place gives out, and what it’s in')
