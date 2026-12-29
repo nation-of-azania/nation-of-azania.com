@@ -254,6 +254,15 @@ export default async function AccountPage() {
           keeps your companies, and whatever is waiting for your word.
         </p>
 
+        {/* Azeegle Pass: only the way there. The pass asks for its own stamps. */}
+        <p className="mt-5 border-t border-sand-300 pt-5 text-[15px] leading-relaxed text-ink-500">
+          Been somewhere?{' '}
+          <Link className="font-semibold text-sea-800 underline underline-offset-4 hover:text-sea-950" href="/pass" prefetch={false}>
+            Your Azeegle Pass
+          </Link>{' '}
+          keeps a stamp from every place you’ve stood at and pressed.
+        </p>
+
         {writes ? (
           <section aria-labelledby="your-writing" className="mt-16">
             <SectionHeading

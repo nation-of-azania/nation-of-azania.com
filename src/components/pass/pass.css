@@ -1,0 +1,235 @@
+/*
+ * Azeegle Pass (src/components/pass): what Tailwind's classes can't say.
+ * The pages wear Azeegle's colours and Fredoka; the pass itself is paper,
+ * with its own inks (src/pass/look.ts).
+ */
+
+.az-pass {
+  color: var(--color-azeegle-ink);
+  --paper: #f4eddc;
+  --paper-edge: #e6dcc3;
+  --paper-ink: #1d2a33;
+  --paper-mute: #5a533d;
+  --paper-line: #b3a47d;
+}
+
+.az-pass :focus-visible {
+  outline: 3px solid var(--color-azeegle-ink);
+  outline-offset: 2px;
+}
+
+/* The book: a cover's edge showing round two pages (one on a phone). */
+.az-book {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--pages, 2), minmax(0, 1fr));
+  border-radius: 14px;
+  background: var(--color-azeegle-deep);
+  padding: 7px 7px 9px;
+  box-shadow:
+    0 1px 0 #072235,
+    0 18px 40px -18px rgb(11 42 64 / 0.55);
+}
+
+.az-page {
+  position: relative;
+  aspect-ratio: 5 / 6.5;
+  overflow: hidden;
+  background-color: var(--paper);
+  color: var(--paper-ink);
+  /* The paper's own grain: a few faint flecks, drawn once and tiled. */
+  background-image:
+    radial-gradient(circle at 20% 30%, rgb(90 83 61 / 0.05) 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, rgb(90 83 61 / 0.04) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 85%, rgb(90 83 61 / 0.05) 0 0.8px, transparent 1.3px);
+  background-size:
+    37px 41px,
+    53px 47px,
+    29px 31px;
+  isolation: isolate;
+}
+.az-page[data-side='left'] {
+  border-radius: 8px 2px 2px 8px;
+}
+.az-page[data-side='right'] {
+  border-radius: 2px 8px 8px 2px;
+}
+.az-page[data-side='only'] {
+  border-radius: 8px;
+  aspect-ratio: 5 / 7.4;
+}
+/* The fold between two pages. */
+.az-page[data-side='left']::after,
+.az-page[data-side='right']::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 9%;
+  pointer-events: none;
+}
+.az-page[data-side='left']::after {
+  right: 0;
+  background: linear-gradient(to right, transparent, rgb(60 50 20 / 0.16));
+}
+.az-page[data-side='right']::after {
+  left: 0;
+  background: linear-gradient(to left, transparent, rgb(60 50 20 / 0.16));
+}
+
+/* A stamp on its page: ink soaks into the paper and into the stamps under it. */
+.az-slot {
+  position: absolute;
+  translate: -50% -50%;
+  display: block;
+  border-radius: 12px;
+  mix-blend-mode: multiply;
+}
+.az-slot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+button.az-slot {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button.az-slot:hover svg,
+  a.az-slot:hover svg {
+    scale: 1.04;
+  }
+}
+.az-slot svg {
+  transition: scale 0.15s ease-out;
+}
+
+.az-paper-link {
+  color: var(--paper-ink);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.az-paper-link:hover {
+  text-decoration-style: solid;
+}
+
+/* A page arriving as it's turned to. */
+@media (prefers-reduced-motion: no-preference) {
+  .az-page[data-turned='next'] > * {
+    animation: az-turn-next 0.28s ease-out both;
+  }
+  .az-page[data-turned='back'] > * {
+    animation: az-turn-back 0.28s ease-out both;
+  }
+  .az-slot svg {
+    transition: scale 0.15s ease-out;
+  }
+}
+@keyframes az-turn-next {
+  from {
+    opacity: 0;
+    translate: 14px 0;
+  }
+}
+@keyframes az-turn-back {
+  from {
+    opacity: 0;
+    translate: -14px 0;
+  }
+}
+
+/* The sets, down the book's edge like an index. */
+.az-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border-radius: 0 10px 10px 0;
+  background: var(--paper-edge);
+  color: var(--paper-ink);
+  padding: 0.25rem 0.75rem 0.25rem 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
+}
+.az-tab[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: inset 4px 0 0 var(--tab-ink, var(--color-azeegle-lamp));
+  padding-right: 1.1rem;
+}
+.az-tab:hover {
+  background: var(--paper);
+}
+@media (max-width: 1023px) {
+  .az-tab {
+    border-radius: 10px 10px 0 0;
+  }
+  .az-tab[aria-pressed='true'] {
+    box-shadow: inset 0 4px 0 var(--tab-ink, var(--color-azeegle-lamp));
+    padding-right: 0.75rem;
+  }
+}
+
+/* The stamp held up to look at. */
+.az-pass-dialog {
+  max-width: min(26rem, calc(100vw - 2rem));
+  width: 100%;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--paper, #f4eddc);
+  color: var(--paper-ink, #1d2a33);
+  padding: 0;
+  box-shadow: 0 30px 60px -20px rgb(11 42 64 / 0.6);
+}
+.az-pass-dialog::backdrop {
+  background: rgb(11 42 64 / 0.55);
+}
+
+/* The press: the stamp comes down, bites, and the rubber lifts off. */
+.az-pressed {
+  transform-origin: 50% 60%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .az-pressed {
+    animation: az-press 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  }
+  .az-pressed-under {
+    animation: az-thud 0.62s ease-out both;
+  }
+}
+@keyframes az-press {
+  0% {
+    opacity: 0;
+    scale: 1.9;
+    rotate: -9deg;
+    filter: blur(3px);
+  }
+  38% {
+    opacity: 1;
+    scale: 0.94;
+    rotate: 0deg;
+    filter: none;
+  }
+  56% {
+    scale: 1.03;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes az-thud {
+  0%,
+  34% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 3px;
+  }
+  60% {
+    translate: 0 -1px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}

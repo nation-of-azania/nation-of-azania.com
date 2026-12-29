@@ -22,6 +22,7 @@ import { PressLicences } from './collections/PressLicences'
 import { PressSubmissions } from './collections/PressSubmissions'
 import { Profiles } from './collections/Profiles'
 import { Users } from './collections/Users'
+import { Stamps } from './collections/Stamps'
 import { Walks } from './collections/Walks'
 import { Events } from './collections/maps/Events'
 import { MapViews } from './collections/maps/MapViews'
@@ -130,6 +131,7 @@ export default buildConfig({
     AbroadPhotos,
     Places,
     Reviews,
+    Stamps,
     Roads,
     Events,
     MapViews,

@@ -216,6 +216,27 @@ export async function demoWar(now: number): Promise<War | null> {
 const around = ([x, z]: Point, radius: number, angle: number): Point => [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius]
 
 /**
+ * Standing somewhere, to try what looks at where a player is (the reviews'
+ * minute, Azeegle Pass) without the game: with the demo on,
+ * MAPS_DEMO_STAND names a JSON file of [{ "name", "x", "z" }], read at
+ * every look, so a test walks a player by rewriting it. They are then the
+ * only players there are.
+ */
+async function standing(): Promise<LivePlayer[] | null> {
+  const file = process.env.MAPS_DEMO_STAND
+  if (!file) return null
+  try {
+    const { readFile } = await import('node:fs/promises')
+    const said: unknown = JSON.parse(await readFile(file, 'utf8'))
+    return (Array.isArray(said) ? said : []).flatMap((one: { name?: unknown; x?: unknown; z?: unknown }) =>
+      typeof one?.name === 'string' && typeof one.x === 'number' && typeof one.z === 'number' ? [{ name: one.name, x: one.x, y: 70, z: one.z, health: 20, armor: 0 }] : [],
+    )
+  } catch {
+    return []
+  }
+}
+
+/**
  * The demo's fighters at `now`, circling the banner; one of each side on
  * the way back from their town. With a second siege on, one of each side
  * stands in its zone instead (the sieges share fighters), the ally among
@@ -224,6 +245,8 @@ const around = ([x, z]: Point, radius: number, angle: number): Point => [x + Mat
  * as a death looks on the feed.
  */
 export async function demoPlayers(now: number): Promise<LivePlayers> {
+  const stood = await standing()
+  if (stood) return { at: now, online: stood.length, players: stood }
   const cast = await currentScene()
   if (!cast) return { at: now, online: 0, players: [] }
   const t = now / 1000

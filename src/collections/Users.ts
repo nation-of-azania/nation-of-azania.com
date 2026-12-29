@@ -1,4 +1,5 @@
-import { ValidationError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook, type CollectionConfig } from 'payload'
+import { revalidatePath } from 'next/cache'
+import { ValidationError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type CollectionConfig } from 'payload'
 
 import { hasRole, isAdmin, isAdminField, livesInAzania } from '../access'
 import { CLEARANCES, isOwnClearance } from '../access/govsec'
@@ -35,6 +36,28 @@ const followMinecraftName: CollectionAfterChangeHook = async ({ doc, operation, 
     }
   }
   return doc
+}
+
+/** An account's Azeegle Pass goes with it: nobody else may read it (./Stamps.ts). */
+const takePass: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  await req.payload.delete({ collection: 'stamps', where: { holder: { equals: id } }, depth: 0, req })
+}
+
+/** A pass that's shown is a page kept for a day under its player's name: made again when it's hidden, its player changes or its account goes. */
+function remakeShownPasses(): void {
+  try {
+    revalidatePath('/(frontend)/pass/[player]', 'page')
+  } catch {
+    // Outside a request Next can refresh from (a script, the seed): the page catches up when next made.
+  }
+}
+const followShownPass: CollectionAfterChangeHook = ({ doc, previousDoc, operation }) => {
+  const changed = (['passShown', 'minecraftName', 'bedrockName'] as const).some((key) => (doc[key] || null) !== (previousDoc?.[key] || null))
+  if (operation === 'update' && changed && (doc.passShown || previousDoc?.passShown)) remakeShownPasses()
+  return doc
+}
+const takeShownPass: CollectionAfterDeleteHook = ({ doc }) => {
+  if (doc.passShown) remakeShownPasses()
 }
 
 /** Once there's a player on an account, whoever put it there, nothing waits to be confirmed (src/lib/claims.ts). */
@@ -117,7 +140,9 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeChange: [refuseNationalGrants, claimSettled],
-    afterChange: [followMinecraftName],
+    afterChange: [followMinecraftName, followShownPass],
+    beforeDelete: [takePass],
+    afterDelete: [takeShownPass],
   },
   fields: [
     {
@@ -274,6 +299,14 @@ export const Users: CollectionConfig = {
               'Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it, and it reviews no places.',
             condition: (data) => data?.role !== 'editor',
           },
+        },
+        {
+          // Azeegle Pass (src/pass/pass.ts): its holder's to say, on the pass itself.
+          name: 'passShown',
+          type: 'checkbox',
+          defaultValue: false,
+          access: { create: () => false, update: () => false },
+          admin: { hidden: true },
         },
         {
           name: 'photographer',

@@ -42,7 +42,8 @@ const refuse = (message: string, status = 403, data?: { field?: string; over?: t
 
 export type Look = () => Promise<LivePlayers>
 let reader: Look | null = null
-const look: Look = () => (reader ??= feed())()
+/** The live map as it is now, over one kept connection. Azeegle Pass looks through it as well (./pass.ts). */
+export const look: Look = () => (reader ??= feed())()
 
 type Stay = { user: number; place: number; player: string; at: number }
 

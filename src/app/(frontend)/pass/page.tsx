@@ -1,0 +1,99 @@
+import type { Metadata, Viewport } from 'next'
+import Link from 'next/link'
+
+import { AZEEGLE_THEME } from '@/components/azeegle/brand'
+import { Book } from '@/components/pass/Book'
+import { passMeta } from '@/components/pass/meta'
+import { PassShell } from '@/components/pass/Shell'
+import { Stamp } from '@/components/pass/Stamp'
+import { getPassPlaces } from '@/lib/passPages'
+import { PASS_PATH } from '@/pass/pass'
+
+export const metadata: Metadata = passMeta({
+  title: 'Azeegle Pass · A passport of places',
+  description: 'Stand somewhere in Azania, press, and the place stamps your pass: its own shape, its town’s ink, and the day you came. Part of the game.',
+  path: PASS_PATH,
+})
+export const viewport: Viewport = { themeColor: AZEEGLE_THEME }
+
+/**
+ * The same for everyone, and cached: the places and towns come with it, and
+ * the browser asks for the reader's own stamps once, as it opens
+ * (src/components/pass/own.ts). Made again every hour at most, for places
+ * new on the map.
+ */
+export const revalidate = 3600
+
+const HOW = [
+  { category: 'cafe', title: 'Its shape is the kind of place', text: 'Round for somewhere to eat, an arch for a stargate, a ticket for a shop. Ten shapes, and you’ll know them by the second page.' },
+  { category: 'townhall', title: 'Its ink is the town', text: 'Every town prints in its own colour. We chose them, so nobody had to argue. A page of one colour means you stayed a while.' },
+  { category: 'landmark', title: 'The date is yours', text: 'The day you stood there, as your own calendar had it. Not the hour, and not where you went next.' },
+] as const
+
+export default async function PassPage() {
+  const { places, towns } = await getPassPlaces()
+  return (
+    <PassShell at="own">
+      <div className="mx-auto max-w-6xl px-4 pb-14 pt-6 sm:px-6 md:pb-20 md:pt-10">
+        <h1 className="max-w-[40rem] text-balance font-azeegle text-[2.5rem] font-semibold leading-[1] tracking-[-0.02em] md:text-[3.5rem]">A passport of places.</h1>
+        <p className="mt-3 max-w-[38rem] text-lg leading-relaxed">
+          Stand somewhere in the game, press, and the place stamps your pass. It proves nothing and opens no doors. It’s for the fun of having been.
+        </p>
+        <div className="mt-6 md:mt-8">
+          <Book places={places} towns={towns} />
+        </div>
+      </div>
+
+      <section aria-labelledby="how" className="bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+          <h2 className="font-azeegle text-[1.75rem] font-medium leading-tight tracking-[-0.01em] md:text-[2rem]" id="how">
+            What a stamp says
+          </h2>
+          <ul className="mt-7 grid gap-x-8 gap-y-8 md:grid-cols-3">
+            {HOW.map((one, index) => (
+              <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4" key={one.title}>
+                <Stamp category={one.category} className="h-auto w-full overflow-visible" date={null} hidden level name={['Café', 'Town hall', 'Landmark'][index]} plain seed={index} town={['Oasis', 'Georgetown', 'Bloemfontein'][index]} />
+                <div>
+                  <h3 className="font-azeegle text-xl font-medium">{one.title}</h3>
+                  <p className="mt-1 leading-relaxed">{one.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="kept" className="bg-azeegle-haze">
+        <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-6 px-4 py-12 sm:px-6 md:grid-cols-2 md:py-16">
+          <div>
+            <h2 className="font-azeegle text-[1.75rem] font-medium leading-tight tracking-[-0.01em] md:text-[2rem]" id="kept">
+              We love knowing where you’ve been.
+            </h2>
+            <p className="mt-3 text-lg leading-relaxed">So here is exactly what your pass keeps.</p>
+          </div>
+          <ul className="space-y-3 leading-relaxed">
+            <li>
+              <strong className="font-semibold">Kept:</strong> the place, and the date you pressed. That’s the stamp.
+            </li>
+            <li>
+              <strong className="font-semibold">Not kept:</strong> the time, where you were standing, where you went before or after, or that you tried and were too far away.
+            </li>
+            <li>
+              <strong className="font-semibold">Only when you press.</strong> Nothing stamps itself. When you do press, we look at the live map once to see that you’re there.
+            </li>
+            <li>
+              <strong className="font-semibold">Yours alone,</strong> until you choose to show it. Shown, it gives the month and not the day. A stamp you take out is gone from our books too.
+            </li>
+            <li>
+              People’s homes have no stamp. Everywhere else on{' '}
+              <Link className="font-semibold text-azeegle-sea underline underline-offset-4" href="/maps" prefetch={false}>
+                Azeegle Maps
+              </Link>{' '}
+              does.
+            </li>
+          </ul>
+        </div>
+      </section>
+    </PassShell>
+  )
+}

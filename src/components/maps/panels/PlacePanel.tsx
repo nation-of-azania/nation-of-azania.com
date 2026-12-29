@@ -9,6 +9,8 @@ import type { PlaceReviews } from '@/maps/reviews'
 import { siteFacts, siteTitle } from '@/maps/sites'
 import { townOf, wayAbroad } from '@/maps/homes'
 
+import { PlaceStamp } from '@/components/pass/PlaceStamp'
+
 import { useMaps } from '../context'
 import { Icon } from '../ui/icons'
 import { PlayerName } from '../ui/PlayerName'
@@ -34,12 +36,15 @@ export function PlacePanel({
   place: served,
   papers,
   reviews,
+  stamped,
 }: {
   place: MapPlace
   /** The papers' coverage, drawn. */
   papers: Coming<ReactNode>
   /** What players say of it. */
   reviews: Coming<PlaceReviews>
+  /** How many have its stamp in their Azeegle Pass. */
+  stamped?: Coming<number>
 }) {
   const { data, world } = useMaps()
   const place = data.places.find((candidate) => candidate.id === served.id) ?? served
@@ -127,6 +132,8 @@ export function PlacePanel({
           ]}
         />
       </div>
+
+      <PlaceStamp place={place} stamped={stamped} />
 
       <Reviews key={place.id} place={place} reviews={reviews} />
 

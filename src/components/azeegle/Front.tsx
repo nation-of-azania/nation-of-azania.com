@@ -59,6 +59,7 @@ export function Front({ papers, towns, rebels, news }: FrontProps) {
   const links = [
     { href: '/maps', label: 'Maps' },
     { href: '/business', label: 'Business' },
+    { href: '/pass', label: 'Pass' },
     ...(news ? [{ href: news.href, label: 'News' }] : []),
     ...stand.map((paper) => ({ href: paper.href, label: paper.short })),
   ]
@@ -157,7 +158,7 @@ export function Front({ papers, towns, rebels, news }: FrontProps) {
         <div className="mx-auto max-w-6xl px-6 py-10">
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
             <ul className="-my-1.5 flex flex-wrap gap-x-6">
-              {links.map((link) => (['Maps', 'Business', 'News'].includes(link.label) ? { ...link, label: `Azeegle ${link.label}` } : link)).map((link) => (
+              {links.map((link) => (['Maps', 'Business', 'Pass', 'News'].includes(link.label) ? { ...link, label: `Azeegle ${link.label}` } : link)).map((link) => (
                 <li key={link.href}>
                   <Link className="inline-block py-1.5 hover:text-azeegle-sea hover:underline" href={link.href} prefetch={false}>
                     {link.label}
