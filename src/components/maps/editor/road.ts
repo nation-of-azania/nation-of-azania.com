@@ -2,6 +2,8 @@ import { roadLength, roadPoints, type MapRoad, type MapTown } from '@/maps/data'
 import { inOutlines, samplePath, type Point } from '@/maps/geo'
 import { crossingKey, crossingsOf, overpassesOf, SNAP, snapToRoads, withJunctions, type Crossing } from '@/maps/junctions'
 import { reversedLanes } from '@/maps/lanes'
+import { widthsOnGround, type WidthSpot } from '@/maps/waters'
+import { keptOnGround, LEAST_STRETCH, tidyStretches, type Laid, type Stretch } from '@/maps/works'
 
 import type { RoadDraft } from '../state'
 import { insertPoint, nearestOnPath, removePoint } from './points'
@@ -91,6 +93,42 @@ export function withCornerToggled(draft: RoadDraft, index: number): RoadDraft {
     : [...draft.corners, index].sort((a, b) => a - b)
   return { ...draft, corners }
 }
+
+/** The draft's points, and its course through them. */
+const laidOf = (draft: RoadDraft): Laid => ({ line: draft.line, course: roadPoints(draft) })
+
+/**
+ * What's done of a road under construction as it's drawn now, in blocks
+ * along it (src/maps/works.ts); null for a finished one. The draft keeps the
+ * stretches with the course they were last set on, and they're laid on the
+ * present one from there each time: so a point dragged about and back
+ * changes nothing, and every tool that changes the line can leave them be.
+ */
+export const builtOf = (draft: RoadDraft): Stretch[] | null => draft.built && keptOnGround(draft.built.stretches, draft.built.on, laidOf(draft))
+
+/** The draft with these stretches done, or, with null, finished: under construction no more. */
+export const withBuiltAs = (draft: RoadDraft, stretches: Stretch[] | null): RoadDraft => ({
+  ...draft,
+  built: stretches && { stretches, on: laidOf(draft) },
+})
+
+/** A stretch's end moved to `s` blocks along, the stretch never turned inside out; those it runs into are joined to it. */
+export function withEndMoved(built: readonly Stretch[], index: number, side: 0 | 1, s: number, length: number): Stretch[] {
+  const tidy = tidyStretches(built, length)
+  const stretch = tidy[index]
+  if (!stretch) return tidy
+  const moved: Stretch = side === 0 ? [Math.min(s, stretch[1] - LEAST_STRETCH), stretch[1]] : [stretch[0], Math.max(s, stretch[0] + LEAST_STRETCH)]
+  return tidyStretches([...tidy.filter((_, i) => i !== index), moved], length)
+}
+
+/** How wide a waterway is as it's drawn now, at spots along it (src/maps/waters.ts), kept as builtOf keeps what's done; null for one drawn by its class. */
+export const widthsOf = (draft: RoadDraft): WidthSpot[] | null => draft.widths && widthsOnGround(draft.widths.spots, draft.widths.on, laidOf(draft))
+
+/** The draft with these widths, or, with null, drawn by its class. */
+export const withWidthsAs = (draft: RoadDraft, spots: WidthSpot[] | null): RoadDraft => ({
+  ...draft,
+  widths: spots && spots.length ? { spots, on: laidOf(draft) } : null,
+})
 
 /** The same road run the other way, so drawing can carry on from what was its start; its lanes turn with it, their traffic as it was. */
 export function reversed(draft: RoadDraft): RoadDraft {

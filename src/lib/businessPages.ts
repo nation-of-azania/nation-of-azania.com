@@ -36,6 +36,7 @@ export type ShopLine = {
   href: string
   category: PlaceCategory
   hours: string | null
+  underConstruction: boolean
   town: TownLink | null
   point: { x: number; z: number }
   wares: Ware[]
@@ -171,6 +172,7 @@ export async function getCompany(slug: string): Promise<CompanyPage | null> {
         href: placeHref(place.id),
         category: isPlaceCategory(place.category) ? place.category : 'other',
         hours: place.hours ?? null,
+        underConstruction: place.underConstruction === true,
         town: here.get(place.townKey ?? '') ?? null,
         point: { x: place.point.x, z: place.point.z },
         wares: readWares(place.wares) ?? [],

@@ -16,6 +16,8 @@ import {
 } from '@/maps/data'
 import type { Described } from '@/lib/describe'
 import type { RoadLanes } from '@/maps/lanes'
+import type { WidthSpot } from '@/maps/waters'
+import type { Stretch } from '@/maps/works'
 import type { AreaColour } from '@/maps/palette'
 import { abroadPhotoRow, isAbroadOwner, type AbroadOwner, type PhotoOwner } from '@/maps/photos'
 import type { Stance } from '@/maps/registry'
@@ -132,6 +134,7 @@ export type PlaceInput = {
   wares?: Ware[]
   /** The company it belongs to, by id; null for none. */
   company?: number | null
+  underConstruction?: boolean
 }
 
 export type RoadInput = {
@@ -142,6 +145,11 @@ export type RoadInput = {
   corners: number[]
   /** The cross-section (src/maps/lanes.ts), or null for none. */
   lanes?: RoadLanes | null
+  /** The stretches that are done, while it's under construction (src/maps/works.ts); null once it's finished. */
+  built?: Stretch[] | null
+  openEnded?: boolean
+  /** How wide a waterway is, at spots along it (src/maps/waters.ts). */
+  widths?: WidthSpot[] | null
 }
 
 export type EventInput = {
@@ -209,8 +217,11 @@ export const api = {
     return mapPlace(doc)!
   },
   /** A place's name, description and hours alone: what its owner may write. */
-  savePlaceWords: async (id: number, data: { name: string; description: string; hours: string | null; wares: Ware[]; company: number | null }): Promise<MapPlace> =>
+  savePlaceWords: async (id: number, data: { name: string; description: string; hours: string | null; wares: Ware[]; company: number | null; underConstruction: boolean }): Promise<MapPlace> =>
     mapPlace(await write<Place>('PATCH', `/api/places/${id}?depth=1`, data))!,
+  /** Whether a place is under construction, alone: what its page changes in one press. */
+  savePlaceBuilding: async (id: number, underConstruction: boolean): Promise<MapPlace> =>
+    mapPlace(await write<Place>('PATCH', `/api/places/${id}?depth=1`, { underConstruction }))!,
   /** The asker's own registered companies, for a place's editor (src/app/(frontend)/business/act/route.ts); none for a visitor. */
   ownCompanies: async (): Promise<{ id: number; name: string }[]> =>
     (await request<{ companies?: { id: number; name: string }[] }>('/business/act', { cache: 'no-store' })).companies ?? [],

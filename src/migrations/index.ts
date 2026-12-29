@@ -73,6 +73,8 @@ import * as migration_20261224_160840_company_owners from './20261224_160840_com
 import * as migration_20261229_193000_year_in_review_draft from './20261229_193000_year_in_review_draft';
 import * as migration_20261229_194423_place_reviews from './20261229_194423_place_reviews';
 import * as migration_20261229_200000_drop_year_in_review from './20261229_200000_drop_year_in_review';
+import * as migration_20261229_201417_under_construction from './20261229_201417_under_construction';
+import * as migration_20261229_201418_places_being_built from './20261229_201418_places_being_built';
 
 export const migrations = [
   {
@@ -443,11 +445,21 @@ export const migrations = [
   {
     up: migration_20261229_194423_place_reviews.up,
     down: migration_20261229_194423_place_reviews.down,
-    name: '20261229_194423_place_reviews'
+    name: '20261229_194423_place_reviews',
   },
   {
     up: migration_20261229_200000_drop_year_in_review.up,
     down: migration_20261229_200000_drop_year_in_review.down,
-    name: '20261229_200000_drop_year_in_review'
+    name: '20261229_200000_drop_year_in_review',
+  },
+  {
+    up: migration_20261229_201417_under_construction.up,
+    down: migration_20261229_201417_under_construction.down,
+    name: '20261229_201417_under_construction',
+  },
+  {
+    up: migration_20261229_201418_places_being_built.up,
+    down: migration_20261229_201418_places_being_built.down,
+    name: '20261229_201418_places_being_built'
   },
 ];

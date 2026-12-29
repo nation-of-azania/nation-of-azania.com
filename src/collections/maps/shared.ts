@@ -238,7 +238,7 @@ function onlyThese(data: Doc, before: Doc, allowed: readonly string[]): Doc {
 }
 
 /** What a place's owner may write of it. */
-const OWNERS_WORDS = ['name', 'description', 'hours', 'wares', 'company'] as const
+const OWNERS_WORDS = ['name', 'description', 'hours', 'wares', 'company', 'underConstruction'] as const
 
 const FEATURES = ['places', 'roads', 'events'] as const
 

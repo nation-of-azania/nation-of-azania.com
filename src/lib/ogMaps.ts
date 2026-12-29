@@ -36,6 +36,7 @@ import { compassFrom, spawnCommand, spawnRoute } from '@/maps/spawn'
 import { eventPhase } from '@/maps/time'
 import { isServerKind, SERVER_GLYPHS, SERVER_INKS, SERVER_WORDS, serverAbout } from '@/maps/trading'
 import { clampSpan } from '@/maps/view'
+import { courseWorks } from '@/maps/works'
 
 import { renderClip, type ClipCourse, type ClipMark } from './dynmap'
 import { findEvent, findPlace, findRoad, findTown, getMapData } from './maps'
@@ -151,11 +152,12 @@ const touches = (a: Bounds | null, b: Bounds): boolean =>
 function roadsIn(data: MapData, bounds: Bounds, pick: MapRoad | null): ClipCourse[] {
   return data.roads
     .filter((road) => touches(boundsOf(road.line), bounds))
-    .map((road) => ({
-      ...ROAD_STYLES[road.kind],
-      points: roadCourse(road.line, road.shape, road.corners),
-      halo: road.id === pick?.id ? GROUND.saffron : null,
-    }))
+    .flatMap((road) => {
+      const style = { ...ROAD_STYLES[road.kind], halo: road.id === pick?.id ? GROUND.saffron : null }
+      // One under construction: the stretches that are done as the road, those still open in its dashes.
+      const { done, open } = courseWorks(roadCourse(road.line, road.shape, road.corners), road.built)
+      return [...open.map((points) => ({ ...style, points, open: true })), ...done.map((points) => ({ ...style, points }))]
+    })
 }
 
 const placeColour = (place: MapPlace) => GROUP_COLOURS[PLACE_CATEGORIES[place.category].group]
@@ -168,7 +170,8 @@ function placesIn(data: MapData, bounds: Bounds, pick: MapPlace | null): ClipMar
     .map(({ place }) => ({
       x: place.point[0],
       z: place.point[1],
-      colour: placeColour(place),
+      // One under construction is its pin in outline, as the map draws it.
+      ...(place.underConstruction ? { colour: GROUND.whitewash, ink: placeColour(place), dashed: true } : { colour: placeColour(place) }),
       radius: place.id === pick?.id ? 16 : 10,
       glyph: ICONS[place.category],
     }))

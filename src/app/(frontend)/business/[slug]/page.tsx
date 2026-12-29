@@ -48,7 +48,11 @@ function Shop({ shop }: { shop: ShopLine }) {
       ) : null}
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
-          <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-azeegle-sea text-white">
+          {/* One under construction is its pin in outline, as the map draws it. */}
+          <span
+            aria-hidden="true"
+            className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${shop.underConstruction ? 'border-2 border-dashed border-azeegle-sea bg-white text-azeegle-sea' : 'bg-azeegle-sea text-white'}`}
+          >
             <PlaceIcon category={shop.category} className="h-5 w-5" />
           </span>
           <div className="min-w-0">
@@ -59,13 +63,14 @@ function Shop({ shop }: { shop: ShopLine }) {
             </h3>
             <p className={`text-[15px] ${QUIET}`}>
               {PLACE_CATEGORIES[shop.category].label}
-              {shop.town ? ` in ${shop.town.name}` : ''} · x {Math.round(shop.point.x)}, z {Math.round(shop.point.z)}
+              {shop.town ? ` in ${shop.town.name}` : ''}
+              {shop.underConstruction ? ', under construction' : ''} · x {Math.round(shop.point.x)}, z {Math.round(shop.point.z)}
             </p>
           </div>
         </div>
         {shop.hours ? (
           <p className="text-[15px] [overflow-wrap:anywhere]">
-            <span className={QUIET}>Open </span>
+            <span className={QUIET}>{shop.underConstruction ? 'Once open ' : 'Open '}</span>
             {shop.hours}
           </p>
         ) : null}

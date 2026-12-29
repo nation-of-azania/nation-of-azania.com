@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 
 import { cn } from '@/blocks/components/shared'
 import { curvePath } from '@/maps/curves'
-import { roadPoints, type MapData } from '@/maps/data'
+import { roadLength, roadPoints, type MapData } from '@/maps/data'
 import { roundPoint, samplePath, type Outline, type Point } from '@/maps/geo'
 import { withinGrounds } from '@/maps/homes'
 import {
@@ -20,9 +20,11 @@ import {
   type LanedRoad,
   type RoadLanes,
 } from '@/maps/lanes'
-import { GROUND, INK_COLOURS } from '@/maps/palette'
+import { GROUND, INK_COLOURS, ROAD_STYLES } from '@/maps/palette'
 import { ROAD_KINDS, type Drawing } from '@/maps/registry'
 import { clampToWorld, inWorld, wrapPoint } from '@/maps/source'
+import { clampWidth, widthAt, withWidthAt, type WidthSpot } from '@/maps/waters'
+import { courseWorks, withBuilt, type Stretch } from '@/maps/works'
 
 import type { EditorUpdate } from '../context'
 import { useLatest } from '../hooks'
@@ -33,18 +35,24 @@ import { pathOf, upright, type Projection } from '../layers/projection'
 import { RoadsLayer } from '../layers/RoadsLayer'
 import { L, toPoint, useLeaflet } from '../leaflet/canvas'
 import { pointIn, worldAt } from '../leaflet/copies'
-import { editorWantsClicks, type Editor, type RoadDraft } from '../state'
+import { editorWantsClicks, markingWorks, type Editor, type RoadDraft } from '../state'
+import { worksWords } from '../ui/Works'
 import type { EdgeOf, OnEdge } from './edge'
 import { finished } from './finish'
 import { insertPoint, midpoints, movePoint, nearestOnPath, removePoint } from './points'
 import {
   betweenPoints,
+  builtOf,
+  widthsOf,
   meetingsOf,
   nearestOnRoad,
   otherRoads,
   snappedPoint,
+  withBuiltAs,
+  withWidthsAs,
   withChoice,
   withCornerToggled,
+  withEndMoved,
   withoutPointAt,
   withPointAt,
   type Meeting,
@@ -763,6 +771,190 @@ function ChangeMarks({
   )
 }
 
+/*
+ * What's done of a road under construction (src/maps/works.ts), marked on
+ * the map: a grip across the road at each end of each stretch that's
+ * done, dragged along the road as the work goes on; and each open stretch
+ * itself, dragged along to fill it from the spot pressed, for work begun
+ * from a new end. What's done isn't opened again by a drag on the road,
+ * which a pan of the map could be taken for: a grip pulled back does it,
+ * or the panel's ribbon (./WorksEditor.tsx), which carries the same grips.
+ */
+
+function WorksGrip({
+  ends,
+  projection,
+  colour,
+  title,
+  onDown,
+  onDrag,
+}: {
+  ends: [Point, Point]
+  projection: Projection
+  colour: string
+  title: string
+  onDown: () => void
+  onDrag: (at: Point, press: number) => void
+}) {
+  const ref = useRef<SVGGElement>(null)
+  usePress(ref, { onDown, onMove: onDrag })
+  const [ax, ay] = projection.project(ends[0])
+  const [bx, by] = projection.project(ends[1])
+  const [x, y] = [(ax + bx) / 2, (ay + by) / 2]
+  const d = `M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`
+  return (
+    <g className="az-handle az-works" ref={ref}>
+      <title>{title}</title>
+      {/* Room for a finger. */}
+      <circle cx={x} cy={y} fill="transparent" r={18} />
+      <path d={d} fill="none" stroke={GROUND.whitewash} strokeLinecap="round" strokeWidth={6} />
+      <path d={d} fill="none" stroke={colour} strokeLinecap="round" strokeWidth={2.5} />
+      <g className="az-handle-mark">
+        <circle cx={x} cy={y} fill={GROUND.whitewash} r={6} stroke={colour} strokeWidth={2.5} />
+      </g>
+    </g>
+  )
+}
+
+function OpenStretch({
+  piece,
+  projection,
+  title,
+  onDown,
+  onDrag,
+}: {
+  piece: Point[]
+  projection: Projection
+  title: string
+  onDown: (at: Point) => void
+  onDrag: (at: Point, press: number) => void
+}) {
+  const ref = useRef<SVGPathElement>(null)
+  usePress(ref, { onDown, onMove: onDrag })
+  return (
+    <path className="az-course az-works-open" d={pathOf(projection, piece)} fill="none" ref={ref} stroke="transparent" strokeLinecap="round" strokeLinejoin="round" strokeWidth={22}>
+      <title>{title}</title>
+    </path>
+  )
+}
+
+function WorksMarks({
+  built,
+  course,
+  draft,
+  projection,
+  colour,
+  onBuilt,
+}: {
+  built: Stretch[]
+  course: Point[]
+  draft: RoadDraft
+  projection: Projection
+  colour: string
+  onBuilt: (built: Stretch[], press: number) => void
+}) {
+  /** The stretches as the press found them, and, on an open stretch, how far along it landed: a drag is reckoned from there, so it can be taken back within itself. */
+  const from = useRef<{ built: Stretch[]; at: number }>({ built, at: 0 })
+  const { open } = useMemo(() => courseWorks(course, built), [course, built])
+  const widths = useMemo(() => (draft.kind === 'canal' ? widthsOf(draft) : null), [draft])
+  if (course.length < 2) return null
+  const length = roadLength(draft)
+  const words = worksWords(draft.kind)
+  const style = ROAD_STYLES[draft.kind]
+  const drawn = Math.min(style.maxPx, Math.max(style.minPx, style.blocks * projection.ppb))
+  // Across the road and a little past its edges, as wide as it's drawn there.
+  const across = (s: number) => {
+    const past = (drawn / 2 + 8) / projection.ppb - BAR_PAST
+    const lanes = draft.lanes && HAS_LANES.has(draft.kind) ? reachOf(lanesAt(draft.lanes, s)) : null
+    // A waterway as wide as it is: from bank to bank.
+    const half = widths ? widthAt(widths, s) / 2 : 0
+    return acrossCourse(course, s, Math.max(past, half, lanes?.left ?? 0) + BAR_PAST, Math.max(past, half, lanes?.right ?? 0) + BAR_PAST)
+  }
+  const spot = (at: Point) => Math.round(distanceAlong(course, at))
+  // Each done stretch's two ends, in one list.
+  const ends = built.flatMap(([a, b], index) => [{ index, side: 0 as const, at: a }, { index, side: 1 as const, at: b }])
+  return (
+    <>
+      {open.map((piece, i) => (
+        <OpenStretch
+          key={`open-${i}`}
+          onDown={(at) => (from.current = { built, at: spot(at) })}
+          onDrag={(at, press) => onBuilt(withBuilt(from.current.built, from.current.at, spot(at), length), press)}
+          piece={piece}
+          projection={projection}
+          title={`Drag along here to mark ${words.mark}`}
+        />
+      ))}
+      {ends.map(({ index, side, at }) => {
+          const ends = across(at)
+          return ends ? (
+            <WorksGrip
+              colour={colour}
+              ends={ends}
+              key={`${index}-${side}`}
+              onDown={() => (from.current = { built, at: 0 })}
+              onDrag={(at, press) => onBuilt(withEndMoved(from.current.built, index, side, spot(at), length), press)}
+              projection={projection}
+              title={`Where ${words.it} ${side === 0 ? 'begins' : 'ends'}. Drag along the ${words.water ? 'river' : 'road'} to move it.`}
+            />
+          ) : null
+        })}
+    </>
+  )
+}
+
+/*
+ * A waterway's banks, to shape it by: a grip on each bank at every point of
+ * its line, dragged away from the line to open it out there, towards it to
+ * draw it in. Both banks move together, the line staying down the middle.
+ * Only once the water is wide enough on the page to tell a bank's grip
+ * from the point's own; before that, the one Width in the panel does.
+ */
+function BankGrip({ at, projection, colour, onDrag }: { at: Point; projection: Projection; colour: string; onDrag: (at: Point, press: number) => void }) {
+  const ref = useRef<SVGGElement>(null)
+  usePress(ref, { onMove: onDrag }, 'alone')
+  const [x, y] = projection.project(at)
+  return (
+    <g className="az-handle az-works" ref={ref}>
+      <title>Drag to make it wider or narrower here</title>
+      {/* Room for a finger. */}
+      <circle cx={x} cy={y} fill="transparent" r={18} />
+      <g className="az-handle-mark">
+        <rect fill={GROUND.whitewash} height={10} rx={2} stroke={colour} strokeWidth={2.5} transform={`rotate(45 ${x} ${y})`} width={10} x={x - 5} y={y - 5} />
+      </g>
+    </g>
+  )
+}
+
+function BankMarks({ draft, projection, colour, onWidths }: { draft: RoadDraft; projection: Projection; colour: string; onWidths: (widths: WidthSpot[], press: number) => void }) {
+  const widths = useMemo(() => widthsOf(draft), [draft])
+  const course = useMemo(() => roadPoints(draft), [draft])
+  if (!widths || course.length < 2) return null
+  return (
+    <>
+      {draft.line.map((point, index) => {
+        const s = distanceAlong(course, point)
+        const wide = widthAt(widths, s)
+        // Too near the point's own handle to be told from it, or pressed apart from it.
+        if ((wide / 2) * projection.ppb < 26) return null
+        const banks = acrossCourse(course, s, wide / 2, wide / 2)
+        const middle = banks && ([(banks[0][0] + banks[1][0]) / 2, (banks[0][1] + banks[1][1]) / 2] as Point)
+        return banks && middle
+          ? banks.map((bank, side) => (
+              <BankGrip
+                at={bank}
+                colour={colour}
+                key={`${index}-${side}`}
+                onDrag={(at, press) => onWidths(withWidthAt(widths, s, clampWidth(2 * Math.hypot(at[0] - middle[0], at[1] - middle[1]))), press)}
+                projection={projection}
+              />
+            ))
+          : null
+      })}
+    </>
+  )
+}
+
 /** Where the road being drawn meets the others, worked out again only as the draft or the roads change. */
 function useMeetings(editor: Editor, data: MapData): Meeting[] {
   const road = editor.kind === 'road' ? editor : null
@@ -1135,6 +1327,25 @@ function Marks({ data, grounds, editor, onEditor, projection, onHold, onEdge }: 
             current?.kind === 'road' ? { ...current, ...rest, draft: change(current.draft) } : current,
           press,
         )
+      // Under construction, and marking what's done: the road as the map will draw it, and the grips; its points are put away.
+      if (markingWorks(editor)) {
+        return (
+          <g className="az-tools">
+            <RoadsLayer
+              projection={projection}
+              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null, built: builtOf(draft), widths: widthsOf(draft) }]}
+            />
+            <WorksMarks
+              built={builtOf(draft) ?? []}
+              colour={colour}
+              course={roadPoints(draft)}
+              draft={draft}
+              onBuilt={(stretches, press) => road((d) => withBuiltAs(d, stretches), {}, press)}
+              projection={projection}
+            />
+          </g>
+        )
+      }
       // A point placed or dragged onto another road is set on it, as the server will set it.
       const others = otherRoads(data.roads, editor.id)
       const snap = (point: Point) => snappedPoint(point, editor.id, others)
@@ -1167,7 +1378,7 @@ function Marks({ data, grounds, editor, onEditor, projection, onHold, onEdge }: 
           {draft.line.length >= 2 ? (
             <RoadsLayer
               projection={projection}
-              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null }]}
+              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null, built: builtOf(draft), widths: widthsOf(draft) }]}
             />
           ) : null}
           {/* Junctions the road has already, at its own points: under the handles, which are their nodes. */}
@@ -1234,6 +1445,9 @@ function Marks({ data, grounds, editor, onEditor, projection, onHold, onEdge }: 
             projection={projection}
             squares={curved ? draft.corners : undefined}
           />
+          {draft.kind === 'canal' && !editor.drawing ? (
+            <BankMarks colour={colour} draft={draft} onWidths={(widths, press) => road((d) => withWidthsAs(d, widths), {}, press)} projection={projection} />
+          ) : null}
           {/* The crossings to decide: over the line, so a press lands on the mark and not on the course under it. */}
           {open.map((meeting) => (
             <CrossingMark colour={colour} key={meeting.key} meeting={meeting} onToggle={toggle(meeting)} projection={projection} />

@@ -1295,6 +1295,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
           hours: place.hours ?? '',
           wares: rowsOf(place.wares),
           company: place.company,
+          underConstruction: place.underConstruction,
           y: place.y != null ? String(place.y) : '',
           point: place.point,
           outline: place.outline ?? [],
@@ -1309,8 +1310,16 @@ export function MapsShell({ data: served, children }: ShellProps) {
   )
   const editWords = useCallback(
     (place: MapPlace) =>
-      openEditor({ kind: 'words', id: place.id, name: place.name, description: place.description ?? '', hours: place.hours ?? '', wares: rowsOf(place.wares), company: place.company }),
+      openEditor({ kind: 'words', id: place.id, name: place.name, description: place.description ?? '', hours: place.hours ?? '', wares: rowsOf(place.wares), company: place.company, underConstruction: place.underConstruction }),
     [openEditor],
+  )
+  const building = useCallback(
+    async (place: MapPlace, on: boolean) => {
+      const item = await api.savePlaceBuilding(place.id, on)
+      keepChange({ kind: 'place', id: item.id, item, known: item.updatedAt ?? '' })
+      refreshFor('place', item)
+    },
+    [keepChange, refreshFor],
   )
   const editRoad = useCallback(
     (road: MapRoad) =>
@@ -1324,6 +1333,9 @@ export function MapsShell({ data: served, children }: ShellProps) {
           shape: road.shape,
           corners: road.corners,
           lanes: road.lanes,
+          built: road.built && { stretches: road.built, on: { line: road.line, course: roadPoints(road) } },
+          openEnded: road.openEnded,
+          widths: road.widths && { spots: road.widths, on: { line: road.line, course: roadPoints(road) } },
         },
         drawing: false,
         vertex: null,
@@ -1478,6 +1490,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       homes,
       grounds,
       editWords,
+      building,
       editPlace,
       editRoad,
       editEvent,
@@ -1535,6 +1548,7 @@ export function MapsShell({ data: served, children }: ShellProps) {
       homes,
       grounds,
       editWords,
+      building,
       editPlace,
       editRoad,
       editEvent,

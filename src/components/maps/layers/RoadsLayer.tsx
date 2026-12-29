@@ -22,6 +22,8 @@ import {
   type Tee,
 } from '@/maps/lanes'
 import { GROUND, LANE_PAINT, ROAD_ORDER, ROAD_STYLES, type RoadStyle } from '@/maps/palette'
+import { waterAreas, type Water } from '@/maps/waters'
+import { courseWorks, openStretches, type Stretch } from '@/maps/works'
 
 import {
   boundsTouch,
@@ -49,6 +51,20 @@ import {
  * lanes lie on the real ones. A divided road a little further out is two
  * carriageways about a strip of green: the twin lines of a dual
  * carriageway. Further out still, the road is drawn by its class as any other.
+ *
+ * A road under construction (src/maps/works.ts) is drawn along the whole
+ * course that's planned: the stretches that are done as the road itself,
+ * those still open as its own line in short dashes, as a map draws a road
+ * to come or a river that runs dry. At true width the open stretches are
+ * the road's outline alone, dashed, with nothing laid in it yet.
+ *
+ * A river or a canal with widths (src/maps/waters.ts) is drawn as wide as
+ * it is, once that's wider on the page than its class's line: the water
+ * between its two banks, opening out and drawing in as they do; what's
+ * still to be dug as a dry bed, pale, its banks marked in dashes. Where
+ * how far it goes isn't decided (openEnded), the open stretch at an end of
+ * the line fades out towards it, line or bed: it goes on, nobody knows
+ * how far.
  *
  * Where the lanes change along the road (lanes.ts → changes), the parts
  * taper as the areas give them, and the lines and chevrons run only where
@@ -211,8 +227,8 @@ function laidOf(road: MapRoad, course: Point[]): Laid | null {
   return laid
 }
 
-function lay(course: Point[], lanes: RoadLanes): Laid {
-  const areas = laneAreas(course, lanes)
+function lay(course: Point[], lanes: RoadLanes, start = 0): Laid {
+  const areas = laneAreas(course, lanes, start)
   return {
     ...areas,
     // Along each run of a lane the way its traffic runs there: a lane turned about by a change carries each way's marks.
@@ -225,6 +241,68 @@ function lay(course: Point[], lanes: RoadLanes): Laid {
     ),
   }
 }
+
+/*
+ * A road under construction: its course cut into what's done and what's
+ * still open, and, with lanes, each done piece laid on its own as it
+ * stands that far along, each open one as the outline it will fill. Kept
+ * by the road, as its lanes are.
+ */
+type Works = { done: Point[][]; open: Point[][]; laid: Laid[] | null; outlines: Point[][] }
+
+const worksByRoad = new WeakMap<MapRoad, Works>()
+
+function worksOf(road: MapRoad, course: Point[]): Works | null {
+  if (!road.built) return null
+  const kept = worksByRoad.get(road)
+  if (kept) return kept
+  const { done, open } = courseWorks(course, road.built)
+  const { lanes } = road
+  const whole = lanes && { ...lanes, changes: undefined }
+  const works: Works = {
+    done,
+    open,
+    laid: lanes ? done.map((piece) => lay(piece, lanes, distanceAlong(course, piece[0]))) : null,
+    // The outline of what's to come, as wide as the road starts out: its changes along the way aren't built yet either.
+    outlines: whole ? open.map((piece) => laneAreas(piece, whole).outline) : [],
+  }
+  worksByRoad.set(road, works)
+  return works
+}
+
+/*
+ * A waterway with widths, in the pieces that have water and those still to
+ * be dug, and the whole of it as one ring, which takes the press and the
+ * ring about the one chosen. Kept by the road.
+ */
+type Waters = { done: Water[]; open: Water[]; whole: Point[]; widest: number }
+
+const watersByRoad = new WeakMap<MapRoad, Waters | null>()
+
+function watersOf(road: MapRoad, course: Point[]): Waters | null {
+  if (road.kind !== 'canal' || !road.widths?.length || course.length < 2) return null
+  const kept = watersByRoad.get(road)
+  if (kept !== undefined) return kept
+  const { done, open } = waterAreas(course, road.widths, road.built)
+  const whole = road.built ? (waterAreas(course, road.widths, null).done[0]?.ring ?? []) : (done[0]?.ring ?? [])
+  const waters = whole.length ? { done, open, whole, widest: Math.max(...road.widths.map(([, blocks]) => blocks)) } : null
+  watersByRoad.set(road, waters)
+  return waters
+}
+
+/** The open stretches that fade out, and towards which end of the course: those at an end of a road whose length isn't decided. */
+function fadingOf(road: MapRoad, length: number): { stretch: Stretch; towards: 'start' | 'end' }[] {
+  if (!road.openEnded || !road.built) return []
+  return openStretches(road.built, length).flatMap((stretch): { stretch: Stretch; towards: 'start' | 'end' }[] =>
+    length - stretch[1] < 1 ? [{ stretch, towards: 'end' }] : stretch[0] < 1 ? [{ stretch, towards: 'start' }] : [],
+  )
+}
+
+/**
+ * An open stretch's dashes, in widths of the road: drawn, then left out, shorter than any class's own, so a path still
+ * to come isn't a path; and never under so many px, so far out, where a river is a hairline, its gaps still show.
+ */
+const openDash = (width: number) => [Math.max(1.1, 4 / width), Math.max(1.5, 6 / width)]
 
 /** Whether a road with lanes is drawn at its true width here: close enough, and its carriageway wider on the page than its class. */
 const atTrueWidth = (road: MapRoad, laid: Laid | null, ppb: number): laid is Laid =>
@@ -728,8 +806,39 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
   const wash = zoom <= -1 ? ease(zoom, -4, -1, 0.78, 0.55) : ease(zoom, -1, 2, 0.55, 0.42)
   const edge = ease(zoom, 0, 2, 2, 1.2)
   const fontSize = nameSize(zoom)
+  // The roads under construction, cut into what's done and what's still open: `done` is all of a finished road.
+  const works = new Map(ordered.map((road) => [road.id, worksOf(road, courses.get(road.id)!)]))
+  const joined = (pieces: Point[][]) => pieces.map((piece) => pathOf(projection, piece)).join('')
+  const done = new Map(ordered.map((road) => [road.id, works.get(road.id) ? joined(works.get(road.id)!.done) : paths.get(road.id)!]))
+  // The waterways drawn as wide as they are: those with widths, once that's wider here than their class's line.
+  const waters = new Map(
+    ordered.map((road) => {
+      const water = watersOf(road, courses.get(road.id)!)
+      return [road.id, water && water.widest * ppb > roadWidth(road, ppb) ? water : null]
+    }),
+  )
+  // Which open stretch of a road fades out, by its place among the open ones, and the paint that fades it: a colour
+  // run out to nothing from the stretch's near end to its far one, made as it's asked for and set in the defs below.
+  const fading = new Map(
+    ordered.map((road) => {
+      if (!road.openEnded || !road.built) return [road.id, null]
+      const length = pathLength(courses.get(road.id)!)
+      const open = openStretches(road.built, length)
+      return [road.id, new Map(fadingOf(road, length).map(({ stretch, towards }) => [open.findIndex((other) => other[0] === stretch[0]), towards]))]
+    }),
+  )
+  const fades: { id: string; colour: string; from: [number, number]; to: [number, number] }[] = []
+  const paint = (road: MapRoad, index: number, piece: Point[], colour: string): string => {
+    const towards = fading.get(road.id)?.get(index)
+    if (!towards || piece.length < 2) return colour
+    const [near, far] = towards === 'end' ? [piece[0], piece[piece.length - 1]] : [piece[piece.length - 1], piece[0]]
+    const fade = { id: `${id}-fade-${fades.length}`, colour, from: projection.project(near), to: projection.project(far) }
+    fades.push(fade)
+    return `url(#${fade.id})`
+  }
   const chosen = selected != null ? ordered.find((road) => road.id === selected) : null
   const chosenTrue = chosen ? trueOf(chosen) : null
+  const chosenWater = chosen ? waters.get(chosen.id) : null
   // The bridges on the page, once the roads are wide enough for one to be seen passing over another.
   const byId = new Map(roads.map((road) => [road.id, road]))
   const laidOfRoad = (road: MapRoad) => laids.get(road.id) ?? laidOf(road, courses.get(road.id)!)
@@ -742,6 +851,11 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
           if (!over || !under || !inBounds(projection.bounds, bridge.at)) return []
           const overTrue = trueOf(over)
           const course = courses.get(over.id)!
+          // No deck where the road that would pass over isn't there yet.
+          if (over.built) {
+            const at = distanceAlong(course, bridge.at)
+            if (openStretches(over.built, pathLength(course)).some(([from, to]) => at >= from && at <= to)) return []
+          }
           const overWidth = drawnWidthAt(over, laidOfRoad(over), course, ppb, bridge.at)
           const underWidth = drawnWidthAt(under, laidOfRoad(under), courses.get(under.id)!, ppb, bridge.at)
           if (underWidth < 3) return []
@@ -771,7 +885,10 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
   return (
     <g className="az-roads">
       {chosen && part !== 'names' ? (
-        chosenTrue ? (
+        chosenWater ? (
+          // A waterway as wide as it is, ringed about both banks.
+          <path d={pathOf(projection, chosenWater.whole, true)} fill="none" stroke={GROUND.saffron} strokeLinejoin="round" strokeOpacity={0.9} strokeWidth={6} />
+        ) : chosenTrue ? (
           // A road at true width is ringed, the ring's inner half under its fills.
           <path
             d={pathOf(projection, chosenTrue.outline, true)}
@@ -810,20 +927,46 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
             {ordered.map((road) => {
               const style = ROAD_STYLES[road.kind]
               if (!style.casing) return null
+              // A waterway as wide as it is has banks, drawn with its water.
+              if (waters.get(road.id)) return null
               const laid = trueOf(road)
-              if (laid) return <TrueEdges casing={style.casing} clips={clipsOf.get(road.id)} edge={edge} key={road.id} laid={laid} projection={projection} />
+              const pieces = works.get(road.id)
+              const casing = style.casing
+              if (laid)
+                return (pieces?.laid ?? [laid]).map((piece, i) => (
+                  <TrueEdges casing={casing} clips={clipsOf.get(road.id)} edge={edge} key={`${road.id}-${i}`} laid={piece} projection={projection} />
+                ))
+              const width = roadWidth(road, ppb)
+              // The open stretches' casing in the fill's own dashes, which are counted in the fill's widths.
+              const dash = openDash(width).map((n) => (n * width) / (width + edge))
               return (
-                <path
-                  key={road.id}
-                  clipPath={clipsOf.get(road.id)?.kerbs}
-                  d={paths.get(road.id)}
-                  fill="none"
-                  stroke={style.casing}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={roadWidth(road, ppb) + edge}
-                  {...roadSteady(road, ppb, { plus: edge })}
-                />
+                <g key={road.id}>
+                  <path
+                    clipPath={clipsOf.get(road.id)?.kerbs}
+                    d={done.get(road.id)}
+                    fill="none"
+                    stroke={casing}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={width + edge}
+                    {...roadSteady(road, ppb, { plus: edge })}
+                  />
+                  {pieces?.open.map((piece, i) => (
+                    <path
+                      clipPath={clipsOf.get(road.id)?.kerbs}
+                      d={pathOf(projection, piece)}
+                      fill="none"
+                      key={i}
+                      stroke={paint(road, i, piece, casing)}
+                      strokeDasharray={openDash(width)
+                        .map((n) => n * width)
+                        .join(' ')}
+                      strokeLinejoin="round"
+                      strokeWidth={width + edge}
+                      {...roadSteady(road, ppb, { plus: edge }, dash)}
+                    />
+                  ))}
+                </g>
               )
             })}
           </g>
@@ -831,6 +974,32 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
             {ordered.map((road) => {
               const style = ROAD_STYLES[road.kind]
               const width = roadWidth(road, ppb)
+              const water = waters.get(road.id)
+              if (water) {
+                const banks = { fill: 'none', stroke: style.casing ?? GROUND.whitewash, strokeLinejoin: 'round' as const, strokeWidth: edge }
+                return (
+                  <g
+                    key={road.id}
+                    className={interactive ? 'az-hit' : undefined}
+                    onClick={onSelect ? () => onSelect(road) : undefined}
+                    style={interactive ? { cursor: 'pointer' } : undefined}
+                  >
+                    {/* The whole of it, bank to bank, takes the click. */}
+                    {interactive ? <path d={pathOf(projection, water.whole, true)} fill="transparent" stroke="none" /> : null}
+                    {/* What's still to be dug: the bed it will take, dry and pale; its banks are marked over the wash, below. */}
+                    {water.open.map((bed, i) => (
+                      <path d={pathOf(projection, bed.ring, true)} fill={paint(road, i, [bed.left[0], bed.left[bed.left.length - 1]], GROUND.sand)} fillOpacity={0.45} key={`bed-${i}`} stroke="none" />
+                    ))}
+                    {water.done.map((reach, i) => (
+                      <g key={i}>
+                        <path d={pathOf(projection, reach.ring, true)} fill={style.fill} stroke="none" />
+                        <path d={pathOf(projection, reach.left)} {...banks} />
+                        <path d={pathOf(projection, reach.right)} {...banks} />
+                      </g>
+                    ))}
+                  </g>
+                )
+              }
               const laid = trueOf(road)
               if (laid) {
                 return (
@@ -842,10 +1011,17 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
                   >
                     {/* The whole road, kerb to kerb, takes the click. */}
                     {interactive ? <path clipPath={clipsOf.get(road.id)?.outside} d={pathOf(projection, laid.outline, true)} fill="transparent" stroke="none" /> : null}
-                    <TrueRoad areas={laid} clips={clipsOf.get(road.id)} marks={laid.marks} projection={projection} style={style} />
+                    {(works.get(road.id)?.laid ?? [laid]).map((piece, i) => (
+                      <TrueRoad areas={piece} clips={clipsOf.get(road.id)} key={i} marks={piece.marks} projection={projection} style={style} />
+                    ))}
+                    {/* What's still to come: the ground it will take, faintly; its outline is drawn over the wash, below. */}
+                    {works.get(road.id)?.outlines.map((outline, i) => (
+                      <path clipPath={clipsOf.get(road.id)?.outside} d={pathOf(projection, outline, true)} fill={style.fill} fillOpacity={0.3} key={`open-${i}`} stroke="none" />
+                    ))}
                   </g>
                 )
               }
+              const open = works.get(road.id)?.open
               return (
                 <g
                   key={road.id}
@@ -864,9 +1040,24 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
                       {...roadSteady(road, ppb, { plus: 2, least: 12 })}
                     />
                   ) : null}
+                  {open?.map((piece, i) => (
+                    <path
+                      clipPath={clipsOf.get(road.id)?.carriageway}
+                      d={pathOf(projection, piece)}
+                      fill="none"
+                      key={i}
+                      stroke={paint(road, i, piece, style.fill)}
+                      strokeDasharray={openDash(width)
+                        .map((n) => n * width)
+                        .join(' ')}
+                      strokeLinejoin="round"
+                      strokeWidth={width}
+                      {...roadSteady(road, ppb, {}, openDash(width))}
+                    />
+                  ))}
                   <path
                     clipPath={clipsOf.get(road.id)?.carriageway}
-                    d={paths.get(road.id)}
+                    d={done.get(road.id)}
                     fill="none"
                     stroke={style.fill}
                     strokeDasharray={
@@ -880,7 +1071,7 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
                   {style.over ? (
                     <path
                       clipPath={clipsOf.get(road.id)?.carriageway}
-                      d={paths.get(road.id)}
+                      d={done.get(road.id)}
                       fill="none"
                       stroke={style.over.colour}
                       strokeDasharray={style.over.dash.map((n) => n * width).join(' ')}
@@ -960,6 +1151,51 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
           ) : null}
         </g>
       )}
+      {/*
+        What's still to come at true width, marked out over the wash, pale under the colour as a place's outline is, or
+        it would be lost on the ground: a road's outline, dashed, with nothing laid in it yet; a waterway's two banks.
+      */}
+      {part === 'names'
+        ? null
+        : ordered.map((road) => {
+            const style = ROAD_STYLES[road.kind]
+            const water = waters.get(road.id)
+            const outlines = trueOf(road) ? works.get(road.id)?.outlines : null
+            const marked = { fill: 'none', strokeDasharray: '7 5', strokeLinejoin: 'round' as const }
+            if (water?.open.length)
+              return (
+                <g className="az-road-open" key={road.id} pointerEvents="none">
+                  {water.open.flatMap((bed, i) =>
+                    [bed.left, bed.right].map((bank, side) => (
+                      <g key={`${i}-${side}`}>
+                        <path d={pathOf(projection, bank)} {...marked} stroke={paint(road, i, bank, GROUND.whitewash)} strokeOpacity={0.8} strokeWidth={3.5} />
+                        <path d={pathOf(projection, bank)} {...marked} stroke={paint(road, i, bank, style.fill)} strokeWidth={1.5} />
+                      </g>
+                    )),
+                  )}
+                </g>
+              )
+            if (!outlines?.length) return null
+            const d = outlines.map((outline) => pathOf(projection, outline, true)).join('')
+            return (
+              <g className="az-road-open" clipPath={clipsOf.get(road.id)?.outside} key={road.id} pointerEvents="none">
+                <path d={d} {...marked} stroke={GROUND.whitewash} strokeOpacity={0.75} strokeWidth={3.5} />
+                <path d={d} {...marked} stroke={style.casing ?? style.fill} strokeWidth={1.5} />
+              </g>
+            )
+          })}
+      {/* The paints that fade an open stretch out towards the end nobody has decided on: asked for above, so set last. */}
+      {fades.length ? (
+        <defs>
+          {fades.map((fade) => (
+            <linearGradient gradientUnits="userSpaceOnUse" id={fade.id} key={fade.id} x1={fade.from[0]} x2={fade.to[0]} y1={fade.from[1]} y2={fade.to[1]}>
+              <stop offset={0} stopColor={fade.colour} />
+              <stop offset={0.35} stopColor={fade.colour} stopOpacity={0.8} />
+              <stop offset={1} stopColor={fade.colour} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+      ) : null}
       {labels?.size && part !== 'roads' ? (
         <g className="az-road-names">
           {ordered.map((road) => {

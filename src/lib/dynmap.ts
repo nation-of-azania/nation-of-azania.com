@@ -114,6 +114,8 @@ export type ClipCourse = RoadStyle & {
   points: Point[]
   /** A colour to ring the road in, wider than its casing: the map's way of picking one out. */
   halo?: string | null
+  /** A stretch of a road under construction that isn't there yet (src/maps/works.ts): its own line in short dashes, as the map draws it. */
+  open?: boolean
 }
 
 /**
@@ -132,6 +134,8 @@ export type ClipMark = {
   ring?: string
   /** The glyph's colour: its fill when filled (the facets stay whitewash), its stroke otherwise; whitewash unless given. */
   ink?: string
+  /** A place under construction: the rim dashed, just inside a pale disc, as the map draws its pin in outline. */
+  dashed?: boolean
 }
 
 export type ClipOptions = {
@@ -283,14 +287,18 @@ export async function renderClip(options: ClipOptions): Promise<Clip> {
   // Roads as the map draws them (src/components/maps/layers/RoadsLayer.tsx): every casing, then every fill.
   const roadWidth = (course: ClipCourse) => Math.min(course.maxPx, Math.max(course.minPx, course.blocks * ppb))
   const pathOf = (points: Point[]) => points.map(([bx, bz]) => toOutput(bx, bz)).join(' ')
+  // A stretch that isn't there yet, in short dashes (RoadsLayer.tsx → openDash).
+  const openDash = (w: number) => ` stroke-dasharray="${Math.max(1.1 * w, 4).toFixed(1)} ${Math.max(1.5 * w, 6).toFixed(1)}" stroke-opacity="0.8"`
   const casings = courses.flatMap((course) => {
     const w = roadWidth(course)
-    const ring = (colour: string, extra: number) =>
-      `<polyline points="${pathOf(course.points)}" fill="none" stroke="${colour}" stroke-width="${(w + extra).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`
-    return [...(course.halo ? [ring(course.halo, 6)] : []), ...(course.casing ? [ring(course.casing, 2)] : [])]
+    const ring = (colour: string, extra: number, open = false) =>
+      `<polyline points="${pathOf(course.points)}" fill="none" stroke="${colour}" stroke-width="${(w + extra).toFixed(1)}" stroke-linecap="${open ? 'butt' : 'round'}" stroke-linejoin="round"${open ? openDash(w) : ''}/>`
+    return [...(course.halo ? [ring(course.halo, 6)] : []), ...(course.casing ? [ring(course.casing, 2, course.open)] : [])]
   })
   const fills = courses.map((course) => {
     const w = roadWidth(course)
+    if (course.open)
+      return `<polyline points="${pathOf(course.points)}" fill="none" stroke="${course.fill}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round"${openDash(w)}/>`
     const dash = course.dash ? ` stroke-dasharray="${course.dash.map((n) => (n * w).toFixed(1)).join(' ')}"` : ''
     const over = course.over
       ? `<polyline points="${pathOf(course.points)}" fill="none" stroke="${course.over.colour}" stroke-width="${(w * 0.45).toFixed(1)}" stroke-dasharray="${course.over.dash.map((n) => (n * w).toFixed(1)).join(' ')}"/>`
@@ -309,6 +317,8 @@ export async function renderClip(options: ClipOptions): Promise<Clip> {
     const glyph = mark.glyph
       ? `<g transform="translate(${(mx - 7 * s).toFixed(1)} ${(my - 7 * s).toFixed(1)}) scale(${((14 / 24) * s).toFixed(3)})"><path d="${mark.glyph.d}" fill="${mark.glyph.fill ? ink : 'none'}" stroke="${mark.glyph.fill ? '#fbf8f1' : ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`
       : ''
+    if (mark.dashed)
+      return `<circle cx="${mx}" cy="${my}" r="${(r + 0.75 * s).toFixed(1)}" fill="${mark.colour}"/><circle cx="${mx}" cy="${my}" r="${(r - 1.25 * s).toFixed(1)}" fill="none" stroke="${ink}" stroke-width="${(1.5 * s).toFixed(1)}" stroke-dasharray="${(3.2 * s).toFixed(1)} ${(2.4 * s).toFixed(1)}"/>${glyph}`
     return `<circle cx="${mx}" cy="${my}" r="${r}" fill="${mark.colour}" stroke="${mark.ring ?? '#fbf8f1'}" stroke-width="${((mark.ring ? 2 : 1.5) * s).toFixed(1)}"/>${glyph}`
   })
   const [cx, cy] = toOutput(x, z).split(',').map(Number)

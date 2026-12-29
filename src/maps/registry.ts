@@ -82,7 +82,7 @@ export const ROAD_KINDS = {
   path: { label: 'Path or trail' },
   rail: { label: 'Railway' },
   iceroad: { label: 'Ice road (boats)' },
-  canal: { label: 'Canal or waterway' },
+  canal: { label: 'River or canal' },
 } as const
 export type RoadKind = keyof typeof ROAD_KINDS
 

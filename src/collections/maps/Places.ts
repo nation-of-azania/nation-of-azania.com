@@ -64,6 +64,14 @@ export const Places: CollectionConfig = {
       admin: { description: 'A line or two: what it is, who runs it, when it’s open.' },
     },
     {
+      // Not finished yet: said wherever the place shows (src/maps/works.ts); its owner may say so too (./shared.ts → OWNERS_WORDS).
+      name: 'underConstruction',
+      type: 'checkbox',
+      label: 'Under construction',
+      defaultValue: false,
+      admin: { description: 'Still being built. The map says so until this is taken off again.' },
+    },
+    {
       // Photos of the place, shown on its panel on Azania Maps; uploaded there by whoever may draw it (Media → access).
       name: 'photos',
       type: 'upload',
