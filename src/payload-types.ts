@@ -80,6 +80,7 @@ export interface Config {
     'abroad-photos': AbroadPhoto;
     places: Place;
     reviews: Review;
+    stamps: Stamp;
     roads: Road;
     events: Event;
     'map-views': MapView;
@@ -119,6 +120,7 @@ export interface Config {
     'abroad-photos': AbroadPhotosSelect<false> | AbroadPhotosSelect<true>;
     places: PlacesSelect<false> | PlacesSelect<true>;
     reviews: ReviewsSelect<false> | ReviewsSelect<true>;
+    stamps: StampsSelect<false> | StampsSelect<true>;
     roads: RoadsSelect<false> | RoadsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     'map-views': MapViewsSelect<false> | MapViewsSelect<true>;
@@ -495,6 +497,7 @@ export interface User {
    * Any player may add places, roads and events in the town they live in. Tick to stop this account: it adds and changes nothing, unless a rank or a mayorship above lets it, and it reviews no places.
    */
   mapBarred?: boolean | null;
+  passShown?: boolean | null;
   /**
    * Someone who joined by invitation adds no photos until this is ticked.
    */
@@ -1253,6 +1256,62 @@ export interface Review {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stamps".
+ */
+export interface Stamp {
+  id: number;
+  holder?: (number | null) | User;
+  place?: (number | null) | Place;
+  name: string;
+  category:
+    | 'restaurant'
+    | 'cafe'
+    | 'bar'
+    | 'bakery'
+    | 'shop'
+    | 'market'
+    | 'bank'
+    | 'hotel'
+    | 'townhall'
+    | 'government'
+    | 'embassy'
+    | 'court'
+    | 'post'
+    | 'museum'
+    | 'casino'
+    | 'library'
+    | 'theatre'
+    | 'worship'
+    | 'monument'
+    | 'castle'
+    | 'school'
+    | 'hospital'
+    | 'station'
+    | 'port'
+    | 'airfield'
+    | 'portal'
+    | 'stargate'
+    | 'park'
+    | 'viewpoint'
+    | 'beach'
+    | 'nature'
+    | 'danger'
+    | 'farm'
+    | 'mine'
+    | 'workshop'
+    | 'smithy'
+    | 'warehouse'
+    | 'forestry'
+    | 'district'
+    | 'residence'
+    | 'landmark'
+    | 'other';
+  town?: string | null;
+  on: string;
+  first?: boolean | null;
+}
+/**
  * Drawn on Azeegle Maps (/maps) by mayors and cartographers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1854,6 +1913,10 @@ export interface PayloadLockedDocument {
         value: number | Review;
       } | null)
     | ({
+        relationTo: 'stamps';
+        value: number | Stamp;
+      } | null)
+    | ({
         relationTo: 'roads';
         value: number | Road;
       } | null)
@@ -2183,6 +2246,7 @@ export interface UsersSelect<T extends boolean = true> {
   mayorOf?: T;
   cartography?: T;
   mapBarred?: T;
+  passShown?: T;
   photographer?: T;
   diplomat?: T;
   claim?: T;
@@ -2315,6 +2379,19 @@ export interface ReviewsSelect<T extends boolean = true> {
   writtenAt?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stamps_select".
+ */
+export interface StampsSelect<T extends boolean = true> {
+  holder?: T;
+  place?: T;
+  name?: T;
+  category?: T;
+  town?: T;
+  on?: T;
+  first?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { forget } from '@/components/pass/own'
+
 /**
  * Clears the Payload session cookie via the REST logout endpoint, then returns
  * the resident to the sign-in screen. We navigate regardless of the request's
@@ -21,6 +23,7 @@ export function SignOutButton() {
     } catch {
       // Fall through — we still send them to the login screen.
     }
+    forget()
     router.push('/login')
     router.refresh()
   }

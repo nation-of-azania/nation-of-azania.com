@@ -75,6 +75,7 @@ import * as migration_20261229_194423_place_reviews from './20261229_194423_plac
 import * as migration_20261229_200000_drop_year_in_review from './20261229_200000_drop_year_in_review';
 import * as migration_20261229_201417_under_construction from './20261229_201417_under_construction';
 import * as migration_20261229_201418_places_being_built from './20261229_201418_places_being_built';
+import * as migration_20261229_203328_azeegle_pass from './20261229_203328_azeegle_pass';
 
 export const migrations = [
   {
@@ -460,6 +461,11 @@ export const migrations = [
   {
     up: migration_20261229_201418_places_being_built.up,
     down: migration_20261229_201418_places_being_built.down,
-    name: '20261229_201418_places_being_built'
+    name: '20261229_201418_places_being_built',
+  },
+  {
+    up: migration_20261229_203328_azeegle_pass.up,
+    down: migration_20261229_203328_azeegle_pass.down,
+    name: '20261229_203328_azeegle_pass'
   },
 ];
