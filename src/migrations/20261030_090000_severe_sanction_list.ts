@@ -1,7 +1,16 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload, PayloadRequest } from 'payload'
 
-import { block, discordMessage } from '../seed/lexical'
+import {
+  changeSummary,
+  diffEntries,
+  diffMembers,
+  resolveEntries,
+  type EntryChange,
+  type ListEntry,
+  type PlayerChange,
+} from '../lists/resolve'
+import { block, discordMessage, hexId } from '../seed/lexical'
 
 /**
  * Content, not schema: sets up the Severe Sanction List of Azania on
@@ -23,10 +32,11 @@ import { block, discordMessage } from '../seed/lexical'
  *    the captions its notes asked for. 1Kakashi's image is left for the
  *    author to add to the first message, as the note said.
  *
- * Both articles are saved as drafts, as they were. It goes through the
- * local API, so the hooks record the list's changes and render it down
- * against the map as an edit in the admin would. Anything already done is
- * left alone: a list with the slug is reused, and an article whose
+ * Both articles are saved as drafts, as they were. The list is plain SQL,
+ * naming only the columns there are at this point: the local API reads
+ * every column of today's schema, which on a fresh database later migrations
+ * have yet to add. A fresh database has no articles to fill. Anything already
+ * done is left alone: a list with the slug is reused, and an article whose
  * placeholders are gone is not touched.
  */
 
@@ -58,70 +68,73 @@ function swap(children: Node[], start: (node: Node) => boolean, end: (node: Node
   return [...children.slice(0, from), replacement, ...children.slice(to + 1)]
 }
 
-async function ensureList(payload: Payload, req: PayloadRequest) {
-  const { docs } = await payload.find({ collection: 'lists', where: { slug: { equals: SLUG } }, limit: 1, depth: 0, req })
-  if (docs[0]) {
+/**
+ * The list, its two acts in the changelog and its roster, as the Lists hooks
+ * record them (src/lib/lists.ts → recordListChange) when the map can't be
+ * read: the players named are on it, and the watch brings Imperial Avalonia's
+ * residents. Returns the ids of the list and of the change naming those
+ * responsible, if they're there.
+ */
+async function ensureList(db: MigrateUpArgs['db'], payload: Payload): Promise<{ id: number; named?: number }> {
+  const { rows: lists } = await db.execute(sql`SELECT "id" FROM "lists" WHERE "slug" = ${SLUG} LIMIT 1`)
+  if (lists[0]) {
     log(payload, `the list /gov/sanctions/${SLUG} exists, kept as it is`)
-    return docs[0]
+    const { id } = lists[0] as { id: number }
+    const { rows } = await db.execute(sql`SELECT "id" FROM "list_changes" WHERE "list_id" = ${id} AND "source" = 'edit' ORDER BY "at" LIMIT 1`)
+    return { id, named: (rows[0] as { id: number } | undefined)?.id }
   }
-  const { docs: govs } = await payload.find({
-    collection: 'contexts',
-    where: { and: [{ slug: { equals: 'gov' } }, { parent: { exists: false } }] },
-    limit: 1,
-    depth: 0,
-    req,
-  })
-  const gov = govs[0]
+  const { rows: govs } = await db.execute(sql`SELECT "id" FROM "contexts" WHERE "slug" = 'gov' AND "parent_id" IS NULL LIMIT 1`)
+  const gov = govs[0] as { id: number } | undefined
   if (!gov) throw new Error('No top-level context "gov" to publish the sanction list in.')
 
-  const player = (name: string, reason: string) => ({ kind: 'player' as const, name, classes: ALL_CLASSES, reason })
-  const created = await payload.create({
-    collection: 'lists',
-    data: {
-      name: 'Severe Sanction List of Azania',
-      slug: SLUG,
-      kind: 'sanctions',
-      visibility: 'public',
-      context: gov.id,
-      description:
-        'The Severe Sanction List of Azania is a list containing the names of people that contribute or have contributed actively and clearly to an objective worsening of a specific severe situation.\n\nAzanian towns are explicitly instructed to enforce the updated list immediately. Allies are requested to enforce it as well, to the best of their ability.',
-      classes: ALL_CLASSES.map((name) => ({ name })),
-      entries: [
-        ...LEADERS.map((name) => player(name, 'Leader and initiator of the Condorian Genocide')),
-        ...PARTICIPANTS.map((name) => player(name, 'Participant in the Condorian Genocide')),
-      ],
-      changeNote: `${NOTE}: those responsible`,
-    },
-    depth: 0,
-    req,
-  })
-  log(payload, `created the list, naming ${LEADERS.length + PARTICIPANTS.length} players`)
+  // The two acts a second apart, so that the changelog keeps their order.
+  const now = Date.now()
+  const first = new Date(now - 1000).toISOString()
+  const second = new Date(now).toISOString()
+  const player = (name: string, reason: string): ListEntry => ({ id: hexId(), kind: 'player', name, classes: ALL_CLASSES, reason })
+  const players = [
+    ...LEADERS.map((name) => player(name, 'Leader and initiator of the Condorian Genocide')),
+    ...PARTICIPANTS.map((name) => player(name, 'Participant in the Condorian Genocide')),
+  ]
+  const nation: ListEntry = {
+    id: hexId(),
+    kind: 'nation',
+    name: 'Imperial_Avalonia',
+    classes: ['Moral code'],
+    reason: 'Resident of Imperial Avalonia, for as long as they are one',
+  }
+  const { roster, changes } = diffMembers({}, resolveEntries(players, []).members, first)
 
-  const updated = await payload.update({
-    collection: 'lists',
-    id: created.id,
-    data: {
-      entries: [
-        ...(created.entries ?? []),
-        {
-          kind: 'nation',
-          name: 'Imperial_Avalonia',
-          classes: ['Moral code'],
-          reason: 'Resident of Imperial Avalonia, for as long as they are one',
-          exceptTowns: [],
-          exceptPlayers: [],
-        },
-      ],
-      changeNote: `${NOTE}: residents of Imperial Avalonia`,
-    },
-    depth: 0,
-    req,
-  })
-  // Read back: the roster is written after the save, by the list's own hook.
-  const saved = await payload.findByID({ collection: 'lists', id: updated.id, depth: 0, req })
-  const players = Object.keys((saved.roster ?? {}) as object).length
-  log(payload, players ? `added Imperial Avalonia's residents: ${players} players on the list` : 'added Imperial Avalonia; the map couldn’t be read, so the watch will bring its residents onto the list')
-  return saved
+  const description =
+    'The Severe Sanction List of Azania is a list containing the names of people that contribute or have contributed actively and clearly to an objective worsening of a specific severe situation.\n\nAzanian towns are explicitly instructed to enforce the updated list immediately. Allies are requested to enforce it as well, to the best of their ability.'
+  const { rows: made } = await db.execute(sql`
+    INSERT INTO "lists" ("name", "slug", "kind", "visibility", "context_id", "description", "roster", "roster_at")
+    VALUES ('Severe Sanction List of Azania', ${SLUG}, 'sanctions', 'public', ${gov.id}, ${description}, ${JSON.stringify(roster)}::jsonb, ${first})
+    RETURNING "id"`)
+  const { id } = made[0] as { id: number }
+  for (const [index, name] of ALL_CLASSES.entries()) {
+    await db.execute(sql`INSERT INTO "lists_classes" ("_order", "_parent_id", "id", "name") VALUES (${index + 1}, ${id}, ${hexId()}, ${name})`)
+  }
+  for (const [index, entry] of [...players, nation].entries()) {
+    await db.execute(sql`
+      INSERT INTO "lists_entries" ("_order", "_parent_id", "id", "kind", "name", "reason", "added_at")
+      VALUES (${index + 1}, ${id}, ${entry.id}, ${entry.kind}, ${entry.name}, ${entry.reason}, ${entry === nation ? second : first})`)
+    for (const [order, name] of entry.classes.entries()) {
+      await db.execute(sql`INSERT INTO "lists_texts" ("order", "parent_id", "path", "text") VALUES (${order + 1}, ${id}, ${`entries.${index}.classes`}, ${name})`)
+    }
+  }
+
+  const record = async (at: string, note: string, entries: EntryChange[], people: PlayerChange[]) => {
+    const { rows } = await db.execute(sql`
+      INSERT INTO "list_changes" ("summary", "list_id", "at", "source", "note", "entries", "players")
+      VALUES (${changeSummary(entries, people)}, ${id}, ${at}, 'edit', ${note}, ${JSON.stringify(entries)}::jsonb, ${JSON.stringify(people)}::jsonb)
+      RETURNING "id"`)
+    return (rows[0] as { id: number }).id
+  }
+  const named = await record(first, `${NOTE}: those responsible`, diffEntries([], players), changes)
+  await record(second, `${NOTE}: residents of Imperial Avalonia`, diffEntries([], [nation]), [])
+  log(payload, `created the list, naming ${players.length} players and Imperial Avalonia; the watch will bring its residents onto it`)
+  return { id, named }
 }
 
 /** The latest draft of an article by slug, its content edited by `edit` and saved as a draft; nothing when `edit` finds nothing to do. */
@@ -149,17 +162,13 @@ async function fill(payload: Payload, req: PayloadRequest, slug: string, edit: (
   log(payload, `filled the placeholders in "${slug}" (saved as a draft)`)
 }
 
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
-  const list = await ensureList(payload, req)
-  const { docs: changes } = await payload.find({
-    collection: 'list-changes',
-    where: { and: [{ list: { equals: list.id } }, { source: { equals: 'edit' } }] },
-    sort: 'at',
-    limit: 1,
-    depth: 0,
-    req,
-  })
-  const named = changes[0]
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  const list = await ensureList(db, payload)
+
+  // No articles on a fresh database, and reading them through the local API
+  // would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
 
   // The decree: the save that named those responsible, and the residents' log.
   await fill(payload, req, DECREE, (children) => {
@@ -167,11 +176,11 @@ export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
     const responsible = (node: Node) => said(node).startsWith('(INSERT CHANGELOG FOR ADDING THOSE RESPONSIBLE')
     const residents = (node: Node) => said(node).startsWith('(INSERT LIVE VIEW OF CHANGELOG')
     let changed = false
-    if (named && edited.some(responsible)) {
+    if (list.named && edited.some(responsible)) {
       edited = swap(edited, responsible, responsible, block('sanctions', {
         list: list.id,
         show: 'change',
-        change: named.id,
+        change: list.named,
         caption: 'The amendment entering those responsible for the Condorian Genocide into the Severe Sanction List.',
       })) ?? edited
       changed = true
