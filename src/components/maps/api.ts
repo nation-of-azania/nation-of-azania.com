@@ -19,6 +19,7 @@ import type { RoadLanes } from '@/maps/lanes'
 import type { AreaColour } from '@/maps/palette'
 import { abroadPhotoRow, isAbroadOwner, type AbroadOwner, type PhotoOwner } from '@/maps/photos'
 import type { Stance } from '@/maps/registry'
+import { REVIEWS_ACT_PATH, type ReviewAct, type ReviewAnswer } from '@/maps/reviews'
 import type { AbroadPhoto, AzaniaMap, Event, MapView, Media, Place, Road, Town } from '@/payload-types'
 
 /**
@@ -33,6 +34,8 @@ export class ApiError extends Error {
     message: string,
     /** The HTTP status; 0 when the Registry couldn't be reached at all. */
     public readonly status: number,
+    /** Where a refusal belongs, when the server says: the field it's about, and whether a check-in is over (src/maps/reviews.ts → ReviewAnswer). */
+    public readonly detail: { field?: string; over?: boolean } = {},
   ) {
     super(message)
   }
@@ -60,15 +63,19 @@ export const saveMessageOf = (error: unknown): string =>
 type PayloadErrors = {
   errors?: { message?: string; data?: { errors?: { message?: string; path?: string }[] } }[]
   message?: string
+  field?: string
+  over?: boolean
 }
 
 /** The message Payload put in its JSON, or a plain one for the status. */
 async function errorOf(response: Response): Promise<ApiError> {
   let message = ''
+  let detail: ApiError['detail'] = {}
   try {
     const body = (await response.json()) as PayloadErrors
     const first = body.errors?.[0]
     const field = first?.data?.errors?.[0]
+    detail = { field: body.field, over: body.over }
     message = field?.message
       ? `${field.path ? `${field.path}: ` : ''}${field.message}`
       : (first?.message ?? body.message ?? '')
@@ -83,7 +90,7 @@ async function errorOf(response: Response): Promise<ApiError> {
           ? 'You may not change this.'
           : `The Registry answered ${response.status}.`
   }
-  return new ApiError(message, response.status)
+  return new ApiError(message, response.status, detail)
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -305,6 +312,9 @@ export const api = {
   /** Whose place it is (src/lib/ownership.ts); resolves to how it now stands. */
   ownership: (place: number, act: 'ask' | 'withdraw' | 'release' | 'grant' | 'decline' | 'clear', whose?: Whose) =>
     request<Pick<MapPlace, 'owner' | 'ownerOutside' | 'ownerAsked' | 'company' | 'companyOwns' | 'companyAsked'>>('/maps/ownership', { method: 'POST', body: JSON.stringify({ place, act, ...whose }) }),
+  /** Checking in at a place, and what the reader has said of it (src/maps/reviews.ts). */
+  review: (place: number, act: ReviewAct, sent: Record<string, unknown> = {}) =>
+    request<ReviewAnswer>(REVIEWS_ACT_PATH, { method: 'POST', body: JSON.stringify({ ...sent, place, act }) }),
   view: async (id: number): Promise<MapViewData | null> => {
     const doc = await request<MapView>(`/api/map-views/${id}?depth=0`)
     return mapView(doc)

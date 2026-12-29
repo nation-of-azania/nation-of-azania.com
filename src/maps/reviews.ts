@@ -42,6 +42,7 @@ export const isReviewable = (category: PlaceCategory): boolean => !HOMES.include
 /** What a review of a place of this kind is about, asked where it's written. */
 export function reviewAbout(category: PlaceCategory): string {
   const { group } = PLACE_CATEGORIES[category]
+  if (category === 'danger') return 'What’s the danger, and did you come out of it all right?'
   if (sellsWares(category)) return 'What did you get here, and was it any good? How were you served?'
   if (group === 'stay') return 'How was your stay? The welcome, the bed, the breakfast.'
   if (group === 'civic' || group === 'learning' || category === 'bank') return 'What did you come here for, and how were you helped?'
@@ -50,7 +51,7 @@ export function reviewAbout(category: PlaceCategory): string {
   return 'What is there to do here, and how was your visit?'
 }
 /** What it isn't about, said beside it every time. */
-export const REVIEW_RULE = 'Review what this place offers and how your visit went, not how it’s built.'
+export const REVIEW_RULE = 'This is about what this place offers and how your visit went, not about how it’s built.'
 
 const toSegment = ([x, z]: Point, [ax, az]: Point, [bx, bz]: Point): number => {
   const [dx, dz] = [bx - ax, bz - az]

@@ -18,16 +18,18 @@ import { ComingClippings, type Coming } from './coming'
 import { ShopOf } from './Companies'
 import { HeaderPhotos } from './Photos'
 import { EventsList, PlaceActions, Survey } from './islands'
+import { Rating, Reviews } from './Reviews'
 import { Facts, PanelHead, PanelSection } from './shared'
 import { AddedBy, Ownership, TownOf } from './standing'
 
 /**
  * A place's page: what it is, where, what it sells and which company's it
  * is (./Companies.tsx), whose (./standing.tsx), its photos,
- * the events held there, and the papers' coverage, which is still to come
- * while the shell shows the page before it arrives. The place is the
- * browser's own copy where it has one, newer than a page cached before the
- * reader's last change.
+ * what players say of it (./Reviews.tsx), the events held there, and the
+ * papers' coverage. The reviews and the coverage are still to come while the
+ * shell shows the page before it arrives. The place is the browser's own
+ * copy where it has one, newer than a page cached before the reader's last
+ * change.
  */
 export function PlacePanel({
   place: served,
@@ -76,6 +78,7 @@ export function PlacePanel({
                   <TownOf className="normal-case tracking-normal" entry={place} none={null} />
                 </>
               ) : null}
+              <Rating place={place} reviews={reviews} />
             </span>
           }
           title={place.name}
@@ -127,6 +130,8 @@ export function PlacePanel({
           ]}
         />
       </div>
+
+      <Reviews key={place.id} place={place} reviews={reviews} />
 
       <PanelSection flush title="Events here">
         <EventsList emptyNote="Nothing held here yet." ids={events.map((event) => event.id)} />
