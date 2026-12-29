@@ -9,7 +9,7 @@ import type { PlaceReviews } from '@/maps/reviews'
 import { siteFacts, siteTitle } from '@/maps/sites'
 import { townOf, wayAbroad } from '@/maps/homes'
 
-import { PlaceStamp } from '@/components/pass/PlaceStamp'
+import { Visit } from '@/components/pass/Visit'
 
 import { useMaps } from '../context'
 import { Icon } from '../ui/icons'
@@ -133,7 +133,7 @@ export function PlacePanel({
         />
       </div>
 
-      <PlaceStamp place={place} stamped={stamped} />
+      <Visit azeegles={Boolean(reviews?.azeegles)} place={place} stamped={stamped} />
 
       <Reviews key={place.id} place={place} reviews={reviews} />
 

@@ -77,6 +77,7 @@ import * as migration_20261229_201417_under_construction from './20261229_201417
 import * as migration_20261229_201418_places_being_built from './20261229_201418_places_being_built';
 import * as migration_20261229_203328_azeegle_pass from './20261229_203328_azeegle_pass';
 import * as migration_20261229_213000_one_oranje from './20261229_213000_one_oranje';
+import * as migration_20261229_225451_visits_and_answers from './20261229_225451_visits_and_answers';
 
 export const migrations = [
   {
@@ -472,6 +473,11 @@ export const migrations = [
   {
     up: migration_20261229_213000_one_oranje.up,
     down: migration_20261229_213000_one_oranje.down,
-    name: '20261229_213000_one_oranje'
+    name: '20261229_213000_one_oranje',
+  },
+  {
+    up: migration_20261229_225451_visits_and_answers.up,
+    down: migration_20261229_225451_visits_and_answers.down,
+    name: '20261229_225451_visits_and_answers'
   },
 ];

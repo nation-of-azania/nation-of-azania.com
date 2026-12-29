@@ -1221,7 +1221,7 @@ export interface AbroadPhoto {
   createdAt: string;
 }
 /**
- * What players say of places. Only admins see who wrote what. To take one down, tick “Taken down”; to stop someone writing more, tick “Kept from the map” on their account.
+ * What players say of places. Only admins see who wrote what. To take one down, tick “Taken down” (or “Answer taken down” for the place’s answer); to stop someone writing more, tick “Kept from the map” on their account.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "reviews".
@@ -1232,6 +1232,10 @@ export interface Review {
    * Nobody sees it any more, and its writer can’t change it or write another here.
    */
   hidden?: boolean | null;
+  /**
+   * The place’s answer to this review: nobody sees it any more, and it can’t be written again.
+   */
+  replyHidden?: boolean | null;
   place?: (number | null) | Place;
   /**
    * As given. Azeegle’s own places show five all the same. Empty: checked in, nothing written yet.
@@ -1242,6 +1246,9 @@ export interface Review {
    * The name they chose. Empty: “A visitor”.
    */
   pen?: string | null;
+  reply?: string | null;
+  repliedAt?: string | null;
+  repliedBy?: (number | null) | User;
   /**
    * The player who checked in. Readers never see it.
    */
@@ -1263,6 +1270,7 @@ export interface Stamp {
   id: number;
   holder?: (number | null) | User;
   place?: (number | null) | Place;
+  event?: (number | null) | Event;
   name: string;
   category:
     | 'restaurant'
@@ -1306,7 +1314,8 @@ export interface Stamp {
     | 'district'
     | 'residence'
     | 'landmark'
-    | 'other';
+    | 'other'
+    | 'event';
   town?: string | null;
   on: string;
   first?: boolean | null;
@@ -2369,10 +2378,14 @@ export interface PlacesSelect<T extends boolean = true> {
  */
 export interface ReviewsSelect<T extends boolean = true> {
   hidden?: T;
+  replyHidden?: T;
   place?: T;
   stars?: T;
   words?: T;
   pen?: T;
+  reply?: T;
+  repliedAt?: T;
+  repliedBy?: T;
   player?: T;
   author?: T;
   visitUntil?: T;
@@ -2387,6 +2400,7 @@ export interface ReviewsSelect<T extends boolean = true> {
 export interface StampsSelect<T extends boolean = true> {
   holder?: T;
   place?: T;
+  event?: T;
   name?: T;
   category?: T;
   town?: T;

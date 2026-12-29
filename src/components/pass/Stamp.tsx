@@ -1,8 +1,8 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 
 import { ICONS } from '@/maps/icons'
-import { PLACE_CATEGORIES, type PlaceCategory } from '@/maps/registry'
-import { fitName, inkOf, isLatin, kindWord, PAPER, shapeOf, spokenDate, stampDate, wearOf, widthOf, type StampShape } from '@/pass/look'
+import type { PlaceCategory } from '@/maps/registry'
+import { fitName, inkOf, kindLabel, isLatin, kindWord, PAPER, shapeOf, spokenDate, stampDate, wearOf, widthOf, type StampShape } from '@/pass/look'
 
 /**
  * A stamp of Azeegle Pass, drawn from what it's of (src/pass/look.ts): the
@@ -19,14 +19,15 @@ const SANS = 'var(--font-encode)'
 const MONO = 'var(--font-typewriter)'
 
 type Art = { w: number; h: number; /** The outline alone: what a stamp not yet made shows. */ out: ReactNode; art: ReactNode }
-type Said = { id: string; name: string; kind: string; town: string; date: string; category: PlaceCategory }
+type Kind = PlaceCategory | 'event'
+type Said = { id: string; name: string; kind: string; town: string; date: string; category: Kind }
 
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
 const Line = ({ d, w = 1.5, dash }: { d: string; w?: number; dash?: string }) => <path d={d} strokeDasharray={dash} strokeLinecap="round" strokeLinejoin="round" strokeWidth={w} />
 const Dot = ({ x, y, r = 2.8 }: { x: number; y: number; r?: number }) => <circle cx={x} cy={y} fill="currentColor" r={r} stroke="none" />
 
-function Glyph({ category, x, y, size }: { category: PlaceCategory; x: number; y: number; size: number }) {
-  const icon = ICONS[category] ?? ICONS.other
+function Glyph({ category, x, y, size }: { category: Kind; x: number; y: number; size: number }) {
+  const icon = (category === 'event' ? null : ICONS[category]) ?? ICONS.landmark
   return <path d={icon.d} fill={icon.fill ? 'currentColor' : 'none'} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} transform={`translate(${x} ${y}) scale(${size / 24})`} />
 }
 
@@ -168,7 +169,7 @@ const RAYS = Array.from({ length: 24 }, (_, index) => {
   return `M${point(79)}L${point(reach)}`
 }).join('')
 
-const SHAPES: Record<StampShape, (s: Said) => Art> = {
+const SHAPES: Record<Exclude<StampShape, 'event'>, (s: Said) => Art> = {
   round: (s) => ringed(s, circle(100, 100, 94), 5, 85, { r: 65, max: 172, size: 17 }, { r: 79, max: 150, size: 13 }),
   scallop: (s) => ringed(s, SCALLOP, 4.5, 78, { r: 57, max: 150, size: 15.5 }, { r: 71, max: 136, size: 12 }),
   arch: (s) => {
@@ -343,9 +344,47 @@ const SHAPES: Record<StampShape, (s: Said) => Art> = {
   },
 }
 
+/** A burst of forty points, and a band across it that runs out past them on both sides: no place's stamp has either. */
+const BURST = `M${Array.from({ length: 80 }, (_, index) => {
+  const angle = (2 * Math.PI * index) / 80 - Math.PI / 2
+  const r = index % 2 ? 84 : 93
+  return `${(110 + r * Math.cos(angle)).toFixed(1)} ${(100 + r * Math.sin(angle)).toFixed(1)}`
+}).join('L')}Z`
+const BAND = 'M4 86H216L208 102L216 118H4L12 102Z'
+
+/** An event's: the day is the thing, so it has the band; the name above it, where it was below. */
+function eventArt(s: Said): Art {
+  const out = (
+    <>
+      <path d={BURST} strokeLinejoin="round" strokeWidth={3.5} />
+      <path d={BAND} strokeLinejoin="round" strokeWidth={3.5} />
+    </>
+  )
+  return {
+    w: 220,
+    h: 200,
+    out,
+    art: (
+      <>
+        <path d={BURST} strokeLinejoin="round" strokeWidth={3.5} />
+        <Line d={circle(110, 100, 75)} />
+        <Rim d="M49 100A61 61 0 0 1 171 100" id={`${s.id}a`} max={150} size={12.5} spacing={0.2} stretch={100} text="I WAS THERE" weight={700} />
+        <Name height={30} most={2} name={s.name} size={17} stretch={78} width={112} x={110} y={66} />
+        {/* The band, inked solid, with the day left in the paper's own colour. */}
+        <path d={BAND} fill="currentColor" strokeLinejoin="round" strokeWidth={3.5} />
+        <text fill={PAPER.page} fontFamily={MONO} fontSize={19} fontWeight={700} stroke="none" textAnchor="middle" x={110} y={108.5}>
+          {s.date}
+        </text>
+        <Town max={104} size={10.5} text={s.town} x={110} y={137} />
+        <path d="M110 147l2.2 4.6 5 .7-3.6 3.5.8 5L110 158.4l-4.4 2.4.8-5-3.6-3.5 5-.7z" fill="currentColor" stroke="none" />
+      </>
+    ),
+  }
+}
+
 export type StampProps = {
   name: string
-  category: PlaceCategory
+  category: Kind
   town: string | null
   /** The day ("2026-12-29"), the month ("2026-12") in a pass that's shown, or null for a stamp nobody has made: the place's own, with the date still to come. */
   date: string | null
@@ -365,7 +404,7 @@ export type StampProps = {
 
 /** What a screen reader hears of one. */
 export const stampLabel = ({ name, category, town, date }: Pick<StampProps, 'name' | 'category' | 'town' | 'date'>): string =>
-  [name, PLACE_CATEGORIES[category]?.label, town?.replace(/_/g, ' ') ?? 'between towns', date ? spokenDate(date) : null].filter(Boolean).join(', ')
+  [name, kindLabel(category), town?.replace(/_/g, ' ') ?? 'between towns', date ? spokenDate(date) : null].filter(Boolean).join(', ')
 
 export function Stamp({ name, category, town, date, seed, ghost, plain, level, className, style, hidden }: StampProps) {
   const id = useId()
@@ -375,10 +414,10 @@ export function Stamp({ name, category, town, date, seed, ghost, plain, level, c
     name,
     kind: kindWord(category),
     town: (town?.replace(/_/g, ' ').trim() || 'Between towns').toUpperCase(),
-    date: date ? stampDate(date) : 'YOUR DAY',
+    date: date ? stampDate(date) : category === 'event' ? 'THE DAY' : 'YOUR DAY',
     category,
   }
-  const { w, h, out, art } = SHAPES[shape](said)
+  const { w, h, out, art } = shape === 'event' ? eventArt(said) : SHAPES[shape](said)
   const wear = wearOf(seed)
   const label = stampLabel({ name, category, town, date })
   const box = `-4 -4 ${w + 8} ${h + 8}`

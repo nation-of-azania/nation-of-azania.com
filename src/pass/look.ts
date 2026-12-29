@@ -8,7 +8,10 @@ import { PLACE_CATEGORIES, type PlaceCategory, type PlaceGroup } from '../maps/r
  * drawing is src/components/pass/Stamp.tsx.
  */
 
-export type StampShape = 'round' | 'ticket' | 'oval' | 'box' | 'lozenge' | 'plate' | 'arch' | 'scallop' | 'hex' | 'sun'
+export type StampShape = 'round' | 'ticket' | 'oval' | 'box' | 'lozenge' | 'plate' | 'arch' | 'scallop' | 'hex' | 'sun' | 'event'
+
+/** What a stamp is of: a kind of place, or an event (src/pass/pass.ts → StampKind). */
+type Kind = PlaceCategory | 'event'
 
 const SHAPE_OF: Record<PlaceGroup, StampShape> = {
   food: 'round',
@@ -23,11 +26,15 @@ const SHAPE_OF: Record<PlaceGroup, StampShape> = {
   other: 'sun',
 }
 
-export const shapeOf = (category: PlaceCategory): StampShape => SHAPE_OF[PLACE_CATEGORIES[category]?.group ?? 'other']
+/** An event's is none of the places' ten: a burst with the day on a band across it, a souvenir of having been there that day. */
+export const shapeOf = (category: Kind): StampShape => (category === 'event' ? 'event' : SHAPE_OF[PLACE_CATEGORIES[category]?.group ?? 'other'])
+
+/** What a stamp is of, in words: "Café", "Event". */
+export const kindLabel = (category: Kind): string => (category === 'event' ? 'Event' : (PLACE_CATEGORIES[category]?.label ?? 'Place'))
 
 /** The kind in a word or two, for a stamp's rim: "Bar or tavern" is BAR, "Airfield (elytra)" AIRFIELD. */
-export const kindWord = (category: PlaceCategory): string =>
-  (PLACE_CATEGORIES[category]?.label ?? 'Place')
+export const kindWord = (category: Kind): string =>
+  kindLabel(category)
     .replace(/\s+(or|\().*$/, '')
     .replace(/^Nether /, '')
     .toUpperCase()

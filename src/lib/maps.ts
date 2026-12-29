@@ -34,7 +34,7 @@ import { isStance, isTownKind, type Stance } from '@/maps/registry'
 import type { Article, Town as TownDoc } from '@/payload-types'
 
 import { fromDatabase } from './database'
-import { stampedAt } from './pass'
+import { stampedAt, stampedAtEvent } from './pass'
 import { reviewsOf } from './reviews'
 
 /**
@@ -212,6 +212,9 @@ export async function getPlaceReviews(data: MapData, place: MapPlace): Promise<P
 
 /** How many players have a place's stamp in their Azeegle Pass, for its page: a number, never who. */
 export const getStampedAt = (place: MapPlace): Promise<number> => fromDatabase((payload) => stampedAt(payload, place), 0)
+
+/** How many have an event's stamp, for its page. */
+export const getStampedAtEvent = (event: number): Promise<number> => fromDatabase((payload) => stampedAtEvent(payload, event), 0)
 
 export type CensusPoint = { date: string; residents: number; chunks: number }
 

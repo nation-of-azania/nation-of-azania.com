@@ -4,10 +4,12 @@ import { PLACE_CATEGORIES, sellsWares, type PlaceCategory } from './registry'
 
 /**
  * Reviews of places on Azeegle Maps, the parts the browser and the server
- * share. A player checks in first: they stand at the place for a minute, and
- * the server looks at the live map at both ends of it (src/lib/reviews.ts).
- * Then they give it one to five stars, and a few words if they like, under
- * any name that isn't another player's. Who really wrote it, only admins see.
+ * share. A visit begins with "I'm here", which stamps their Azeegle Pass
+ * (src/lib/pass.ts). Whoever stays a minute from then on has checked in: the
+ * server looks at the live map at both ends of it (src/lib/reviews.ts). Then
+ * they give it one to five stars, and a few words if they like, under their
+ * own name or a nickname, as long as it isn't another player's. Whoever runs
+ * the place may answer each review once.
  *
  * A review is about what's on offer at that place and how the visit went,
  * never about how well it's built. Homes aren't reviewed. At Azeegle's own
@@ -18,6 +20,8 @@ import { PLACE_CATEGORIES, sellsWares, type PlaceCategory } from './registry'
 export const STARS_MAX = 5
 export const REVIEW_MAX = 300
 export const PEN_MAX = 30
+/** What whoever runs the place answers a review with, at most. */
+export const REPLY_MAX = 300
 /** What a review without a name is signed. */
 export const NO_PEN = 'A visitor'
 /** Ratings it takes before an average shows. */
@@ -71,6 +75,17 @@ export function isAt(place: { point: Point; outline: Point[] | null }, at: Point
 export const isOwnPlace = (place: { owner: string | null; company: number | null }, names: readonly string[], keeps: readonly number[]): boolean =>
   names.some((name) => name.toLowerCase() === place.owner?.toLowerCase()) || (place.company !== null && keeps.includes(place.company))
 
+/** Whether they answer for the place: whoever runs it, or keeps its company; at Azeegle's own places, an admin. */
+export const mayReply = (place: { owner: string | null; company: number | null }, names: readonly string[], keeps: readonly number[], azeegles: boolean, admin: boolean): boolean =>
+  isOwnPlace(place, names, keeps) || (azeegles && admin)
+
+/** An answer as it'll be kept, or what's wrong with it. */
+export function readReply(sent: unknown): { words: string } | { message: string } {
+  const words = prose(sent)
+  if (!words) return { message: 'Write something first.' }
+  return words.length > REPLY_MAX ? { message: `At most ${REPLY_MAX} characters.` } : { words }
+}
+
 export type ReviewWords = { stars: number; words: string | null; pen: string | null }
 
 /** The review as it'll be kept, or the first thing wrong with it. */
@@ -89,8 +104,21 @@ export function readReview(sent: Record<string, unknown>): { review: ReviewWords
 /** Whether a name could be read as this player's, however it's spaced or cased. */
 export const passesFor = (pen: string, player: string): boolean => nameKey(pen) !== '' && nameKey(pen) === nameKey(player)
 
-/** A review as readers see it: the month and no closer, since the live map shows everyone who was where when. */
-export type ShownReview = { id: number; stars: number; words: string | null; pen: string; month: string }
+/**
+ * A review as readers see it: the month and no closer, since the live map
+ * shows everyone who was where when. `by` is the player, for one signed with
+ * their own name, and whether they show their Azeegle Pass; null under a
+ * nickname. `reply` is the place's answer.
+ */
+export type ShownReview = {
+  id: number
+  stars: number
+  words: string | null
+  pen: string
+  month: string
+  by: { name: string; pass: boolean } | null
+  reply: { words: string; month: string } | null
+}
 export type PlaceReviews = {
   /** When this was read, in ms: of two, the browser shows the later. */
   at: number
@@ -103,12 +131,30 @@ export type PlaceReviews = {
   azeegles: boolean
 }
 
-type Kept = { id: number; stars?: number | null; words?: string | null; pen?: string | null; writtenAt?: string | null }
+type Kept = {
+  id: number
+  stars?: number | null
+  words?: string | null
+  pen?: string | null
+  player?: string | null
+  writtenAt?: string | null
+  reply?: string | null
+  repliedAt?: string | null
+  replyHidden?: boolean | null
+}
 
-export function showReviews(kept: Kept[], azeegles: boolean, at: number): PlaceReviews {
-  const rated = kept.flatMap(({ id, stars, words, pen, writtenAt }) =>
-    stars && writtenAt ? [{ id, stars: azeegles ? STARS_MAX : stars, words: words || null, pen: pen || NO_PEN, writtenAt }] : [],
-  )
+/** Whether it's signed with the writer's own name, however they spelled it. */
+export const isSelfSigned = ({ pen, player }: Pick<Kept, 'pen' | 'player'>): boolean => Boolean(pen && player && passesFor(pen, player))
+
+/** `showing`: the reviews, by id, whose writers show their pass. */
+export function showReviews(kept: Kept[], azeegles: boolean, at: number, showing: ReadonlySet<number> = new Set()): PlaceReviews {
+  const rated = kept.flatMap((row) => {
+    const { id, stars, words, pen, player, writtenAt, reply, repliedAt, replyHidden } = row
+    if (!stars || !writtenAt) return []
+    const by = isSelfSigned(row) ? { name: player!, pass: showing.has(id) } : null
+    const answer = reply && repliedAt && !replyHidden ? { words: reply, month: repliedAt.slice(0, 7) } : null
+    return [{ id, stars: azeegles ? STARS_MAX : stars, words: words || null, pen: by?.name ?? (pen || NO_PEN), by, reply: answer, writtenAt }]
+  })
   rated.sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))
   const mean = rated.reduce((sum, { stars }) => sum + stars, 0) / rated.length
   return {
@@ -128,22 +174,27 @@ export type MyReview = {
   /** An admin took it down: it can't be changed. */
   hidden: boolean
   pen: string | null
+  /** The player they checked in as: the name it can be signed with as their own. Null without a check-in. */
+  player: string | null
 }
 
-export type ReviewAct = 'mine' | 'arrive' | 'stayed' | 'write' | 'remove'
-export const REVIEW_ACTS: readonly ReviewAct[] = ['mine', 'arrive', 'stayed', 'write', 'remove']
+export type ReviewAct = 'mine' | 'stayed' | 'write' | 'remove' | 'reply' | 'unreply'
+export const REVIEW_ACTS: readonly ReviewAct[] = ['mine', 'stayed', 'write', 'remove', 'reply', 'unreply']
 export const REVIEWS_ACT_PATH = '/maps/reviews'
 
 /**
  * What /maps/reviews answers, POSTed { place, act, … }:
  * - 'mine': `mine`;
- * - 'arrive': `stay`, whose token 'stayed' { token } wants back STAY_MS later;
- * - 'stayed': `mine`, checked in;
- * - 'write' { stars, words, pen } and 'remove': `mine`, and the place's reviews as they now are.
+ * - 'stayed' { token }: `mine`, checked in. The token is the one the stamp's
+ *   press answered with (src/pass/pass.ts → PassAnswer), shown back STAY_MS later;
+ * - 'write' { stars, words, pen } and 'remove': `mine`, and the place's reviews as they now are;
+ * - 'reply' { review, words } and 'unreply' { review }, for whoever runs the place: the reviews as they now are.
  * Refused, it's { message, field?, over? }: `over` when the stay has to start again.
  */
 export type ReviewAnswer = {
   mine?: MyReview
-  stay?: { token: string; player: string }
   reviews?: PlaceReviews
 }
+
+/** A minute's stay that has begun: what the server saw as they pressed, signed, to be shown back to it. */
+export type StayBegun = { token: string; player: string }

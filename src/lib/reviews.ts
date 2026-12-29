@@ -11,7 +11,10 @@ import {
   isAt,
   isOwnPlace,
   isReviewable,
+  isSelfSigned,
+  mayReply,
   passesFor,
+  readReply,
   readReview,
   showReviews,
   STAY_LONGEST_MS,
@@ -22,17 +25,19 @@ import {
   type PlaceReviews,
   type ReviewAct,
   type ReviewAnswer,
+  type StayBegun,
 } from '../maps/reviews'
 import { actingNames } from '../maps/standing'
-import type { Review } from '../payload-types'
+import type { Company, Review, User } from '../payload-types'
 
 import { feed } from './livePlayers'
 
 /**
  * Reviews of places (src/maps/reviews.ts), each step a request to
- * /maps/reviews. Checking in is two of them: the player is at the place now
- * ('arrive'), and still is a minute later ('stayed'), both times by the
- * server's own look at the live map. What it saw first goes to the browser
+ * /maps/reviews. Checking in begins with the press that stamps their pass
+ * (./pass.ts, which asks `arrivalAt` here): the player is at the place then,
+ * and still is a minute later ('stayed'), both times by the server's own
+ * look at the live map. What it saw first goes to the browser
  * and back, signed, so nothing is kept of a stay that isn't finished, and
  * nothing here runs or watches in between. Azeegle GovSec's record of where
  * players were isn't asked, and mustn't be: an answer would give it away.
@@ -63,6 +68,13 @@ function stayOf(secret: string, token: unknown): Stay | null {
   return JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Stay
 }
 
+const companyOf = (req: PayloadRequest, place: MapPlace): Promise<Company | null> | null =>
+  place.company === null ? null : req.payload.findByID({ collection: 'companies', id: place.company, depth: 0, disableErrors: true, req })
+
+/** The place's company, among those the asker keeps. */
+const keptBy = (company: Company | null, user: number): number[] =>
+  company?.keeper && (typeof company.keeper === 'number' ? company.keeper : company.keeper.id) === user ? [company.id] : []
+
 const rowOf = async (req: PayloadRequest, place: number): Promise<Review | null> =>
   (await req.payload.find({ collection: 'reviews', where: { and: [{ place: { equals: place } }, { author: { equals: req.user!.id } }] }, limit: 1, pagination: false, depth: 0, req })).docs[0] ?? null
 
@@ -77,6 +89,7 @@ async function mineOf(req: PayloadRequest, row: Review | null): Promise<MyReview
     review: row?.stars ? { stars: row.stars, words: row.words ?? null, pen: row.pen ?? null } : null,
     hidden: row?.hidden === true,
     pen: last?.pen ?? null,
+    player: row?.player ?? null,
   }
 }
 
@@ -90,10 +103,42 @@ export async function reviewsOf(payload: Payload, place: Pick<MapPlace, 'id' | '
         limit: 0,
         pagination: false,
         depth: 0,
-        select: { stars: true, words: true, pen: true, writtenAt: true },
+        select: { stars: true, words: true, pen: true, player: true, author: true, writtenAt: true, reply: true, repliedAt: true, replyHidden: true },
       })
     : { docs: [] }
-  return showReviews(docs, companySlug !== null && OWN.has(companySlug), at)
+  // Only for those signed with the writer's own name is it asked whether they show their pass.
+  const signed = docs.flatMap((row) => (isSelfSigned(row) && typeof row.author === 'number' ? [{ id: row.id, author: row.author }] : []))
+  const showing = signed.length
+    ? await payload.find({ collection: 'users', where: { and: [{ id: { in: signed.map(({ author }) => author) } }, { passShown: { equals: true } }] }, limit: 0, pagination: false, depth: 0, select: {} })
+    : { docs: [] }
+  const accounts = new Set(showing.docs.map(({ id }) => id))
+  return showReviews(docs, companySlug !== null && OWN.has(companySlug), at, new Set(signed.flatMap(({ id, author }) => (accounts.has(author) ? [id] : []))))
+}
+
+/**
+ * What the asker may do about a review of the place, asked as they press
+ * "I'm here" (./pass.ts): `mine` is what they have here, and `begin` starts
+ * the minute from what the live map just showed. Both null for one who can't
+ * review it: it's theirs, a home, or they're kept from the map; `begin` alone
+ * for one who has checked in or written already.
+ */
+export async function arrivalAt(req: PayloadRequest, user: User, place: MapPlace): Promise<{ mine: MyReview | null; begin: ((player: string, at: number) => StayBegun) | null }> {
+  const names = actingNames(user)
+  if (!isReviewable(place.category) || !names.length || isOwnPlace(place, names, [])) return { mine: null, begin: null }
+  if (isOwnPlace(place, names, keptBy((await companyOf(req, place)) ?? null, user.id))) return { mine: null, begin: null }
+  const mine = await mineOf(req, await rowOf(req, place.id))
+  if (mine.hidden || mine.review || mine.visitUntil) return { mine, begin: null }
+  return { mine, begin: (player, at) => ({ token: tokenOf(req.payload.secret, { user: user.id, place: place.id, player, at }), player }) }
+}
+
+/** The check-ins and reviews an account has, by place: what its own pass says of each stamp. */
+export async function reviewsBy(payload: Payload, author: number): Promise<{ place: number; stars: number | null; until: number | null }[]> {
+  const { docs } = await payload.find({ collection: 'reviews', where: { and: [{ author: { equals: author } }, { hidden: { not_equals: true } }] }, limit: 0, pagination: false, depth: 0, select: { place: true, stars: true, visitUntil: true } })
+  return docs.flatMap(({ place, stars, visitUntil }) => {
+    const until = visitUntil ? Date.parse(visitUntil) : 0
+    const open = until > Date.now() ? until : null
+    return typeof place === 'number' && (stars || open) ? [{ place, stars: stars ?? null, until: open }] : []
+  })
 }
 
 /** Refuses a name that's another player's: one with an account, or anyone who lives in a town on the map. */
@@ -122,15 +167,33 @@ export async function doReview(req: PayloadRequest, id: number, act: ReviewAct, 
   const row = await rowOf(req, id)
   if (act === 'mine') return { mine: await mineOf(req, row) }
 
-  const company = place.company === null ? null : await payload.findByID({ collection: 'companies', id: place.company, depth: 0, disableErrors: true, req })
+  const company = (await companyOf(req, place)) ?? null
   const shown = () => reviewsOf(payload, place, company?.slug ?? null)
+
+  if (act === 'reply' || act === 'unreply') {
+    if (!mayReply(place, names, keptBy(company, user.id), company !== null && OWN.has(company.slug), user.role === 'admin')) throw refuse('Only whoever runs this place answers for it.')
+    const about = Number(sent.review)
+    const review = Number.isInteger(about) ? await payload.findByID({ collection: 'reviews', id: about, depth: 0, disableErrors: true, req }) : null
+    if (!review?.stars || review.hidden || review.place !== id) throw refuse('That review is gone.', 404)
+    // Taken down, it can't be written again or cleared away from under the admin who did.
+    if (review.replyHidden) throw refuse('An administrator took your answer down.')
+    if (act === 'unreply') {
+      await payload.update({ collection: 'reviews', id: about, data: { reply: null, repliedBy: null, repliedAt: null }, depth: 0, req })
+      return { reviews: await shown() }
+    }
+    const said = readReply(sent.words)
+    if ('message' in said) throw refuse(said.message, 400, { field: 'reply' })
+    await payload.update({ collection: 'reviews', id: about, data: { reply: said.words, repliedBy: user.id, repliedAt: review.reply ? review.repliedAt : new Date().toISOString() }, depth: 0, req })
+    return { reviews: await shown() }
+  }
+
   if (row?.hidden) throw refuse('An administrator took your review of this place down.')
 
   if (act === 'remove') {
     if (!row?.stars) throw refuse('You haven’t reviewed this place.', 404)
     // The check-in outlives the review, for another while it's good.
     if (row.visitUntil && Date.parse(row.visitUntil) > Date.now()) {
-      const kept = await payload.update({ collection: 'reviews', id: row.id, data: { stars: null, words: null, pen: null, writtenAt: null }, depth: 0, req })
+      const kept = await payload.update({ collection: 'reviews', id: row.id, data: { stars: null, words: null, pen: null, writtenAt: null, reply: null, repliedBy: null, repliedAt: null, replyHidden: false }, depth: 0, req })
       return { mine: await mineOf(req, kept), reviews: await shown() }
     }
     await payload.delete({ collection: 'reviews', id: row.id, depth: 0, req })
@@ -138,28 +201,16 @@ export async function doReview(req: PayloadRequest, id: number, act: ReviewAct, 
   }
 
   if (!isReviewable(place.category)) throw refuse('People’s homes aren’t reviewed.')
-  const keeps = company?.keeper && (typeof company.keeper === 'number' ? company.keeper : company.keeper.id) === user.id ? [company.id] : []
-  if (isOwnPlace(place, names, keeps)) throw refuse('This place is yours. Leave the reviews to your visitors.')
+  if (isOwnPlace(place, names, keptBy(company, user.id))) throw refuse('This place is yours. Leave the reviews to your visitors.')
 
-  if (act === 'arrive' || act === 'stayed') {
-    const stay = act === 'stayed' ? stayOf(payload.secret, sent.token) : null
-    if (act === 'stayed' && (!stay || stay.user !== user.id || stay.place !== id || !names.includes(stay.player))) {
-      throw refuse('That check-in isn’t for this place. Start again.', 400, { over: true })
-    }
+  if (act === 'stayed') {
+    const stay = stayOf(payload.secret, sent.token)
+    if (!stay || stay.user !== user.id || stay.place !== id || !names.includes(stay.player)) throw refuse('That check-in isn’t for this place. Start again.', 400, { over: true })
     const reading = await read()
     if (reading.offline) throw refuse('The Rulercraft map isn’t answering. Try again in a moment.', 503)
-    const seen = reading.players.filter(({ name }) => (stay ? name === stay.player : names.some((mine) => mine.toLowerCase() === name.toLowerCase())))
+    const seen = reading.players.filter(({ name }) => name === stay.player)
     const here = seen.find(({ x, z }) => isAt(place, [x, z]))
-    if (!here) {
-      throw refuse(
-        seen.length
-          ? stay ? 'You left before the minute was up. Come back and start again.' : `The map sees you, but not at ${place.name}. Come a little closer.`
-          : 'The map can’t see you. Be online in the main world (not the Nether or the End), and not invisible or hidden from the map.',
-        409,
-        stay ? { over: true } : undefined,
-      )
-    }
-    if (!stay) return { stay: { token: tokenOf(payload.secret, { user: user.id, place: id, player: here.name, at: reading.at }), player: here.name } }
+    if (!here) throw refuse(seen.length ? 'You left before the minute was up. Come back and start again.' : 'The map can’t see you. Be online in the main world (not the Nether or the End), and not invisible or hidden from the map.', 409, { over: true })
     // By the map's own clock at both ends, so a map that has stopped moving proves nothing.
     const stayed = reading.at - stay.at
     if (stayed < STAY_MS - STAY_SLACK_MS) throw refuse('Not a whole minute yet. Stay a little longer.', 425)

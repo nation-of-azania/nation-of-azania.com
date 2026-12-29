@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useMemo, type ReactNode } from 'react'
 
+import { EventStamp } from '@/components/pass/EventStamp'
 import type { MapEvent } from '@/maps/data'
 import { townOf, wayAbroad } from '@/maps/homes'
 
@@ -24,12 +25,15 @@ export function EventPanel({
   event: served,
   article,
   papers,
+  stamped,
 }: {
   event: MapEvent
   /** The article announcing it, by its title and its address. */
   article: Coming<{ title: string; href: string } | null>
   /** The papers' coverage, drawn. */
   papers: Coming<ReactNode>
+  /** How many have its stamp in their Azeegle Pass; still to come while the shell shows the page ahead of itself. */
+  stamped?: Coming<number>
 }) {
   const { data, world } = useMaps()
   const event = data.events.find((candidate) => candidate.id === served.id) ?? served
@@ -105,6 +109,8 @@ export function EventPanel({
           <EventActions event={event} />
         </div>
       </div>
+
+      <EventStamp event={event} stamped={stamped} />
 
       {place ? (
         <PanelSection flush title="The place">

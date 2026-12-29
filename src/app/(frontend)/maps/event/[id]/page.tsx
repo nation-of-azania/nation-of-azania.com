@@ -6,7 +6,7 @@ import { ArticleLinks } from '@/components/maps/panels/shared'
 import { articleHref } from '@/components/site/format'
 import { eventHref } from '@/maps/url'
 import { fromDatabase } from '@/lib/database'
-import { findEvent, getArticlesAbout, getMapData } from '@/lib/maps'
+import { findEvent, getArticlesAbout, getMapData, getStampedAtEvent } from '@/lib/maps'
 import type { Article } from '@/payload-types'
 
 import { mapsMetadata } from '../../metadata'
@@ -55,14 +55,16 @@ export default async function EventPage({ params }: Props) {
   const data = await getMapData()
   const event = idOf(id) != null ? findEvent(data, idOf(id)!) : null
   if (!event) notFound()
-  const [article, articles] = await Promise.all([
+  const [article, articles, stamped] = await Promise.all([
     announcement(event.article),
     getArticlesAbout('events', event.id),
+    getStampedAtEvent(event.id),
   ])
   return (
     <EventPanel
       article={article && { title: article.title, href: articleHref(article) }}
       event={event}
+      stamped={stamped}
       papers={<ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />}
     />
   )

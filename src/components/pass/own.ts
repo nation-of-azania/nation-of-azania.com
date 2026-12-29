@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 
+import type { MyReview, StayBegun } from '@/maps/reviews'
 import { PASS_ACT_PATH, type Pass, type PassAct, type PassAnswer, type Stamp } from '@/pass/pass'
 
 /**
@@ -34,7 +35,8 @@ const isPass = (value: unknown): value is Pass => {
 function kept(): Pass | null {
   try {
     const said: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? 'null')
-    return isPass(said) ? said : null
+    // One kept before stamps had reviews beside them has none.
+    return isPass(said) ? { ...said, reviews: Array.isArray(said.reviews) ? said.reviews : [] } : null
   } catch {
     return null
   }
@@ -128,14 +130,45 @@ const today = (): string => {
 
 const withStamp = (pass: Pass, stamp: Stamp): Pass => (pass.stamps.some(({ id }) => id === stamp.id) ? pass : { ...pass, stamps: [...pass.stamps, stamp] })
 
-/** Presses the stamp at a place. `player` is who the map says is signed in, for a browser that holds no pass of theirs yet. */
-export async function press(place: number, player: string): Promise<{ stamp: Stamp; had: boolean }> {
-  const { stamp, had } = await ask({ method: 'POST', body: JSON.stringify({ act: 'stamp' satisfies PassAct, place, day: today() }) })
+export type Pressed = {
+  stamp: Stamp
+  /** It was in the pass all along. */
+  had: boolean
+  /** What they have of a review there; null where they may not review: their own place, a district, an account kept from the map. */
+  mine: MyReview | null
+  /** The minute has begun with this press. */
+  stay: StayBegun | null
+}
+
+/** What they've made of a place, as the pass keeps it beside its stamp. */
+const reviewOf = (place: number, mine: MyReview): Pass['reviews'][number] | null => {
+  const until = mine.visitUntil && mine.visitUntil > Date.now() ? mine.visitUntil : null
+  return mine.review || until ? { place, stars: mine.review?.stars ?? null, until } : null
+}
+const withReview = (pass: Pass, place: number, mine: MyReview): Pass => {
+  const now = reviewOf(place, mine)
+  return { ...pass, reviews: [...pass.reviews.filter((one) => one.place !== place), ...(now ? [now] : [])] }
+}
+
+/**
+ * "I'm here": presses the stamp at a place or, with `event`, an event's.
+ * `player` is who the map says is signed in, for a browser that holds no
+ * pass of theirs yet.
+ */
+export async function press(at: { place: number } | { event: number }, player: string): Promise<Pressed> {
+  const { stamp, had, mine, stay } = await ask({ method: 'POST', body: JSON.stringify({ act: 'stamp' satisfies PassAct, ...at, day: today() }) })
   if (!stamp) throw new PassError('Something went wrong. Try again.', 500)
-  const mine = passFor([player])
   // A browser that never opened the pass holds only what it has seen pressed: marked so, and /pass asks for the rest.
-  set({ status: own.status === 'here' ? 'here' : 'asking', pass: withStamp(mine ?? { player, shown: false, stamps: [] }, stamp) } as Own)
-  return { stamp, had: had === true }
+  let pass = withStamp(passFor([player]) ?? { player, shown: false, stamps: [], reviews: [] }, stamp)
+  if (mine && 'place' in at) pass = withReview(pass, at.place, mine)
+  set({ status: own.status === 'here' ? 'here' : 'asking', pass } as Own)
+  return { stamp, had: had === true, mine: mine ?? null, stay: stay ?? null }
+}
+
+/** After they checked in, wrote, changed or removed a review: the pass's own copy of what they have there follows. */
+export function noteReview(place: number, mine: MyReview, players: readonly string[]) {
+  const pass = passFor(players)
+  if (pass) set({ ...own, pass: withReview(pass, place, mine) } as Own)
 }
 
 /** Takes a stamp out, shows the pass or keeps it: the server answers with the pass as it now is. */

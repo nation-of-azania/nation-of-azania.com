@@ -1,7 +1,8 @@
 import type { MapPlace } from '../maps/data'
 import type { Point } from '../maps/geo'
-import { isAt, NEAR_OUTLINE, NEAR_PIN } from '../maps/reviews'
+import { isAt, NEAR_OUTLINE, NEAR_PIN, type MyReview, type StayBegun } from '../maps/reviews'
 import type { PlaceCategory } from '../maps/registry'
+import { eventEnd } from '../maps/time'
 
 /**
  * Azeegle Pass: a passport of places. Whoever has an account and a player
@@ -9,6 +10,10 @@ import type { PlaceCategory } from '../maps/registry'
  * and pressing (src/lib/pass.ts looks at the live map as they do). A stamp
  * keeps the place and the day, never the time, and nothing is kept without
  * the press. A pass is its holder's alone until they show it.
+ *
+ * An event has a stamp of its own, to be had only there and only while it's
+ * on. And the press at a place begins a visit: whoever stays a minute more
+ * may review it (src/maps/reviews.ts), so there's one "I'm here" for both.
  *
  * What a stamp looks like follows from what it's of: its shape from the
  * place's kind, its ink from the town. The parts here are shared by the
@@ -18,13 +23,18 @@ import type { PlaceCategory } from '../maps/registry'
 /** People's homes have no stamp. */
 export const isStampable = (category: PlaceCategory): boolean => category !== 'residence'
 
+/** What a stamp is of: a kind of place, or an event. */
+export type StampKind = PlaceCategory | 'event'
+
 export type Stamp = {
   id: number
-  /** The place on the map; null once it's gone from there. The stamp stays. */
+  /** The place on the map; null for an event's, and once it's gone from there. The stamp stays. */
   place: number | null
-  /** The place as it was on the day: its name, its kind and its town, in none for null. */
+  /** The event; null for a place's, and once it's gone. */
+  event: number | null
+  /** The place or the event as it was on the day: its name, its kind and its town, in none for null. */
   name: string
-  category: PlaceCategory
+  category: StampKind
   town: string | null
   /** The day, "2026-12-29". */
   on: string
@@ -42,6 +52,8 @@ export type Pass = {
   shown: boolean
   /** In the order they were made. */
   stamps: Stamp[]
+  /** What they've made of the places, for their own eyes: the stars they gave, or until when (in ms) they may still write a review. */
+  reviews: { place: number; stars: number | null; until: number | null }[]
 }
 
 export const PASS_PATH = '/pass'
@@ -52,12 +64,37 @@ export type PassAct = 'stamp' | 'remove' | 'show' | 'hide'
 export const PASS_ACTS: readonly PassAct[] = ['stamp', 'remove', 'show', 'hide']
 
 /**
- * What /pass/stamps answers. GET: `pass`. POST { act, … }: 'stamp' { place,
- * day } gives `stamp`, the one they already had if they'd been, `had` then;
+ * What /pass/stamps answers. GET: `pass`. POST { act, … }: 'stamp' { place
+ * or event, day } gives `stamp`, the one they already had if they'd been,
+ * `had` then. At a place they may review it also gives `mine`, what they have
+ * of a review there, and, if they haven't checked in or written yet, `stay`:
+ * the minute has begun, and its token goes to /maps/reviews when it's up.
  * 'remove' { stamp }, 'show' and 'hide' give `pass`. Refused, it's
  * { message, away? }: `away` when the map doesn't see them there.
  */
-export type PassAnswer = { pass?: Pass; stamp?: Stamp; had?: boolean }
+export type PassAnswer = { pass?: Pass; stamp?: Stamp; had?: boolean; mine?: MyReview; stay?: StayBegun }
+
+// ── Events ───────────────────────────────────────────────────────────────────
+
+/** How long before an event begins its stamp comes out, and how long after it ends it's put away. */
+export const EVENT_MARGIN_MS = 30 * 60_000
+/** How far from an event's point still counts as there, in blocks: people don't stand on it. */
+export const EVENT_REACH = 60
+
+export type StampTime = 'before' | 'open' | 'over'
+/** Whether an event's stamp is out now, by when it is (src/maps/time.ts → eventEnd for one without an end). */
+export function eventStampTime(event: { startsAt: string; endsAt: string | null }, now: number): StampTime {
+  if (now < Date.parse(event.startsAt) - EVENT_MARGIN_MS) return 'before'
+  return now <= eventEnd(event) + EVENT_MARGIN_MS ? 'open' : 'over'
+}
+
+/** Whether someone at `at` is at the event: near its point, or anywhere at the place that holds it. */
+export const isAtEvent = (event: { point: Point }, place: { point: Point; outline: Point[] | null } | null, at: Point): boolean =>
+  Math.hypot(at[0] - event.point[0], at[1] - event.point[1]) <= EVENT_REACH || (place !== null && isAt(place, at))
+
+/** How far they still have to go to be at it, as blocksTo says it of a place. */
+export const blocksToEvent = (event: { point: Point }, place: { point: Point; outline: Point[] | null } | null, at: Point): number =>
+  isAtEvent(event, place, at) ? 0 : Math.max(1, Math.min(Math.ceil(Math.hypot(at[0] - event.point[0], at[1] - event.point[1]) - EVENT_REACH), place ? blocksTo(place, at) : Infinity))
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 

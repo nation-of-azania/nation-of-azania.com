@@ -1,5 +1,5 @@
 /**
- * Azeegle Pass: the rules (src/pass/pass.ts), stamping with a made-up live
+ * Azeegle Pass: the rules (src/pass/pass.ts), stamping places and events with a made-up live
  * map (src/lib/pass.ts), and who may read a pass. Takes away what it adds.
  * On the seeded development database, or a Postgres of one's own:
  *
@@ -9,9 +9,9 @@
 import config from '@payload-config'
 import { createLocalReq, getPayload } from 'payload'
 
-import { doPass, ownPass, shownPass, stampedAt } from '../src/lib/pass'
+import { doPass, ownPass, shownPass, stampedAt, stampedAtEvent } from '../src/lib/pass'
 import type { LivePlayers } from '../src/maps/players'
-import { dayOf, setsOf, showStamps, type PassAct } from '../src/pass/pass'
+import { blocksToEvent, dayOf, EVENT_REACH, eventStampTime, isAtEvent, setsOf, showStamps, type PassAct } from '../src/pass/pass'
 import type { User } from '../src/payload-types'
 
 if (process.env.VERCEL || (process.env.DATABASE_ADAPTER === 'postgres' && !/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? ''))) throw new Error('Only on a development database.')
@@ -37,6 +37,12 @@ const places = [
 const sets = setsOf(places, [{ id: 5, name: 'New_Patown' }, { id: 6, name: 'Empty' }], [{ place: 2 }, { place: 99 }, { place: null }])
 check(JSON.stringify(sets.map(({ name, places: of, stamped }) => [name, of, stamped])) === '[["New Patown",[1,2],[2]],["Stargates",[1,4],[]]]', 'the sets: towns with places, homes left out, and the stargates')
 check(JSON.stringify(setsOf(places, [{ id: 5, name: 'New_Patown' }], [{ place: 7 }])[0].places) === '[1,2,7]', 'a place under construction is missing from no set, and counts once it’s stamped')
+
+const [HOUR, fair] = [3_600_000, { startsAt: new Date(late).toISOString(), endsAt: null as string | null }]
+const times = (event: typeof fair, hours: number[]) => hours.map((hour) => eventStampTime(event, late + hour * HOUR)).join()
+check(times(fair, [-1, -0.4, 0, 2.4, 2.6]) === 'before,open,open,open,over' && times({ ...fair, endsAt: new Date(late + 5 * HOUR).toISOString() }, [4, 5.4, 5.6]) === 'open,open,over', 'an event’s stamp is out from half an hour before to half an hour after; without an end, it lasts two hours')
+const hall = { point: [500, 0] as [number, number], outline: [[400, -50], [600, -50], [600, 50], [400, 50]] as [number, number][] }
+check(isAtEvent({ point: [0, 0] }, null, [EVENT_REACH, 0]) && !isAtEvent({ point: [0, 0] }, null, [EVENT_REACH + 1, 0]) && isAtEvent({ point: [500, 0] }, hall, [600, 50]) && blocksToEvent({ point: [0, 0] }, null, [EVENT_REACH + 9, 0]) === 9 && blocksToEvent({ point: [500, 0] }, hall, [450, 0]) === 0, 'at an event: near its point, or anywhere at the place that holds it')
 
 // ── As players ───────────────────────────────────────────────────────────────
 const payload = await getPayload({ config })
@@ -92,7 +98,7 @@ try {
   const again = await act(ann, 'stamp', { place: inn.id })
   check(again.had === true && again.stamp!.id === pressed.id && (await own(ann)).stamps.length === 1, 'pressed again, the same stamp')
   const row = await payload.findByID({ collection: 'stamps', id: pressed.id, depth: 0 })
-  check(Object.keys(row).sort().join() === 'category,first,holder,id,name,on,place,town', 'and nothing more is kept: no time, no spot, no player')
+  check(Object.keys(row).sort().join() === 'category,event,first,holder,id,name,on,place,town', 'and nothing more is kept: no time, no spot, no player')
   stand(`.Bea_${tail}`, 3424, 5096)
   const both = await Promise.all([act(bea, 'stamp', { place: inn.id }), act(bea, 'stamp', { place: inn.id })])
   check(both[0].stamp!.id === both[1].stamp!.id && !both[0].stamp!.first && (await stampedAt(payload, inn as never)) === 2, 'a Bedrock player from abroad, pressing twice at once: one stamp')
@@ -104,6 +110,26 @@ try {
   await payload.delete({ collection: 'places', id: gone.id })
   const kept = (await own(ann)).stamps
   check(kept.length === 2 && kept[1].place === null && kept[1].name === `Stall ${mark}`, 'a place taken off the map leaves its stamp')
+
+  // Events
+  const day = 86_400_000
+  const hold = async (data: Record<string, unknown>) => {
+    const doc = await payload.create({ collection: 'events', data: { title: `Fair ${mark}`, startsAt: new Date(Date.now() - HOUR).toISOString(), point: { x: 9000, z: 5000 }, ...data } as never, depth: 0 })
+    undo.unshift(() => payload.delete({ collection: 'events', id: doc.id }).catch(() => null))
+    return doc
+  }
+  const [now, soon, past, atInn] = [await hold({}), await hold({ startsAt: new Date(Date.now() + day).toISOString() }), await hold({ startsAt: new Date(Date.now() - 2 * day).toISOString() }), await hold({ place: inn.id })]
+  stand(`Bob_${tail}`, 9000, 5000 + EVENT_REACH)
+  check((await refused(bob, 'stamp', { event: soon.id })) === 409 && (await refused(bob, 'stamp', { event: past.id })) === 409 && (await refused(bob, 'stamp', { event: 0 })) === 404 && (await refused(nameless, 'stamp', { event: now.id })) === 403, 'no stamp before an event, after it, or without one')
+  const fairStamp = (await act(bob, 'stamp', { event: now.id })).stamp!
+  check(fairStamp.category === 'event' && fairStamp.name === `Fair ${mark}` && fairStamp.event === now.id && fairStamp.place === null && fairStamp.first, 'there while it’s on: the event’s own stamp')
+  stand(`Bob_${tail}`, 9000, 5001 + EVENT_REACH)
+  check((await act(bob, 'stamp', { event: now.id })).had === true && (await refused(ann, 'stamp', { event: now.id })) === 409, 'one each, and theirs from then on')
+  stand(`Bob_${tail}`, 3424, 5096)
+  check(Boolean((await act(bob, 'stamp', { event: atInn.id })).stamp) && (await own(bob)).stamps.length === 2, 'one held at a place is held anywhere at it, and has a stamp apart from the place’s')
+  check((await stampedAtEvent(payload, now.id)) === 1, 'how many came')
+  await payload.delete({ collection: 'events', id: now.id })
+  check((await own(bob)).stamps[0].event === null && (await own(bob)).stamps[0].name === `Fair ${mark}`, 'an event taken off the map leaves its stamps')
 
   const readBy = async (user: Asker) => (await payload.find({ collection: 'stamps', where: { holder: { equals: ann.id } }, overrideAccess: false, user: user as never, depth: 0 }).catch(() => ({ docs: [] }))).docs.length
   check((await readBy(ann)) === 2 && (await readBy(bob)) === 0 && (await readBy(admin)) === 0 && (await readBy(null)) === 0, 'its holder alone reads a pass, admins included')
