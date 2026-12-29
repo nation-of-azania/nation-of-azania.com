@@ -1,4 +1,4 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload, PayloadRequest } from 'payload'
 
 /**
@@ -74,7 +74,11 @@ async function correctFirstChange(payload: Payload, req: PayloadRequest, list: n
   log(payload, `the list's first change names ${NAME} an initiator`)
 }
 
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // Nothing to correct on a fresh database, and reading it through the local
+  // API would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
   const list = await correctList(payload, req)
   if (typeof list === 'number') await correctFirstChange(payload, req, list)
 }

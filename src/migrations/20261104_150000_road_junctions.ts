@@ -1,4 +1,4 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
 import { isPoint, type Point } from '../maps/geo'
 import { crossingsOf, withJunctions, type JunctionRoad } from '../maps/junctions'
@@ -17,7 +17,11 @@ import { ROAD_KINDS, type RoadKind } from '../maps/registry'
 const lineOf = (value: unknown): Point[] => (Array.isArray(value) && value.every(isPoint) ? (value as Point[]) : [])
 const kindOf = (value: unknown): RoadKind => (typeof value === 'string' && value in ROAD_KINDS ? (value as RoadKind) : 'street')
 
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // Nothing to join on a fresh database, and reading it through the local
+  // API would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
   const read = async (): Promise<JunctionRoad[]> => {
     const { docs } = await payload.find({ collection: 'roads', pagination: false, depth: 0, sort: 'id', req })
     return docs.map((road) => ({

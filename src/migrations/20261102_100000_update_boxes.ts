@@ -1,4 +1,4 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
 import { block, discordMessage } from '../seed/lexical'
 
@@ -44,7 +44,11 @@ const withInner = (panel: Node, children: Node[]): Node => {
 /** A rich-text state for a panel, from its nodes. */
 const stateOf = (children: Node[]) => ({ root: { type: 'root', children, direction: 'ltr', format: '', indent: 0, version: 1 } })
 
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // Nothing to correct on a fresh database, and reading it through the local
+  // API would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
   const { docs } = await payload.find({ collection: 'articles', draft: true, pagination: false, depth: 0, req })
   const found = docs.filter((doc) => ((doc.content as unknown as Content | null)?.root?.children ?? []).some(isPanel(LATER)))
   if (found.length !== 1) {

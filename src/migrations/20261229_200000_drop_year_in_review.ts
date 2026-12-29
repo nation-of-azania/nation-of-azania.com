@@ -1,4 +1,4 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
 /**
  * Content, not schema: takes the look back on 2026 out of the Azanian
@@ -6,7 +6,11 @@ import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
  * left it as a draft. Only that draft, never published; its versions go
  * with it.
  */
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // Nothing to drop on a fresh database, and reading it through the local
+  // API would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
   const { docs } = await payload.find({
     collection: 'articles',
     where: { and: [{ slug: { equals: 'the-year-we-moved' } }, { _status: { equals: 'draft' } }, { publishedAt: { exists: false } }] },

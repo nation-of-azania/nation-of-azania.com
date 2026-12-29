@@ -1,4 +1,4 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
 import { block, discordMessage, paragraph, root } from '../seed/lexical'
 
@@ -30,7 +30,11 @@ const isIntermission = (node: Node) => isHeading(node) && textOf(node).trim().to
 
 const log = (payload: MigrateUpArgs['payload'], message: string) => payload.logger.info(`[articles] ${message}`)
 
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // Nothing to correct on a fresh database, and reading it through the local
+  // API would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
   const { docs } = await payload.find({ collection: 'articles', draft: true, pagination: false, depth: 0, req })
   const found = docs.filter((doc) => {
     const children = (doc.content as unknown as Content | null)?.root?.children ?? []

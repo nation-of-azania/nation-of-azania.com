@@ -1,4 +1,4 @@
-import type { MigrateDownArgs, MigrateUpArgs } from '@payloadcms/db-postgres'
+import { sql, type MigrateDownArgs, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
 import { isPoint, roadCourse, type Point } from '../maps/geo'
 import { distanceAlong, OVER_USUAL, parseLanes, type LaneChange, type LanePart } from '../maps/lanes'
@@ -24,7 +24,11 @@ const same = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1]
 const lineOf = (value: unknown): Point[] => (Array.isArray(value) && value.every(isPoint) ? (value as Point[]) : [])
 const cornersOf = (value: unknown): number[] => (Array.isArray(value) ? value.filter((c): c is number => Number.isInteger(c)) : [])
 
-export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  // Nothing to merge on a fresh database, and reading it through the local
+  // API would expect columns that later migrations add.
+  const { rows } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM "users") AS "any"`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) return
   const { docs } = await payload.find({ collection: 'roads', where: { name: { equals: NAME } }, pagination: false, depth: 0, sort: 'id', req })
   const roads: Road[] = docs.map((doc) => ({
     id: doc.id,
