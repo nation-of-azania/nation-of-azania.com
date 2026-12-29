@@ -25,7 +25,7 @@ import { EdgeNote, type EdgeStop } from './editor/EdgeNote'
 import { joinedTo, worldOfTools, type OnEdge } from './editor/edge'
 import { finished } from './editor/finish'
 import { PointChip } from './editor/PointChip'
-import { otherRoads, snappedPoint } from './editor/road'
+import { drawnRoad, otherRoads, snappedPoint } from './editor/road'
 import { Tools } from './editor/Tools'
 import type { GlobePull } from './globe/types'
 import { createStore, useLatest, useMediaQuery, type Store } from './hooks'
@@ -843,6 +843,8 @@ const Layers = memo(function Layers({
       {show('roads') && !plain ? (
         <RoadsLayer
           onSelect={(road) => onSelect({ kind: 'road', id: road.id })}
+          // A waterway being drawn is the tools' to draw, but those here meet it as they will once it's kept.
+          beside={editor?.kind === 'road' && editor.draft.kind === 'canal' && editor.draft.line.length >= 2 ? [drawnRoad(editor.draft)] : undefined}
           part="roads"
           projection={at}
           roads={roads}

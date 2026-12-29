@@ -22,6 +22,7 @@ import {
   type Tee,
 } from '@/maps/lanes'
 import { GROUND, LANE_PAINT, ROAD_ORDER, ROAD_STYLES, type RoadStyle } from '@/maps/palette'
+import { confluences, type Joined } from '@/maps/confluence'
 import { waterAreas, type Water } from '@/maps/waters'
 import { courseWorks, openStretches, type Stretch } from '@/maps/works'
 
@@ -64,7 +65,9 @@ import {
  * still to be dug as a dry bed, pale, its banks marked in dashes. Where
  * how far it goes isn't decided (openEnded), the open stretch at an end of
  * the line fades out towards it, line or bed: it goes on, nobody knows
- * how far.
+ * how far. Where such rivers meet they're one surface
+ * (src/maps/confluence.ts): no bank inside another river, the corners of a
+ * mouth rounded, water stopping at a clear edge against a bed still dry.
  *
  * Where the lanes change along the road (lanes.ts → changes), the parts
  * taper as the areas give them, and the lines and chevrons run only where
@@ -92,6 +95,12 @@ type Props = {
    * mid-zoom (leaflet/canvas.tsx → OnTop).
    */
   part?: 'roads' | 'names'
+  /**
+   * Waterways drawn elsewhere that those here may meet: the one being
+   * edited for the map's own layer, the map's for the editor's preview.
+   * Not drawn, only joined to (src/maps/confluence.ts).
+   */
+  beside?: MapRoad[]
 }
 
 /** A road's name, placed: how far along the course it sits, as a fraction. */
@@ -275,7 +284,7 @@ function worksOf(road: MapRoad, course: Point[]): Works | null {
  * be dug, and the whole of it as one ring, which takes the press and the
  * ring about the one chosen. Kept by the road.
  */
-type Waters = { done: Water[]; open: Water[]; whole: Point[]; widest: number }
+type Waters = { done: Water[]; open: Water[]; whole: Point[]; widest: number; ends: [Point, Point] }
 
 const watersByRoad = new WeakMap<MapRoad, Waters | null>()
 
@@ -283,12 +292,32 @@ function watersOf(road: MapRoad, course: Point[]): Waters | null {
   if (road.kind !== 'canal' || !road.widths?.length || course.length < 2) return null
   const kept = watersByRoad.get(road)
   if (kept !== undefined) return kept
-  const { done, open } = waterAreas(course, road.widths, road.built)
-  const whole = road.built ? (waterAreas(course, road.widths, null).done[0]?.ring ?? []) : (done[0]?.ring ?? [])
-  const waters = whole.length ? { done, open, whole, widest: Math.max(...road.widths.map(([, blocks]) => blocks)) } : null
+  const { done, open, whole: all } = waterAreas(course, road.widths, road.built)
+  const whole = all?.ring ?? []
+  const ends: [Point, Point] = [course[0], course[course.length - 1]]
+  const waters = whole.length ? { done, open, whole, ends, widest: Math.max(...road.widths.map(([, blocks]) => blocks)) } : null
   watersByRoad.set(road, waters)
   return waters
 }
+
+/*
+ * The wide waterways as one surface, where they meet: worked out once for
+ * the rivers drawn wide together and kept while they're the same ones, a
+ * few sets back, since the far zooms draw fewer of them wide.
+ */
+const joins: { roads: MapRoad[]; joined: Map<number, Joined> }[] = []
+
+function joinedOf(roads: MapRoad[], waters: Waters[]): Map<number, Joined> {
+  const kept = joins.find((entry) => entry.roads.length === roads.length && entry.roads.every((road, i) => road === roads[i]))
+  if (kept) return kept.joined
+  const joined = new Map(confluences(waters).map((join, i) => [roads[i].id, join]))
+  joins.unshift({ roads, joined })
+  joins.length = Math.min(joins.length, 12)
+  return joined
+}
+
+/** A corner's fill run a hair over its edges, into the rivers it lies between: no seam of ground shows where they touch. */
+const seamless = (colour: string) => ({ stroke: colour, strokeLinejoin: 'round' as const, strokeWidth: 1 })
 
 /** The open stretches that fade out, and towards which end of the course: those at an end of a road whose length isn't decided. */
 function fadingOf(road: MapRoad, length: number): { stretch: Stretch; towards: 'start' | 'end' }[] {
@@ -791,7 +820,7 @@ export function placeRoadNames(
  * course (src/maps/geo.ts → roadCourse). A name runs along the line where
  * the plan found it room.
  */
-export function RoadsLayer({ projection, roads, labels, selected, onSelect, part }: Props) {
+export function RoadsLayer({ projection, roads, labels, selected, onSelect, part, beside }: Props) {
   const { ppb, zoom, id } = projection
   const interactive = Boolean(onSelect)
   const { courses, ordered } = onPage(projection, roads)
@@ -811,12 +840,50 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
   const joined = (pieces: Point[][]) => pieces.map((piece) => pathOf(projection, piece)).join('')
   const done = new Map(ordered.map((road) => [road.id, works.get(road.id) ? joined(works.get(road.id)!.done) : paths.get(road.id)!]))
   // The waterways drawn as wide as they are: those with widths, once that's wider here than their class's line.
-  const waters = new Map(
-    ordered.map((road) => {
-      const water = watersOf(road, courses.get(road.id)!)
-      return [road.id, water && water.widest * ppb > roadWidth(road, ppb) ? water : null]
-    }),
-  )
+  const wideOf = (road: MapRoad, course: Point[]) => {
+    const water = watersOf(road, course)
+    return water && water.widest * ppb > roadWidth(road, ppb) ? water : null
+  }
+  const waters = new Map(ordered.map((road) => [road.id, wideOf(road, courses.get(road.id)!)]))
+  // Those of them that meet, made one surface: with all the wide ones of the map, on the page or off it, and those
+  // drawn by another layer, always in one order, so it's worked out once for both and not again as the map is moved.
+  const wide =
+    part === 'names'
+      ? []
+      : [...roads.map((road) => ({ road, course: courses.get(road.id)! })), ...(beside ?? []).map((road) => ({ road, course: roadPoints(road) }))]
+          .flatMap(({ road, course }) => {
+            const water = road.kind === 'canal' && road.widths ? wideOf(road, course) : null
+            return water ? [{ road, water }] : []
+          })
+          .sort((a, b) => a.road.id - b.road.id)
+  const joinedWaters = wide.length ? joinedOf(wide.map(({ road }) => road), wide.map(({ water }) => water)) : new Map<number, Joined>()
+  const wideById = new Map(wide.map((entry, i) => [i, entry]))
+  // What's cut out of a river's own water: the beds still dry of the rivers that have the ground where they overlap.
+  // And out of the ring about the one chosen: all of those rivers. Black on white, over the page.
+  const page = (() => {
+    const { minX, maxX, minZ, maxZ } = projection.bounds
+    const [[x1, y1], [x2, y2]] = [projection.project([minX, minZ]), projection.project([maxX, maxZ])]
+    return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) }
+  })()
+  // A river drawn by another layer isn't under this one's paint to cover or to be one layer with: all of it is
+  // cut out of the water here, and out of the beds too.
+  const elsewhere = new Set((beside ?? []).map((road) => road.id))
+  const cuts = new Map<number, { beds: string; all: string; corners: string; apart: string }>()
+  for (const road of ordered) {
+    const over = waters.get(road.id) ? (joinedWaters.get(road.id)?.over ?? []) : []
+    if (!over.length) continue
+    const others = over.flatMap((index) => wideById.get(index) ?? [])
+    const whole = (other: (typeof others)[number]) => pathOf(projection, other.water.whole, true)
+    const apart = others.filter((other) => elsewhere.has(other.road.id)).map(whole).join('')
+    cuts.set(road.id, {
+      beds: others.flatMap((other) => (elsewhere.has(other.road.id) ? [] : other.water.open.map((bed) => pathOf(projection, bed.ring, true)))).join('') + apart,
+      all: others.map(whole).join(''),
+      corners: (joinedWaters.get(road.id)?.fillets ?? []).map((fillet) => pathOf(projection, fillet.ring, true)).join(''),
+      apart,
+    })
+  }
+  /** The cut of a path of a river's: set on each path and not on a group of them, since mid-zoom the editor's are moved one by one, and a cut set on a path moves with it. */
+  const maskOf = (road: MapRoad, cut: 'beds' | 'apart') => (cuts.get(road.id)?.[cut] ? `url(#${id}-${cut}-${road.id})` : undefined)
   // Which open stretch of a road fades out, by its place among the open ones, and the paint that fades it: a colour
   // run out to nothing from the stretch's near end to its far one, made as it's asked for and set in the defs below.
   const fading = new Map(
@@ -836,6 +903,10 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
     fades.push(fade)
     return `url(#${fade.id})`
   }
+  const rivers = ordered.flatMap((road) => {
+    const water = waters.get(road.id)
+    return water ? [{ road, water, join: joinedWaters.get(road.id) }] : []
+  })
   const chosen = selected != null ? ordered.find((road) => road.id === selected) : null
   const chosenTrue = chosen ? trueOf(chosen) : null
   const chosenWater = chosen ? waters.get(chosen.id) : null
@@ -849,6 +920,8 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
           const over = byId.get(Number(bridge.over))
           const under = byId.get(Number(bridge.under))
           if (!over || !under || !inBounds(projection.bounds, bridge.at)) return []
+          // Water doesn't pass over water: two waterways that cross meet (src/maps/confluence.ts).
+          if (over.kind === 'canal' && under.kind === 'canal') return []
           const overTrue = trueOf(over)
           const course = courses.get(over.id)!
           // No deck where the road that would pass over isn't there yet.
@@ -887,7 +960,10 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
       {chosen && part !== 'names' ? (
         chosenWater ? (
           // A waterway as wide as it is, ringed about both banks.
-          <path d={pathOf(projection, chosenWater.whole, true)} fill="none" stroke={GROUND.saffron} strokeLinejoin="round" strokeOpacity={0.9} strokeWidth={6} />
+          <g fill="none" stroke={GROUND.saffron} strokeLinejoin="round" strokeOpacity={0.9} strokeWidth={6}>
+            <path d={pathOf(projection, chosenWater.whole, true)} mask={cuts.get(chosen.id)?.all ? `url(#${id}-ring-cut)` : undefined} />
+            <path d={(joinedWaters.get(chosen.id)?.fillets ?? []).map((fillet) => pathOf(projection, fillet.curve)).join('')} />
+          </g>
         ) : chosenTrue ? (
           // A road at true width is ringed, the ring's inner half under its fills.
           <path
@@ -971,13 +1047,26 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
             })}
           </g>
           <g className="az-road-fills">
-            {ordered.map((road) => {
-              const style = ROAD_STYLES[road.kind]
-              const width = roadWidth(road, ppb)
-              const water = waters.get(road.id)
-              if (water) {
-                const banks = { fill: 'none', stroke: style.casing ?? GROUND.whitewash, strokeLinejoin: 'round' as const, strokeWidth: edge }
-                return (
+            {/*
+              The waterways as wide as they are, under the roads. What's still to be dug first: the beds they will
+              take, dry and pale, all of them as one layer, so two that overlap are one bed and no darker for it
+              (their banks are marked over the wash, below). Then the water, over the beds; then its banks.
+            */}
+            {rivers.length ? (
+              <>
+                <g opacity={0.45}>
+                  {rivers.map(({ road, water, join }) => (
+                    <g key={road.id}>
+                      {water.open.map((bed, i) => (
+                        <path d={pathOf(projection, bed.ring, true)} fill={paint(road, i, [bed.left[0], bed.left[bed.left.length - 1]], GROUND.sand)} key={i} mask={maskOf(road, 'apart')} stroke="none" />
+                      ))}
+                      {join?.fillets.map((fillet, i) =>
+                        fillet.state === 'open' ? <path d={pathOf(projection, fillet.ring, true)} fill={GROUND.sand} key={`corner-${i}`} mask={maskOf(road, 'apart')} {...seamless(GROUND.sand)} /> : null,
+                      )}
+                    </g>
+                  ))}
+                </g>
+                {rivers.map(({ road, water, join }) => (
                   <g
                     key={road.id}
                     className={interactive ? 'az-hit' : undefined}
@@ -986,20 +1075,32 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
                   >
                     {/* The whole of it, bank to bank, takes the click. */}
                     {interactive ? <path d={pathOf(projection, water.whole, true)} fill="transparent" stroke="none" /> : null}
-                    {/* What's still to be dug: the bed it will take, dry and pale; its banks are marked over the wash, below. */}
-                    {water.open.map((bed, i) => (
-                      <path d={pathOf(projection, bed.ring, true)} fill={paint(road, i, [bed.left[0], bed.left[bed.left.length - 1]], GROUND.sand)} fillOpacity={0.45} key={`bed-${i}`} stroke="none" />
-                    ))}
+                    {/* Its water, but for where a river that has the ground there is still dry. */}
                     {water.done.map((reach, i) => (
-                      <g key={i}>
-                        <path d={pathOf(projection, reach.ring, true)} fill={style.fill} stroke="none" />
-                        <path d={pathOf(projection, reach.left)} {...banks} />
-                        <path d={pathOf(projection, reach.right)} {...banks} />
-                      </g>
+                      <path d={pathOf(projection, reach.ring, true)} fill={ROAD_STYLES[road.kind].fill} key={i} mask={maskOf(road, 'beds')} stroke="none" />
                     ))}
+                    {join?.fillets.map((fillet, i) =>
+                      fillet.state === 'done' ? <path d={pathOf(projection, fillet.ring, true)} fill={ROAD_STYLES[road.kind].fill} key={`corner-${i}`} {...seamless(ROAD_STYLES[road.kind].fill)} /> : null,
+                    )}
                   </g>
-                )
-              }
+                ))}
+                {/* The water's banks, and its edge against a dry bed: over all the water, so none of it lies on a bank. */}
+                {rivers.map(({ road, join }) => {
+                  const style = ROAD_STYLES[road.kind]
+                  const lines = [
+                    ...(join?.banks ?? []).filter((bank) => bank.edge || bank.state === 'done').map((bank) => pathOf(projection, bank.points)),
+                    ...(join?.fillets ?? []).filter((fillet) => fillet.state === 'done').map((fillet) => pathOf(projection, fillet.curve)),
+                  ].join('')
+                  return lines ? (
+                    <path d={lines} fill="none" key={`banks-${road.id}`} pointerEvents="none" stroke={style.casing ?? GROUND.whitewash} strokeLinecap="round" strokeLinejoin="round" strokeWidth={edge} />
+                  ) : null
+                })}
+              </>
+            ) : null}
+            {ordered.map((road) => {
+              const style = ROAD_STYLES[road.kind]
+              const width = roadWidth(road, ppb)
+              if (waters.get(road.id)) return null
               const laid = trueOf(road)
               if (laid) {
                 return (
@@ -1162,19 +1263,29 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
             const water = waters.get(road.id)
             const outlines = trueOf(road) ? works.get(road.id)?.outlines : null
             const marked = { fill: 'none', strokeDasharray: '7 5', strokeLinejoin: 'round' as const }
-            if (water?.open.length)
+            if (water) {
+              // The banks of what's still to be dug, where no other river lies; and the corners of a dry mouth.
+              const join = joinedWaters.get(road.id)
+              const dry = (join?.banks ?? []).filter((bank) => bank.state === 'open' && !bank.edge)
+              const corners = (join?.fillets ?? []).filter((fillet) => fillet.state === 'open').map((fillet) => pathOf(projection, fillet.curve)).join('')
+              if (!dry.length && !corners) return null
               return (
                 <g className="az-road-open" key={road.id} pointerEvents="none">
-                  {water.open.flatMap((bed, i) =>
-                    [bed.left, bed.right].map((bank, side) => (
-                      <g key={`${i}-${side}`}>
-                        <path d={pathOf(projection, bank)} {...marked} stroke={paint(road, i, bank, GROUND.whitewash)} strokeOpacity={0.8} strokeWidth={3.5} />
-                        <path d={pathOf(projection, bank)} {...marked} stroke={paint(road, i, bank, style.fill)} strokeWidth={1.5} />
-                      </g>
-                    )),
-                  )}
+                  {dry.map((bank, i) => (
+                    <g key={i}>
+                      <path d={pathOf(projection, bank.points)} {...marked} stroke={paint(road, bank.piece, bank.points, GROUND.whitewash)} strokeOpacity={0.8} strokeWidth={3.5} />
+                      <path d={pathOf(projection, bank.points)} {...marked} stroke={paint(road, bank.piece, bank.points, style.fill)} strokeWidth={1.5} />
+                    </g>
+                  ))}
+                  {corners ? (
+                    <>
+                      <path d={corners} {...marked} stroke={GROUND.whitewash} strokeOpacity={0.8} strokeWidth={3.5} />
+                      <path d={corners} {...marked} stroke={style.fill} strokeWidth={1.5} />
+                    </>
+                  ) : null}
                 </g>
               )
+            }
             if (!outlines?.length) return null
             const d = outlines.map((outline) => pathOf(projection, outline, true)).join('')
             return (
@@ -1184,6 +1295,33 @@ export function RoadsLayer({ projection, roads, labels, selected, onSelect, part
               </g>
             )
           })}
+      {/* What's cut out of a river's water, and out of the ring about the one chosen. */}
+      {cuts.size ? (
+        <defs>
+          {[...cuts].flatMap(([road, cut]) => [
+            cut.beds ? (
+              <mask height={page.height} id={`${id}-beds-${road}`} key={road} maskUnits="userSpaceOnUse" width={page.width} x={page.x} y={page.y}>
+                <rect fill="#fff" height={page.height} width={page.width} x={page.x} y={page.y} />
+                <path d={cut.beds} fill="#000" />
+              </mask>
+            ) : null,
+            cut.apart ? (
+              <mask height={page.height} id={`${id}-apart-${road}`} key={`apart-${road}`} maskUnits="userSpaceOnUse" width={page.width} x={page.x} y={page.y}>
+                <rect fill="#fff" height={page.height} width={page.width} x={page.x} y={page.y} />
+                <path d={cut.apart} fill="#000" />
+              </mask>
+            ) : null,
+            chosen?.id === road ? (
+              <mask height={page.height} id={`${id}-ring-cut`} key="ring" maskUnits="userSpaceOnUse" width={page.width} x={page.x} y={page.y}>
+                <rect fill="#fff" height={page.height} width={page.width} x={page.x} y={page.y} />
+                <path d={cut.all} fill="#000" />
+                {/* And where a mouth is rounded: there the ring runs along the curve. */}
+                <path d={cut.corners} fill="#000" stroke="#000" strokeLinejoin="round" strokeWidth={6} />
+              </mask>
+            ) : null,
+          ])}
+        </defs>
+      ) : null}
       {/* The paints that fade an open stretch out towards the end nobody has decided on: asked for above, so set last. */}
       {fades.length ? (
         <defs>

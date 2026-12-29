@@ -43,6 +43,7 @@ import { insertPoint, midpoints, movePoint, nearestOnPath, removePoint, roomFor 
 import {
   betweenPoints,
   builtOf,
+  drawnRoad,
   widthsOf,
   meetingsOf,
   nearestOnRoad,
@@ -1365,7 +1366,8 @@ function Marks({ data, grounds, editor, onEditor, projection, onHold, onEdge }: 
           <g className="az-tools">
             <RoadsLayer
               projection={projection}
-              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null, built: builtOf(draft), widths: widthsOf(draft) }]}
+              beside={otherRoads(data.roads, editor.id)}
+              roads={[drawnRoad(draft)]}
             />
             <WorksMarks
               built={builtOf(draft) ?? []}
@@ -1410,7 +1412,8 @@ function Marks({ data, grounds, editor, onEditor, projection, onHold, onEdge }: 
           {draft.line.length >= 2 ? (
             <RoadsLayer
               projection={projection}
-              roads={[{ id: -1, ...draft, name: draft.name || null, town: null, addedBy: null, townKey: null, lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null, built: builtOf(draft), widths: widthsOf(draft) }]}
+              beside={otherRoads(data.roads, editor.id)}
+              roads={[drawnRoad(draft)]}
             />
           ) : null}
           {/* Junctions the road has already, at its own points: under the handles, which are their nodes. */}

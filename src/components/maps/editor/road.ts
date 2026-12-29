@@ -1,7 +1,7 @@
 import { roadLength, roadPoints, type MapRoad, type MapTown } from '@/maps/data'
 import { inOutlines, samplePath, type Point } from '@/maps/geo'
 import { crossingKey, crossingsOf, overpassesOf, SNAP, snapToRoads, withJunctions, type Crossing } from '@/maps/junctions'
-import { reversedLanes } from '@/maps/lanes'
+import { HAS_LANES, reversedLanes } from '@/maps/lanes'
 import { widthsOnGround, type WidthSpot } from '@/maps/waters'
 import { keptOnGround, LEAST_STRETCH, tidyStretches, type Laid, type Stretch } from '@/maps/works'
 
@@ -162,6 +162,32 @@ export function townOfDraft(draft: RoadDraft, id: number | null, roads: MapRoad[
  * other. The kept junctions go into the line on save (keptJunctions); the
  * server then gives the other road the same point.
  */
+
+/*
+ * The road being drawn, as the map's layers draw a road: its lanes, what's
+ * done of it and its widths as they lie on the line now. One for each
+ * draft, so the map's own layer and the editor's preview, which both need
+ * it where rivers meet, work it out once between them.
+ */
+const drawn = new WeakMap<RoadDraft, MapRoad>()
+
+export function drawnRoad(draft: RoadDraft): MapRoad {
+  const kept = drawn.get(draft)
+  if (kept) return kept
+  const road: MapRoad = {
+    id: -1,
+    ...draft,
+    name: draft.name || null,
+    town: null,
+    addedBy: null,
+    townKey: null,
+    lanes: HAS_LANES.has(draft.kind) ? draft.lanes : null,
+    built: builtOf(draft),
+    widths: widthsOf(draft),
+  }
+  drawn.set(draft, road)
+  return road
+}
 
 /** The roads a road being drawn may meet: every road but itself. */
 export const otherRoads = (roads: MapRoad[], id: number | null): MapRoad[] =>

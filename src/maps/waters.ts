@@ -112,14 +112,14 @@ export type Water = { ring: Point[]; left: Point[]; right: Point[]; from: number
  * still to be dug, each a ring closed on itself with its two banks; all of
  * it there for one that's finished (`built` null). The banks are laid along
  * the whole river and then cut, so two pieces side by side share the edge
- * between them, in the sharpest bend too.
+ * between them, in the sharpest bend too. `whole` is all of it as one.
  */
-export function waterAreas(course: Point[], widths: readonly WidthSpot[], built: readonly Stretch[] | null): { done: Water[]; open: Water[] } {
-  if (course.length < 2 || !widths.length) return { done: [], open: [] }
+export function waterAreas(course: Point[], widths: readonly WidthSpot[], built: readonly Stretch[] | null): { done: Water[]; open: Water[]; whole: Water | null } {
+  if (course.length < 2 || !widths.length) return { done: [], open: [], whole: null }
   const length = stationed(course, []).along.at(-1) ?? 0
   const done: Stretch[] = built ? tidyStretches(built, length) : [[0, length]]
   const open = built ? openStretches(built, length) : []
-  const stations = [...new Set([...done, ...open].flat())].sort((a, b) => a - b)
+  const stations = [...new Set([0, length, ...done.flat(), ...open.flat()])].sort((a, b) => a - b)
   const banks = banksOf(course, widths, length)
   const leftOf = bankCutter(course, widths, banks.left, 0, stations, length)
   const rightOf = bankCutter(course, widths, banks.right, 1, stations, length)
@@ -127,5 +127,5 @@ export function waterAreas(course: Point[], widths: readonly WidthSpot[], built:
     const [left, right] = [leftOf(from, to), rightOf(from, to)]
     return { ring: [...left, ...[...right].reverse()], left, right, from, to }
   }
-  return { done: done.map(area), open: open.map(area) }
+  return { done: done.map(area), open: open.map(area), whole: area([0, length]) }
 }

@@ -11,6 +11,7 @@
  */
 import { FEW_POINTS, roomFor } from '../src/components/maps/editor/points'
 import { pathLength, roadCourse, type Point } from '../src/maps/geo'
+import { confluences, riverAt, sideOf, type River } from '../src/maps/confluence'
 import { parseWidths, waterAreas, widthAt, widthsOnGround, widthsProblem, withoutWidthAt, withWidestAs, withWidthAt } from '../src/maps/waters'
 import { builtProblem, courseWorks, keptOnGround, openStretches, parseBuilt, progressOf, settled, tidyStretches, withBuilt, withOpened, type Stretch } from '../src/maps/works'
 
@@ -107,6 +108,55 @@ check('further out there’s a handle where there’s room, a dot for the rest',
 check('its two ends always have theirs', [1, 0.3, 0.05].map((ppb) => [0, 59].map((i) => roomFor(long, page(ppb)).handles.has(i))), [[true, true], [true, true], [true, true]])
 check('nothing off the page', [...roomFor(long, page(8, 95, 135)).handles], [10, 11, 12, 13])
 check('the one in hand stays, whatever the room', [roomFor(long, page(1)).handles.has(1), roomFor(long, page(1), [1, null]).handles.has(1)], [false, true])
+// Where wide rivers meet (src/maps/confluence.ts): one surface, shared out once, with no bank inside another river.
+const riverOf = (line: Point[], widths: [number, number][], built: Stretch[] | null = null, shape: 'straight' | 'curved' = 'straight'): River => {
+  const course = roadCourse(line, shape)
+  const { done, open } = waterAreas(course, widths, built)
+  return { done, open, whole: waterAreas(course, widths, null).done[0].ring, ends: [course[0], course[course.length - 1]], widest: Math.max(...widths.map(([, blocks]) => blocks)) }
+}
+/** Over a grid of spots: how many are water of more or fewer rivers than the one they should be, and how many bank points lie inside another river. */
+const sane = (rivers: River[]) => {
+  const joined = confluences(rivers)
+  const all = rivers.flatMap((river) => river.whole)
+  const [xs, zs] = [all.map(([x]) => x), all.map(([, z]) => z)]
+  let wrong = 0
+  for (let x = Math.min(...xs) + 0.37; x < Math.max(...xs); x += 3.1)
+    for (let z = Math.min(...zs) + 0.41; z < Math.max(...zs); z += 3.3) {
+      const within = rivers.filter((river) => sideOf([x, z], river.whole) === 'in').length
+      if (rivers.some((river) => sideOf([x, z], river.whole) === 'on')) continue
+      if (riverAt(rivers, joined, [x, z]).length !== Math.min(1, within)) wrong++
+    }
+  const inside = joined.flatMap((join, i) =>
+    join.banks.flatMap((bank) => bank.points.slice(1, -1).filter((point) => !bank.edge && rivers.some((river, j) => j !== i && sideOf(point, river.whole) === 'in'))),
+  ).length
+  return { wrong, inside, joined }
+}
+const main = riverOf([[0, 0], [400, 0]], [[0, 40]])
+const feeder = (built: Stretch[] | null = null, wide = 20) => riverOf([[200, 0], [200, 200]], [[0, wide]], built)
+const tee = sane([main, feeder()])
+check('a river running into another: the ground shared out once, no bank inside the other', [tee.wrong, tee.inside], [0, 0])
+check('the one run into has the water; the other gives way, and has the two corners of its mouth', [tee.joined.map((join) => join.over), tee.joined.map((join) => join.fillets.length)], [[[], [0]], [0, 2]])
+check('its bank is open across the mouth, and stops short of the corners', tee.joined[0].banks.map((bank) => [bank.points[0], bank.points.at(-1)]).filter(([from]) => from![1] > 0), [[[0, 20], [184, 20]], [[216, 20], [400, 20]]])
+check('water in the corners where both have water', tee.joined[1].fillets.map((fillet) => fillet.state), ['done', 'done'])
+const dryFeeder = sane([main, feeder([])])
+check('water against a bed still dry: the water keeps its bank across the mouth, the corners are dry', [dryFeeder.joined[0].banks.filter((bank) => bank.edge).map((bank) => [bank.points[0], bank.points.at(-1)]), dryFeeder.joined[1].fillets.map((fillet) => fillet.state), dryFeeder.wrong], [[[[190, 20], [210, 20]]], ['open', 'open'], 0])
+const dryMain = sane([riverOf([[0, 0], [400, 0]], [[0, 40]], []), feeder()])
+check('and water running into a dry bed stops at its bank', [dryMain.joined[0].banks.filter((bank) => bank.edge).length, dryMain.joined[1].over, dryMain.wrong], [1, [0], 0])
+const cross = sane([main, riverOf([[150, -150], [150, 150]], [[0, 60]])])
+check('two that cross: the wider has the water, four corners, nothing doubled', [cross.joined.map((join) => join.over), cross.joined.reduce((sum, join) => sum + join.fillets.length, 0), cross.wrong, cross.inside], [[[1], []], 4, 0, 0])
+const narrow = sane([riverOf([[0, 0], [400, 0]], [[0, 50]]), riverOf([[220, 0], [300, 160]], [[0, 13]])])
+check('a narrow one into a wide one', [narrow.joined[1].over, narrow.joined[1].fillets.length, narrow.wrong, narrow.inside], [[0], 2, 0, 0])
+const sharp = sane([main, riverOf([[60, 70], [300, 0]], [[0, 30]])])
+check('two nearly side by side, meeting at a sharp angle', [sharp.joined[1].over, sharp.joined[1].fillets.length, sharp.wrong, sharp.inside], [[0], 2, 0, 0])
+const same = sane([main, main])
+check('two on one line are one river: the first keeps its banks, the other has none', [same.joined.map((join) => join.banks.length), same.joined.map((join) => join.over), same.wrong], [[2, 0], [[], [0]], 0])
+const touching = sane([main, riverOf([[0, 40], [400, 40]], [[0, 40]])])
+check('two side by side, bank on bank', [touching.wrong, touching.inside], [0, 0])
+const loop = sane([riverOf([[0, 0], [300, 0], [300, 200], [150, 200], [150, -150]], [[0, 30]]), feeder(null, 30)])
+check('one that crosses itself, and another through it', [loop.wrong, loop.inside], [0, 0])
+const three = sane([main, feeder(), riverOf([[100, 120], [300, 120]], [[0, 24]], [])])
+check('three that meet still share it out once', [three.wrong, three.inside], [0, 0])
+check('one alone is as it was laid', confluences([main]).map((join) => [join.over, join.banks.length, join.fillets.length]), [[[], 2, 0]])
 
 console.log(failed ? `\n${failed} failed` : '\nall ok')
 process.exit(failed ? 1 : 0)

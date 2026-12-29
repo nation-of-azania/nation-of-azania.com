@@ -745,23 +745,27 @@ export function offsetCourse(course: Point[], offset: number | number[]): Point[
   const offsets = kept.map((entry) => entry.offset)
   const widest = Math.max(0, ...offsets.map(Math.abs))
   if (points.length < 2 || widest < EPSILON) return points.slice()
-  let pieces: (Piece & { at: number })[] = points.slice(1).map((b, i) => {
+  const pieces: (Piece & { at: number })[] = points.slice(1).map((b, i) => {
     const a = points[i]
     const along = scale(sub(b, a), 1 / length(sub(b, a)))
     const normal: Point = [-along[1], along[0]]
     return { a: add(a, scale(normal, offsets[i])), b: add(b, scale(normal, offsets[i + 1])), along, at: i + 1 }
   })
-  let joins: Point[][] = []
-  for (let guard = 0; guard <= points.length; guard++) {
-    joins = pieces.slice(0, -1).map((piece, i) => joinOf(piece, pieces[i + 1], offsets[piece.at]))
-    const backwards = pieces.findIndex((piece, i) => {
-      const start = i === 0 ? piece.a : joins[i - 1][joins[i - 1].length - 1]
-      const end = i === pieces.length - 1 ? piece.b : joins[i][0]
-      const ahead = sub(end, start)
-      return ahead[0] * piece.along[0] + ahead[1] * piece.along[1] < -EPSILON
-    })
-    if (backwards < 0 || pieces.length <= 1) break
-    pieces = pieces.filter((_, i) => i !== backwards)
+  const joinAfter = (i: number) => joinOf(pieces[i], pieces[i + 1], offsets[pieces[i].at])
+  const joins: Point[][] = pieces.slice(0, -1).map((_, i) => joinAfter(i))
+  for (let i = 0; i < pieces.length && pieces.length > 1; ) {
+    const { a, b, along } = pieces[i]
+    const start = i === 0 ? a : joins[i - 1][joins[i - 1].length - 1]
+    const end = i === pieces.length - 1 ? b : joins[i][0]
+    if ((end[0] - start[0]) * along[0] + (end[1] - start[1]) * along[1] >= -EPSILON) {
+      i++
+      continue
+    }
+    // Only its neighbours are joined afresh, and only the one before it can now run backwards in its turn.
+    pieces.splice(i, 1)
+    joins.splice(Math.max(0, i - 1), i > 0 && i < pieces.length ? 2 : 1)
+    if (i > 0 && i < pieces.length) joins.splice(i - 1, 0, joinAfter(i - 1))
+    i = Math.max(0, i - 1)
   }
   const out = [pieces[0].a, ...joins.flat(), pieces[pieces.length - 1].b].filter(
     (point, i, all) => i === 0 || length(sub(point, all[i - 1])) > EPSILON,
@@ -833,10 +837,11 @@ export function distanceAlong(course: Point[], point: Point): number {
   let walked = 0
   for (let i = 1; i < course.length; i++) {
     const a = course[i - 1]
-    const ab = sub(course[i], a)
-    const span = length(ab)
-    const t = span < EPSILON ? 0 : Math.max(0, Math.min(1, ((point[0] - a[0]) * ab[0] + (point[1] - a[1]) * ab[1]) / (span * span)))
-    const distance = length(sub(point, add(a, scale(ab, t))))
+    const dx = course[i][0] - a[0]
+    const dz = course[i][1] - a[1]
+    const span = Math.sqrt(dx * dx + dz * dz)
+    const t = span < EPSILON ? 0 : Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / (span * span)))
+    const distance = Math.sqrt((point[0] - a[0] - dx * t) ** 2 + (point[1] - a[1] - dz * t) ** 2)
     if (distance < best.distance) best = { distance, s: walked + t * span }
     walked += span
   }
@@ -870,9 +875,16 @@ function withoutLoops(line: Point[], reach: number): Point[] {
   let out = line.slice()
   for (let i = 0; i < out.length - 3; i++) {
     let walked = 0
+    // The ground the piece lies on: one that keeps clear of it can't cross it, which is nearly all of them.
+    const [[x1, z1], [x2, z2]] = [out[i], out[i + 1]]
+    const [west, east, north, south] = [Math.min(x1, x2) - EPSILON, Math.max(x1, x2) + EPSILON, Math.min(z1, z2) - EPSILON, Math.max(z1, z2) + EPSILON]
     for (let j = i + 2; j < out.length - 1; j++) {
-      walked += length(sub(out[j], out[j - 1]))
+      const here = out[j]
+      const next = out[j + 1]
+      const before = out[j - 1]
+      walked += Math.sqrt((here[0] - before[0]) ** 2 + (here[1] - before[1]) ** 2)
       if (walked > window) break
+      if ((here[0] < west && next[0] < west) || (here[0] > east && next[0] > east) || (here[1] < north && next[1] < north) || (here[1] > south && next[1] > south)) continue
       const found = meet(out[i], out[i + 1], out[j], out[j + 1])
       if (found && found.t > EPSILON && found.t < 1 - EPSILON && found.u > EPSILON && found.u < 1 - EPSILON) {
         out = [...out.slice(0, i + 1), found.point, ...out.slice(j + 1)]
