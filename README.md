@@ -2276,6 +2276,12 @@ positions and at most 1 MB of towns by day in the database.
 > forget, the production build runs `migrate:check` and **fails the deploy**
 > rather than shipping code whose tables don't exist yet.
 >
+> A migration that writes **content** uses plain SQL, naming only the columns
+> there are at that point, or first checks for accounts and does nothing on a
+> fresh database. The local API (`payload.find`, `payload.create` …) reads
+> every column of *today's* schema, so on a fresh database it fails as soon as
+> a later migration adds one.
+>
 > Content doesn't move between adapters. The SQLite file and the Postgres
 > database are separate worlds; production content is written in the
 > production admin panel.
