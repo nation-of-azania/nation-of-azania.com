@@ -784,7 +784,8 @@ function Form({
           />
           {penError ? <FieldError id={`${id}-pen-error`}>{penError}</FieldError> : null}
           <p className="mt-1.5 text-[13px] leading-snug text-ink-500" id={`${id}-pen-help`}>
-            Any name you like, but never another player’s. Readers see it and the month; admins can also see who wrote it.
+            <span className="font-semibold text-ink-900">Make up any name you like, but don’t pose as another player, not even with a name that looks like theirs.</span>{' '}
+            Readers see it and the month; admins can also see who wrote it.
           </p>
         </div>
 
