@@ -195,6 +195,8 @@ export type MapRights = {
   user: { id: number; name: string } | null
   /** Editors and admins. */
   staff: boolean
+  /** Admins alone: they may give a place to a company nobody keeps. */
+  admin: boolean
   /** Their cartography rank (src/maps/cartography.ts); staff are `world`. */
   rank: Cartography
   /** Anywhere on the map: the world rank, and staff. */
@@ -222,6 +224,7 @@ export type MapRights = {
 export const NO_RIGHTS: MapRights = {
   user: null,
   staff: false,
+  admin: false,
   rank: 'none',
   anywhere: false,
   nation: false,
@@ -299,6 +302,7 @@ export function mapRightsOf(user: unknown, towns: Pick<MapTown, 'id' | 'names'>[
   return {
     user: { id: account.id, name: account.name ?? '' },
     staff: isStaff(account),
+    admin: account.role === 'admin',
     rank,
     anywhere: rank === 'world',
     nation,

@@ -115,7 +115,7 @@ export async function changeOwnership(req: PayloadRequest, id: number, asked: Ow
   if (company !== null) {
     const found = await registered(company)
     // Azeegle's own: nobody keeps them, so nobody could say no.
-    if (found.keeper === null && !hasRole(user, 'editor', 'admin')) throw refuse('Nobody looks after that company, so only Azania’s editors can give it a place.')
+    if (found.keeper === null && !hasRole(user, 'admin')) throw refuse('Nobody looks after that company, so only Azania’s admins can give it a place.')
     return save(given(company))
   }
   const wanted = (asked.player ?? place.ownerAsked ?? '').trim()

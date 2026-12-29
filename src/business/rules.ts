@@ -142,7 +142,7 @@ export function readWords(sent: Record<string, unknown>): { words: CompanyWords 
 /** A name as two companies may not share it: "Sun-Well Bakery" and "sunwell bakery" are one. */
 export const nameKey = (name: string): string => name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
-/** Names that would pass for Azeegle's, the Government's or one of their papers': nobody reads a name before it's registered, so only staff give one. */
+/** Names that would pass for Azeegle's, the Government's or one of their papers': nobody reads a name before it's registered, so only an admin gives one. */
 export const isReserved = (name: string): boolean => /azeegle|govsec|government|chancell|gazette|azaniantimes|nationofazania|empireofazania|^(the)?azania$/.test(nameKey(name).replace(/\p{M}/gu, ''))
 
 /** The desk and its like stand where a company of that name would. */

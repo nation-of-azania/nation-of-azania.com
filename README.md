@@ -894,13 +894,15 @@ and a share has no price: the server has its own trading.
   and public. Its **keeper** (the account that founded it, or was handed it)
   changes what it says; its name, or whether it's there at all, only on its
   first day. A keeper can't take off the last owner. Names that would pass for
-  Azeegle's or the Government's are the staff's to give. Staff see at their
+  Azeegle's or the Government's are the admins' to give. Admins see at their
   desk whose each company is, and can strike one with a reason, which hides
   it, its keeper's page of it included. One account founds at most three a day
-  and keeps at most ten.
+  and keeps at most ten. **Editors** are players like any other here: they
+  change only the companies they keep, can't strike one, and can't put
+  another's name on a shop or a paper.
 - **Nobody is named without their word.** A player or a company named as an
   owner, and a player named as working there, shows once they've agreed at
-  their own desk; staff may agree for a player who has no account (Companies →
+  their own desk; an admin may agree for a player who has no account (Companies →
   Company ties → *Agreed*). Changing what's said of them asks them again, and
   they may leave at any time. A company never comes to own itself, through
   however many others, and no more than 100% is shared out.
@@ -918,12 +920,12 @@ and a share has no price: the server has its own trading.
   Azeegle Holding, which owns Azeegle Maps, Azeegle News, The Azanian Times
   and Azeegle GovSec. Whatever Azeegle runs under a name of its own is a
   company of its own, all of it the Holding's. No account keeps them, and
-  nobody is named as the Holding's owner until staff say so.
+  nobody is named as the Holding's owner until an admin says so.
 - **Where it is.** The rules: `src/business/rules.ts`; every change:
   `src/lib/business.ts`, through `/business/act`; the pages' reads:
   `src/lib/businessPages.ts`; the look: `src/components/business`. Players
   write only through `/business/act`: Payload's own API and the admin are the
-  staff's. On Postgres every change to the register takes one lock, so two at
+  admins'. On Postgres every change to the register takes one lock, so two at
   once can't get past a rule. `pnpm test:business`, also on a Postgres of your
   own.
 - **What it costs.** The register's pages are static, made again only when
@@ -2106,7 +2108,7 @@ something was being fetched.
   - Nobody is mayor of a site. Someone given one to draw in is said to "draw at" it beside their name, and a place there names the site, not a mayor.
 - **Who draws:** places, roads and events, in any town of any nation, by where a player lives, and more widely by rank.
   - **Residents.** Anyone signed in whose account has a Minecraft name the Rulercraft map lists among a town's residents adds places, roads and events inside that town's claims, up to thirty a day, and changes or removes what they added while they live there. The town's **mayor**, as the game says, also writes the town's description, changes what was added under them and may take anything in the town off the map. The rules are in `src/maps/standing.ts` (`pnpm test:standing`) and the server holds to them on every save. The browser works out the same from the world it has already loaded (`src/maps/homes.ts`, `pnpm test:homes`; `rightsOver` in `src/maps/data.ts`), so the buttons show only where they'd work and the pages stay cached and the same for everyone. The map says so on its front (*You live in …*), on the town's page (*Places here*, on a town abroad's too) and under the pencil; while something is drawn, the town's claims are gold and nothing is saved outside them. An account with no player's name is pointed to `/account`.
-  - **Owners.** A resident says a place is theirs (*This is mine*); the mayor finds it waiting on their town's page and on the map's front, and answers, or names someone themselves, who may live anywhere: an embassy is its ambassador's. The picker offers the residents, then finds players by their name, town or nation in the world the browser already has (`src/maps/owners.ts`); a name the map doesn't know can be used too. The owner writes the place's name, description and hours, in a small form, and nothing else. A resident who has left the town is shown as its former owner; one named from outside stays its owner wherever they live, while the town stands. The owner may be a **company** of Azeegle Business instead of a player: a resident asks for one they keep, or the mayor names any in the register (Azeegle's own only by staff). It's the company the place belongs to (`company`) with the town's word that it owns it (`companyOwns`), so an edit of the place can't change it; whoever keeps the company writes the same as any owner, wherever they live, and a company handed on takes its places along. Its keeper gives a place up on its page, on `/account` or at `/business/desk`. A company that's closed or struck has no say and isn't named until it's back. It's a note on the map alone and says nothing about the plot in the game (`src/lib/ownership.ts`, `/maps/ownership`).
+  - **Owners.** A resident says a place is theirs (*This is mine*); the mayor finds it waiting on their town's page and on the map's front, and answers, or names someone themselves, who may live anywhere: an embassy is its ambassador's. The picker offers the residents, then finds players by their name, town or nation in the world the browser already has (`src/maps/owners.ts`); a name the map doesn't know can be used too. The owner writes the place's name, description and hours, in a small form, and nothing else. A resident who has left the town is shown as its former owner; one named from outside stays its owner wherever they live, while the town stands. The owner may be a **company** of Azeegle Business instead of a player: a resident asks for one they keep, or the mayor names any in the register (Azeegle's own only by an admin). It's the company the place belongs to (`company`) with the town's word that it owns it (`companyOwns`), so an edit of the place can't change it; whoever keeps the company writes the same as any owner, wherever they live, and a company handed on takes its places along. Its keeper gives a place up on its page, on `/account` or at `/business/desk`. A company that's closed or struck has no say and isn't named until it's back. It's a note on the map alone and says nothing about the plot in the game (`src/lib/ownership.ts`, `/maps/ownership`).
   - **Removing** takes something off the map and keeps it for thirty days in the trash (for good, if a mayor hid someone else's); *Undo* is offered at once, and staff bring back anything later from the admin panel.
   - Who added a place, a road, an event or a photo is told quietly at the foot of its page, by their name in the game.
   - A **photo** on a place needs an admin's word for those who signed themselves up (Users → Azeegle Maps); everybody else may add them where they draw.

@@ -1,6 +1,6 @@
-import type { CollectionBeforeDeleteHook, CollectionBeforeValidateHook, CollectionConfig, Field, FieldAccess, PayloadRequest, Where } from 'payload'
+import type { CollectionBeforeDeleteHook, CollectionBeforeValidateHook, CollectionConfig, Field, PayloadRequest, Where } from 'payload'
 
-import { hasRole, isEditorOrAdmin, isEditorOrAdminField } from '../access'
+import { hasRole, isAdmin, isAdminField, type Role } from '../access'
 import { ABOUT_MAX, AWNINGS, isPublic, MOTTO_MAX, NAME_MAX, nameKey, REASON_MAX, ROLE_MAX, SIGNS, slugOf, STATES, TRADES } from '../business/rules'
 import { refreshSite } from '../hooks/refreshSite'
 import { remakeBusiness } from '../lib/remakeBusiness'
@@ -10,11 +10,12 @@ import { SERVERS_OWN } from './maps/shared'
  * The companies of Azeegle Business (src/business/rules.ts), and who they
  * belong to and who works there. Everyone reads what's registered; players
  * change their own through src/lib/business.ts alone, which knows the rules,
- * so here, in the admin and over the API, only staff write.
+ * so here, in the admin and over the API, only admins write.
  */
 
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ label, value }))
-const staffRead: FieldAccess = ({ req }) => hasRole(req.user, 'editor', 'admin')
+/** Editors have no say over companies, so they'd find nothing here to change. */
+const hidden = ({ user }: { user: unknown }) => !hasRole(user as { role?: Role | null }, 'admin')
 const setByServer = { create: () => false, update: () => false }
 
 const LISTED: Where = { state: { in: ['registered', 'closed'] } }
@@ -65,14 +66,15 @@ export const Companies: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     group: 'Azeegle Business',
+    hidden,
     defaultColumns: ['name', 'state', 'trade', 'town', 'keeper'],
     description: 'The register at /business. Players found their own; to take one out of it, strike it at /business/desk.',
   },
   access: {
-    read: ({ req }) => hasRole(req.user, 'editor', 'admin') || LISTED,
-    create: isEditorOrAdmin,
-    update: isEditorOrAdmin,
-    delete: isEditorOrAdmin,
+    read: ({ req }) => hasRole(req.user, 'admin') || LISTED,
+    create: isAdmin,
+    update: isAdmin,
+    delete: isAdmin,
   },
   hooks: {
     beforeValidate: [fromName],
@@ -94,7 +96,7 @@ export const Companies: CollectionConfig = {
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: NAME_MAX },
-    { name: 'nameKey', type: 'text', unique: true, index: true, access: { ...setByServer, read: staffRead }, admin: { hidden: true } },
+    { name: 'nameKey', type: 'text', unique: true, index: true, access: { ...setByServer, read: isAdminField }, admin: { hidden: true } },
     { name: 'slug', type: 'text', required: true, unique: true, index: true, admin: { position: 'sidebar', description: 'Its address, /business/…. From its name if left empty.' } },
     {
       name: 'state',
@@ -105,7 +107,7 @@ export const Companies: CollectionConfig = {
       options: options({ registered: 'Registered', closed: 'Closed', struck: 'Struck from the register' } satisfies Record<(typeof STATES)[number], string>),
       admin: { position: 'sidebar' },
     },
-    { name: 'reason', type: 'textarea', maxLength: REASON_MAX, access: { read: staffRead }, admin: { position: 'sidebar', description: 'Why it was struck. Its keeper reads this.' } },
+    { name: 'reason', type: 'textarea', maxLength: REASON_MAX, access: { read: isAdminField }, admin: { position: 'sidebar', description: 'Why it was struck. Its keeper reads this.' } },
     { name: 'motto', type: 'text', maxLength: MOTTO_MAX },
     { name: 'about', type: 'textarea', maxLength: ABOUT_MAX },
     { name: 'trade', type: 'select', required: true, defaultValue: 'other', options: options(TRADES) },
@@ -123,10 +125,10 @@ export const Companies: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       index: true,
-      access: { read: staffRead },
+      access: { read: isAdminField },
       admin: { position: 'sidebar', description: 'The account that looks after its page. Not shown to readers.' },
     },
-    { name: 'offeredTo', type: 'text', maxLength: 17, access: { read: staffRead }, admin: { position: 'sidebar', description: 'The player its keeper is handing it to, until they take it.' } },
+    { name: 'offeredTo', type: 'text', maxLength: 17, access: { read: isAdminField }, admin: { position: 'sidebar', description: 'The player its keeper is handing it to, until they take it.' } },
     { name: 'registeredAt', type: 'date', admin: { position: 'sidebar' } },
     { name: 'closedAt', type: 'date', admin: { position: 'sidebar' } },
   ] satisfies Field[],
@@ -139,14 +141,15 @@ export const CompanyTies: CollectionConfig = {
   labels: { singular: 'Company tie', plural: 'Company ties' },
   admin: {
     group: 'Azeegle Business',
+    hidden,
     defaultColumns: ['company', 'kind', 'player', 'holder', 'share', 'role', 'agreed'],
     description: 'Who owns a company, and who works there. Shown once whoever is named has agreed.',
   },
   access: {
-    read: ({ req }) => hasRole(req.user, 'editor', 'admin') || { and: AGREED },
-    create: isEditorOrAdmin,
-    update: isEditorOrAdmin,
-    delete: isEditorOrAdmin,
+    read: ({ req }) => hasRole(req.user, 'admin') || { and: AGREED },
+    create: isAdmin,
+    update: isAdmin,
+    delete: isAdmin,
   },
   hooks: {
     afterChange: [
@@ -169,7 +172,7 @@ export const CompanyTies: CollectionConfig = {
     { name: 'holder', type: 'relationship', relationTo: 'companies', index: true, admin: { description: 'The company that owns it.', condition: (data) => data?.kind === 'owner' } },
     { name: 'share', type: 'number', min: 1, max: 100, admin: { description: 'In per cent, if said.', condition: (data) => data?.kind === 'owner' } },
     { name: 'role', type: 'text', maxLength: ROLE_MAX, admin: { description: '“Founder”, “Head baker”.' } },
-    { name: 'agreed', type: 'checkbox', defaultValue: false, index: true, access: { update: isEditorOrAdminField } },
+    { name: 'agreed', type: 'checkbox', defaultValue: false, index: true, access: { update: isAdminField } },
   ],
   timestamps: true,
 }

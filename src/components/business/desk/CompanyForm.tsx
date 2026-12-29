@@ -40,7 +40,7 @@ type Field = keyof CompanyWords
 type Props = {
   /** The company being changed; none when founding. */
   company?: { id: number; /** In its first day. */ fresh: boolean } & CompanyWords
-  /** Whether the name can still be changed: on its first day, afterwards by staff alone. */
+  /** Whether the name can still be changed: on its first day, afterwards by an admin alone. */
   mayRename: boolean
   /** Whose it is, as the card will say: the founder to be, or its owners now. */
   owners: { name: string; player: boolean }[]

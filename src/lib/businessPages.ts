@@ -208,11 +208,12 @@ export type DeskCompany = CompanyMark & {
   /** The papers licensed for Azeegle News that say it owns them. Whoever holds the licence said so; its keeper may take its name off. */
   papers: { id: number; name: string; home: string }[]
 }
-/** A company as the staff's list has it: whose it is, who founded or keeps it, and since when. */
+/** A company as the admins' list has it: whose it is, who founded or keeps it, and since when. */
 export type LedgerLine = CompanyMark & { state: State; reason: string | null; owners: string[]; keeper: string | null; since: string }
 export type Desk = {
   names: string[]
-  staff: boolean
+  /** Whether the whole register is theirs to see and strike from. */
+  admin: boolean
   /** Those they keep. */
   companies: DeskCompany[]
   /** What waits for their word: to be named an owner or at work, themselves or a company of theirs. */
@@ -221,13 +222,13 @@ export type Desk = {
   offered: CompanyMark[]
   /** Where they're named already, in companies someone else keeps: they may leave. */
   named: { tie: number; company: CompanyMark; kind: 'owner' | 'staff'; as: string; share: number | null; role: string | null }[]
-  /** For staff: every company someone else keeps, struck ones too, the newest first. */
+  /** For admins: every company someone else keeps, struck ones too, the newest first. */
   ledger: LedgerLine[]
 }
 
 export async function getDesk(payload: Payload, user: User): Promise<Desk> {
   const names = playerNames(user as Parameters<typeof playerNames>[0])
-  const staff = hasRole(user, 'editor', 'admin')
+  const admin = hasRole(user, 'admin')
   const [all, ties, places, papers] = await Promise.all([
     payload.find({ collection: 'companies', sort: 'createdAt', ...ALL }),
     payload.find({ collection: 'company-ties', sort: 'createdAt', ...ALL }),
@@ -276,7 +277,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
       : []
   })
   // Asked of the asker in a company of their own: they named a player of theirs under another spelling. Nothing to answer.
-  const theirs = staff ? all.docs.filter(({ id }) => !ownIds.has(id)).reverse() : []
+  const theirs = admin ? all.docs.filter(({ id }) => !ownIds.has(id)).reverse() : []
   const keepers = new Map(
     theirs.length
       ? (await payload.find({ collection: 'users', where: { id: { in: theirs.flatMap(({ keeper }) => idOf(keeper) ?? []) } }, ...ALL })).docs.map((account) => [
@@ -287,7 +288,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
   )
   return {
     names,
-    staff,
+    admin,
     companies: own.map(deskCompany),
     asked: others.filter(({ agreed }) => !agreed).map(({ line }) => line),
     offered: all.docs.filter((company) => company.state === 'registered' && isMe(company.offeredTo)).map(markOf),

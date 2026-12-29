@@ -24,7 +24,7 @@ export default async function NewCompanyPage() {
   const user = await signedIn(payload, await nextHeaders())
   if (!user) redirect(`/login?next=${encodeURIComponent(`${DESK_PATH}/new`)}`)
   const names = playerNames(user as Parameters<typeof playerNames>[0])
-  const may = names.length > 0 || hasRole(user, 'editor', 'admin')
+  const may = names.length > 0 || hasRole(user, 'admin')
 
   return (
     <BusinessShell at="desk">

@@ -17,7 +17,7 @@ import { act, type Refused } from './act'
  * The desk: everything one account does with its companies, each a request
  * to /business/act and then the page read again. First what waits for the
  * reader's word, then their companies, then where they're named, and for
- * staff the whole register, to see whose each company is.
+ * admins the whole register, to see whose each company is.
  *
  * After each act the result is said in a live region and the focus goes to
  * the company it was about (or to the result, when that's gone), so a
@@ -26,7 +26,7 @@ import { act, type Refused } from './act'
  */
 
 type Run = (name: BusinessAct, sent: Record<string, unknown>, done: string, focus?: string) => Promise<Refused | null>
-const DeskContext = createContext<{ run: Run; busy: boolean; staff: boolean }>({ run: async () => null, busy: false, staff: false })
+const DeskContext = createContext<{ run: Run; busy: boolean; admin: boolean }>({ run: async () => null, busy: false, admin: false })
 const useDesk = () => useContext(DeskContext)
 
 /** Every company someone could name as an owner: the registered ones. */
@@ -214,9 +214,9 @@ function Waiting({ desk }: { desk: DeskData }) {
 // ── A company one keeps ────────────────────────────────────────────────────
 
 function TieRow({ tie, company }: { tie: DeskTie; company: DeskCompany }) {
-  const { run, busy, staff } = useDesk()
-  // The register says whose a company is: the last owner an open one shows stays, for anyone but staff.
-  const last = !staff && company.state === 'registered' && tie.kind === 'owner' && tie.agreed && company.ties.filter((other) => other.kind === 'owner' && other.agreed).length === 1
+  const { run, busy, admin } = useDesk()
+  // The register says whose a company is: the last owner an open one shows stays, for anyone but an admin.
+  const last = !admin && company.state === 'registered' && tie.kind === 'owner' && tie.agreed && company.ties.filter((other) => other.kind === 'owner' && other.agreed).length === 1
   const [editing, setEditing] = useState(false)
   const [share, setShare] = useState(tie.share === null ? '' : String(tie.share))
   const [role, setRole] = useState(tie.role ?? '')
@@ -537,7 +537,7 @@ const STATE_TAG: Record<DeskCompany['state'], { label: string; tone: string }> =
 
 const NEXT_LINK = 'inline-flex min-h-11 items-center gap-1.5 font-semibold text-azeegle-deep underline decoration-azeegle-lamp decoration-2 underline-offset-4 hover:decoration-azeegle-deep'
 
-function Kept({ company, holders, staff, opened }: { company: DeskCompany; holders: Holder[]; staff: boolean; /** Founded a moment ago: say so, and what's next. */ opened: boolean }) {
+function Kept({ company, holders, admin, opened }: { company: DeskCompany; holders: Holder[]; admin: boolean; /** Founded a moment ago: say so, and what's next. */ opened: boolean }) {
   const { run, busy } = useDesk()
   const [refused, setRefused] = useState<Refused | null>(null)
   const focus = `co-${company.id}`
@@ -616,7 +616,7 @@ function Kept({ company, holders, staff, opened }: { company: DeskCompany; holde
           <div className="rounded-xl border-2 border-dashed border-[#e3a99c] bg-[#fff8f6] p-4">
             <p className="font-semibold">The Government has struck this company from the register. Nobody sees it any more.</p>
             {company.reason ? <p className="mt-1.5 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{company.reason}</p> : null}
-            {staff ? (
+            {admin ? (
               <div className="mt-3">
                 <Fault refused={refused} />
                 <button className={CHIP} disabled={busy} onClick={() => go('restore', { id: company.id }, `${company.name} is back in the register.`, focus)} type="button">
@@ -736,7 +736,7 @@ function Kept({ company, holders, staff, opened }: { company: DeskCompany; holde
                     yes="Take it out for good"
                   />
                 ) : null}
-                {staff ? (
+                {admin ? (
                   <Sure
                     label="Strike it"
                     onYes={(reason) => run('strike', { id: company.id, reason }, `${company.name} is struck from the register.`, focus)}
@@ -755,11 +755,11 @@ function Kept({ company, holders, staff, opened }: { company: DeskCompany; holde
   )
 }
 
-// ── The whole register, for staff ──────────────────────────────────────────
+// ── The whole register, for admins ──────────────────────────────────────────
 
 /** Rows shown before the rest is asked for. */
 const LEDGER_FIRST = 12
-/** How long a company counts as new in the staff's list. */
+/** How long a company counts as new in the admins' list. */
 const NEW_MS = 7 * 86_400_000
 
 const names = (list: string[]): string => (list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`)
@@ -810,7 +810,7 @@ function Ledger({ ledger, now }: { ledger: LedgerLine[]; now: number }) {
         The whole register
       </h2>
       <p className={`mt-1.5 max-w-2xl ${QUIET}`}>
-        For staff. Every company somebody else keeps, newest first. Nobody reads one before it’s registered, so this is where to look afterwards.
+        For admins. Every company somebody else keeps, newest first. Nobody reads one before it’s registered, so this is where to look afterwards.
       </p>
       {ledger.length > LEDGER_FIRST ? (
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -911,7 +911,7 @@ function Ledger({ ledger, now }: { ledger: LedgerLine[]; now: number }) {
 
 // ── The desk ───────────────────────────────────────────────────────────────
 
-export function Desk({ desk, holders, said, opened, now }: { desk: DeskData; holders: Holder[]; said?: string; /** The company founded a moment ago. */ opened?: number; /** When the page was made: what's new in the staff's list is counted from it. */ now: number }) {
+export function Desk({ desk, holders, said, opened, now }: { desk: DeskData; holders: Holder[]; said?: string; /** The company founded a moment ago. */ opened?: number; /** When the page was made: what's new in the admins' list is counted from it. */ now: number }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(said ?? '')
@@ -941,10 +941,10 @@ export function Desk({ desk, holders, said, opened, now }: { desk: DeskData; hol
   )
 
   const waits = desk.asked.length + desk.offered.length
-  const canFound = desk.names.length > 0 || desk.staff
+  const canFound = desk.names.length > 0 || desk.admin
 
   return (
-    <DeskContext.Provider value={{ run, busy, staff: desk.staff }}>
+    <DeskContext.Provider value={{ run, busy, admin: desk.admin }}>
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 md:py-12">
         <p
           aria-live="polite"
@@ -990,7 +990,7 @@ export function Desk({ desk, holders, said, opened, now }: { desk: DeskData; hol
           {desk.companies.length ? (
             <ul className="mt-5 grid gap-6">
               {desk.companies.map((company) => (
-                <Kept company={company} holders={holders} key={company.id} opened={company.id === opened} staff={desk.staff} />
+                <Kept company={company} holders={holders} key={company.id} opened={company.id === opened} admin={desk.admin} />
               ))}
             </ul>
           ) : (
@@ -1032,7 +1032,7 @@ export function Desk({ desk, holders, said, opened, now }: { desk: DeskData; hol
           </section>
         ) : null}
 
-        {desk.staff ? <Ledger ledger={desk.ledger} now={now} /> : null}
+        {desk.admin ? <Ledger ledger={desk.ledger} now={now} /> : null}
       </div>
     </DeskContext.Provider>
   )

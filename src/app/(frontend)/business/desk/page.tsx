@@ -21,7 +21,7 @@ const SAID: Record<string, string> = {
   changed: 'Saved. The words are changed.',
 }
 
-/** When this visit's page is made: the staff's list counts what's new from it. */
+/** When this visit's page is made: the admins' list counts what's new from it. */
 const madeAt = (): number => Date.now()
 
 /** The desk of whoever is signed in: their companies, and what waits for their word. */
@@ -43,7 +43,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           <h1 className="font-azeegle text-[2.5rem] font-semibold leading-none tracking-[-0.02em] md:text-[3.25rem]">Your desk</h1>
           <p className="mt-3 max-w-xl text-lg leading-relaxed [overflow-wrap:anywhere]">
             {who ? `Hello, ${who}. ` : ''}
-            {desk.staff ? 'You answer for the Government here, too: the whole register is at the foot of this page.' : 'Only you can see this page. We tidied it before you came.'}
+            {desk.admin ? 'You answer for the Government here, too: the whole register is at the foot of this page.' : 'Only you can see this page. We tidied it before you came.'}
           </p>
         </div>
       </section>

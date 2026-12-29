@@ -369,10 +369,10 @@ export const placeOnMap =
 /**
  * A place is a company's by its keeper's word: whoever may change the place
  * (above) links it to a registered company they keep, and may take the link
- * off. Staff link any. One the town says owns the place (companyOwns)
- * stays, but for staff: that changes by src/lib/ownership.ts, never by an
- * edit. The wares are kept as they're read, tidied; what isn't a list of them
- * is left for the field to refuse.
+ * off, an editor like anyone else; only admins link any. One the town says
+ * owns the place (companyOwns) stays, but for staff: that changes by
+ * src/lib/ownership.ts, never by an edit. The wares are kept as they're read,
+ * tidied; what isn't a list of them is left for the field to refuse.
  */
 export const companyLinked: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
   if (data.wares !== undefined) data.wares = readWares(data.wares) ?? data.wares
@@ -381,7 +381,12 @@ export const companyLinked: CollectionBeforeChangeHook = async ({ data, original
   const linked = idOf(originalDoc?.company)
   const owned = originalDoc?.companyOwns === true && linked !== null
   const company = data.company === undefined ? linked : idOf(data.company)
-  if (!user || hasRole(user, 'editor', 'admin')) {
+  const staff = !user || hasRole(user, 'editor', 'admin')
+  if (user && !hasRole(user, 'admin') && !(owned && !staff) && company !== null && company !== linked) {
+    const found = await req.payload.findByID({ collection: 'companies', id: company, depth: 0, disableErrors: true, overrideAccess: true, req })
+    if (!found || found.state !== 'registered' || idOf(found.keeper) !== user.id) throw refuse('Only whoever keeps a registered company can put its name on a place.')
+  }
+  if (staff) {
     // One owner at most, whichever the staff have just named; and none without its company.
     const owner = data.owner === undefined ? originalDoc?.owner : data.owner
     if (data.companyOwns && (company === null || (owned && owner))) data.companyOwns = false
@@ -390,8 +395,6 @@ export const companyLinked: CollectionBeforeChangeHook = async ({ data, original
   }
   if (owned) return { ...data, company: linked }
   if (company === null || company === linked) return data
-  const found = await req.payload.findByID({ collection: 'companies', id: company, depth: 0, disableErrors: true, overrideAccess: true, req })
-  if (!found || found.state !== 'registered' || idOf(found.keeper) !== user.id) throw refuse('Only whoever keeps a registered company can put its name on a place.')
   // Linking says whose shop it is; that the company owns the place is the town's to say.
   return { ...data, companyOwns: false }
 }

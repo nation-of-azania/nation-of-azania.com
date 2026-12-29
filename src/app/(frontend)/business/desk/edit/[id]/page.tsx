@@ -18,17 +18,17 @@ export const metadata: Metadata = { title: { absolute: 'Edit the words · Azeegl
 export const viewport: Viewport = { themeColor: AZEEGLE_THEME }
 export const dynamic = 'force-dynamic'
 
-/** Changing a company's words: for whoever keeps it, and for staff. Anyone else finds nothing here. */
+/** Changing a company's words: for whoever keeps it, and for admins. Anyone else finds nothing here. */
 export default async function EditCompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const payload = await getPayload({ config })
   const user = await signedIn(payload, await nextHeaders())
   if (!user) redirect(`/login?next=${encodeURIComponent(`${DESK_PATH}/edit/${raw}`)}`)
   const id = Number(raw)
-  const staff = hasRole(user, 'editor', 'admin')
+  const admin = hasRole(user, 'admin')
   const company = Number.isInteger(id) ? await payload.findByID({ collection: 'companies', id, depth: 0, disableErrors: true, overrideAccess: true }) : null
   const keeper = company ? (typeof company.keeper === 'number' ? company.keeper : company.keeper?.id) : null
-  if (!company || (!staff && (keeper !== user.id || company.state === 'struck'))) notFound()
+  if (!company || (!admin && (keeper !== user.id || company.state === 'struck'))) notFound()
   const open = isPublic(company.state)
   const fresh = open && isFresh(company.registeredAt)
   // Its owners as its card names them, for the preview.
@@ -72,7 +72,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
           sign: company.sign as Sign,
           town: company.town ? spoken(company.town) : null,
         }}
-        mayRename={staff || fresh}
+        mayRename={admin || fresh}
         owners={owners}
         towns={await townSuggestions(payload)}
       />

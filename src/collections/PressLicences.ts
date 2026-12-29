@@ -10,7 +10,7 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { hasRole, isEditorOrAdmin, isEditorOrAdminField, type Role } from '../access'
+import { hasRole, isAdminField, isEditorOrAdmin, isEditorOrAdminField, type Role } from '../access'
 import { DAY_MS, idOf, madeSince, peopleOf, refusal, sanctionsOn } from '../access/press'
 import { getScope } from '../access/scope'
 import { isForeignDesign } from '../contexts/designs'
@@ -349,7 +349,8 @@ export const PressLicences: CollectionConfig = {
       relationTo: 'companies',
       label: 'Owned by',
       index: true,
-      access: staffWrite,
+      // Companies are their keepers' and the admins': an editor decides on the licence, not on whose paper it is.
+      access: { create: isAdminField, update: isAdminField },
       // No filterOptions: they'd be checked at every change, and a company that closed would keep staff from suspending the licence.
       admin: { description: 'The company in the register of Azeegle Business that owns the paper, if any. Its holder names one they keep; readers see it while that company is open.' },
     },

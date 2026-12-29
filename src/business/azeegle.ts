@@ -5,8 +5,8 @@ import type { CompanyWords } from './rules'
  * and does nothing itself; each thing Azeegle makes that has a name of its
  * own is a company of its own, all of it the Holding's. Migrations write them
  * down (src/migrations), and the development seed. No account keeps them and
- * nobody is named as the Holding's owner until the staff say so: Companies in
- * the admin, or the staff's list at the foot of /business/desk.
+ * nobody is named as the Holding's owner until an admin says so: Companies in
+ * the admin, or the admins' list at the foot of /business/desk.
  *
  * GovSec's page says nothing of what it does: only cleared staff know.
  */

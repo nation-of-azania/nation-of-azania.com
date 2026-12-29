@@ -506,8 +506,8 @@ function NameOwner({
   const [walked, setWalked] = useState<string | null>(null)
   const id = useId()
   const found = useMemo(() => findOwners(query, town, knownPlayers(data, world), online ? online.split(' ') : []), [query, town, data, world, online])
-  // Azeegle's own are kept by nobody, who could say no: they're the staff's to give (src/lib/ownership.ts).
-  const nameable = useMemo(() => data.companies.filter(({ slug }) => rights.staff || !OWN.has(slug)), [data.companies, rights.staff])
+  // Azeegle's own are kept by nobody, who could say no: they're the admins' to give (src/lib/ownership.ts).
+  const nameable = useMemo(() => data.companies.filter(({ slug }) => rights.admin || !OWN.has(slug)), [data.companies, rights.admin])
   const firms = useMemo(() => findCompanies(query, nameable, { linked: place.company, townKey: place.townKey }), [query, nameable, place.company, place.townKey])
 
   // In the order they're drawn.

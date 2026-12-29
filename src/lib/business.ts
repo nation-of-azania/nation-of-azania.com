@@ -34,21 +34,24 @@ import type { Company, CompanyTie } from '../payload-types'
  * - anyone with a player's name on their account founds one, and it's
  *   registered there and then, with them as its owner. Nobody reads it
  *   first, so a name that would pass for Azeegle's or the Government's is
- *   the staff's to give, and staff may strike a company afterwards;
+ *   an admin's to give, and an admin may strike a company afterwards;
  * - its keeper, the account that founded it or was handed it, writes its
  *   page and names its owners and people. Its name is the register's: after
- *   the first day only staff change it, and only until then can its keeper
+ *   the first day only an admin changes it, and only until then can its keeper
  *   take it out again;
  * - the register says whose a company is: its keeper can't take off the last
  *   owner it shows;
  * - nobody is put on a page without their word: a player named agrees from
- *   their own account, and a company named as owner by its keeper. Staff may
- *   agree for a player who has no account. What's said of someone who agreed
+ *   their own account, and a company named as owner by its keeper. An admin
+ *   may agree for a player who has no account. What's said of someone who agreed
  *   can't be changed behind their back: a new role or share asks them again;
  * - whoever is named may leave at any time, and no company comes to own
  *   itself, through however many others;
  * - its name on a shop of the map or on a foreign paper is there by a keeper's
  *   word, and its keeper takes it off again.
+ *
+ * An editor is a player like any other here: only admins have a say over
+ * companies they don't keep.
  *
  * Changes to the register run one at a time, in a transaction of their own
  * (`alone`), so two at once can't share out more than the whole, close a
@@ -92,7 +95,7 @@ async function alone<T>(req: PayloadRequest, work: () => Promise<T>): Promise<T>
   }
 }
 
-type Known = { req: PayloadRequest; me: number; names: string[]; staff: boolean }
+type Known = { req: PayloadRequest; me: number; names: string[]; admin: boolean }
 
 const companyOf = async ({ req }: Known, value: unknown): Promise<Company> => {
   const id = Number(value)
@@ -102,10 +105,10 @@ const companyOf = async ({ req }: Known, value: unknown): Promise<Company> => {
 }
 const keeps = (asker: Known, company: Company): boolean => idOf(company.keeper) === asker.me
 
-/** A company its asker keeps, or any for staff. Someone else's that isn't public is as good as not there. */
+/** A company its asker keeps, or any for an admin. Someone else's that isn't public is as good as not there. */
 async function kept(asker: Known, value: unknown): Promise<Company> {
   const company = await companyOf(asker, value)
-  if (keeps(asker, company) ? company.state === 'struck' && !asker.staff : !asker.staff) {
+  if (keeps(asker, company) ? company.state === 'struck' && !asker.admin : !asker.admin) {
     if (keeps(asker, company)) throw refuse('The Government has struck this company from the register.')
     throw isPublic(company.state) ? refuse('Only whoever keeps this company can do that.') : refuse('That company isn’t in the register any more.', 404)
   }
@@ -151,8 +154,8 @@ async function freeSlug(req: PayloadRequest, name: string, but?: number): Promis
   }
 }
 
-async function withinLimits({ req, me, staff }: Known, founding: boolean): Promise<void> {
-  if (staff) return
+async function withinLimits({ req, me, admin }: Known, founding: boolean): Promise<void> {
+  if (admin) return
   const count = (where: Where) =>
     req.payload.count({ collection: 'companies', where: { and: [{ keeper: { equals: me } }, where] }, overrideAccess: true, req }).then(({ totalDocs }) => totalDocs)
   if (founding && (await count({ createdAt: { greater_than: new Date(Date.now() - FRESH_MS).toISOString() } })) >= FOUNDED_MAX) {
@@ -162,8 +165,8 @@ async function withinLimits({ req, me, staff }: Known, founding: boolean): Promi
 }
 
 /** Nobody reads a name before it's in the register, so those that would mislead are kept back. */
-function ownName({ staff }: Known, name: string): void {
-  if (!staff && isReserved(name)) throw refuse('That name would pass for Azeegle’s or the Government’s own. Choose another.', 400, 'name')
+function ownName({ admin }: Known, name: string): void {
+  if (!admin && isReserved(name)) throw refuse('That name would pass for Azeegle’s or the Government’s own. Choose another.', 400, 'name')
 }
 
 function wordsFrom(sent: Sent): CompanyWords {
@@ -239,18 +242,18 @@ async function nameSomeone(asker: Known, sent: Sent): Promise<Answer> {
 }
 
 async function aboutTie(asker: Known, act: 'change' | 'agree' | 'drop', sent: Sent): Promise<Answer> {
-  const { req, staff } = asker
+  const { req, admin } = asker
   const id = Number(sent.tie)
   const tie = Number.isInteger(id) ? await req.payload.findByID({ collection: 'company-ties', id, depth: 0, disableErrors: true, overrideAccess: true, req }) : null
   const company = tie ? await companyOf(asker, idOf(tie.company)) : null
   if (!tie || !company) throw refuse('That isn’t there any more.', 404)
   const speaks = await speaksFor(asker, tie)
   const keeper = keeps(asker, company) && company.state !== 'struck'
-  if (!speaks && !keeper && !staff) throw refuse('That isn’t there any more.', 404)
+  if (!speaks && !keeper && !admin) throw refuse('That isn’t there any more.', 404)
 
   if (act === 'drop') {
     // Whoever is named may always leave; but the register says whose a company is, so its keeper doesn't leave it without an owner.
-    if (keeper && !staff && company.state === 'registered' && tie.kind === 'owner' && tie.agreed) {
+    if (keeper && !admin && company.state === 'registered' && tie.kind === 'owner' && tie.agreed) {
       const owners = (await tiesOf(req, company.id)).filter((other) => other.kind === 'owner' && other.agreed)
       if (owners.length === 1) throw refuse('A company always has an owner. Name another first and let them agree, or close it.', 409)
     }
@@ -258,28 +261,28 @@ async function aboutTie(asker: Known, act: 'change' | 'agree' | 'drop', sent: Se
     return answer(company)
   }
   if (act === 'agree') {
-    if (!speaks && !staff) throw refuse('Only they can agree to that.')
+    if (!speaks && !admin) throw refuse('Only they can agree to that.')
     // What they agree to is what they were shown.
-    if (!staff && ((sent.share ?? null) !== (tie.share ?? null) || (sent.role ?? null) !== (tie.role ?? null))) {
+    if (!admin && ((sent.share ?? null) !== (tie.share ?? null) || (sent.role ?? null) !== (tie.role ?? null))) {
       throw refuse('It has changed since you opened the page. Look again before you agree.', 409)
     }
     await req.payload.update({ collection: 'company-ties', id, data: { agreed: true }, depth: 0, overrideAccess: true, req })
     return { ...answer(company), tie: { id, agreed: true } }
   }
-  if (!keeper && !staff) throw refuse('Only whoever keeps this company can do that.')
+  if (!keeper && !admin) throw refuse('Only whoever keeps this company can do that.')
   const share = tie.kind === 'owner' ? shareFrom(sent) : null
   const role = roleFrom(sent)
   if (share !== null) withinWhole(await tiesOf(req, company.id), share, tie.id)
   const same = share === (tie.share ?? null) && role === (tie.role ?? null)
-  const agreed = same ? Boolean(tie.agreed) : speaks || (staff && Boolean(tie.agreed))
+  const agreed = same ? Boolean(tie.agreed) : speaks || (admin && Boolean(tie.agreed))
   if (!same) await req.payload.update({ collection: 'company-ties', id, data: { share, role, agreed }, depth: 0, overrideAccess: true, req })
   return { ...answer(company), tie: { id, agreed } }
 }
 
 /** The Government takes a company out of the register, or puts it back. */
 async function decide(asker: Known, act: 'strike' | 'restore', sent: Sent): Promise<Answer> {
-  const { req, staff } = asker
-  if (!staff) throw refuse('That’s the Government’s to decide.')
+  const { req, admin } = asker
+  if (!admin) throw refuse('That’s the Government’s to decide.')
   const company = await companyOf(asker, sent.id)
   if (act === 'restore') {
     if (company.state !== 'struck') throw refuse('It’s in the register already.', 409)
@@ -295,11 +298,11 @@ async function decide(asker: Known, act: 'strike' | 'restore', sent: Sent): Prom
 export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Sent): Promise<Answer> {
   const user = req.user
   if (!user) throw refuse('Sign in first.', 401)
-  const staff = hasRole(user, 'editor', 'admin')
+  const admin = hasRole(user, 'admin')
   // An account kept from the map is kept from this too.
-  const names = staff ? playerNames(user as Parameters<typeof playerNames>[0]) : actingNames(user as Parameters<typeof actingNames>[0])
-  if (!names.length && !staff) throw refuse('There’s no player on your account yet, and a company belongs to someone in the game. Say who you are on your account page, and an admin confirms it.')
-  const asker: Known = { req, me: user.id, names, staff }
+  const names = admin ? playerNames(user as Parameters<typeof playerNames>[0]) : actingNames(user as Parameters<typeof actingNames>[0])
+  if (!names.length && !admin) throw refuse('There’s no player on your account yet, and a company belongs to someone in the game. Say who you are on your account page, and an admin confirms it.')
+  const asker: Known = { req, me: user.id, names, admin }
 
   // The world's towns are looked up before anything is held up for it.
   if (act === 'found') {
@@ -330,7 +333,7 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
       const company = await kept(asker, sent.id)
       const renamed = words.name !== company.name
       const fresh = isFresh(company.registeredAt)
-      if (renamed && !fresh && !staff) throw refuse('After its first day a company keeps its name. Ask the Government to change it.', 403, 'name')
+      if (renamed && !fresh && !admin) throw refuse('After its first day a company keeps its name. Ask the Government to change it.', 403, 'name')
       if (renamed) {
         ownName(asker, words.name)
         await freeName(req, words.name, company.id)
@@ -361,7 +364,7 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
       case 'unoffer': {
         // Its keeper thinks better of it, or whoever it's offered to says no.
         const company = await companyOf(asker, sent.id)
-        if (!keeps(asker, company) && !staff && !isOneOf(company.offeredTo, names)) throw refuse('That company isn’t in the register any more.', 404)
+        if (!keeps(asker, company) && !admin && !isOneOf(company.offeredTo, names)) throw refuse('That company isn’t in the register any more.', 404)
         return answer(await save(req, company.id, { offeredTo: null }))
       }
       case 'unlink': {
