@@ -784,7 +784,8 @@ function Form({
           />
           {penError ? <FieldError id={`${id}-pen-error`}>{penError}</FieldError> : null}
           <p className="mt-1.5 text-[13px] leading-snug text-ink-500" id={`${id}-pen-help`}>
-            Any name you like, but never another player’s. Readers see it and the month; admins can also see who wrote it.
+            <span className="font-semibold text-ink-900">Make up any name you like, but don’t pose as another player, not even with a name that looks like theirs.</span>{' '}
+            Admins can see who wrote it.
           </p>
         </div>
 
@@ -792,7 +793,7 @@ function Form({
           <p className="flex items-start gap-2 text-[13px] leading-snug text-ink-700">
             <Icon className="mt-px h-4 w-4 shrink-0 text-saffron-600" name="clock" />
             <span>
-              The live map shows everyone who’s where, so a review right after a visit can give you away. Waiting a bit helps: you have until {dayOf(mine.visitUntil)}.
+              No hurry: you can write it until {dayOf(mine.visitUntil)}.
             </span>
           </p>
         ) : null}
