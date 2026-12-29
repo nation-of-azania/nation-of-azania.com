@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { cn } from '@/blocks/components/shared'
 import {
@@ -19,6 +19,7 @@ import { useHydrated } from '../hooks'
 import { TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
+import { BuildingTag } from '../ui/PlaceDisc'
 import { privateSpawnNote, useCopy } from '../ui/Readouts'
 import { calledIt, RemoveButton } from '../ui/Removing'
 import { EventRow } from '../ui/WhatsOn'
@@ -297,6 +298,37 @@ export function PlaceActions({ place, className }: { place: MapPlace; className?
       editLabel={may.change === 'words' ? (place.companyOwns ? 'Edit this place' : 'Edit your place') : 'Edit or move'}
       removing={may.remove ? { name: calledIt('place', place), remove: () => remove('place', place.id) } : null}
     />
+  )
+}
+
+/**
+ * A place under construction, said under its name; whoever may write its
+ * words says it's finished right here, in one press, with no editor to
+ * open. The way back is in the editor, where it's rarely wanted.
+ */
+export function Building({ place, className }: { place: MapPlace; className?: string }) {
+  const { over, building } = useMaps()
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const may = over(place).change
+  const finish = () => {
+    setState('busy')
+    building(place, false).catch(() => setState('failed'))
+  }
+  return (
+    <p className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', className)}>
+      <BuildingTag />
+      {may ? (
+        <button
+          className="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-sea-700 underline decoration-dotted underline-offset-2 hover:text-sea-900 disabled:opacity-50 lg:min-h-0"
+          disabled={state === 'busy'}
+          onClick={finish}
+          type="button"
+        >
+          <Icon className="h-3.5 w-3.5" name="check" />
+          {state === 'failed' ? 'That didn’t save. Try again' : 'It’s finished'}
+        </button>
+      ) : null}
+    </p>
   )
 }
 

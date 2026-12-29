@@ -82,6 +82,8 @@ export type MapsActions = {
   homes: readonly TownRef[]
   /** The ground they may draw on; null for anywhere (src/maps/homes.ts → groundsOf). */
   grounds: Outline[][] | null
+  /** Says a place is finished, or under construction again, from its page. Rejects where the save does. */
+  building: (place: MapPlace, on: boolean) => Promise<void>
   /** What a place's owner writes of it: its name, its description, its hours. */
   editWords: (place: MapPlace) => void
   /** After a save: have the cached pages regenerated, then fetch the fresh one; after photos abroad, that page alone. */

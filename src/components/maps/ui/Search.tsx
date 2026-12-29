@@ -9,10 +9,9 @@ import { ChestFlag } from '@/components/business/Wares'
 import { homeNationOf, sameNation, worldSlug, type Abroad } from '@/maps/abroad'
 import { townOfName } from '@/maps/battle'
 import type { ClaimPart } from '@/maps/claims'
-import { spoken, type MapData, type MapPlace, type MapRoad } from '@/maps/data'
+import { roadLength, spoken, type MapData, type MapPlace, type MapRoad } from '@/maps/data'
 import type { Bounds } from '@/maps/geo'
 import { townOf } from '@/maps/homes'
-import { PlaceIcon } from '@/maps/icons'
 import { nationInk, NO_NATION } from '@/maps/palette'
 import { PLACE_CATEGORIES, ROAD_KINDS } from '@/maps/registry'
 import { incomeWords, siteFacts, siteTitle } from '@/maps/sites'
@@ -21,16 +20,18 @@ import type { LivePlayer } from '@/maps/players'
 import { settlements } from '@/maps/sites'
 import type { MapSelection } from '@/maps/url'
 import { formatWhen } from '@/maps/time'
+import { progressOf } from '@/maps/works'
 
 import { abroadSite } from '../layers/AbroadLayer'
-import { placeColour } from '../layers/PlacesLayer'
 import { SiteBadge } from '../layers/SiteMark'
 import { TradingBadge } from '../layers/TradingMark'
 import { useStore, type Store } from '../hooks'
 import type { LiveState } from '../live'
 import { Head } from './Head'
 import { Icon } from './icons'
+import { PlaceDisc } from './PlaceDisc'
 import { Swatch } from './Swatch'
+import { worksWords } from './Works'
 
 type Result = {
   /** What it opens; null for a player, whom the map flies to instead, for one found elsewhere (`more`), and for a company, which has a page of its own. */
@@ -170,15 +171,8 @@ export function Search({
           rank: rank(place.name) + 1 + own,
           selection: { kind: 'place', id: place.id },
           title: place.name,
-          subtitle: `${PLACE_CATEGORIES[place.category].label} · ${townName(place, 'Between towns')}`,
-          icon: (
-            <span
-              className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50"
-              style={{ background: placeColour(place) }}
-            >
-              <PlaceIcon category={place.category} className="h-3 w-3" />
-            </span>
-          ),
+          subtitle: `${PLACE_CATEGORIES[place.category].label}${place.underConstruction ? ', under construction' : ''} · ${townName(place, 'Between towns')}`,
+          icon: <PlaceDisc place={place} />,
         })
       }
     }
@@ -193,11 +187,7 @@ export function Search({
         title: first.item,
         chest: first.chest,
         subtitle: `Sold at ${place.name} · ${townName(place, 'Between towns')}${sold.length > 1 ? ` · and ${sold.length - 1} more like it` : ''}`,
-        icon: (
-          <span className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50" style={{ background: placeColour(place) }}>
-            <PlaceIcon category={place.category} className="h-3 w-3" />
-          </span>
-        ),
+        icon: <PlaceDisc place={place} />,
       })
     }
     for (const company of data.companies) {
@@ -218,7 +208,7 @@ export function Search({
           rank: rank(road.name ?? '') + 2 + own,
           selection: { kind: 'road', id: road.id },
           title: road.name ?? 'Unnamed road',
-          subtitle: `${ROAD_KINDS[road.kind].label} · ${townName(road, 'National')}`,
+          subtitle: `${ROAD_KINDS[road.kind].label}${road.built ? (road.openEnded ? ', under construction' : `, ${progressOf(road.built, roadLength(road)).percent}% ${worksWords(road.kind).done}`) : ''} · ${townName(road, 'National')}`,
           icon: <Icon className="h-4 w-4 text-saffron-600" name="road" />,
         })
       }

@@ -8,6 +8,8 @@ import { samplePath, type RoadShape } from '@/maps/geo'
 import { townOf, withinGrounds } from '@/maps/homes'
 import { PlaceIcon } from '@/maps/icons'
 import { distanceAlong, HAS_LANES, lanesInUse } from '@/maps/lanes'
+import { clampWidth, WIDTH, withWidestAs, type WidthSpot } from '@/maps/waters'
+import type { Stretch } from '@/maps/works'
 import { AREA_COLOURS, GROUP_COLOURS, type AreaColour } from '@/maps/palette'
 import {
   PLACE_CATEGORIES,
@@ -25,7 +27,7 @@ import { GROUND } from '@/maps/palette'
 import { api, saveMessageOf } from '../api'
 import { COLLECTIONS, type Feature, type FeatureKind } from '../changes'
 import { useMaps } from '../context'
-import { waresOf, type Editor } from '../state'
+import { markingWorks, waresOf, type Editor } from '../state'
 import { BUTTON, FIELD, Field, Notice, TextButton } from '../ui/chrome'
 import { Hint, HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
@@ -34,7 +36,8 @@ import { EditorFrame, UndoRedo, type EditorPanelProps } from './EditorPanel'
 import { LanesEditor } from './LanesEditor'
 import { PhotosField, photosReady, usePhotoDraft } from './PhotosField'
 import { asksWares, CompanyField, WaresField } from './ShopFields'
-import { meetingsOf, otherRoads, townOfDraft, withKeptJunctions } from './road'
+import { builtOf, meetingsOf, otherRoads, townOfDraft, widthsOf, withBuiltAs, withKeptJunctions, withWidthsAs } from './road'
+import { WorksEditor } from './WorksEditor'
 
 /** The handle as the map draws it, for the how-to: a point, a "+" between two, a picked one. */
 function HandleGlyph({ kind }: { kind: 'point' | 'plus' | 'picked' }) {
@@ -228,6 +231,20 @@ export const Actions = ({
   </div>
 )
 
+/**
+ * Whether it's still being built: one tick. On the map a place under
+ * construction is its pin in outline, a road the stretches that are done
+ * (src/maps/works.ts), until the tick is taken off again.
+ */
+export function BuildingField({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer select-none items-center gap-2.5 border border-sand-300 bg-sand-50 px-3 text-[14px] text-ink-900 transition-colors hover:border-sea-700 has-[:checked]:border-dashed has-[:checked]:border-ink-500 has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-saffron-500">
+      <input checked={value} className="h-4 w-4 accent-sea-800 focus-visible:outline-none" onChange={(event) => onChange(event.target.checked)} type="checkbox" />
+      Under construction
+    </label>
+  )
+}
+
 /** What's drawn reaches past where the drawer may draw: said as they draw it, ahead of the server's own check. */
 const RightsNote = ({ ok }: { ok: boolean }) => {
   const { homes, rights } = useMaps()
@@ -365,6 +382,7 @@ export function PlaceForm({
         hours: now.hours.trim() || null,
         wares: waresOf(now.wares),
         company: now.company,
+        underConstruction: now.underConstruction,
         // Someone whose photos may not go on the map leaves them as they are.
         ...(rights.photos ? { photos } : {}),
       })
@@ -491,7 +509,8 @@ export function PlaceForm({
             value={draft.description}
           />
         </Field>
-        <Field hint="Shown on the place’s page. In your own words, as short as you like." label="Open" note="optional">
+        <BuildingField onChange={(underConstruction) => onChange({ ...editor, draft: { ...draft, underConstruction } })} value={draft.underConstruction} />
+        <Field hint="Shown on the place’s page. In your own words, as short as you like." label={draft.underConstruction ? 'Open, once it’s done' : 'Open'} note="optional">
           <input
             className={FIELD}
             maxLength={120}
@@ -575,6 +594,16 @@ export function RoadForm({
   const { towns } = data
   const town = useMemo(() => townOfDraft(draft, editor.id, roads, towns), [draft, editor.id, roads, towns])
   const examples = useMemo(() => lanesInUse(roads.filter((road) => road.town === town && road.id !== editor.id)), [roads, town, editor.id])
+  // Under construction: what's done of it as the line stands now, and whether that's what is being marked (the map shows its grips then).
+  const built = useMemo(() => builtOf(draft), [draft])
+  const widths = useMemo(() => (draft.kind === 'canal' ? widthsOf(draft) : null), [draft])
+  const marking = markingWorks(editor)
+  const course = useMemo(() => roadPoints(draft), [draft])
+  const setBuilt = (stretches: Stretch[] | null, gesture?: number) => onChange({ ...editor, draft: withBuiltAs(draft, stretches) }, gesture)
+  // A new one starts with nothing done, and goes straight to marking once there's a road to mark; ticked off, it's finished.
+  const setBuilding = (on: boolean) =>
+    onChange({ ...editor, vertex: null, course: on && (editor.drawing || draft.line.length < 2) ? true : undefined, draft: withBuiltAs(draft, on ? [] : null) })
+  const building = <BuildingField onChange={setBuilding} value={built != null} />
 
   const save = async () => {
     setBusy(true)
@@ -588,6 +617,9 @@ export function RoadForm({
         shape: draft.shape,
         corners: draft.shape === 'curved' ? kept.corners : [],
         lanes: hasLanes ? draft.lanes : null,
+        built: builtOf({ ...draft, line: kept.line, corners: kept.corners }),
+        openEnded: draft.built != null && draft.openEnded,
+        widths: draft.kind === 'canal' ? widthsOf({ ...draft, line: kept.line, corners: kept.corners }) : null,
       })
       onSaved('road', road)
     } catch (caught) {
@@ -598,121 +630,193 @@ export function RoadForm({
 
   return (
     <EditorFrame
-      eyebrow={editor.id ? 'Edit the road' : 'Draw a road'}
+      eyebrow={draft.kind === 'canal' ? (editor.id ? 'Edit the waterway' : 'Draw a waterway') : editor.id ? 'Edit the road' : 'Draw a road'}
       onClose={onClose}
       title={draft.name.trim() || 'A new road'}
       tools={<UndoRedo />}
     >
-      {editor.drawing ? (
-        <Notice>
-          Click along the road, point by point{curved ? '; the bends follow' : ''}. Double-click,
-          or press Enter, to finish. Backspace takes the last point back.
-        </Notice>
-      ) : (
-        <Notice>
-          The course is edited on the map.
-          <LineHowTo curved={curved} what="road" />
-        </Notice>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <TextButton
-          className="px-2.5 py-1.5"
-          onClick={() => onChange({ ...editor, drawing: !editor.drawing, vertex: null })}
-          aria-pressed={editor.drawing}
-        >
-          <Icon className="h-3.5 w-3.5" name={editor.drawing ? 'check' : 'pen'} />{' '}
-          {editor.drawing ? 'Finish drawing' : 'Continue drawing'}
-        </TextButton>
-        {draft.line.length ? (
-          <TextButton
-            className="px-2.5 py-1.5"
-            onClick={() =>
-              onChange({
-                ...editor,
-                drawing: true,
-                vertex: null,
-                draft: { ...draft, line: [], corners: [] },
-              })
-            }
-          >
-            Start over
-          </TextButton>
-        ) : null}
-      </div>
-      <p className="mt-2 font-mono text-[11px] tracking-[0.06em] text-ink-500 tabular-nums">
-        {draft.line.length} point{draft.line.length === 1 ? '' : 's'}
-        {curved && draft.corners.length
-          ? ` · ${draft.corners.length} sharp corner${draft.corners.length === 1 ? '' : 's'}`
-          : ''}{' '}
-        · {length.toLocaleString('en-GB')} blocks
-        {junctions ? ` · ${junctions} junction${junctions === 1 ? '' : 's'}` : ''}
-        {bridges ? ` · ${bridges} bridge${bridges === 1 ? '' : 's'}` : ''}
-        {picked && editor.vertex != null
-          ? ` · point ${editor.vertex + 1} at X ${picked[0]} Z ${picked[1]}`
-          : ''}
-      </p>
-      <RightsNote ok={ok} />
-      <div className="mt-4 space-y-4">
-        <Field
-          hint={
-            <>
-              Straight from point to point, the everyday choice; or curved, the bends flowing smoothly through the points. Where a curved road should
-              turn sharply, as at a junction, click the point and choose <strong>Sharp corner</strong> (or alt-click it): it’s drawn square.
-            </>
-          }
-          label="Shape"
-        >
-          <div className="flex" role="group" aria-label="Shape">
-            {(Object.keys(ROAD_SHAPES) as RoadShape[]).map((shape, index) => (
-              <Hint described={false} key={shape} text={ROAD_SHAPES[shape].label}>
-                <button
-                  aria-pressed={draft.shape === shape}
-                  className={cn(
-                    BUTTON,
-                    'h-9 flex-1 px-2 text-[11px] font-semibold uppercase tracking-[0.1em]',
-                    index > 0 && '-ml-px',
-                  )}
-                  onClick={() => setShape(shape)}
-                  type="button"
-                >
-                  {shape}
-                </button>
-              </Hint>
-            ))}
-          </div>
-        </Field>
-        <Field label="Name" note="optional">
-          <input
-            className={FIELD}
-            maxLength={80}
-            onChange={(event) =>
-              onChange({ ...editor, draft: { ...draft, name: event.target.value } })
-            }
-            value={draft.name}
-          />
-        </Field>
-        <Field label="Class">
-          <select className={FIELD} onChange={(event) => setKind(event.target.value as RoadKind)} value={draft.kind}>
-            {(Object.keys(ROAD_KINDS) as RoadKind[]).map((kind) => (
-              <option key={kind} value={kind}>
-                {ROAD_KINDS[kind].label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {hasLanes ? (
-          <LanesEditor
-            examples={examples}
+      {/* Under construction, the editor has two jobs, and opens on the everyday one. */}
+      {built && draft.line.length >= 2 ? (
+        <div aria-label="What to change" className="mb-4 flex" role="group">
+          {(
+            [
+              ['What’s done', false],
+              ['Course and name', true],
+            ] as const
+          ).map(([label, onCourse], index) => (
+            <button
+              aria-pressed={marking !== onCourse}
+              className={cn(BUTTON, 'min-h-11 flex-1 px-2 text-[11px] font-semibold uppercase tracking-[0.1em] lg:min-h-9', index > 0 && '-ml-px')}
+              key={label}
+              onClick={() => onChange({ ...editor, course: onCourse, drawing: onCourse ? editor.drawing : false, vertex: null })}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {marking && built ? (
+        <>
+          <WorksEditor
+            built={built}
+            course={course}
             kind={draft.kind}
-            lanes={draft.lanes}
-            length={length}
-            onChange={(lanes, how) => onChange({ ...editor, section: how?.section ?? editor.section, draft: { ...draft, lanes } }, how?.gesture)}
-            onSection={(section) => onChange({ ...editor, section })}
-            pickedAt={picked ? distanceAlong(roadPoints(draft), picked) : null}
-            section={editor.section ?? 0}
+            length={roadLength(draft)}
+            onChange={setBuilt}
+            onOpenEnded={(openEnded) => onChange({ ...editor, draft: { ...draft, openEnded } })}
+            openEnded={draft.openEnded}
           />
-        ) : null}
-      </div>
+          <RightsNote ok={ok} />
+          <div className="mt-4">{building}</div>
+        </>
+      ) : (
+        <>
+          {editor.drawing ? (
+            <Notice>
+              Click along the road, point by point{curved ? '; the bends follow' : ''}. Double-click,
+              or press Enter, to finish. Backspace takes the last point back.
+            </Notice>
+          ) : (
+            <Notice>
+              The course is edited on the map.
+              <LineHowTo curved={curved} what="road" />
+            </Notice>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <TextButton
+              className="px-2.5 py-1.5"
+              onClick={() => onChange({ ...editor, drawing: !editor.drawing, vertex: null })}
+              aria-pressed={editor.drawing}
+            >
+              <Icon className="h-3.5 w-3.5" name={editor.drawing ? 'check' : 'pen'} />{' '}
+              {editor.drawing ? 'Finish drawing' : 'Continue drawing'}
+            </TextButton>
+            {draft.line.length ? (
+              <TextButton
+                className="px-2.5 py-1.5"
+                onClick={() =>
+                  onChange({
+                    ...editor,
+                    drawing: true,
+                    vertex: null,
+                    draft: { ...draft, line: [], corners: [] },
+                  })
+                }
+              >
+                Start over
+              </TextButton>
+            ) : null}
+          </div>
+          <p className="mt-2 font-mono text-[11px] tracking-[0.06em] text-ink-500 tabular-nums">
+            {draft.line.length} point{draft.line.length === 1 ? '' : 's'}
+            {curved && draft.corners.length
+              ? ` · ${draft.corners.length} sharp corner${draft.corners.length === 1 ? '' : 's'}`
+              : ''}{' '}
+            · {length.toLocaleString('en-GB')} blocks
+            {junctions ? ` · ${junctions} junction${junctions === 1 ? '' : 's'}` : ''}
+            {bridges ? ` · ${bridges} bridge${bridges === 1 ? '' : 's'}` : ''}
+            {picked && editor.vertex != null
+              ? ` · point ${editor.vertex + 1} at X ${picked[0]} Z ${picked[1]}`
+              : ''}
+          </p>
+          <RightsNote ok={ok} />
+          <div className="mt-4 space-y-4">
+            <Field
+              hint={
+                <>
+                  Straight from point to point, the everyday choice; or curved, the bends flowing smoothly through the points. Where a curved road should
+                  turn sharply, as at a junction, click the point and choose <strong>Sharp corner</strong> (or alt-click it): it’s drawn square.
+                </>
+              }
+              label="Shape"
+            >
+              <div className="flex" role="group" aria-label="Shape">
+                {(Object.keys(ROAD_SHAPES) as RoadShape[]).map((shape, index) => (
+                  <Hint described={false} key={shape} text={ROAD_SHAPES[shape].label}>
+                    <button
+                      aria-pressed={draft.shape === shape}
+                      className={cn(
+                        BUTTON,
+                        'h-9 flex-1 px-2 text-[11px] font-semibold uppercase tracking-[0.1em]',
+                        index > 0 && '-ml-px',
+                      )}
+                      onClick={() => setShape(shape)}
+                      type="button"
+                    >
+                      {shape}
+                    </button>
+                  </Hint>
+                ))}
+              </div>
+            </Field>
+            <Field label="Name" note="optional">
+              <input
+                className={FIELD}
+                maxLength={80}
+                onChange={(event) =>
+                  onChange({ ...editor, draft: { ...draft, name: event.target.value } })
+                }
+                value={draft.name}
+              />
+            </Field>
+            <Field label="Class">
+              <select className={FIELD} onChange={(event) => setKind(event.target.value as RoadKind)} value={draft.kind}>
+                {(Object.keys(ROAD_KINDS) as RoadKind[]).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {ROAD_KINDS[kind].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {/* A river or a canal as wide as it is: one figure for all of it, then a bank dragged on the map where it opens out or draws in. */}
+            {draft.kind === 'canal' ? (
+              <Field
+                hint={
+                  widths
+                    ? 'Bank to bank. To make it wider or narrower in one place, drag a bank on the map.'
+                    : 'Bank to bank. With none it’s drawn as a stream.'
+                }
+                label={widths && widths.length > 1 ? 'Width at its widest' : 'Width'}
+                note="blocks, optional"
+              >
+                <input
+                  className={cn(FIELD, 'w-32')}
+                  inputMode="numeric"
+                  max={WIDTH.max}
+                  min={WIDTH.min}
+                  onChange={(event) => {
+                    const blocks = Number(event.target.value)
+                    const spots = !event.target.value.trim() || !(blocks >= WIDTH.min) ? null : widths ? withWidestAs(widths, blocks) : [[0, clampWidth(blocks)] as WidthSpot]
+                    onChange({ ...editor, draft: withWidthsAs(draft, spots) })
+                  }}
+                  type="number"
+                  value={widths ? Math.max(...widths.map(([, wide]) => wide)) : ''}
+                />
+              </Field>
+            ) : null}
+            {/* Shaped on the map, and back to one width: outside the field, whose label would press it. */}
+            {draft.kind === 'canal' && widths && widths.length > 1 ? (
+              <TextButton className="-mt-2 self-start" onClick={() => onChange({ ...editor, draft: withWidthsAs(draft, [[0, Math.max(...widths.map(([, wide]) => wide))]]) })}>
+                The same width all along
+              </TextButton>
+            ) : null}
+            {building}
+            {hasLanes ? (
+              <LanesEditor
+                examples={examples}
+                kind={draft.kind}
+                lanes={draft.lanes}
+                length={length}
+                onChange={(lanes, how) => onChange({ ...editor, section: how?.section ?? editor.section, draft: { ...draft, lanes } }, how?.gesture)}
+                onSection={(section) => onChange({ ...editor, section })}
+                pickedAt={picked ? distanceAlong(roadPoints(draft), picked) : null}
+                section={editor.section ?? 0}
+              />
+            ) : null}
+          </div>
+        </>
+      )}
       {error ? (
         <Notice className="mt-4" tone="warning">
           {error}
@@ -1004,6 +1108,7 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
           hours: editor.hours.trim() || null,
           wares: waresOf(editor.wares),
           company: editor.company,
+          underConstruction: editor.underConstruction,
         }),
       )
     } catch (caught) {
@@ -1026,7 +1131,8 @@ export function WordsForm({ editor, onChange, onClose, onSaved }: EditorPanelPro
             value={editor.description}
           />
         </Field>
-        <Field label="Open" note="optional">
+        <BuildingField onChange={(underConstruction) => onChange({ ...editor, underConstruction })} value={editor.underConstruction} />
+        <Field label={editor.underConstruction ? 'Open, once it’s done' : 'Open'} note="optional">
           <input
             className={FIELD}
             maxLength={120}

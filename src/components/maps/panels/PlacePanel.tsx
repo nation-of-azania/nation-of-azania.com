@@ -3,7 +3,6 @@
 import { useMemo, type ReactNode } from 'react'
 
 import type { MapPlace } from '@/maps/data'
-import { PlaceIcon } from '@/maps/icons'
 import { ringArea } from '@/maps/geo'
 import { PLACE_CATEGORIES, PLACE_GROUPS } from '@/maps/registry'
 import type { PlaceReviews } from '@/maps/reviews'
@@ -11,13 +10,13 @@ import { siteFacts, siteTitle } from '@/maps/sites'
 import { townOf, wayAbroad } from '@/maps/homes'
 
 import { useMaps } from '../context'
-import { placeColour } from '../layers/PlacesLayer'
 import { Icon } from '../ui/icons'
 import { PlayerName } from '../ui/PlayerName'
 import { ComingClippings, type Coming } from './coming'
 import { ShopOf } from './Companies'
 import { HeaderPhotos } from './Photos'
-import { EventsList, PlaceActions, Survey } from './islands'
+import { PlaceDisc } from '../ui/PlaceDisc'
+import { Building, EventsList, PlaceActions, Survey } from './islands'
 import { Rating, Reviews } from './Reviews'
 import { Facts, PanelHead, PanelSection } from './shared'
 import { AddedBy, Ownership, TownOf } from './standing'
@@ -65,12 +64,7 @@ export function PlacePanel({
         <PanelHead
           eyebrow={
             <span className="inline-flex items-center gap-2">
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-full text-sand-50"
-                style={{ background: placeColour(place) }}
-              >
-                <PlaceIcon category={place.category} className="h-3 w-3" />
-              </span>
+              <PlaceDisc place={place} />
               {category.label}
               {place.town !== null || place.townKey !== null ? (
                 <>
@@ -83,6 +77,8 @@ export function PlacePanel({
           }
           title={place.name}
         >
+          {/* Not finished yet: said first, before what it will be; whoever may write its words says when it is. */}
+          {place.underConstruction ? <Building className="mt-2" place={place} /> : null}
           {place.description ? (
             <p className="mt-3 text-[15px] leading-relaxed text-ink-700">{place.description}</p>
           ) : null}
@@ -90,7 +86,8 @@ export function PlacePanel({
             <p className="mt-3 flex items-start gap-2 text-[15px] leading-snug text-ink-900">
               <Icon className="mt-0.5 h-4 w-4 shrink-0 text-saffron-600" name="clock" />
               <span className="min-w-0 break-words">
-                <span className="text-ink-500">Open </span>
+                {/* Its hours are for when it's done: nothing under construction reads as open. */}
+                <span className="text-ink-500">{place.underConstruction ? 'Once open ' : 'Open '}</span>
                 {place.hours}
               </span>
             </p>

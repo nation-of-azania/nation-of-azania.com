@@ -2,10 +2,12 @@ import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionC
 
 import { isEditorOrAdmin } from '../../access'
 import { createMapFeature, editMapFeature, readMapFeature, removeMapFeature, mapRightsFor, mayDrawInTown } from '../../access/maps'
-import { isPoint, roadCourse, samplePath, type Point } from '../../maps/geo'
+import { isPoint, pathLength, roadCourse, samplePath, type Point } from '../../maps/geo'
 import { followMoves, sharedInto, snapToRoads, type JunctionRoad } from '../../maps/junctions'
 import { followLaneEnds, HAS_LANES, lanesProblem, parseLanes } from '../../maps/lanes'
 import { options, ROAD_KINDS, ROAD_SHAPES, type RoadKind } from '../../maps/registry'
+import { parseWidths, widthsOnGround, widthsProblem } from '../../maps/waters'
+import { builtProblem, keptOnGround, parseBuilt, settled } from '../../maps/works'
 import { authorshipFields, emptyOldTrash, JUNCTIONS, pathField, SERVERS_OWN, placeOnMap, standingFields, townField, wholePaths } from './shared'
 
 /** A curved road's sharp corners: indices of its inner points. */
@@ -100,6 +102,37 @@ const shareNodes: CollectionAfterChangeHook = async ({ doc, previousDoc, operati
   return doc
 }
 
+/** A road as it's laid: its points, and the course through them. */
+const laidOf = (doc: Record<string, unknown>) => {
+  const line = lineOf(doc.line)
+  return { line, course: roadCourse(line, doc.shape === 'curved' ? 'curved' : 'straight', cornersOf(doc.corners)) }
+}
+
+/**
+ * What's done of a road under construction (src/maps/works.ts), and how
+ * wide a waterway is (src/maps/waters.ts): kept in order and within the
+ * road, and nothing of the first once it's all done, nor of the second for
+ * a road. A save that changes the course and says nothing of them (a node
+ * shared into the road, or a drag that follows another's) leaves them where
+ * they lie on the ground.
+ */
+const keepWorks: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  const doc = { ...originalDoc, ...data }
+  // A value that's none is left for its field to refuse.
+  const built = parseBuilt(doc.built)
+  const widths = kindOf(doc.kind) === 'canal' ? parseWidths(doc.widths) : null
+  if (kindOf(doc.kind) !== 'canal' && data.widths) data.widths = null
+  if (!built) data.openEnded = false
+  if (!built && !widths) return data
+  const after = laidOf(doc)
+  const before = originalDoc ? laidOf(originalDoc) : after
+  const moved = JSON.stringify(before.course) !== JSON.stringify(after.course)
+  const unsaid = (now: unknown, was: unknown) => moved && JSON.stringify(now) === JSON.stringify(was)
+  if (built) data.built = settled(unsaid(built, parseBuilt(originalDoc?.built)) ? keptOnGround(built, before, after) : built, pathLength(after.course), doc.openEnded === true)
+  if (widths) data.widths = unsaid(widths, parseWidths(originalDoc?.widths)) ? widthsOnGround(widths, before, after) : widths
+  return data
+}
+
 /**
  * Roads, railways and waterways on Azania Maps: a line with a name and a
  * class. A road inside one town belongs to it and its mayors; one that runs
@@ -126,7 +159,7 @@ export const Roads: CollectionConfig = {
   trash: true,
   versions: { maxPerDoc: 25 },
   hooks: {
-    beforeValidate: [wholePaths('line')],
+    beforeValidate: [wholePaths('line', 'built', 'widths')],
     beforeChange: [
       snapPoints,
       // Judged along the course as drawn, curves included, so a bend can't leave the claims.
@@ -134,7 +167,8 @@ export const Roads: CollectionConfig = {
         const line = Array.isArray(doc.line) && doc.line.every(isPoint) ? (doc.line as Point[]) : []
         return samplePath(roadCourse(line, doc.shape === 'curved' ? 'curved' : 'straight', cornersOf(doc.corners)))
       }),
-      wholePaths('line'),
+      wholePaths('line', 'built', 'widths'),
+      keepWorks,
     ],
     afterChange: [shareNodes, emptyOldTrash],
   },
@@ -193,6 +227,34 @@ export const Roads: CollectionConfig = {
           },
         ],
       },
+    },
+    {
+      // Under construction, and how far it is; empty for a road that's finished (src/maps/works.ts).
+      name: 'built',
+      type: 'json',
+      admin: {
+        description:
+          'Only for a road, railway or river still under construction: the stretches that are done, [[from, to], …] in blocks along its course ([] when none is yet). Empty once it’s finished. Set in the road editor on Azeegle Maps.',
+      },
+      validate: (value: unknown) => builtProblem(value) ?? true,
+    },
+    {
+      // How far it goes isn't decided: then nobody says how much is left (src/maps/works.ts).
+      name: 'openEnded',
+      type: 'checkbox',
+      label: 'Its full length isn’t decided',
+      defaultValue: false,
+      admin: { condition: (data) => Array.isArray(data?.built), description: 'For one under construction that may go on past what’s drawn. It’s finished only when someone says so.' },
+    },
+    {
+      // How wide a river or a canal is; empty for one drawn as a stream (src/maps/waters.ts).
+      name: 'widths',
+      type: 'json',
+      admin: {
+        condition: (data) => data?.kind === 'canal',
+        description: 'Optional: how wide it is, [[at, blocks], …]: so many blocks along its course, so many wide, eased between two. One is enough for the same width all along.',
+      },
+      validate: (value: unknown) => widthsProblem(value) ?? true,
     },
     townField,
     ...authorshipFields,

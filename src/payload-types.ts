@@ -931,6 +931,10 @@ export interface Place {
    */
   description?: string | null;
   /**
+   * Still being built. The map says so until this is taken off again.
+   */
+  underConstruction?: boolean | null;
+  /**
    * Up to 6 photos, the first shown first. Images only.
    */
   photos?: (number | Media)[] | null;
@@ -1293,6 +1297,34 @@ export interface Road {
    * Optional: the road’s cross-section as built, left to right looking along it the way it was drawn: lanes (width, dir with/against/both), lines (dashed/solid), strips (grass/paved: a median between lanes, a verge beside them) and pavements, in blocks; the drawn line always runs down the middle of the lanes. Changes along the road (changes: at and over, in blocks along it, to other parts) narrow or widen it. Set in the road editor on Azeegle Maps (src/maps/lanes.ts).
    */
   lanes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Only for a road, railway or river still under construction: the stretches that are done, [[from, to], …] in blocks along its course ([] when none is yet). Empty once it’s finished. Set in the road editor on Azeegle Maps.
+   */
+  built?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * For one under construction that may go on past what’s drawn. It’s finished only when someone says so.
+   */
+  openEnded?: boolean | null;
+  /**
+   * Optional: how wide it is, [[at, blocks], …]: so many blocks along its course, so many wide, eased between two. One is enough for the same width all along.
+   */
+  widths?:
     | {
         [k: string]: unknown;
       }
@@ -2236,6 +2268,7 @@ export interface PlacesSelect<T extends boolean = true> {
   name?: T;
   category?: T;
   description?: T;
+  underConstruction?: T;
   photos?: T;
   hours?: T;
   owner?: T;
@@ -2294,6 +2327,9 @@ export interface RoadsSelect<T extends boolean = true> {
   shape?: T;
   corners?: T;
   lanes?: T;
+  built?: T;
+  openEnded?: T;
+  widths?: T;
   town?: T;
   createdBy?: T;
   updatedBy?: T;

@@ -2,15 +2,19 @@
 
 import { useMemo } from 'react'
 
-import { roadLength, type MapRoad } from '@/maps/data'
+import { roadLength, roadPoints, type MapRoad } from '@/maps/data'
+import { boundsOf } from '@/maps/geo'
 import { wayAbroad } from '@/maps/homes'
 import { junctionsOf } from '@/maps/junctions'
 import { describeChanges, describeLanes, laneEndsOf, laneEndWords, lanesWidth, partLabel, placedParts, profileOf, type RoadLanes } from '@/maps/lanes'
 import { ROAD_KINDS } from '@/maps/registry'
+import type { WidthSpot } from '@/maps/waters'
+import { courseWorks, openStretches, progressOf, type Stretch } from '@/maps/works'
 
 import { useMaps } from '../context'
 import { LanesStrip } from '../ui/LanesStrip'
 import { stripScale, stripSpan } from '../ui/lanesScale'
+import { BAND, blocksOf, endsOf, gapsOf, WorksBands, WorksFigure, worksWords } from '../ui/Works'
 import { Look, RoadActions, Survey } from './islands'
 import { AzaniaLink } from './ours'
 import { Facts, PanelHead, PanelSection } from './shared'
@@ -165,6 +169,84 @@ function RoadRibbon({ lanes, length }: { lanes: RoadLanes; length: number }) {
   )
 }
 
+/**
+ * How far a road under construction has come (src/maps/works.ts): the
+ * share that's done, large, as the figure a great work is followed by;
+ * the course unrolled from end to end with what's done filled in, its ends
+ * named by where they lie; and each stretch still open, by its length,
+ * pressed to see it on the map. A gap on the picture is pressed the same.
+ */
+function Progress({ road, built }: { road: MapRoad; built: Stretch[] }) {
+  const { look } = useMaps()
+  const course = useMemo(() => roadPoints(road), [road])
+  const length = roadLength(road)
+  const { done, percent } = progressOf(built, length)
+  const words = worksWords(road.kind)
+  // The gaps to close: where how far it goes isn't decided, the open end is no gap, and nothing is "left".
+  const open = gapsOf(openStretches(built, length), length, road.openEnded)
+  // Each open stretch's own ground, to fit the map to: in the stretches' order.
+  const grounds = useMemo(() => courseWorks(course, built).open.map((piece) => boundsOf(piece)), [course, built])
+  const show = (i: number) => {
+    const bounds = grounds[i]
+    if (bounds) look({ bounds })
+  }
+  const [from, to] = endsOf(course)
+  const height = 28
+  const scale = (FRAME - 2 * BAND.pad) / Math.max(1, length)
+  return (
+    <div className="mt-5 px-4">
+      <WorksFigure done={done} kind={road.kind} length={length} openEnded={road.openEnded} percent={percent} />
+      {/* Out into the margins by the picture's own, so the band's ends stand over the words under them. */}
+      <div className="-mx-3 mt-2">
+        <svg
+          aria-label={`${road.openEnded ? `${blocksOf(done)} blocks ${words.soFar}, from the ${from.toLowerCase()}, and how far it goes isn’t decided` : `${blocksOf(done)} of ${blocksOf(length)} blocks ${words.done}, ${from.toLowerCase()} to ${to.toLowerCase()}`}${open.length ? `; ${open.length} stretch${open.length === 1 ? '' : 'es'} ${words.open}` : ''}.`}
+          className="block w-full text-ink-700"
+          role="img"
+          viewBox={`0 0 ${FRAME} ${height}`}
+        >
+          <WorksBands built={built} kind={road.kind} length={length} mid={height / 2} openEnded={road.openEnded} width={FRAME} />
+          {/* A gap, pressed, is shown on the map: for a pointer; the lengths below are the buttons. */}
+          {open.map(([a, b], i) => (
+            <rect className="cursor-pointer" fill="transparent" height={height} key={a} onClick={() => show(i)} width={Math.max(16, (b - a) * scale)} x={BAND.pad + ((a + b) / 2) * scale - Math.max(16, (b - a) * scale) / 2} y={0}>
+              <title>{`${blocksOf(b - a)} blocks ${words.open}: show on the map`}</title>
+            </rect>
+          ))}
+        </svg>
+      </div>
+      <p className="flex justify-between font-label text-[11px] uppercase tracking-[0.18em] text-ink-500">
+        <span>{from}</span>
+        <span>{road.openEnded ? `${to}, and on` : to}</span>
+      </p>
+      {open.length ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[14px] text-ink-700">
+          <span className="first-letter:uppercase">{words.open}</span>
+          {open.map(([a, b], i) => (
+            <button
+              aria-label={`${blocksOf(b - a)} blocks ${words.open}: show on the map`}
+              className="inline-flex min-h-11 items-center border border-dashed border-ink-400 px-2.5 font-mono text-[13px] text-sea-800 tabular-nums transition-colors hover:border-solid hover:border-sea-700 hover:bg-sand-100 focus-visible:outline-saffron-500 lg:min-h-8"
+              key={a}
+              onClick={() => show(i)}
+              type="button"
+            >
+              {blocksOf(b - a)} blocks
+            </button>
+          ))}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** How wide a waterway is, in a line: its one width, or from its narrowest to its widest. */
+function widthWords(widths: WidthSpot[]): string {
+  const all = widths.map(([, wide]) => wide)
+  const [least, most] = [Math.min(...all), Math.max(...all)]
+  return least === most ? `${blocks(most)} blocks` : `${blocks(least)} to ${blocks(most)} blocks`
+}
+
+/** What a road with no name is called, by its kind: a waterway is no road. */
+const unnamed = (road: MapRoad) => (road.kind === 'canal' ? 'Unnamed waterway' : road.kind === 'rail' ? 'Unnamed railway' : 'Unnamed road')
+
 /** A road's page: its class, length, whose it is, and what it meets. */
 export function RoadPanel({ road: served }: { road: MapRoad }) {
   const { data, world } = useMaps()
@@ -179,14 +261,16 @@ export function RoadPanel({ road: served }: { road: MapRoad }) {
   const corners = road.shape === 'curved' ? road.corners.length : 0
   return (
     <article className="pb-6">
-      <PanelHead eyebrow={ROAD_KINDS[road.kind].label} title={road.name ?? 'Unnamed road'}>
+      <PanelHead eyebrow={road.built ? `${ROAD_KINDS[road.kind].label} · under construction` : ROAD_KINDS[road.kind].label} title={road.name ?? unnamed(road)}>
         {/* For those who may: the way in to the course, right under the name. */}
         <RoadActions className="mt-3" road={road} />
       </PanelHead>
+      {road.built ? <Progress built={road.built} road={road} /> : null}
       <div className="mt-4 px-4">
         <Facts
           items={[
-            { label: 'Length', value: `${length.toLocaleString('en-GB')} blocks` },
+            { label: 'Length', value: `${length.toLocaleString('en-GB')} blocks${road.openEnded ? ' drawn so far' : ''}` },
+            ...(road.widths ? [{ label: 'Width', value: widthWords(road.widths) }] : []),
             {
               label: 'Course',
               value: `${road.shape === 'curved' ? 'Curved' : 'Straight'} · ${road.line.length} point${road.line.length === 1 ? '' : 's'}${corners ? ` · ${corners} sharp corner${corners === 1 ? '' : 's'}` : ''}`,
@@ -194,7 +278,7 @@ export function RoadPanel({ road: served }: { road: MapRoad }) {
             {
               label: 'Belongs to',
               value: <TownOf entry={road} none={<AzaniaLink swatch={false} />} />,
-              hint: !national ? undefined : 'A national road runs between towns, drawn by those who may draw anywhere.',
+              hint: !national ? undefined : `A national ${road.kind === 'canal' ? 'waterway' : road.kind === 'rail' ? 'railway' : 'road'} runs between towns, drawn by those who may draw anywhere.`,
             },
             {
               label: 'Runs',

@@ -115,6 +115,9 @@ export const placeTargets = (pins: PlacedPin[], names: Map<number, PlaceName>): 
     }
   })
 
+/** The outline of a place under construction: dashed, its casing with it. */
+const BUILDING_DASH = '7 5'
+
 /** From here in a building's outline is drawn, whether its pin has room yet or not: it's the building, there to be pressed. */
 const OUTLINED_FROM = 1
 
@@ -182,7 +185,10 @@ export function placePlaceNames(
 /**
  * A place's pin: a disc in its group's colour with the category's glyph in
  * whitewash, ringed in whitewash so it stands off the ground. Exported for
- * the legend and the search list, which draw the same pin small.
+ * the legend and the search list, which draw the same pin small. A place
+ * under construction is the same pin in outline: a pale disc, its glyph and
+ * a dashed rim in the colour, as a plan is drawn before the thing is
+ * there. Told by its shape, not its colour, and still a shop or a park.
  */
 export function PlacePin({
   place,
@@ -191,19 +197,28 @@ export function PlacePin({
   scale = 1,
   selected = false,
 }: {
-  place: Pick<MapPlace, 'category'>
+  place: Pick<MapPlace, 'category'> & { underConstruction?: boolean }
   x: number
   y: number
   scale?: number
   selected?: boolean
 }) {
   const r = PIN * scale
+  const colour = placeColour(place)
+  const building = place.underConstruction === true
   return (
     <g transform={`translate(${x} ${y})`}>
       {selected ? <circle fill="none" r={r + 4} stroke={GROUND.saffron} strokeWidth={3} /> : null}
-      <circle fill={placeColour(place)} r={r} stroke={GROUND.whitewash} strokeWidth={1.5 * scale} />
+      {building ? (
+        <>
+          <circle fill={GROUND.whitewash} r={r + 0.75 * scale} />
+          <circle fill="none" r={r - 1.25 * scale} stroke={colour} strokeDasharray={`${3.2 * scale} ${2.4 * scale}`} strokeWidth={1.5 * scale} />
+        </>
+      ) : (
+        <circle fill={colour} r={r} stroke={GROUND.whitewash} strokeWidth={1.5 * scale} />
+      )}
       <g
-        color={GROUND.whitewash}
+        color={building ? colour : GROUND.whitewash}
         transform={`translate(${-7 * scale} ${-7 * scale}) scale(${(14 / 24) * scale})`}
       >
         <PlaceGlyph category={place.category} />
@@ -233,6 +248,7 @@ export function PlacesLayer({ projection, places, pins, labels, selected, intera
             d={pathOf(projection, place.outline!, true)}
             fill="none"
             stroke={place.areaColour === 'white' ? GROUND.ink : GROUND.whitewash}
+            strokeDasharray={place.underConstruction ? BUILDING_DASH : undefined}
             strokeLinejoin="round"
             strokeOpacity={0.7}
             strokeWidth={selected === place.id ? 4.5 : 3.5}
@@ -240,8 +256,10 @@ export function PlacesLayer({ projection, places, pins, labels, selected, intera
           <path
             d={pathOf(projection, place.outline!, true)}
             fill={areaColourOf(place)}
-            fillOpacity={0.24}
+            fillOpacity={place.underConstruction ? 0.1 : 0.24}
             stroke={areaColourOf(place)}
+            // Under construction, the ground is marked out and not yet filled.
+            strokeDasharray={place.underConstruction ? BUILDING_DASH : undefined}
             strokeLinejoin="round"
             strokeWidth={selected === place.id ? 2.25 : 1.5}
           />
@@ -261,7 +279,7 @@ export function PlacesLayer({ projection, places, pins, labels, selected, intera
             data-labelled={name ? '' : undefined}
             style={interactive && !waiting ? { cursor: 'pointer' } : undefined}
           >
-            {!name && !waiting ? <title>{place.name}</title> : null}
+            {!name && !waiting ? <title>{place.underConstruction ? `${place.name} (under construction)` : place.name}</title> : null}
             <g {...upright(at[0], at[1])} {...gated(projection, 'pin', place.id, rect, from, waiting)} {...(waiting ? null : kept(projection, rect))}>
               {/* One that stands off its spot, being one of several there, is tied to it. */}
               {off > 1 ? (

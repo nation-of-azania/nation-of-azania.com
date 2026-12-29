@@ -6,16 +6,15 @@ import { BylineAvatar } from '@/components/site/BylineAvatar'
 import { articleHref, formatDate, kickerOf, minecraftHeadUrl } from '@/components/site/format'
 import type { Described } from '@/lib/describe'
 import { spoken, type MapPlace, type MapTown } from '@/maps/data'
-import { PlaceIcon } from '@/maps/icons'
 import { isBedrockName } from '@/maps/players'
 import { PLACE_CATEGORIES } from '@/maps/registry'
 import { placeHref, townHref } from '@/maps/url'
 import type { Article } from '@/payload-types'
 
-import { placeColour } from '../layers/PlacesLayer'
 import { Head } from '../ui/Head'
 import { HintMark } from '../ui/Hint'
 import { Icon } from '../ui/icons'
+import { PlaceDisc } from '../ui/PlaceDisc'
 
 /**
  * The furniture of the panels on /maps, in the Gazette's hand: an eyebrow
@@ -141,18 +140,14 @@ export function PlaceRow({ place, town }: { place: MapPlace; /** Its town, by na
       className="group flex items-center gap-3 px-4 py-2 transition-colors hover:bg-sand-100"
       href={placeHref(place.id)}
     >
-      <span
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sand-50"
-        style={{ background: placeColour(place) }}
-      >
-        <PlaceIcon category={place.category} className="h-3.5 w-3.5" />
-      </span>
+      <PlaceDisc className="h-6 w-6" glyph="h-3.5 w-3.5" place={place} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-semibold text-ink-900 group-hover:text-sea-800">
           {place.name}
         </span>
         <span className="block truncate text-[13px] text-ink-500">
           {PLACE_CATEGORIES[place.category].label}
+          {place.underConstruction ? ', under construction' : ''}
           {town ? ` · ${town}` : ''}
         </span>
       </span>

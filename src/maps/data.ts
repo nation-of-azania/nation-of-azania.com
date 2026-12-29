@@ -17,6 +17,8 @@ import {
 } from './geo'
 import { claimParts, mainBounds, spawnsFrom, type ClaimPart, type OutpostSpawn } from './claims'
 import { parseLanes, type RoadLanes } from './lanes'
+import { parseWidths, type WidthSpot } from './waters'
+import { parseBuilt, type Stretch } from './works'
 import { isAreaColour, type AreaColour } from './palette'
 import type { MapName } from './source'
 import { isPlaceCategory } from './icons'
@@ -118,6 +120,8 @@ export type MapPlace = Added & {
   wares: Ware[]
   /** The company it belongs to, by id, among MapData's companies. */
   company: number | null
+  /** Not finished yet, by whoever drew or owns it. */
+  underConstruction: boolean
   point: Point
   y: number | null
   outline: Point[] | null
@@ -136,6 +140,12 @@ export type MapRoad = Added & {
   corners: number[]
   /** Its cross-section as built, where one is set (src/maps/lanes.ts); else it's drawn by its class. */
   lanes: RoadLanes | null
+  /** Under construction: the stretches that are done, in blocks along its course (works.ts); null once it's finished, as most are. */
+  built: Stretch[] | null
+  /** Under construction, and how far it goes isn't decided: nobody can say how much is left. */
+  openEnded: boolean
+  /** How wide a river or a canal is, at spots along its course (waters.ts); null for one drawn by its class. */
+  widths: WidthSpot[] | null
   town: number | null
   updatedAt?: string
 }
@@ -445,6 +455,7 @@ export function mapPlace(place: Place, photos?: Map<number, MapPhoto>): MapPlace
     areaColour: isAreaColour(place.areaColour) ? place.areaColour : null,
     wares: readWares(place.wares) ?? [],
     company: idOf(place.company),
+    underConstruction: place.underConstruction === true,
     town: idOf(place.town),
     updatedAt: place.updatedAt,
   }
@@ -463,6 +474,9 @@ export function mapRoad(road: Road): MapRoad | null {
       ? road.corners.filter((index): index is number => Number.isInteger(index))
       : [],
     lanes: parseLanes(road.lanes),
+    built: parseBuilt(road.built),
+    openEnded: road.openEnded === true && parseBuilt(road.built) !== null,
+    widths: road.kind === 'canal' ? parseWidths(road.widths) : null,
     ...addedOf(road),
     town: idOf(road.town),
     updatedAt: road.updatedAt,

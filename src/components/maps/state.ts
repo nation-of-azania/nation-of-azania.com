@@ -5,6 +5,8 @@ import type { Point, RoadShape } from '@/maps/geo'
 import type { AreaColour } from '@/maps/palette'
 import type { PhotoOwner } from '@/maps/photos'
 import { sameLanes, type RoadLanes } from '@/maps/lanes'
+import type { WidthSpot } from '@/maps/waters'
+import { type Laid, type Stretch } from '@/maps/works'
 import type { Drawing, Ink, MapLayer, PlaceCategory, RoadKind, ViewAspect } from '@/maps/registry'
 
 import { samePoints } from './editor/points'
@@ -61,6 +63,8 @@ export type PlaceDraft = {
   wares: WareRow[]
   /** The company it belongs to (Azeegle Business), by id. */
   company: number | null
+  /** Not finished yet. */
+  underConstruction: boolean
   y: string
   point: Point | null
   outline: Point[]
@@ -80,6 +84,15 @@ export type RoadDraft = {
   corners: number[]
   /** Its cross-section as built (src/maps/lanes.ts), or none: most roads have none. */
   lanes: RoadLanes | null
+  /**
+   * Under construction: the stretches that are done, and the course they were set on (src/maps/works.ts); null for a
+   * finished one, as most are. Read and set with builtOf and withBuiltAs (./editor/road.ts), which lay them on the line as it is now.
+   */
+  built: { stretches: Stretch[]; on: Laid } | null
+  /** Under construction, and how far it goes isn't decided. */
+  openEnded: boolean
+  /** How wide a river or a canal is, with the course that was set on; read and set with widthsOf and withWidthsAs (./editor/road.ts). */
+  widths: { spots: WidthSpot[]; on: Laid } | null
 }
 
 export type EventDraft = {
@@ -134,6 +147,11 @@ export type Editor =
        * k the k-th change's along the road. Absent, the start's.
        */
       section?: number
+      /**
+       * A road under construction opens on what's done of it (editor/WorksEditor.tsx), its grips on the map and its
+       * points put away; this is set while its course is being changed instead. Nothing to a finished road.
+       */
+      course?: boolean
     }
   | { kind: 'event'; id: number | null; draft: EventDraft; picking: boolean }
   | {
@@ -157,7 +175,7 @@ export type Editor =
     }
   | { kind: 'views'; everyone: boolean }
   /** A place's words alone, for its owner. */
-  | { kind: 'words'; id: number; name: string; description: string; hours: string; wares: WareRow[]; company: number | null }
+  | { kind: 'words'; id: number; name: string; description: string; hours: string; wares: WareRow[]; company: number | null; underConstruction: boolean }
   /** A town's description, in any nation, or a site's of Azania's: `name` is whose. */
   | { kind: 'about'; of: Described; name: string; site: boolean; text: string }
   /** A town's photos, the nation's, or a town's or a nation's abroad, at the head of its page: `name` is whose, as the editor's title says it. */
@@ -170,6 +188,7 @@ export const emptyPlace = (): PlaceDraft => ({
   hours: '',
   wares: [],
   company: null,
+  underConstruction: false,
   y: '',
   point: null,
   outline: [],
@@ -183,6 +202,9 @@ export const emptyRoad = (): RoadDraft => ({
   shape: 'straight',
   corners: [],
   lanes: null,
+  built: null,
+  openEnded: false,
+  widths: null,
 })
 export const emptyEvent = (): EventDraft => ({
   title: '',
@@ -223,6 +245,10 @@ export const viewEditor = (
 })
 
 /** Whether a click on the map is wanted by the editor just now. */
+/** Whether a road's editor is marking what's done of it, not changing its course: under construction, drawn, and not asked for its course. */
+export const markingWorks = (editor: Editor | null): boolean =>
+  editor?.kind === 'road' && editor.draft.built != null && !editor.course && !editor.drawing && editor.draft.line.length >= 2
+
 export function editorWantsClicks(editor: Editor | null): boolean {
   if (!editor) return false
   switch (editor.kind) {
@@ -241,14 +267,14 @@ export function editorWantsClicks(editor: Editor | null): boolean {
 
 /**
  * What undo and redo step through: the shape of what's drawn — points,
- * corners, a road's lanes, highlights — and not the words typed beside
+ * corners, a road's lanes and what's done of it, highlights — and not the words typed beside
  * it, which the fields undo themselves. Taken from the editor after every
  * change. A road's lanes go with its line: turned about to carry on from
  * its start, the two turn together, and come back together.
  */
 export type Snapshot =
   | { kind: 'place'; point: Point | null; outline: Point[] }
-  | { kind: 'road'; line: Point[]; shape: RoadShape; corners: number[]; lanes: RoadLanes | null }
+  | { kind: 'road'; line: Point[]; shape: RoadShape; corners: number[]; lanes: RoadLanes | null; built: RoadDraft['built']; widths: RoadDraft['widths'] }
   | { kind: 'view'; drawings: Drawing[]; pending: Point[] }
 
 export function snapshotOf(editor: Editor | null): Snapshot | null {
@@ -263,6 +289,8 @@ export function snapshotOf(editor: Editor | null): Snapshot | null {
         shape: editor.draft.shape,
         corners: editor.draft.corners,
         lanes: editor.draft.lanes,
+        built: editor.draft.built,
+        widths: editor.draft.widths,
       }
     case 'view':
       return { kind: 'view', drawings: editor.draft.drawings, pending: editor.pending }
@@ -287,7 +315,9 @@ export function sameSnapshot(a: Snapshot | null, b: Snapshot | null): boolean {
         a.corners.length === other.corners.length &&
         a.corners.every((c, i) => c === other.corners[i]) &&
         samePoints(a.line, other.line) &&
-        (a.lanes === other.lanes || (a.lanes != null && other.lanes != null && sameLanes(a.lanes, other.lanes)))
+        (a.lanes === other.lanes || (a.lanes != null && other.lanes != null && sameLanes(a.lanes, other.lanes))) &&
+        JSON.stringify(a.built?.stretches) === JSON.stringify(other.built?.stretches) &&
+        JSON.stringify(a.widths?.spots) === JSON.stringify(other.widths?.spots)
       )
     }
     case 'view': {
@@ -314,7 +344,7 @@ export function withSnapshot(editor: Editor, snapshot: Snapshot): Editor {
     return {
       ...editor,
       vertex: null,
-      draft: { ...editor.draft, line: snapshot.line, shape: snapshot.shape, corners: snapshot.corners, lanes: snapshot.lanes },
+      draft: { ...editor.draft, line: snapshot.line, shape: snapshot.shape, corners: snapshot.corners, lanes: snapshot.lanes, built: snapshot.built, widths: snapshot.widths },
     }
   }
   if (editor.kind === 'view' && snapshot.kind === 'view') {

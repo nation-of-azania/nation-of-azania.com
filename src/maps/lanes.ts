@@ -789,7 +789,7 @@ function pointAlong(points: Point[], along: number[], s: number): Point {
 }
 
 /** A course with a point put in at each of `stations` (blocks along it) inside it, and each point's distance along. */
-function stationed(course: Point[], stations: number[]): { points: Point[]; along: number[] } {
+export function stationed(course: Point[], stations: number[]): { points: Point[]; along: number[] } {
   const points = course.filter((point, i) => i === 0 || length(sub(point, course[i - 1])) > EPSILON)
   const along = distancesOf(points)
   const total = along[along.length - 1] ?? 0
@@ -813,7 +813,7 @@ function stationed(course: Point[], stations: number[]): { points: Point[]; alon
 }
 
 /** The piece of a stationed course from `from` to `to` blocks along it, its ends put in where they fall between points. */
-function sliceAlong(points: Point[], along: number[], from: number, to: number): { points: Point[]; along: number[] } {
+export function sliceAlong(points: Point[], along: number[], from: number, to: number): { points: Point[]; along: number[] } {
   const outPoints: Point[] = [pointAlong(points, along, from)]
   const outAlong: number[] = [from]
   for (let i = 0; i < points.length; i++) {
