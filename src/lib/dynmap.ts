@@ -1,10 +1,11 @@
 import sharp from 'sharp'
 
 import type { OutpostSpawn } from '../maps/claims'
-import type { Point } from '../maps/geo'
+import { inOutlines, type Point } from '../maps/geo'
 import type { TownKind } from '../maps/registry'
 import type { RoadStyle } from '../maps/palette'
 import { DYNMAP_URL, DYNMAP_WORLD, dynmapTileUrl, MAPS, type MapName } from '../maps/source'
+import { knownTown, markersLost } from './knownMarkers'
 
 /**
  * The Rulercraft server's Dynmap (map.rulercraft.com): map clippings and
@@ -350,6 +351,8 @@ export type Town = {
   colour?: string | null
   name: string
   home: { x: number; y: number; z: number } | null
+  /** The map has lost its towns' markers: the home, the outposts and whether it's a capital are as last known (./knownMarkers.ts), or not known. */
+  recalled?: boolean
   outlines: Outline[]
   ruler: string | null
   residents: string[]
@@ -533,7 +536,8 @@ export async function readMarkerFile(maxAgeMs: number): Promise<MarkerFile> {
  * Every Towny town in a marker file, by lower-cased name: its claims (one
  * outline per area), its home block, its facts, its nation's colour as the
  * map draws it, and whether it is its nation's capital (Towny marks a
- * capital's home with the "ruler" icon).
+ * capital's home with the "ruler" icon). From a file that has lost its
+ * markers, what those said is as last known.
  */
 export function townsOf(file: MarkerFile): Map<string, Town> {
   const towns = new Map<string, Town>()
@@ -580,7 +584,21 @@ export function townsOf(file: MarkerFile): Map<string, Town> {
     town.outposts.push(spawn)
   }
   for (const town of towns.values()) if (town.outposts.length > 1) town.outposts.sort((a, b) => order.get(a)! - order.get(b)!)
+  if (markersLost(file)) for (const town of towns.values()) if (!town.home) recall(town)
   return towns
+}
+
+/** A town's home, its outposts and whether it's a capital, as last known: what still lies on its land, and the capital while it's in the same nation. */
+function recall(town: Town): void {
+  town.recalled = true
+  const known = knownTown(town.id)
+  if (!known) return
+  const [x, y, z] = known.home
+  if (inOutlines([x, z], town.outlines)) {
+    town.home = { x, y, z }
+    town.capital = known.capitalOf !== undefined && known.capitalOf === town.nation
+  }
+  if (!town.outposts.length) town.outposts = (known.outposts ?? []).filter(({ at }) => inOutlines(at, town.outlines))
 }
 
 /**

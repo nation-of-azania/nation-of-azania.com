@@ -24,6 +24,8 @@
     "test:business": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-business.ts",
     "test:gazette": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-gazette.ts",
     "test:standing": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-standing.ts",
+    "keep:markers": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/keep-markers.ts",
+    "test:markers": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-markers.ts",
     "test:homes": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-homes.ts",
     "test:reach": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/test-reach.ts",
     "test:access": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/test-access.ts",

@@ -226,6 +226,9 @@ async function readMap(payload: Payload, { force = false }: { force?: boolean })
     const data = townData(town, azanian, at)
     const row = byTownyId.get(data.townyId)
     if (!azanian && !row) continue
+    // With its markers gone from the map, what the last sound reading left here stands.
+    if (town.recalled && row?.home?.x != null && row.home.z != null) data.home = { x: row.home.x, y: row.home.y ?? 64, z: row.home.z }
+    if (town.recalled && Array.isArray(row?.outposts) && row.outposts.length) data.outposts = row.outposts as Town['outposts']
     seen.add(data.townyId)
     // A renamed town moves to its new address, unless another town holds it.
     const wanted = townSlug(town.name)

@@ -14,6 +14,7 @@ import {
 import { plain, siegeOf } from '@/maps/feed'
 
 import { readMarkerFile, townsOf, type MarkerFile, type Town } from './dynmap'
+import { KNOWN_PLACES, markersLost, type KnownPlace } from './knownMarkers'
 
 export { siegeOf }
 
@@ -37,7 +38,7 @@ function inside([x, z]: Point, outline: Outline): boolean {
 }
 
 /** The server's own markers (its "Markers" set): its trading posts (icon "trading"), its landmarks, its quarries' signs. */
-const serverMarkers = (file: MarkerFile) =>
+export const serverMarkers = (file: MarkerFile): KnownPlace[] =>
   Object.entries(file.sets?.markers?.markers ?? {}).flatMap(([id, marker]) =>
     marker.label?.trim() && typeof marker.x === 'number' && typeof marker.z === 'number'
       ? [{ id, label: plain(marker.label), icon: marker.icon ?? '', at: [marker.x, marker.z] as Point }]
@@ -54,7 +55,7 @@ const serverMarkers = (file: MarkerFile) =>
  * Null for a town that isn't the spawn town: one of the server's (a bot for
  * a ruler) whose claims hold its trading posts.
  */
-function spawnPlaces(town: Town, markers: ReturnType<typeof serverMarkers>): WorldTown[] | null {
+function spawnPlaces(town: Town, markers: readonly KnownPlace[]): WorldTown[] | null {
   if (!town.ruler || !/^Ruler\d+$/.test(town.ruler)) return null
   const claims = town.outlines.map(rounded)
   const named = claims.map((claim) => markers.find((marker) => inside(marker.at, claim)) ?? null)
@@ -95,7 +96,8 @@ function spawnPlaces(town: Town, markers: ReturnType<typeof serverMarkers>): Wor
 
 /** Every town and nation on the map, the spawn town's places each on its own. */
 export function worldOf(file: MarkerFile): World {
-  const markers = serverMarkers(file)
+  const read = serverMarkers(file)
+  const markers = !read.length && markersLost(file) ? KNOWN_PLACES : read
   const towns: WorldTown[] = [...townsOf(file).values()].flatMap((town): WorldTown[] => {
     const places = spawnPlaces(town, markers)
     if (places) return places
