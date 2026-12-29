@@ -9,9 +9,12 @@ import { mapPhoto, spoken, type MapPhoto } from '@/maps/data'
 import { isPlaceCategory } from '@/maps/icons'
 import type { PlaceCategory } from '@/maps/registry'
 import { abroadHref, placeHref, townHref } from '@/maps/url'
+import type { StampBook } from '@/pass/books'
 import type { Company, CompanyTie, User } from '@/payload-types'
 
+import { deskBook, type DeskBook } from './companyBooks'
 import { fromDatabase } from './database'
+import { getPassPlaces } from './passPages'
 import { branchHref, getBranches, getFirms, type Firm } from './press'
 
 /**
@@ -64,6 +67,8 @@ export type CompanyPage = CompanyEntry & {
   papers: PaperLine[]
   /** The companies it owns, or has a share in, closed ones among them. */
   owns: { company: CompanyMark; state: 'registered' | 'closed'; share: number | null }[]
+  /** The stamp books it gives out for Azeegle Pass. */
+  books: StampBook[]
 }
 
 export const markOf = ({ id, name, slug, awning, sign, trade }: Company): CompanyMark => ({
@@ -179,6 +184,7 @@ export async function getCompany(slug: string): Promise<CompanyPage | null> {
         photo: first && typeof first === 'object' ? mapPhoto(first) : null,
       }
     }),
+    books: (await getPassPlaces()).books.filter((book) => book.out && book.company?.id === company.id),
     papers: papers.map(({ id, name, motto, covers, home, number, suspendedAt, host, website, branch }): PaperLine => {
       const open = branches.find((candidate) => candidate.id === branch)
       return { id, name, motto, covers, home, number, suspendedAt, host, href: open ? branchHref(open) : website }
@@ -209,6 +215,8 @@ export type DeskCompany = CompanyMark & {
   shops: { id: number; name: string; href: string }[]
   /** The papers licensed for Azeegle News that say it owns them. Whoever holds the licence said so; its keeper may take its name off. */
   papers: { id: number; name: string; home: string }[]
+  /** Its stamp books, the withdrawn and the ones taken down among them. */
+  books: DeskBook[]
 }
 /** A company as the admins' list has it: whose it is, who founded or keeps it, and since when. */
 export type LedgerLine = CompanyMark & { state: State; reason: string | null; owners: string[]; keeper: string | null; since: string }
@@ -231,12 +239,14 @@ export type Desk = {
 export async function getDesk(payload: Payload, user: User): Promise<Desk> {
   const names = playerNames(user as Parameters<typeof playerNames>[0])
   const admin = hasRole(user, 'admin')
-  const [all, ties, places, papers] = await Promise.all([
+  const [all, ties, places, papers, books] = await Promise.all([
     payload.find({ collection: 'companies', sort: 'createdAt', ...ALL }),
     payload.find({ collection: 'company-ties', sort: 'createdAt', ...ALL }),
     payload.find({ collection: 'places', where: { company: { exists: true } }, sort: 'name', ...ALL, select: { company: true, name: true } }),
     payload.find({ collection: 'press-licences', where: { and: [{ company: { exists: true } }, { state: { in: ['granted', 'suspended'] } }] }, sort: 'name', ...ALL, select: { company: true, name: true, home: true } }),
+    payload.find({ collection: 'company-books', where: { 'company.keeper': { equals: user.id } }, sort: 'createdAt', ...ALL }),
   ])
+  const held = books.docs.length ? (await payload.find({ collection: 'held-books', where: { key: { in: books.docs.map(({ id }) => `book-${id}`) }, holder: { exists: true } }, ...ALL, select: { key: true, sealedOn: true } })).docs : []
   const byId = new Map(all.docs.map((company) => [company.id, company]))
   const own = all.docs.filter((company) => idOf(company.keeper) === user.id)
   const ownIds = new Set(own.map(({ id }) => id))
@@ -268,6 +278,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
       }),
     shops: places.docs.filter((place) => idOf(place.company) === company.id).map(({ id, name }) => ({ id, name, href: placeHref(id) })),
     papers: papers.docs.filter((paper) => idOf(paper.company) === company.id).map(({ id, name, home }) => ({ id, name, home })),
+    books: books.docs.filter((book) => idOf(book.company) === company.id).map((book) => deskBook(book, held)),
   })
 
   const others = ties.docs.flatMap((tie) => {

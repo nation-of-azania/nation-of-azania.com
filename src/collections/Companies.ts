@@ -50,13 +50,14 @@ async function placesOf(req: PayloadRequest, company: number): Promise<number[]>
 /**
  * A tie needs both its ends: they go before the company does. A shop or a
  * paper of its stays, without its name; a place it owned is nobody's, and
- * one it was asked for isn't asked for any more.
+ * one it was asked for isn't asked for any more. Its stamp books go too.
  */
 const untie: CollectionBeforeDeleteHook = async ({ id, req }) => {
   await refreshPapers(req, id)
   const places = { collection: 'places', depth: 0, trash: true, overrideAccess: true, req, context: { [SERVERS_OWN]: true } } as const
   await req.payload.update({ ...places, where: { company: { equals: id } }, data: { company: null, companyOwns: false } })
   await req.payload.update({ ...places, where: { companyAsked: { equals: id } }, data: { ownerAsked: null, companyAsked: null } })
+  await req.payload.delete({ collection: 'company-books', where: { company: { equals: id } }, overrideAccess: true, req })
   await req.payload.delete({ collection: 'company-ties', where: { or: [{ company: { equals: id } }, { holder: { equals: id } }] }, overrideAccess: true, req })
 }
 

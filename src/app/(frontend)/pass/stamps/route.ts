@@ -38,8 +38,8 @@ export async function POST(request: Request) {
   if (!body || !PASS_ACTS.includes(body.act as PassAct)) return Response.json({ message: 'Say what to do.' }, { status: 400, headers })
   return answer(request, async (req) => {
     const done = await doPass(req, body.act as PassAct, body)
-    // Shown passes are cached pages, whatever case the name was asked in: made again when a stamp comes or goes. Showing and hiding does it by itself (collections/Users.ts).
-    if ((body.act === 'stamp' || body.act === 'remove') && (req.user as User | null)?.passShown && !done.had) revalidatePath('/(frontend)/pass/[player]', 'page')
+    // Shown passes are cached pages, whatever case the name was asked in: made again when a stamp or a book comes or goes. Showing and hiding does it by itself (collections/Users.ts).
+    if (body.act !== 'show' && body.act !== 'hide' && (req.user as User | null)?.passShown && (!done.had || done.books)) revalidatePath('/(frontend)/pass/[player]', 'page')
     return done
   })
 }

@@ -6,6 +6,7 @@ import { ArticleLinks } from '@/components/maps/panels/shared'
 import { spoken } from '@/maps/data'
 import { PLACE_CATEGORIES } from '@/maps/registry'
 import { placeHref } from '@/maps/url'
+import { getBooksAt } from '@/lib/passPages'
 import { findPlace, getArticlesAbout, getMapData, getPlaceReviews, getStampedAt } from '@/lib/maps'
 
 import { mapsMetadata } from '../../metadata'
@@ -39,6 +40,6 @@ export default async function PlacePage({ params }: Props) {
   const data = await getMapData()
   const place = idOf(id) != null ? findPlace(data, idOf(id)!) : null
   if (!place) notFound()
-  const [articles, reviews, stamped] = await Promise.all([getArticlesAbout('places', place.id), getPlaceReviews(data, place), getStampedAt(place)])
-  return <PlacePanel papers={<ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />} place={place} reviews={reviews} stamped={stamped} />
+  const [articles, reviews, stamped, books] = await Promise.all([getArticlesAbout('places', place.id), getPlaceReviews(data, place), getStampedAt(place), getBooksAt(place.id)])
+  return <PlacePanel papers={<ArticleLinks articles={articles} emptyNote="Nothing written about it yet." />} place={place} reviews={reviews} stamped={stamped} books={books} />
 }

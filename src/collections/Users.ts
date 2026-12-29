@@ -5,6 +5,7 @@ import { hasRole, isAdmin, isAdminField, livesInAzania } from '../access'
 import { CLEARANCES, isOwnClearance } from '../access/govsec'
 import { canUseAdmin, getScope, isClosedToOutsiders, LEVEL_LABELS, LEVELS } from '../access/scope'
 import { bedrockNameField, minecraftNameField } from '../fields/minecraftName'
+import { letGo } from '../lib/books'
 import { CARTOGRAPHY, CARTOGRAPHY_LABELS, playerNames } from '../maps/cartography'
 import type { User } from '../payload-types'
 import { BY_SERVER } from './Profiles'
@@ -41,6 +42,7 @@ const followMinecraftName: CollectionAfterChangeHook = async ({ doc, operation, 
 /** An account's Azeegle Pass goes with it: nobody else may read it (./Stamps.ts). */
 const takePass: CollectionBeforeDeleteHook = async ({ id, req }) => {
   await req.payload.delete({ collection: 'stamps', where: { holder: { equals: id } }, depth: 0, req })
+  await letGo(req, Number(id))
 }
 
 /** A pass that's shown is a page kept for a day under its player's name: made again when it's hidden, its player changes or its account goes. */

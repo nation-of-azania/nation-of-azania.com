@@ -67,16 +67,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ShownPassPage({ params }: Props) {
   const pass = await read((await params).player)
   if (!pass) notFound()
-  const { places, towns } = await getPassPlaces()
+  const { places, books } = await getPassPlaces()
   return (
     <PassShell>
       <div className="mx-auto max-w-6xl px-4 pb-14 pt-6 sm:px-6 md:pb-20 md:pt-10">
         <h1 className="max-w-[44rem] text-balance font-azeegle text-[2.25rem] font-semibold leading-[1.02] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[3.25rem]">Where {pass.player} has been.</h1>
         <p className="mt-3 max-w-[38rem] text-lg leading-relaxed">
-          Each of these was stamped by standing at the place, in the game. {pass.player} chose to show them: the places and the months, never the days.
+          Each of these was stamped by standing at the place, in the game. {pass.player} chose to show them, and the stamp books they’re collected in: the places and the months, never the days.
         </p>
         <div className="mt-6 md:mt-8">
-          <Book places={places} shown={pass} towns={towns} />
+          <Book books={books} places={places} shown={pass} />
         </div>
         <p className="mt-8 text-[15px] leading-relaxed">
           Anyone with an account can have a pass.{' '}

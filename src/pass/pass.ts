@@ -4,6 +4,8 @@ import { isAt, NEAR_OUTLINE, NEAR_PIN, type MyReview, type StayBegun } from '../
 import type { PlaceCategory } from '../maps/registry'
 import { eventEnd } from '../maps/time'
 
+import type { HeldBook } from './books'
+
 /**
  * Azeegle Pass: a passport of places. Whoever has an account and a player
  * may stamp it at any place on Azeegle Maps, by standing there in the game
@@ -54,14 +56,16 @@ export type Pass = {
   stamps: Stamp[]
   /** What they've made of the places, for their own eyes: the stars they gave, or until when (in ms) they may still write a review. */
   reviews: { place: number; stars: number | null; until: number | null }[]
+  /** In the order they were picked up (./books.ts). */
+  books: HeldBook[]
 }
 
 export const PASS_PATH = '/pass'
 export const PASS_ACT_PATH = '/pass/stamps'
 export const passHref = (player: string): string => `${PASS_PATH}/${encodeURIComponent(player)}`
 
-export type PassAct = 'stamp' | 'remove' | 'show' | 'hide'
-export const PASS_ACTS: readonly PassAct[] = ['stamp', 'remove', 'show', 'hide']
+export type PassAct = 'stamp' | 'remove' | 'leave' | 'show' | 'hide'
+export const PASS_ACTS: readonly PassAct[] = ['stamp', 'remove', 'leave', 'show', 'hide']
 
 /**
  * What /pass/stamps answers. GET: `pass`. POST { act, … }: 'stamp' { place
@@ -69,10 +73,12 @@ export const PASS_ACTS: readonly PassAct[] = ['stamp', 'remove', 'show', 'hide']
  * `had` then. At a place they may review it also gives `mine`, what they have
  * of a review there, and, if they haven't checked in or written yet, `stay`:
  * the minute has begun, and its token goes to /maps/reviews when it's up.
- * 'remove' { stamp }, 'show' and 'hide' give `pass`. Refused, it's
+ * `books` are the ones handed over there and the ones full by now, sealed;
+ * one that's both is in both. 'remove' { stamp }, 'leave' { book }, by its
+ * key, 'show' and 'hide' give `pass`. Refused, it's
  * { message, away? }: `away` when the map doesn't see them there.
  */
-export type PassAnswer = { pass?: Pass; stamp?: Stamp; had?: boolean; mine?: MyReview; stay?: StayBegun }
+export type PassAnswer = { pass?: Pass; stamp?: Stamp; had?: boolean; mine?: MyReview; stay?: StayBegun; /** The books they had already, for a browser that never opened the pass. */ holds?: HeldBook[]; books?: { got: HeldBook[]; sealed: HeldBook[] } }
 
 // ── Events ───────────────────────────────────────────────────────────────────
 
@@ -107,35 +113,7 @@ export function dayOf(said: unknown, now: number): string {
 /** Numbered by their order in this pass: the stamps' own numbers run on across everyone's, and would tell the day by the ones around them. */
 export const showStamps = (stamps: Stamp[]): ShownStamp[] => stamps.map(({ on, ...stamp }, index) => ({ ...stamp, id: index + 1, month: on.slice(0, 7) }))
 
-/** Places that belong together, and how many of them are in the pass. */
-export type StampSet = {
-  key: string
-  name: string
-  kind: 'town' | 'stargates'
-  /** The places, by id, in the map's order. */
-  places: number[]
-  stamped: number[]
-}
-
-/**
- * The sets there are now: one for each of Azania's towns with a place to
- * stamp, and the stargates everywhere. Counted by what's on the map today,
- * so a place that's gone leaves no gap that can't be filled, and a new one
- * opens a full set again. A place still under construction isn't missing
- * from a set until it's finished, and counts for those who stamped it.
- */
-export function setsOf(places: Pick<MapPlace, 'id' | 'category' | 'town' | 'underConstruction'>[], towns: { id: number; name: string }[], stamps: readonly Pick<Stamp, 'place'>[]): StampSet[] {
-  const have = new Set(stamps.map(({ place }) => place))
-  const open = places.filter(({ id, category, underConstruction }) => isStampable(category) && (!underConstruction || have.has(id)))
-  const set = (key: string, name: string, kind: StampSet['kind'], of: typeof open): StampSet[] =>
-    of.length ? [{ key, name, kind, places: of.map(({ id }) => id), stamped: of.flatMap(({ id }) => (have.has(id) ? [id] : [])) }] : []
-  return [
-    ...towns.flatMap(({ id, name }) => set(`town-${id}`, name.replace(/_/g, ' '), 'town', open.filter(({ town }) => town === id))),
-    ...set('stargates', 'Stargates', 'stargates', open.filter(({ category }) => category === 'stargate')),
-  ]
-}
-
-/** What a page about the pass needs of a place: enough to draw its stamp and to count the sets. */
+/** What a page about the pass needs of a place: enough to draw its stamp and to fill the books. */
 export type PassPlace = { id: number; name: string; category: PlaceCategory; /** Azania's town, by id. */ town: number | null; /** Its town's name, in Azania or abroad. */ townName: string | null; underConstruction: boolean }
 
 /**

@@ -9,7 +9,7 @@ import type { PlaceReviews } from '@/maps/reviews'
 import { siteFacts, siteTitle } from '@/maps/sites'
 import { townOf, wayAbroad } from '@/maps/homes'
 
-import { Visit } from '@/components/pass/Visit'
+import { Visit, type BooksHere } from '@/components/pass/Visit'
 
 import { useMaps } from '../context'
 import { Icon } from '../ui/icons'
@@ -37,6 +37,7 @@ export function PlacePanel({
   papers,
   reviews,
   stamped,
+  books,
 }: {
   place: MapPlace
   /** The papers' coverage, drawn. */
@@ -45,6 +46,8 @@ export function PlacePanel({
   reviews: Coming<PlaceReviews>
   /** How many have its stamp in their Azeegle Pass. */
   stamped?: Coming<number>
+  /** The stamp books given out here, and the others it's in. */
+  books?: Coming<BooksHere>
 }) {
   const { data, world } = useMaps()
   const place = data.places.find((candidate) => candidate.id === served.id) ?? served
@@ -133,7 +136,7 @@ export function PlacePanel({
         />
       </div>
 
-      <Visit azeegles={Boolean(reviews?.azeegles)} place={place} stamped={stamped} />
+      <Visit azeegles={Boolean(reviews?.azeegles)} books={books} place={place} stamped={stamped} />
 
       <Reviews key={place.id} place={place} reviews={reviews} />
 

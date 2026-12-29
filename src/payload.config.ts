@@ -9,6 +9,7 @@ import sharp from 'sharp'
 
 import { guardClearance } from './access/govsecSort'
 import { Articles } from './collections/Articles'
+import { CompanyBooks, HeldBooks } from './collections/Books'
 import { Companies, CompanyTies } from './collections/Companies'
 import { Contexts } from './collections/Contexts'
 import { DraftLinks } from './collections/DraftLinks'
@@ -132,6 +133,7 @@ export default buildConfig({
     Places,
     Reviews,
     Stamps,
+    HeldBooks,
     Roads,
     Events,
     MapViews,
@@ -144,6 +146,7 @@ export default buildConfig({
     ListChanges,
     Companies,
     CompanyTies,
+    CompanyBooks,
     Invites,
     Walks,
   ],

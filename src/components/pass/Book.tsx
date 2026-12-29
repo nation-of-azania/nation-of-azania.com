@@ -5,19 +5,24 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 
 import { useMediaQuery } from '@/components/maps/hooks'
 import { eventHref, placeHref } from '@/maps/url'
-import { hashOf, inkOf, kindLabel, PAPER, seedOf, shapeOf, spokenDate, type StampShape } from '@/pass/look'
-import { passHref, setsOf, type Pass, type PassPlace, type ShownStamp, type Stamp as StampOf, type StampSet } from '@/pass/pass'
+import { bookHref, progressOf, saidName, THEMES, type HeldBook, type ShownBook, type StampBook } from '@/pass/books'
+import { hashOf, kindLabel, PAPER, seedOf, shapeOf, spokenDate, type StampShape } from '@/pass/look'
+import { passHref, type Pass, type PassPlace, type ShownStamp, type Stamp as StampOf } from '@/pass/pass'
 
+import { BookCover, coverInks } from './BookCover'
 import { change, load, PassError, useOwn } from './own'
 import { Stamp, stampLabel } from './Stamp'
 
 /**
  * The pass as an open book: a title page, then the stamps in the order
- * they were made, six to a page, two pages at a time (one on a phone);
- * the sets down its edge like an index, each opening its own pages with
- * what's still to stamp drawn as outlines, and the events one was at have
- * pages of their own. (The sets are where stamp books will go: a book picked
- * up at a place, filled, and sealed.) One's own (the browser asks
+ * they were made, six to a page, two pages at a time (one on a phone).
+ * Down its edge, like an index, are the stamp books its holder has picked
+ * up (src/pass/books.ts): each opens its own pages, a space for every
+ * place, filled or waiting, and the events one was at have pages of their
+ * own. Every stamp stays on the pass's own pages whether a book has it or
+ * not. Under the book is the shelf: the books held, with how full and
+ * their seals, and the ones still to be found, each with where it's handed
+ * over. One's own (the browser asks
  * for it once, as the page opens) or one that's shown (it came with the
  * page). Only the pages open are drawn, so a pass of any length is as
  * light as one of twelve stamps.
@@ -38,7 +43,14 @@ type Inked = {
 }
 type Made = { stars: number | null; until: number | null }
 type Item = { key: string; stamp: Inked } | { key: string; ghost: PassPlace } | { key: string; next: 'first' | 'next' }
-type Leaf = { kind: 'title' } | { kind: 'start' } | { kind: 'blank' } | { kind: 'stamps'; items: Item[] }
+type Leaf = { kind: 'title' } | { kind: 'start' } | { kind: 'blank' } | { kind: 'gone'; name: string } | { kind: 'stamps'; items: Item[] }
+
+/** A book in the pass, one's own or shown: when it was picked up (one's own only) and its seal, by the day or the month. */
+type Shelved = { key: string; name: string; since: string | null; seal: { when: string; number: number } | null }
+/** With the book as it is now (none once its town or tour is gone) and how full it is. */
+type Mine = Shelved & { book: StampBook | null; places: number[]; stamped: number[] }
+const ownBook = ({ key, name, on, seal }: HeldBook): Shelved => ({ key, name, since: on, seal: seal && { when: seal.on, number: seal.number } })
+const shownBook = ({ key, name, seal }: ShownBook): Shelved => ({ key, name, since: null, seal: seal && { when: seal.month, number: seal.number } })
 
 const PER_PAGE = 6
 const COLUMNS = [29, 71]
@@ -61,12 +73,13 @@ function spot(index: number, seed: number | string): CSSProperties {
 
 export type BookProps = {
   places: PassPlace[]
-  towns: { id: number; name: string }[]
+  /** Every stamp book there is. */
+  books: StampBook[]
   /** A pass that's shown, as the page was made with it; without one, the book is the reader's own. */
-  shown?: { player: string; stamps: ShownStamp[] }
+  shown?: { player: string; stamps: ShownStamp[]; books: ShownBook[] }
 }
 
-export function Book({ places, towns, shown }: BookProps) {
+export function Book({ places, books, shown }: BookProps) {
   const own = useOwn()
   useEffect(() => {
     if (!shown) void load(true)
@@ -79,7 +92,15 @@ export function Book({ places, towns, shown }: BookProps) {
   const pass = !shown && own.status === 'here' ? own.pass : null
   const player = shown ? shown.player : (pass?.player ?? null)
   const inked: Inked[] = useMemo(() => (shown ? shown.stamps.map(shownStamp) : (pass?.stamps ?? []).map((stamp) => ownStamp(stamp, pass?.reviews ?? []))), [shown, pass])
-  const sets = useMemo(() => setsOf(places, towns, inked), [places, towns, inked])
+  const mine: Mine[] = useMemo(
+    () =>
+      (shown ? shown.books.map(shownBook) : (pass?.books ?? []).map(ownBook)).map((held) => {
+        const book = books.find(({ key }) => key === held.key) ?? null
+        const { places: of, stamped } = book ? progressOf(book, inked) : { places: [], stamped: [] }
+        return { ...held, book, places: of, stamped }
+      }),
+    [shown, pass, books, inked],
+  )
   const samples = useMemo(() => (specimen ? sampleOf(places) : []), [specimen, places])
 
   const two = useMediaQuery('(min-width: 768px)', true)
@@ -87,13 +108,15 @@ export function Book({ places, towns, shown }: BookProps) {
   const [at, setAt] = useState(0)
   const [turned, setTurned] = useState<'next' | 'back' | null>(null)
   const [held, setHeld] = useState<Inked | null>(null)
-  const set = sets.find(({ key }) => key === view) ?? null
+  const set = mine.find(({ key }) => key === view) ?? null
+  const bookEl = useRef<HTMLDivElement>(null)
   /** The events they were at: pages of their own, beside the sets. */
   const days = useMemo(() => inked.filter(({ category }) => category === 'event'), [inked])
   const onlyDays = view === 'events' && days.length > 0
 
   const leaves: Leaf[] = useMemo(() => {
     const chunk = (items: Item[]): Leaf[] => Array.from({ length: Math.ceil(items.length / PER_PAGE) }, (_, index) => ({ kind: 'stamps', items: items.slice(index * PER_PAGE, (index + 1) * PER_PAGE) }))
+    if (set && !set.book) return [{ kind: 'gone', name: set.name }]
     if (set) {
       const byPlace = new Map(inked.flatMap((stamp) => (stamp.place === null ? [] : [[stamp.place, stamp] as const])))
       const byId = new Map(places.map((place) => [place.id, place]))
@@ -137,9 +160,9 @@ export function Book({ places, towns, shown }: BookProps) {
   const pagesSaid = per === 2 ? `Pages ${first} and ${first + 1} of ${spreads * 2}` : `Page ${first} of ${spreads}`
 
   const title = (
-    <TitlePage count={inked.length} first={inked[0]?.date ?? null} player={player} shown={Boolean(shown)} specimen={specimen} status={status} towns={new Set(inked.map(({ town }) => town).filter(Boolean)).size} />
+    <TitlePage books={mine.length} sealed={mine.filter(({ seal }) => seal).length} count={inked.length} first={inked[0]?.date ?? null} player={player} shown={Boolean(shown)} specimen={specimen} status={status} towns={new Set(inked.map(({ town }) => town).filter(Boolean)).size} />
   )
-  const running = set ? `${set.name} · ${set.stamped.length} of ${set.places.length}` : onlyDays ? (shown ? 'Events · the days they were there' : 'Events · the days you were there') : specimen ? 'Specimens' : shown ? 'In the order they came' : 'In the order you came'
+  const running = set ? `${set.name} · ${set.stamped.length} of ${set.places.length}${set.seal ? ` · sealed No. ${set.seal.number}` : ''}` : onlyDays ? (shown ? 'Events · the days they were there' : 'Events · the days you were there') : specimen ? 'Specimens' : shown ? 'In the order they came' : 'In the order you came'
 
   return (
     <div>
@@ -164,22 +187,39 @@ export function Book({ places, towns, shown }: BookProps) {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
         {/* The sets: down the edge on a wide screen, along the top otherwise. In the page's order they come after the book. */}
-        {(sets.length || days.length) && status === 'here' ? (
-          <div aria-label="Sets" className="-mb-px flex gap-1 overflow-x-auto px-3 pt-1 lg:order-last lg:mb-0 lg:mt-10 lg:flex-col lg:overflow-visible lg:px-0 lg:pt-0" role="group">
+        {(mine.length || days.length) && status === 'here' ? (
+          <div aria-label="Stamp books" className="-mb-px flex gap-1 overflow-x-auto px-3 pt-1 lg:order-last lg:mb-0 lg:mt-10 lg:flex-col lg:overflow-visible lg:px-0 lg:pt-0" role="group">
             <Tab chosen={!set && !onlyDays} label={shown ? 'All stamps' : 'All my stamps'} onPick={() => pick('all')} />
             {days.length ? <Tab chosen={onlyDays} count={String(days.length)} label="Events" onPick={() => pick('events')} said={`Events: ${days.length} ${days.length === 1 ? 'stamp' : 'stamps'}`} star /> : null}
-            {sets.map((one) => (
-              <Tab chosen={view === one.key} count={`${one.stamped.length}/${one.places.length}`} done={one.stamped.length === one.places.length} ink={one.kind === 'town' ? inkOf(one.name) : undefined} key={one.key} label={one.name} onPick={() => pick(one.key)} said={`${one.name}: ${one.stamped.length} of ${one.places.length} stamped`} />
+            {mine.map((one) => (
+              <Tab
+                chosen={view === one.key}
+                count={one.seal ? `No. ${one.seal.number}` : one.book ? `${one.stamped.length}/${one.places.length}` : undefined}
+                done={Boolean(one.seal)}
+                ink={coverInks(one.book ?? one).cloth}
+                key={one.key}
+                label={one.name}
+                onPick={() => pick(one.key)}
+                said={`${one.name}, a stamp book: ${one.seal ? `sealed, number ${one.seal.number}` : one.book ? `${one.stamped.length} of ${one.places.length} stamped` : 'its pages are gone'}`}
+              />
             ))}
           </div>
         ) : null}
         {/* The arrow keys turn the pages from anywhere in the book; the buttons under it do the same. */}
-        <div onKeyDown={onKey}>
-          <div aria-busy={status === 'asking'} className="az-book" style={{ '--pages': per } as CSSProperties}>
+        <div onKeyDown={onKey} ref={bookEl}>
+          <div aria-busy={status === 'asking'} className="az-book focus:outline-none" tabIndex={-1} style={{ '--pages': per } as CSSProperties}>
             {open.map((leaf, index) => (
               <Page key={`${view}-${here}-${index}`} number={leaf.kind === 'title' ? null : here * per + index + 1} running={leaf.kind === 'stamps' ? running : null} side={per === 1 ? 'only' : index === 0 ? 'left' : 'right'} turned={turned}>
                 {leaf.kind === 'title' ? title : null}
                 {leaf.kind === 'start' ? <StartPage places={places} player={player} /> : null}
+                {leaf.kind === 'gone' ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center px-[12%] text-center">
+                    <BookCover book={{ key: view, name: leaf.name }} className="w-[34%]" hidden state={set?.seal ? 'sealed' : 'held'} number={set?.seal?.number} />
+                    <p className="mt-5 text-[15px] leading-relaxed">
+                      {view.startsWith('town-') ? 'Its town is gone from the map' : 'Its tour is no longer made'}, and its pages went with it. The book is still {shown ? 'theirs' : 'yours'}, and so is every stamp that was in it.
+                    </p>
+                  </div>
+                ) : null}
                 {leaf.kind === 'stamps'
                   ? leaf.items.map((item, slot) => <Slot item={item} key={item.key} onHold={setHeld} place={spot(slot, 'stamp' in item ? seedOf(item.stamp, item.stamp.date) : 'ghost' in item ? item.ghost.id : 0)} wide={!two} />)
                   : null}
@@ -202,11 +242,27 @@ export function Book({ places, towns, shown }: BookProps) {
         </div>
       </div>
 
+      {set ? <Opened book={set} key={set.key} onLeft={() => pick('all')} own={!shown} /> : null}
       {!shown && status === 'here' && pass?.player && inked.length > 0 ? (
         <div className="mt-5 flex flex-wrap items-start justify-center gap-x-6 gap-y-4">
           <ToReview stamps={inked} />
-          <Unstamped places={places} sets={sets} />
+          <Unstamped mine={mine} places={places} />
         </div>
+      ) : null}
+      {status === 'here' || specimen ? (
+        <Shelf
+          books={books}
+          has={inked.length > 0}
+          inked={inked}
+          mine={mine}
+          onOpen={(key) => {
+            pick(key)
+            bookEl.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+            bookEl.current?.querySelector<HTMLElement>('.az-book')?.focus({ preventScroll: true })
+          }}
+          places={places}
+          who={specimen ? 'nobody' : shown ? shown.player : pass?.player ? 'me' : null}
+        />
       ) : null}
       <Held mine={!shown} onClose={() => setHeld(null)} stamp={held} />
     </div>
@@ -340,7 +396,7 @@ function Rising({ className }: { className?: string }) {
   )
 }
 
-function TitlePage({ player, count, towns, first, status, specimen, shown }: { player: string | null; count: number; towns: number; first: string | null; status: string; specimen: boolean; shown: boolean }) {
+function TitlePage({ player, count, books, sealed, towns, first, status, specimen, shown }: { player: string | null; count: number; books: number; sealed: number; towns: number; first: string | null; status: string; specimen: boolean; shown: boolean }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-between px-[9%] pb-[7%] pt-[11%] text-center">
       <div className="w-full">
@@ -374,6 +430,13 @@ function TitlePage({ player, count, towns, first, status, specimen, shown }: { p
             <p className="mt-1 font-azeegle text-[1.9rem] font-semibold leading-[1.05] [overflow-wrap:anywhere] md:text-[2.4rem]">{player ?? 'nobody yet'}</p>
             <p className="mt-4 text-[15px] leading-relaxed">
               {count === 0 ? (shown ? 'Nothing stamped yet.' : 'No stamps yet. The first page is ready.') : `${count === 1 ? 'One stamp' : `${count.toLocaleString('en-GB')} stamps`}${towns > 1 ? `, in ${towns} towns` : ''}.`}
+              {books ? (
+                <>
+                  <br />
+                  {books === 1 ? 'One stamp book' : `${books} stamp books`}
+                  {sealed ? `, ${sealed === books ? (books === 1 ? 'sealed' : 'all sealed') : `${sealed} sealed`}` : ''}.
+                </>
+              ) : null}
               {first ? (
                 <>
                   <br />
@@ -466,15 +529,15 @@ function ToReview({ stamps }: { stamps: Inked[] }) {
   )
 }
 
-/** A slip tucked under the book: one place they haven't been, from a set they've begun where there is one. */
-function Unstamped({ places, sets }: { places: PassPlace[]; sets: StampSet[] }) {
+/** A slip tucked under the book: one place still waiting in a book they hold, from the one nearest full. */
+function Unstamped({ places, mine }: { places: PassPlace[]; mine: Mine[] }) {
   const pick = useMemo(() => {
-    const begun = sets.filter((set) => set.stamped.length > 0 && set.stamped.length < set.places.length).sort((a, b) => b.stamped.length / b.places.length - a.stamped.length / a.places.length)
-    const from = begun[0] ?? sets.find((set) => set.stamped.length < set.places.length)
+    const open = mine.filter((book) => book.book && book.stamped.length < book.places.length).sort((a, b) => b.stamped.length / b.places.length - a.stamped.length / a.places.length)
+    const [from] = open
     const id = from?.places.find((place) => !from.stamped.includes(place))
     const place = places.find((candidate) => candidate.id === id)
-    return from && place ? { set: from, place, left: from.places.length - from.stamped.length } : null
-  }, [places, sets])
+    return from && place ? { book: from, place, left: from.places.length - from.stamped.length } : null
+  }, [places, mine])
   if (!pick) return null
   return (
     <p className="relative z-0 w-fit max-w-full -rotate-1 rounded-md px-5 py-3 text-[15px] leading-snug shadow-[0_6px_14px_-8px_rgb(11_42_64/0.5)]" style={{ background: PAPER.page, color: PAPER.ink }}>
@@ -485,8 +548,202 @@ function Unstamped({ places, sets }: { places: PassPlace[]; sets: StampSet[] }) 
       <Link className="az-paper-link font-semibold" href={placeHref(pick.place.id)} prefetch={false}>
         {pick.place.name}
       </Link>
-      {pick.set.kind === 'town' ? `, in ${pick.set.name}` : ''}. {pick.set.stamped.length ? `${pick.left === 1 ? 'The last one' : `One of ${pick.left}`} to go ${pick.set.kind === 'town' ? 'there' : 'among the stargates'}.` : ''}
+      . {pick.left === 1 ? 'The last one' : `One of ${pick.left}`} to go in your {saidName(pick.book.name)} book{pick.left === 1 ? ', and then it’s sealed' : ''}.
     </p>
+  )
+}
+
+const QUIET = 'inline-flex min-h-11 items-center font-semibold text-azeegle-sea underline underline-offset-4 hover:text-azeegle-deep'
+
+/** Under an open stamp book: the way to its own page, and, in one's own pass, to put it down. */
+function Opened({ book, own, onLeft }: { book: Mine; own: boolean; onLeft: () => void }) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [wrong, setWrong] = useState<string | null>(null)
+  const keep = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (asking) keep.current?.focus()
+  }, [asking])
+  const leave = () => {
+    setBusy(true)
+    setWrong(null)
+    change('leave', { book: book.key }).then(onLeft, (error: unknown) => {
+      setBusy(false)
+      setWrong(error instanceof PassError ? error.message : 'Something went wrong. Try again.')
+    })
+  }
+  const PRESS = 'inline-flex min-h-11 items-center rounded-full px-4 text-[15px] font-semibold'
+  const again = book.book?.out ? 'To have it again you’d pick it up where it’s given out.' : 'It isn’t given out any more, so it couldn’t be picked up again.'
+  return (
+    <div className="mt-3 text-[15px] leading-relaxed">
+      {asking ? (
+        <div className="mx-auto max-w-xl rounded-2xl bg-white px-4 py-3">
+          <p className="font-semibold" id="leave-sure">
+            Put the {saidName(book.name)} book down? Its stamps stay in your pass{book.seal ? `, but its seal, No. ${book.seal.number}, goes with it` : ''}. {again}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button aria-describedby="leave-sure" className={`${PRESS} bg-[#a3321c] text-white hover:bg-[#872814] disabled:opacity-60`} disabled={busy} onClick={leave} type="button">
+              {busy ? 'Putting it down…' : 'Put it down'}
+            </button>
+            <button className={`${PRESS} border-2 border-current`} disabled={busy} onClick={() => setAsking(false)} ref={keep} type="button">
+              Keep it
+            </button>
+          </div>
+          {wrong ? (
+            <p className="mt-2 font-semibold text-[#a3321c]" role="alert">
+              {wrong}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="flex flex-wrap items-center justify-center gap-x-6">
+          <span>
+            {book.seal
+              ? `Sealed, No. ${book.seal.number}, ${book.seal.when.length > 7 ? 'on' : 'in'} ${spokenDate(book.seal.when)}.`
+              : book.book
+                ? `${book.stamped.length} of ${book.places.length} stamped${book.since ? `. Picked up on ${spokenDate(book.since)}` : ''}.`
+                : ''}
+            {book.book && !book.book.out ? ' It isn’t given out any more, and still fills.' : ''}
+            {book.seal && book.book && book.stamped.length < book.places.length ? ' There’s a place to stamp in it again. The seal stays.' : ''}
+          </span>
+          {book.book ? (
+            <Link className={QUIET} href={bookHref(book.key)} prefetch={false}>
+              The book’s own page
+            </Link>
+          ) : null}
+          {own ? (
+            <button className="inline-flex min-h-11 items-center font-semibold text-[#a3321c] underline decoration-dotted underline-offset-4 hover:decoration-solid" onClick={() => setAsking(true)} type="button">
+              Put this book down…
+            </button>
+          ) : null}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Where a book is handed over, as a clue to go by. */
+function clueOf(book: StampBook, places: Map<number, PassPlace>): string {
+  const starts = book.starts.flatMap((id) => places.get(id) ?? [])
+  const [first] = starts
+  if (!first) return 'Nobody is giving it out just now.'
+  const anywhere = starts.length > 1 && starts.length === book.places.length - book.building.length
+  if (book.kind === 'theme') return `Any ${book.key in THEMES ? PLACE_WORD[book.key] ?? 'of its places' : 'of its places'} hands it over: the first you stamp.`
+  if (book.kind === 'town') return anywhere ? `${book.name} has no town hall yet, so any place there hands it over.` : `Ask at ${first.name}${starts.length > 1 ? ', or the town’s other hall' : ''}.`
+  return `Ask at ${first.name}${first.townName ? `, ${first.townName}` : ''}.${book.company ? ` A tour by ${book.company.name}.` : ''}`
+}
+const PLACE_WORD: Record<string, string> = { portals: 'Nether portal', stargates: 'stargate' }
+
+/**
+ * The shelf under the pass: the stamp books in it, each with how full it is
+ * or its seal, and the ones still to be found, each with where it's handed
+ * over, the ones that already have stamps waiting first. For nobody (signed
+ * out) it's every book there is to find; in a pass that's shown, the
+ * holder's books alone.
+ */
+function Shelf({ books, places, mine, inked, has, who, onOpen }: { books: StampBook[]; places: PassPlace[]; mine: Mine[]; inked: Inked[]; has: boolean; /** Whose pass: 'me', 'nobody' signed out, a shown pass's player, or null for an account without a player. */ who: string | null; onOpen: (key: string) => void }) {
+  const byId = useMemo(() => new Map(places.map((place) => [place.id, place])), [places])
+  const own = who === 'me'
+  const mayFind = own || who === 'nobody'
+  const unfound = useMemo(
+    () =>
+      mayFind
+        ? books
+            .filter((book) => book.out && !mine.some(({ key }) => key === book.key))
+            .map((book) => ({ book, waiting: progressOf(book, inked).stamped.length }))
+            .sort((a, b) => b.waiting - a.waiting)
+        : [],
+    [mayFind, books, mine, inked],
+  )
+  if (who === null || (!mine.length && !unfound.length)) return null
+  const waiting = unfound.find(({ waiting: count }) => count > 0)
+  const H = 'font-azeegle text-[1.75rem] font-medium leading-tight tracking-[-0.01em] md:text-[2rem]'
+  return (
+    <section aria-labelledby="shelf" className="mt-10 md:mt-14">
+      <h2 className={H} id="shelf">
+        {own ? 'Your stamp books' : who === 'nobody' ? 'Stamp books' : `${who}’s stamp books`}
+      </h2>
+      {own && !mine.length ? (
+        <p className="mt-2 max-w-2xl text-lg leading-relaxed">
+          {has ? 'Every stamp you’ve made is in your pass, where it was. What’s new is the books to collect them in, and you haven’t picked one up yet. ' : 'You haven’t picked one up yet. '}
+          A book is handed over in the game, with the same “I’m here” that stamps your pass: a town’s at its town hall.
+          {waiting ? ` The ${saidName(waiting.book.name)} book already has ${waiting.waiting === 1 ? 'one of your stamps' : `${waiting.waiting} of your stamps`} waiting for it: ${waiting.waiting === 1 ? 'it goes' : 'they go'} in the moment it’s yours.` : ''}
+        </p>
+      ) : who === 'nobody' ? (
+        <p className="mt-2 max-w-2xl text-lg leading-relaxed">Stamps are collected in books, and a book has to be found first: each is handed over somewhere in the game. Fill one and it’s sealed with a number.</p>
+      ) : null}
+
+      {mine.length ? (
+        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
+          {mine.map((one) => (
+            <li className="flex flex-col items-center text-center" key={one.key}>
+              <button aria-label={`${one.name}: open it in the pass`} className="az-shelved w-[6.5rem] rounded-lg md:w-28" onClick={() => onOpen(one.key)} type="button">
+                <BookCover book={one.book ?? one} className="w-full" hidden number={one.seal?.number} state={one.seal ? 'sealed' : 'held'} />
+              </button>
+              <p className="mt-4 font-semibold leading-snug [overflow-wrap:anywhere]">{one.name}</p>
+              <p className="text-[15px] leading-snug">
+                {one.seal ? (
+                  <>
+                    Sealed, No. {one.seal.number}
+                    <br />
+                    <span className="text-[14px] opacity-80">
+                      {one.seal.when.length > 7 ? 'on' : 'in'} {spokenDate(one.seal.when)}
+                    </span>
+                  </>
+                ) : one.book ? (
+                  <>
+                    {one.stamped.length} of {one.places.length} stamped
+                    {one.places.length - one.stamped.length === 1 ? (
+                      <>
+                        <br />
+                        <span className="text-[14px] opacity-80">One more and it’s sealed</span>
+                      </>
+                    ) : !one.book.out ? (
+                      <>
+                        <br />
+                        <span className="text-[14px] opacity-80">No longer given out</span>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-[14px] opacity-80">{one.key.startsWith('town-') ? 'Its town is gone from the map' : 'Its tour is no longer made'}</span>
+                )}
+              </p>
+              {one.book ? (
+                <Link aria-label={`${one.name}: the book’s own page`} className="mt-0.5 inline-flex min-h-11 items-center text-[14px] font-semibold text-azeegle-sea underline underline-offset-4" href={bookHref(one.key)} prefetch={false}>
+                  Its page
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {unfound.length ? (
+        <>
+          {mine.length || own ? (
+            <>
+              <h3 className="mt-9 font-azeegle text-xl font-medium">Still to be found</h3>
+              <p className="mt-1 max-w-2xl leading-relaxed">Each is handed over somewhere in the game. Here is where to ask.</p>
+            </>
+          ) : null}
+          <ul className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            {unfound.map(({ book, waiting: count }) => (
+              <li className="az-clue relative grid grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-3.5 rounded-2xl bg-white/70 px-3.5 py-3" key={book.key}>
+                <BookCover book={book} className="w-full" hidden state={own ? 'unfound' : undefined} />
+                <div className="min-w-0">
+                  <Link className="font-azeegle text-lg font-medium leading-tight [overflow-wrap:anywhere] hover:text-azeegle-sea" href={bookHref(book.key)} prefetch={false}>
+                    {book.name}
+                  </Link>
+                  <p className="mt-0.5 text-[15px] leading-snug [overflow-wrap:anywhere]">{clueOf(book, byId)}</p>
+                  {count ? <p className="mt-1 text-[14px] font-semibold leading-snug">{count === 1 ? 'One of your stamps is' : `${count} of your stamps are`} waiting for it.</p> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
   )
 }
 
@@ -528,7 +785,7 @@ function Showing({ player, shown }: { player: string | null; shown: boolean }) {
         <p className="min-w-0 flex-1 basis-64 text-[15px] leading-snug">
           {shown && player ? (
             <>
-              Anyone can see which places you’ve stamped, and in which month, at{' '}
+              Anyone can see your stamps and your stamp books, by the month, at{' '}
               <Link className="font-semibold text-azeegle-sea underline underline-offset-4 [overflow-wrap:anywhere]" href={passHref(player)} prefetch={false}>
                 {passHref(player)}
               </Link>
@@ -547,8 +804,7 @@ function Showing({ player, shown }: { player: string | null; shown: boolean }) {
             Show your pass?
           </p>
           <p className="mt-1 max-w-2xl text-[15px] leading-relaxed">
-            Anyone will be able to see which places you’ve stamped and in which month, though never the day. If you’ve written reviews, someone might guess which are yours from where you’ve
-            been. You can keep it to yourself again whenever you like.
+            Anyone will be able to see which places you’ve stamped and which stamp books you have, by the month and never the day. You can keep it to yourself again whenever you like.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="inline-flex min-h-11 items-center rounded-full bg-azeegle-sea px-5 font-azeegle text-[1.0625rem] font-medium text-white hover:bg-azeegle-deep disabled:opacity-60" disabled={busy} onClick={() => act('show')} ref={sure} type="button">

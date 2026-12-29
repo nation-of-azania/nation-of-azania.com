@@ -25,7 +25,10 @@ import {
 import { SERVERS_OWN } from '../collections/maps/shared'
 import { playerNames } from '../maps/cartography'
 import { actingNames, isOneOf, isPlayerName } from '../maps/standing'
+import { BOOK_ACTS, type BookAct } from '../pass/books'
 import type { Company, CompanyTie } from '../payload-types'
+
+import { doBook } from './companyBooks'
 
 /**
  * What players do with their companies (src/business/rules.ts), each a
@@ -48,7 +51,8 @@ import type { Company, CompanyTie } from '../payload-types'
  * - whoever is named may leave at any time, and no company comes to own
  *   itself, through however many others;
  * - its name on a shop of the map or on a foreign paper is there by a keeper's
- *   word, and its keeper takes it off again.
+ *   word, and its keeper takes it off again;
+ * - it may give out stamp books for Azeegle Pass (./companyBooks.ts).
  *
  * An editor is a player like any other here: only admins have a say over
  * companies they don't keep.
@@ -58,8 +62,8 @@ import type { Company, CompanyTie } from '../payload-types'
  * circle or go past a limit.
  */
 
-const refuse = (message: string, status = 403, field?: string) => new APIError(message, status, field ? { field } : null, true)
-const idOf = (value: unknown): number | null =>
+export const refuse = (message: string, status = 403, field?: string) => new APIError(message, status, field ? { field } : null, true)
+export const idOf = (value: unknown): number | null =>
   typeof value === 'number' ? value : typeof (value as { id?: unknown } | null)?.id === 'number' ? (value as { id: number }).id : null
 
 export type BusinessAct =
@@ -68,12 +72,14 @@ export type BusinessAct =
   | 'name' | 'change' | 'agree' | 'drop'
   | 'offer' | 'unoffer' | 'take'
   | 'unlink'
+  | BookAct
 export const ACTS: readonly BusinessAct[] = [
   'found', 'edit', 'discard', 'close', 'reopen', 'strike', 'restore',
   'name', 'change', 'agree', 'drop', 'offer', 'unoffer', 'take', 'unlink',
+  ...BOOK_ACTS,
 ]
 export type Sent = Record<string, unknown>
-export type Answer = { company: { id: number; slug: string; state: Company['state'] } | null; tie?: { id: number; agreed: boolean } }
+export type Answer = { company: { id: number; slug: string; state: Company['state'] } | null; tie?: { id: number; agreed: boolean }; /** The stamp book it was about, unless it's gone. */ book?: number | null }
 
 /** The one lock every change to the register takes, on Postgres, until its transaction ends. */
 const LOCK = 7_201_226
@@ -95,7 +101,7 @@ async function alone<T>(req: PayloadRequest, work: () => Promise<T>): Promise<T>
   }
 }
 
-type Known = { req: PayloadRequest; me: number; names: string[]; admin: boolean }
+export type Known = { req: PayloadRequest; me: number; names: string[]; admin: boolean }
 
 const companyOf = async ({ req }: Known, value: unknown): Promise<Company> => {
   const id = Number(value)
@@ -106,7 +112,7 @@ const companyOf = async ({ req }: Known, value: unknown): Promise<Company> => {
 const keeps = (asker: Known, company: Company): boolean => idOf(company.keeper) === asker.me
 
 /** A company its asker keeps, or any for an admin. Someone else's that isn't public is as good as not there. */
-async function kept(asker: Known, value: unknown): Promise<Company> {
+export async function kept(asker: Known, value: unknown): Promise<Company> {
   const company = await companyOf(asker, value)
   if (keeps(asker, company) ? company.state === 'struck' && !asker.admin : !asker.admin) {
     if (keeps(asker, company)) throw refuse('The Government has struck this company from the register.')
@@ -343,6 +349,8 @@ export async function doBusiness(req: PayloadRequest, act: BusinessAct, sent: Se
       return answer(await save(req, company.id, { ...words, ...home, ...slug }))
     })
   }
+
+  if (BOOK_ACTS.includes(act as BookAct)) return alone(req, () => doBook(asker, act as BookAct, sent))
 
   return alone(req, async () => {
     switch (act) {

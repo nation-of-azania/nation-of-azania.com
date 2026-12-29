@@ -8,9 +8,12 @@ import { companyHref, DESK_PATH, REASON_MAX, ROLE_MAX, TRADES, type CompanyMark 
 import type { BusinessAct } from '@/lib/business'
 import type { Desk as DeskData, DeskCompany, DeskTie, LedgerLine } from '@/lib/businessPages'
 
+import { BookCover } from '@/components/pass/BookCover'
+import { bookHref, BOOKS_MAX } from '@/pass/books'
+
 import { Head } from '../Player'
 import { Shopfront } from '../Shopfront'
-import { CARD, CHIP, CHIP_WARN, day, H2, INPUT, PILL, PILL_SOFT, QUIET, TAG } from '../ui'
+import { CARD, CHIP, CHIP_WARN, day, H2, INPUT, many, PILL, PILL_SOFT, QUIET, TAG } from '../ui'
 import { act, type Refused } from './act'
 
 /**
@@ -529,6 +532,111 @@ function HandOver({ company }: { company: DeskCompany }) {
   )
 }
 
+// ── A company's stamp books ────────────────────────────────────────────────
+
+const BOOK_TAG: Record<DeskCompany['books'][number]['state'], { label: string; tone: string }> = {
+  out: { label: 'Given out', tone: '' },
+  withdrawn: { label: 'Withdrawn', tone: '!bg-[#e6edf1]' },
+  down: { label: 'Taken down', tone: '!bg-[#fbe3dd]' },
+}
+
+/** The tours a company gives out for Azeegle Pass (src/pass/books.ts): made and changed on pages of their own, withdrawn, given out again and thrown away here. */
+function Books({ company }: { company: DeskCompany }) {
+  const { run, busy } = useDesk()
+  const [refused, setRefused] = useState<{ book: number; refused: Refused } | null>(null)
+  const open = company.state === 'registered'
+  const focus = `books-${company.id}`
+  // A closed company has nothing to say about books unless it has some.
+  if (!open && !company.books.length) return null
+  return (
+    <section aria-labelledby={focus} className="scroll-mt-4">
+      <h4 className="font-azeegle text-lg font-medium focus:outline-none" id={focus} tabIndex={-1}>
+        Its stamp books
+      </h4>
+      {company.books.length ? (
+        <ul className="divide-y divide-dashed divide-[#c5d6e0]">
+          {company.books.map((book) => {
+            const cover = { key: `book-${book.id}`, kind: 'company' as const, name: book.name, company, cover: { awning: book.awning, sign: book.sign } }
+            const tag = book.state === 'out' && !open ? { label: 'Not given out while it’s closed', tone: '!bg-[#e6edf1]' } : BOOK_TAG[book.state]
+            const has = book.held ? `In ${many(book.held, 'pass', 'passes')}${book.sealed ? `, ${book.sealed === book.held ? (book.held === 1 ? 'and sealed' : 'all sealed') : `${book.sealed} of them sealed`}` : ''}.` : 'Nobody has picked it up yet.'
+            return (
+              <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3.5" key={book.id}>
+                <BookCover book={cover} className={`w-[3.75rem] shrink-0 ${book.state === 'out' && open ? '' : 'opacity-70 saturate-50'}`} hidden />
+                <div className="min-w-0 flex-1 basis-52">
+                  <p className={`${TAG} ${tag.tone}`}>{tag.label}</p>
+                  <p className="mt-1 font-azeegle text-xl font-medium leading-snug [overflow-wrap:anywhere]">{book.name}</p>
+                  <p className={`text-[15px] leading-snug ${QUIET}`}>
+                    {many(book.places.length, 'place')}. {has}
+                  </p>
+                  {book.state === 'down' ? <p className="mt-1 text-[15px] leading-snug">The Government has taken this book down. Nobody sees it, and it can’t be changed here.</p> : null}
+                  <Fault refused={refused?.book === book.id ? refused.refused : null} />
+                </div>
+                {book.state === 'down' ? null : (
+                  <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:max-w-[23rem] sm:justify-end">
+                    <Link className={CHIP} href={bookHref(`book-${book.id}`)} prefetch={false}>
+                      See its page
+                    </Link>
+                    <Link className={`${CHIP} !border-azeegle-sea`} href={`${DESK_PATH}/books/${book.id}`} prefetch={false}>
+                      Change it
+                    </Link>
+                    {book.state === 'out' ? (
+                      <Sure
+                        label="Withdraw it"
+                        onYes={() => run('withdraw-book', { book: book.id }, `${book.name} is withdrawn. Whoever has it keeps it, and can still finish it.`, focus)}
+                        question={`Withdraw ${book.name}? Nobody new can pick it up. Whoever has it already keeps it, with its stamps, and can still fill it and have it sealed. You can give it out again whenever you like.`}
+                        yes="Withdraw it"
+                      />
+                    ) : (
+                      <button
+                        className={CHIP}
+                        disabled={busy}
+                        onClick={async () => {
+                          const said = await run('reissue-book', { book: book.id }, `${book.name} is given out again.`, focus)
+                          setRefused(said ? { book: book.id, refused: said } : null)
+                        }}
+                        type="button"
+                      >
+                        Give it out again
+                      </button>
+                    )}
+                    {book.held ? null : (
+                      <Sure
+                        label="Throw it away"
+                        onYes={() => run('discard-book', { book: book.id }, `${book.name} is thrown away.`, focus)}
+                        question={`Throw ${book.name} away for good? Nobody has it, so nobody loses anything. This can’t be undone.`}
+                        yes="Throw it away"
+                      />
+                    )}
+                  </div>
+                )}
+                {book.held && book.state !== 'down' ? (
+                  <p className={`w-full text-[15px] leading-relaxed ${QUIET}`}>It’s in someone’s pass, so it can be withdrawn but not thrown away: what people have picked up is theirs.</p>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+      {open ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          {company.books.length < BOOKS_MAX ? (
+            <Link className={company.books.length ? CHIP : `${CHIP} !border-azeegle-sea`} href={`${DESK_PATH}/books/new?co=${company.id}`} prefetch={false}>
+              Put {company.books.length ? 'another' : 'a'} book together
+            </Link>
+          ) : null}
+          <p className={`min-w-0 flex-1 basis-64 text-[15px] leading-relaxed ${QUIET}`}>
+            {company.books.length >= BOOKS_MAX
+              ? `That’s ${BOOKS_MAX}, the most a company has at a time.`
+              : company.books.length
+                ? `Up to ${BOOKS_MAX} at a time.`
+                : 'A tour for Azeegle Pass: a run of places people visit in the game, collecting a stamp at each. They pick the book up at your shop, or wherever you say.'}
+          </p>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
 const STATE_TAG: Record<DeskCompany['state'], { label: string; tone: string }> = {
   registered: { label: 'Registered', tone: '' },
   closed: { label: 'Closed', tone: '!bg-[#e6edf1]' },
@@ -684,6 +792,8 @@ function Kept({ company, holders, admin, opened }: { company: DeskCompany; holde
                 </p>
               ) : null}
             </section>
+
+            <Books company={company} />
 
             {/* Only when a paper names it: whoever holds the paper's licence said so, and its keeper may say otherwise. */}
             {company.papers.length ? (

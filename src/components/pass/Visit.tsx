@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import { api, ApiError, messageOf } from '@/components/maps/api'
 import { useMaps } from '@/components/maps/context'
@@ -18,10 +18,12 @@ import { townOf } from '@/maps/homes'
 import { isOwnPlace, isReviewable, STAY_MS, type MyReview, type ReviewAct, type ReviewAnswer } from '@/maps/reviews'
 import { placeHref } from '@/maps/url'
 import { PAPER, seedOf, spokenDate } from '@/pass/look'
-import { isStampable, PASS_PATH, setsOf, type Stamp as StampOf } from '@/pass/pass'
+import { bookHref, progressOf, saidName, type HeldBook, type StampBook } from '@/pass/books'
+import { isStampable, PASS_PATH, type Stamp as StampOf } from '@/pass/pass'
 
+import { BookCover } from './BookCover'
 import { Inks } from './Inks'
-import { noteReview, passFor, PassError, press, useOwn } from './own'
+import { noteReview, passFor, PassError, press, useOwn, type Pressed } from './own'
 import { Stamp } from './Stamp'
 import { nearestTo, useWhere, WhereLine } from './where'
 
@@ -33,7 +35,10 @@ import './pass.css'
  * reader's pass at once; where the place can be reviewed, the same press
  * begins the minute, and whoever is still there when it's up may write a
  * review, then or within the week. Leaving early costs nothing: the stamp
- * is theirs. (Stamp books will be handed over by this press too.)
+ * is theirs. The press also hands over every stamp book given out here
+ * (src/pass/books.ts), and seals the ones it fills: those two moments are
+ * drawn under the stamp, and said for a screen reader. Someone who has the
+ * stamp and not the book is told so, and presses again.
  *
  * Looking costs nothing: the count comes with the page, what the reader has
  * here is what their browser remembers of their pass (./own.ts), and how
@@ -46,13 +51,20 @@ const ABOUT =
   'Stand here in the game and press “I’m here”: the place’s stamp goes in your Azeegle Pass, with the date and never the time. Stay a minute after that and you can review it too, then or within a week.'
 const ABOUT_STAMP = 'Stand here in the game and press “I’m here”: the place’s stamp goes in your Azeegle Pass, with the date and never the time.'
 
+/** The stamp books a place has to do with, as its page is made: those given out there, and the others it has a page in. */
+export type BooksHere = { given: StampBook[]; within: StampBook[] }
+const NO_BOOKS: BooksHere = { given: [], within: [] }
+
+/** "Oasis", "Oasis and Stargates", "Oasis, Stargates and Tea Tour". */
+const listed = (names: string[]): string => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+
 const people = (count: number): string =>
   count === 0 ? 'Nobody has stamped here yet.' : count === 1 ? 'One traveller has stamped here.' : `${count.toLocaleString('en-GB')} travellers have stamped here.`
 
-export function Visit({ place, stamped, azeegles }: { place: MapPlace; /** How many have its stamp, as the page was made. */ stamped: Coming<number>; /** One of Azeegle's own places. */ azeegles: boolean }) {
+export function Visit({ place, stamped, books, azeegles }: { place: MapPlace; /** How many have its stamp, as the page was made. */ stamped: Coming<number>; /** The stamp books given out here and the others it's in; still to come while the shell shows the page ahead of itself. */ books?: Coming<BooksHere>; /** One of Azeegle's own places. */ azeegles: boolean }) {
   const { rights } = useMaps()
   if (!isStampable(place.category)) return null
-  return <Visiting azeegles={azeegles} key={`${place.id}-${rights.user?.id ?? ''}`} place={place} stamped={stamped} />
+  return <Visiting azeegles={azeegles} books={books ?? NO_BOOKS} key={`${place.id}-${rights.user?.id ?? ''}`} place={place} stamped={stamped} />
 }
 
 type Step =
@@ -61,7 +73,7 @@ type Step =
   | { at: 'staying'; how: 'waiting' | 'looking' | 'missed'; stay: Stay }
   | { at: 'writing'; arrived: boolean }
 
-function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Coming<number>; azeegles: boolean }) {
+function Visiting({ place, stamped, books, azeegles }: { place: MapPlace; stamped: Coming<number>; books: BooksHere; azeegles: boolean }) {
   const { rights, rightsStatus, data, world, now } = useMaps()
   // Read so the section follows the browser's copy of the pass.
   useOwn()
@@ -82,6 +94,10 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
   const [draft, setDraft] = useState<Draft | null>(null)
   /** Whom the minute was stood as. */
   const [stoodAs, setStoodAs] = useState<string | null>(null)
+  /** The books this press handed over and sealed: the moment under the stamp. */
+  const [handed, setHanded] = useState<Pressed['books'] | null>(null)
+  /** Pressed for a book the browser thought they lacked, and the site gave none: they have it, and aren't asked again. */
+  const [asked, setAsked] = useState(false)
   const status = useRef<HTMLParagraphElement>(null)
 
   const stamp = inPass ?? made?.stamp ?? null
@@ -98,11 +114,12 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
   const signer = (now: MyReview | null) => now?.player ?? stoodAs ?? rights.actsAs[0] ?? ''
 
   const count = stamped === undefined ? undefined : stamped + (fresh ? 1 : 0)
-  const progress = useMemo(() => {
-    if (!fresh || !pass) return null
-    const set = setsOf(data.places, data.towns, pass.stamps).find(({ kind, places }) => kind === 'town' && places.includes(place.id))
-    return set ? `${set.stamped.length} of ${set.places.length} in ${set.name}.` : null
-  }, [fresh, pass, data.places, data.towns, place.id])
+  const holds = (key: string) => Boolean(pass?.books.some((book) => book.key === key))
+  /** Given out here and not in their pass, as far as this browser knows. */
+  const toGet = asked ? [] : books.given.filter(({ key }) => !holds(key))
+  const filling = fresh && pass ? [...books.given, ...books.within].find(({ key }) => pass.books.some((held) => held.key === key && !held.seal)) : undefined
+  const inBook = filling && pass ? progressOf(filling, pass.stamps) : null
+  const progress = filling && inBook ? `${inBook.stamped.length} of ${inBook.places.length} in your ${saidName(filling.name)} book.` : null
 
   /** Counts what's been asked, so an answer to something since given up is let go. */
   const turn = useRef(0)
@@ -152,6 +169,8 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
         if (asked !== turn.current) return
         setBusy(null)
         setMade({ stamp: done.stamp, had: done.had })
+        setHanded(done.books.got.length || done.books.sealed.length ? done.books : null)
+        if (!done.books.got.length) setAsked(true)
         if (done.mine) setMine(done.mine)
         if (done.stay) {
           setStoodAs(done.stay.player)
@@ -261,6 +280,16 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
                     Open my pass
                   </Link>
                 </p>
+                {toGet.length && mayPress && step.at === 'idle' ? (
+                  <div className="mt-2">
+                    <p className="text-[14px] text-ink-700">
+                      {toGet.length === 1 ? `The ${saidName(toGet[0].name)} book isn’t in your pass yet.` : `${toGet.length === 2 ? 'Two books' : `${toGet.length} books`} given out here aren’t in your pass yet.`} Stand here and press.
+                    </p>
+                    <TextButton aria-disabled={pressing} className={`${PRESS} mt-1.5 aria-disabled:opacity-60`} data-lead onClick={here} tone="primary">
+                      <Icon className="h-3.5 w-3.5" name="pin" /> {pressing ? 'Looking for you…' : 'I’m here'}
+                    </TextButton>
+                  </div>
+                ) : null}
                 {mayReview && step.at === 'idle' ? (
                   mine?.hidden ? (
                     <p className="mt-2 text-[14px] text-ink-700">An administrator took your review of this place down, so you can’t change it or write another.</p>
@@ -280,7 +309,7 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
                         <Icon className="h-3.5 w-3.5" name="pencil" /> {busy === 'mine' ? 'One moment…' : draft ? 'Finish your review' : 'Write your review'}
                       </TextButton>
                     </div>
-                  ) : (
+                  ) : toGet.length && mayPress ? null : (
                     <div className="mt-2">
                       <p className="text-[14px] text-ink-700">{fresh || made ? 'To review it, stay a minute.' : 'Here again? Stay a minute and you can review it.'}</p>
                       <TextButton aria-disabled={pressing} className={`${PRESS} mt-1.5 aria-disabled:opacity-60`} data-lead onClick={here}>
@@ -338,13 +367,21 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
                         </TextButton>
                       )}
                     </div>
-                    <p className="mt-1.5 text-[13px] text-ink-500">{mayReview ? 'It stamps your pass. Stay a minute and you can review it too.' : 'It stamps your pass.'}</p>
+                    <p className="mt-1.5 text-[13px] text-ink-500">
+                      {toGet.length ? `It stamps your pass and hands you ${toGet.length === 1 ? 'the book' : 'the books'}.` : 'It stamps your pass.'}
+                      {mayReview ? ' Stay a minute and you can review it too.' : ''}
+                    </p>
                   </>
                 )}
               </>
             )}
           </div>
         </div>
+
+        {handed ? null : <BooksAt books={books} held={pass?.books ?? []} stamps={pass?.stamps ?? []} toGet={toGet.map(({ key }) => key)} />}
+
+        {/* Always here, so that what's put in it is read out: the best two moments of the pass. */}
+        <div role="status">{handed ? <HandOver all={[...books.given, ...books.within]} handed={handed} stamps={pass?.stamps ?? []} /> : null}</div>
 
         {/* Always here, so that what's put in it is read out. */}
         <div role="status">
@@ -397,5 +434,137 @@ function Visiting({ place, stamped, azeegles }: { place: MapPlace; stamped: Comi
         </div>
       </div>
     </PanelSection>
+  )
+}
+
+const BOOK_LINK = 'font-semibold text-ink-900 underline decoration-ink-400 decoration-dotted underline-offset-2 hover:decoration-solid'
+
+/**
+ * What the place has to do with the stamp books, under the stamp: the ones
+ * given out here, each with its cover, said before the press; and, quietly,
+ * the others it has a page in.
+ */
+function BooksAt({ books, held, stamps, toGet }: { books: BooksHere; held: readonly HeldBook[]; stamps: readonly StampOf[]; /** Those the press would hand over, by key. */ toGet: string[] }) {
+  if (!books.given.length && !books.within.length) return null
+  const mine = (key: string) => held.find((book) => book.key === key)
+  const also = [...books.given.filter(({ key }) => mine(key)), ...books.within]
+  return (
+    <div className="mt-3 space-y-2">
+      {books.given
+        .filter(({ key }) => !mine(key))
+        .map((book) => {
+          const waiting = progressOf(book, stamps).stamped.length
+          return (
+            <p className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-3 border border-sand-300 bg-sand-100/60 px-3 py-2 text-[14px] leading-snug text-ink-700" key={book.key}>
+              <BookCover book={book} className="w-full" hidden />
+              <span className="[overflow-wrap:anywhere]">
+                <Link className={BOOK_LINK} href={bookHref(book.key)} prefetch={false}>
+                  The {saidName(book.name)} book
+                </Link>{' '}
+                is given out here{book.company ? `, a tour by ${book.company.name}` : ''}: {progressOf(book, stamps).places.length} places to stamp, and a seal when it’s full.
+                {toGet.includes(book.key) && waiting ? ` ${waiting === 1 ? 'One of your stamps is' : `${waiting} of your stamps are`} waiting to go in.` : ''}
+              </span>
+            </p>
+          )
+        })}
+      {also.length ? (
+        <p className="text-[13px] leading-snug text-ink-500 [overflow-wrap:anywhere]">
+          {also.some(({ key }) => !mine(key)) || also.length > 1 ? 'It has a page in ' : 'It has a page in your '}
+          {also.map((book, index) => {
+            const own = mine(book.key)
+            const { stamped, places } = progressOf(book, stamps)
+            return (
+              <span key={book.key}>
+                {index ? (index === also.length - 1 ? ' and ' : ', ') : ''}
+                <Link className="underline decoration-dotted underline-offset-2 hover:text-ink-900" href={bookHref(book.key)} prefetch={false}>
+                  {book.name}
+                </Link>
+                {own ? (own.seal ? ` (yours, sealed No. ${own.seal.number})` : ` (${also.length > 1 ? 'yours, ' : ''}${stamped.length} of ${places.length})`) : ''}
+              </span>
+            )
+          })}
+          {also.length === 1 && mine(also[0].key) ? ' book.' : '.'}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The hand-over: the book put into their hands, and the seal coming down on
+ * one that's full. Drawn once, as the press answers; the words say all the
+ * picture does, and nothing moves for someone who asked for less motion
+ * (pass.css).
+ */
+function HandOver({ handed, all, stamps }: { handed: Pressed['books']; all: StampBook[]; stamps: readonly StampOf[] }) {
+  const sealed = handed.sealed
+  const got = handed.got.filter(({ key }) => !sealed.some((book) => book.key === key))
+  const known = (key: string) => all.find((book) => book.key === key)
+  return (
+    <div className="az-handover mt-3 space-y-4 rounded-md px-4 py-4" style={{ background: PAPER.page, color: PAPER.ink }}>
+      {sealed.map((held) => {
+        const book = known(held.key)
+        const number = held.seal?.number ?? 0
+        const isNew = handed.got.some(({ key }) => key === held.key)
+        return (
+          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4" key={held.key}>
+            <span className="az-sealing relative block">
+              <BookCover book={book ?? held} className="relative w-full" hidden number={number || undefined} state="sealed" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-[1.375rem] leading-tight [overflow-wrap:anywhere]">
+                Full. {isNew ? `The ${saidName(held.name)} book is yours, and sealed` : `Your ${saidName(held.name)} book is sealed`}
+                {number ? `, No. ${number}` : ''}.
+              </p>
+              <p className="mt-1 text-[14px] leading-snug" style={{ color: PAPER.mute }}>
+                {number === 1
+                  ? 'The first pass ever to fill it. There is one No. 1, and this is it.'
+                  : number === 2
+                    ? 'One pass filled it before yours. The seal is for good.'
+                    : number === 3
+                      ? 'Two passes filled it before yours. The seal is for good.'
+                      : number
+                        ? `${(number - 1).toLocaleString('en-GB')} passes filled it before yours. The seal is for good.`
+                      : 'The seal is for good.'}{' '}
+                <Link className="font-semibold underline underline-offset-2" href={bookHref(held.key)} prefetch={false} style={{ color: PAPER.ink }}>
+                  See it
+                </Link>
+              </p>
+            </div>
+          </div>
+        )
+      })}
+      {got.length ? (
+        <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4">
+          <span className="relative block" style={{ aspectRatio: got.length > 1 ? '200 / 290' : undefined }}>
+            {got.map((held, index) => (
+              <span className={`az-handed block ${got.length > 1 ? 'absolute top-0 w-[82%]' : ''}`} key={held.key} style={{ left: got.length > 1 ? `${index * (18 / (got.length - 1))}%` : undefined, '--lean': `${got.length > 1 ? -7 + index * (14 / (got.length - 1)) : -3}deg`, animationDelay: `${0.25 + index * 0.18}s` } as CSSProperties}>
+                <BookCover book={known(held.key) ?? held} className="w-full" hidden state="held" />
+              </span>
+            ))}
+          </span>
+          <div className="min-w-0">
+            <p className="font-display text-[1.375rem] leading-tight [overflow-wrap:anywhere]">
+              {got.length === 1 ? `The ${saidName(got[0].name)} book is yours.` : `${got.length === 2 ? 'Two' : got.length === 3 ? 'Three' : got.length} books are yours: ${listed(got.map(({ name }) => name))}.`}
+            </p>
+            <ul className="mt-1 space-y-0.5 text-[14px] leading-snug" style={{ color: PAPER.mute }}>
+              {got.map((held) => {
+                const book = known(held.key)
+                const { stamped, places } = book ? progressOf(book, stamps) : { stamped: [], places: [] }
+                return (
+                  <li className="[overflow-wrap:anywhere]" key={held.key}>
+                    {got.length > 1 ? `${held.name}: ` : ''}
+                    {!book ? 'It’s in your pass.' : stamped.length > 1 ? `${stamped.length} of its ${places.length} stamps are in it already.` : `Its first stamp is in. ${places.length - stamped.length} to go.`}{' '}
+                    <Link className="font-semibold underline underline-offset-2" href={bookHref(held.key)} prefetch={false} style={{ color: PAPER.ink }}>
+                      Open it
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+    </div>
   )
 }

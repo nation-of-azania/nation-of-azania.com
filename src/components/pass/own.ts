@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 
 import type { MyReview, StayBegun } from '@/maps/reviews'
+import type { HeldBook } from '@/pass/books'
 import { PASS_ACT_PATH, type Pass, type PassAct, type PassAnswer, type Stamp } from '@/pass/pass'
 
 /**
@@ -35,8 +36,8 @@ const isPass = (value: unknown): value is Pass => {
 function kept(): Pass | null {
   try {
     const said: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? 'null')
-    // One kept before stamps had reviews beside them has none.
-    return isPass(said) ? { ...said, reviews: Array.isArray(said.reviews) ? said.reviews : [] } : null
+    // One kept before stamps had reviews beside them, or before there were books, has none.
+    return isPass(said) ? { ...said, reviews: Array.isArray(said.reviews) ? said.reviews : [], books: Array.isArray(said.books) ? said.books : [] } : null
   } catch {
     return null
   }
@@ -138,6 +139,8 @@ export type Pressed = {
   mine: MyReview | null
   /** The minute has begun with this press. */
   stay: StayBegun | null
+  /** The books this press handed over, and the ones it filled: sealed. One that's both is in both. */
+  books: { got: HeldBook[]; sealed: HeldBook[] }
 }
 
 /** What they've made of a place, as the pass keeps it beside its stamp. */
@@ -150,19 +153,28 @@ const withReview = (pass: Pass, place: number, mine: MyReview): Pass => {
   return { ...pass, reviews: [...pass.reviews.filter((one) => one.place !== place), ...(now ? [now] : [])] }
 }
 
+/** The books as they are after a press: what the server says they had, the new ones, and the sealed ones with their seals. */
+const withBooks = (pass: Pass, holds: HeldBook[], { got, sealed }: Pressed['books']): Pass => ({
+  ...pass,
+  // In the order they were picked up; the last word on each is the last said.
+  books: [...new Map([...pass.books, ...holds, ...got, ...sealed].map((book) => [book.key, book])).values()],
+})
+
 /**
  * "I'm here": presses the stamp at a place or, with `event`, an event's.
  * `player` is who the map says is signed in, for a browser that holds no
  * pass of theirs yet.
  */
 export async function press(at: { place: number } | { event: number }, player: string): Promise<Pressed> {
-  const { stamp, had, mine, stay } = await ask({ method: 'POST', body: JSON.stringify({ act: 'stamp' satisfies PassAct, ...at, day: today() }) })
+  const { stamp, had, mine, stay, holds, books } = await ask({ method: 'POST', body: JSON.stringify({ act: 'stamp' satisfies PassAct, ...at, day: today() }) })
   if (!stamp) throw new PassError('Something went wrong. Try again.', 500)
   // A browser that never opened the pass holds only what it has seen pressed: marked so, and /pass asks for the rest.
-  let pass = withStamp(passFor([player]) ?? { player, shown: false, stamps: [], reviews: [] }, stamp)
+  let pass = withStamp(passFor([player]) ?? { player, shown: false, stamps: [], reviews: [], books: [] }, stamp)
   if (mine && 'place' in at) pass = withReview(pass, at.place, mine)
+  const handed = { got: books?.got ?? [], sealed: books?.sealed ?? [] }
+  pass = withBooks(pass, holds ?? [], handed)
   set({ status: own.status === 'here' ? 'here' : 'asking', pass } as Own)
-  return { stamp, had: had === true, mine: mine ?? null, stay: stay ?? null }
+  return { stamp, had: had === true, mine: mine ?? null, stay: stay ?? null, books: handed }
 }
 
 /** After they checked in, wrote, changed or removed a review: the pass's own copy of what they have there follows. */
@@ -171,7 +183,7 @@ export function noteReview(place: number, mine: MyReview, players: readonly stri
   if (pass) set({ ...own, pass: withReview(pass, place, mine) } as Own)
 }
 
-/** Takes a stamp out, shows the pass or keeps it: the server answers with the pass as it now is. */
+/** Takes a stamp out, puts a book down, shows the pass or keeps it: the server answers with the pass as it now is. */
 export async function change(act: Exclude<PassAct, 'stamp'>, sent: Record<string, unknown> = {}): Promise<void> {
   const { pass } = await ask({ method: 'POST', body: JSON.stringify({ ...sent, act }) })
   if (pass) set({ status: 'here', pass })

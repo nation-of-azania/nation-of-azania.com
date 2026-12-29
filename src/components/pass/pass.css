@@ -233,3 +233,95 @@ button.az-slot {
     translate: 0 0;
   }
 }
+
+/* A book on the shelf: pressed, it opens in the pass. A clue: the whole card is the way to the book's page. */
+.az-shelved {
+  transition: translate 0.15s ease-out, rotate 0.15s ease-out;
+}
+@media (hover: hover) {
+  .az-shelved:hover {
+    translate: 0 -4px;
+    rotate: -2deg;
+  }
+}
+.az-clue a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.az-clue:has(a:focus-visible) {
+  outline: 3px solid var(--color-azeegle-sea);
+  outline-offset: 2px;
+}
+.az-clue a:focus-visible {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .az-shelved {
+    transition: none;
+  }
+}
+
+/* The hand-over (./Visit.tsx): the book comes up into their hands and settles; */
+.az-handed {
+  rotate: var(--lean, -3deg);
+  animation: az-handed 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes az-handed {
+  from {
+    opacity: 0;
+    translate: 0 55%;
+    rotate: 9deg;
+    scale: 0.8;
+  }
+}
+/* and the seal: a glow behind the book, then the seal comes down on its corner and bites. */
+.az-sealing {
+  rotate: -3deg;
+}
+.az-sealing::before {
+  content: '';
+  position: absolute;
+  inset: -14% -24%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(246 168 31 / 0.85), rgb(246 168 31 / 0.35) 60%, rgb(246 168 31 / 0));
+  animation: az-seal-glow 1.6s 0.5s ease-out both;
+}
+.az-sealing .az-seal {
+  transform-origin: 0 0;
+  animation: az-seal 0.55s 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes az-seal {
+  from {
+    opacity: 0;
+    scale: 2.6;
+    rotate: -25deg;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes az-seal-glow {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.7;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .az-handed,
+  .az-sealing::before,
+  .az-sealing .az-seal {
+    animation: none;
+  }
+  .az-sealing::before {
+    opacity: 0.7;
+  }
+}

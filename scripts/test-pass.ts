@@ -11,7 +11,7 @@ import { createLocalReq, getPayload } from 'payload'
 
 import { doPass, ownPass, shownPass, stampedAt, stampedAtEvent } from '../src/lib/pass'
 import type { LivePlayers } from '../src/maps/players'
-import { blocksToEvent, dayOf, EVENT_REACH, eventStampTime, isAtEvent, setsOf, showStamps, type PassAct } from '../src/pass/pass'
+import { blocksToEvent, dayOf, EVENT_REACH, eventStampTime, isAtEvent, showStamps, type PassAct } from '../src/pass/pass'
 import type { User } from '../src/payload-types'
 
 if (process.env.VERCEL || (process.env.DATABASE_ADAPTER === 'postgres' && !/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? ''))) throw new Error('Only on a development database.')
@@ -27,17 +27,6 @@ const check = (ok: boolean, what: string): void => {
 const late = Date.parse('2026-12-29T23:30:00Z')
 check(dayOf('2026-12-30', late) === '2026-12-30' && dayOf('2026-12-29', late) === '2026-12-29', 'the day it is where they are')
 check(['2026-12-31', '2026-12-28', '2025-12-29', 'today', 7, undefined].every((day) => dayOf(day, late) === '2026-12-29'), 'no other day, whatever they say')
-const places = [
-  { id: 1, category: 'stargate' as const, town: 5 },
-  { id: 2, category: 'hotel' as const, town: 5 },
-  { id: 3, category: 'residence' as const, town: 5 },
-  { id: 4, category: 'stargate' as const, town: null },
-  { id: 7, category: 'cafe' as const, town: 5, underConstruction: true },
-].map((place) => ({ underConstruction: false, ...place }))
-const sets = setsOf(places, [{ id: 5, name: 'New_Patown' }, { id: 6, name: 'Empty' }], [{ place: 2 }, { place: 99 }, { place: null }])
-check(JSON.stringify(sets.map(({ name, places: of, stamped }) => [name, of, stamped])) === '[["New Patown",[1,2],[2]],["Stargates",[1,4],[]]]', 'the sets: towns with places, homes left out, and the stargates')
-check(JSON.stringify(setsOf(places, [{ id: 5, name: 'New_Patown' }], [{ place: 7 }])[0].places) === '[1,2,7]', 'a place under construction is missing from no set, and counts once it’s stamped')
-
 const [HOUR, fair] = [3_600_000, { startsAt: new Date(late).toISOString(), endsAt: null as string | null }]
 const times = (event: typeof fair, hours: number[]) => hours.map((hour) => eventStampTime(event, late + hour * HOUR)).join()
 check(times(fair, [-1, -0.4, 0, 2.4, 2.6]) === 'before,open,open,open,over' && times({ ...fair, endsAt: new Date(late + 5 * HOUR).toISOString() }, [4, 5.4, 5.6]) === 'open,open,over', 'an event’s stamp is out from half an hour before to half an hour after; without an end, it lasts two hours')

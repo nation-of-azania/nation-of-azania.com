@@ -13,9 +13,11 @@ import { Shopfront } from '@/components/business/Shopfront'
 import { OwnershipTree, ownership } from '@/components/business/Tree'
 import { CARD, day, H2, many, PILL, QUIET, TAG } from '@/components/business/ui'
 import { Wares } from '@/components/business/Wares'
+import { BookCover } from '@/components/pass/BookCover'
 import { getCompanies, getCompany, type CompanyPage, type ShopLine } from '@/lib/businessPages'
 import { PlaceIcon } from '@/maps/icons'
 import { PLACE_CATEGORIES } from '@/maps/registry'
+import { bookHref } from '@/pass/books'
 
 /** The same for everyone; made on its first visit, and again when the register changes (src/lib/remakeBusiness.ts). */
 export const revalidate = 21600
@@ -232,6 +234,37 @@ export default async function CompanyPageRoute({ params }: Props) {
                   It has no shop on Azeegle Maps yet. Whoever keeps it can put one there, with roughly what it sells.
                 </p>
               )}
+            </section>
+          ) : null}
+
+          {/* Only a company that gives a tour out says anything about tours. */}
+          {company.books.length ? (
+            <section aria-labelledby="books">
+              <h2 className={H2} id="books">
+                {company.books.length === 1 ? 'Its stamp book' : `Its stamp books: ${company.books.length} tours`}
+              </h2>
+              <p className={`mt-2 max-w-2xl ${QUIET}`}>
+                {company.books.length === 1 ? 'A tour' : 'Tours'} for Azeegle Pass: pick the book up in the game, collect a stamp at each of its places, and it’s sealed with a number. Walking is not included.
+              </p>
+              <ul className={`mt-5 grid gap-4 ${company.books.length > 1 ? 'md:grid-cols-2' : ''}`}>
+                {company.books.map((book) => (
+                  <li className={`az-shopcard relative flex items-center gap-4 p-4 ${CARD} transition-colors hover:border-azeegle-shoal`} key={book.key}>
+                    <BookCover book={book} className="w-24 shrink-0 sm:w-28" hidden />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-azeegle text-xl font-medium leading-snug [overflow-wrap:anywhere]">
+                        <Link className="az-cover text-azeegle-ink" href={bookHref(book.key)} prefetch={false}>
+                          {book.name}
+                        </Link>
+                      </h3>
+                      <p className={`text-[15px] ${QUIET}`}>A tour of {many(book.places.length, 'place')}</p>
+                      {book.blurb ? <p className="mt-1.5 line-clamp-3 text-[15px] leading-snug [overflow-wrap:anywhere]">{book.blurb}</p> : null}
+                      <p className="mt-2 text-[15px] font-semibold text-azeegle-sea">
+                        Open the book <span aria-hidden="true">→</span>
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 

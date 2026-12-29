@@ -81,6 +81,7 @@ export interface Config {
     places: Place;
     reviews: Review;
     stamps: Stamp;
+    'held-books': HeldBook;
     roads: Road;
     events: Event;
     'map-views': MapView;
@@ -93,6 +94,7 @@ export interface Config {
     'list-changes': ListChange;
     companies: Company;
     'company-ties': CompanyTie;
+    'company-books': CompanyBook;
     invites: Invite;
     walks: Walk;
     'payload-kv': PayloadKv;
@@ -121,6 +123,7 @@ export interface Config {
     places: PlacesSelect<false> | PlacesSelect<true>;
     reviews: ReviewsSelect<false> | ReviewsSelect<true>;
     stamps: StampsSelect<false> | StampsSelect<true>;
+    'held-books': HeldBooksSelect<false> | HeldBooksSelect<true>;
     roads: RoadsSelect<false> | RoadsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     'map-views': MapViewsSelect<false> | MapViewsSelect<true>;
@@ -133,6 +136,7 @@ export interface Config {
     'list-changes': ListChangesSelect<false> | ListChangesSelect<true>;
     companies: CompaniesSelect<false> | CompaniesSelect<true>;
     'company-ties': CompanyTiesSelect<false> | CompanyTiesSelect<true>;
+    'company-books': CompanyBooksSelect<false> | CompanyBooksSelect<true>;
     invites: InvitesSelect<false> | InvitesSelect<true>;
     walks: WalksSelect<false> | WalksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -1321,6 +1325,19 @@ export interface Stamp {
   first?: boolean | null;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "held-books".
+ */
+export interface HeldBook {
+  id: number;
+  holder?: (number | null) | User;
+  key: string;
+  name: string;
+  on: string;
+  sealedOn?: string | null;
+  number?: number | null;
+}
+/**
  * Drawn on Azeegle Maps (/maps) by mayors and cartographers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1820,6 +1837,61 @@ export interface CompanyTie {
   createdAt: string;
 }
 /**
+ * Tours that companies put together for Azeegle Pass. They write their own at /business/desk. To take one away, set it to “Taken down”: then nobody sees it, not even those who have it.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "company-books".
+ */
+export interface CompanyBook {
+  id: number;
+  name: string;
+  company: number | Company;
+  state: 'out' | 'withdrawn' | 'down';
+  blurb?: string | null;
+  awning: 'sea' | 'lamp' | 'sky' | 'deep' | 'coral' | 'blossom' | 'leaf' | 'clay' | 'plum';
+  sign:
+    | 'sun'
+    | 'bread'
+    | 'cup'
+    | 'wheat'
+    | 'fish'
+    | 'egg'
+    | 'pickaxe'
+    | 'gem'
+    | 'axe'
+    | 'log'
+    | 'brick'
+    | 'hammer'
+    | 'sword'
+    | 'shield'
+    | 'bottle'
+    | 'book'
+    | 'lantern'
+    | 'flower'
+    | 'thread'
+    | 'cart'
+    | 'chest'
+    | 'key';
+  /**
+   * One of its places, or one of the company’s own.
+   */
+  start?: (number | null) | Place;
+  /**
+   * Its places in order, by their numbers on the map.
+   */
+  places:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "walks".
  */
@@ -1926,6 +1998,10 @@ export interface PayloadLockedDocument {
         value: number | Stamp;
       } | null)
     | ({
+        relationTo: 'held-books';
+        value: number | HeldBook;
+      } | null)
+    | ({
         relationTo: 'roads';
         value: number | Road;
       } | null)
@@ -1972,6 +2048,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'company-ties';
         value: number | CompanyTie;
+      } | null)
+    | ({
+        relationTo: 'company-books';
+        value: number | CompanyBook;
       } | null)
     | ({
         relationTo: 'invites';
@@ -2409,6 +2489,18 @@ export interface StampsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "held-books_select".
+ */
+export interface HeldBooksSelect<T extends boolean = true> {
+  holder?: T;
+  key?: T;
+  name?: T;
+  on?: T;
+  sealedOn?: T;
+  number?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "roads_select".
  */
 export interface RoadsSelect<T extends boolean = true> {
@@ -2647,6 +2739,22 @@ export interface CompanyTiesSelect<T extends boolean = true> {
   share?: T;
   role?: T;
   agreed?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "company-books_select".
+ */
+export interface CompanyBooksSelect<T extends boolean = true> {
+  name?: T;
+  company?: T;
+  state?: T;
+  blurb?: T;
+  awning?: T;
+  sign?: T;
+  start?: T;
+  places?: T;
   updatedAt?: T;
   createdAt?: T;
 }

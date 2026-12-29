@@ -1,0 +1,60 @@
+/*
+ * The stamp books' own pages (./BookLeaf.tsx, the page at /pass/books/[key]):
+ * a leaf of the pass's paper with a space for each place. The paper's
+ * colours are the pass's (./pass.css).
+ */
+
+.az-leaf {
+  position: relative;
+  border-radius: 14px;
+  background-color: var(--paper, #f4eddc);
+  color: var(--paper-ink, #1d2a33);
+  background-image:
+    radial-gradient(circle at 20% 30%, rgb(90 83 61 / 0.05) 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, rgb(90 83 61 / 0.04) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 85%, rgb(90 83 61 / 0.05) 0 0.8px, transparent 1.3px);
+  background-size:
+    37px 41px,
+    53px 47px,
+    29px 31px;
+  box-shadow:
+    0 0 0 7px var(--color-azeegle-deep),
+    0 22px 40px -18px rgb(11 42 64 / 0.55);
+  isolation: isolate;
+}
+
+/* A space: the whole of it is the link to its place, and it takes the focus ring. */
+.az-space {
+  position: relative;
+  border-radius: 12px;
+}
+.az-space a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.az-space a:focus-visible {
+  outline: none;
+}
+.az-space:has(a:focus-visible) {
+  outline: 3px solid var(--paper-ink, #1d2a33);
+  outline-offset: 2px;
+}
+.az-space svg {
+  transition: scale 0.15s ease-out;
+}
+@media (hover: hover) {
+  .az-space:hover svg {
+    scale: 1.04;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .az-space svg {
+    transition: none;
+  }
+}
+
+/* The cover on its own page leans a little, as if just put down. */
+.az-cover-rest {
+  rotate: -3deg;
+}

@@ -5,10 +5,12 @@ import { playerNames } from '../maps/cartography'
 import { mapEvent, mapPlace, spoken, type MapPlace } from '../maps/data'
 import type { LivePlayer } from '../maps/players'
 import { isAt } from '../maps/reviews'
+import { showBooks, type ShownBook } from '../pass/books'
 import { dayOf, eventStampTime, isAtEvent, isStampable, showStamps, type Pass, type PassAct, type PassAnswer, type ShownStamp, type Stamp } from '../pass/pass'
 import type { Stamp as StampRow, User } from '../payload-types'
 
 import { accountsOf } from './playerAccounts'
+import { heldBooks, letGo, shelfAt } from './books'
 import { arrivalAt, look, reviewsBy, type Look } from './reviews'
 
 /**
@@ -42,8 +44,8 @@ async function stampsOf(payload: Payload, holder: number): Promise<Stamp[]> {
 }
 
 const passOf = async (payload: Payload, user: User): Promise<Pass> => {
-  const [stamps, reviews] = await Promise.all([stampsOf(payload, user.id), reviewsBy(payload, user.id)])
-  return { player: playerNames(user)[0] ?? null, shown: user.passShown === true, stamps, reviews }
+  const [stamps, reviews, books] = await Promise.all([stampsOf(payload, user.id), reviewsBy(payload, user.id), heldBooks(payload, user.id)])
+  return { player: playerNames(user)[0] ?? null, shown: user.passShown === true, stamps, reviews, books }
 }
 
 /** The signed-in reader's own. */
@@ -103,16 +105,18 @@ async function stampPlace(asker: Presses, id: number, read: Look): Promise<PassA
   if (!place) throw refuse('That place is no longer on the map.', 404)
   if (!isStampable(place.category)) throw refuse('People’s homes have no stamp.')
   if (!names.length) throw refuse('Your account has no confirmed player yet, so the map can’t tell which one is you.')
-  const [before, { mine, begin }] = await Promise.all([hadBy(asker, { place: id }), arrivalAt(req, user, place)])
-  const theirs = mine ? { mine } : {}
+  const [before, { mine, begin }, shelf] = await Promise.all([hadBy(asker, { place: id }), arrivalAt(req, user, place), shelfAt(req, user.id, id)])
+  const theirs = { ...(mine ? { mine } : {}), ...(shelf.held.length ? { holds: shelf.held } : {}) }
   // Nothing left here that asks for being here.
-  if (before && !begin) return { stamp: stampOf(before), had: true, ...theirs }
+  if (before && !begin && !shelf.toGet.length) return { stamp: stampOf(before), had: true, ...theirs }
 
   const { seen, at } = await whereabouts(names, read)
   const here = seen.find(({ x, z }) => isAt(place, [x, z]))
   if (!here) throw refuse(`The map sees you, but not at ${place.name}. Come a little closer.`, 409, true)
   const printed = before ? { stamp: stampOf(before), had: true } : await print(asker, { place: id }, place)
-  return { ...printed, ...theirs, ...(begin ? { stay: begin(here.name, at) } : {}) }
+  // The stamp first: a book picked up now has it in it.
+  const books = await shelf.settle(dayOf(asker.day, Date.now()))
+  return { ...printed, ...theirs, ...(begin ? { stay: begin(here.name, at) } : {}), ...(books.got.length || books.sealed.length ? { books } : {}) }
 }
 
 async function stampEvent(asker: Presses, id: number, read: Look): Promise<PassAnswer> {
@@ -146,16 +150,22 @@ export async function doPass(req: PayloadRequest, act: PassAct, sent: Record<str
     if (!docs.length) throw refuse('That stamp isn’t in your pass.', 404)
     return { pass: await passOf(payload, user) }
   }
+  if (act === 'leave') {
+    if (!(await letGo(req, user.id, String(sent.book)))) throw refuse('That book isn’t in your pass.', 404)
+    return { pass: await passOf(payload, user) }
+  }
   if (act === 'show' && !playerNames(user).length) throw refuse('A pass is shown under its player’s name, and your account has none confirmed yet.')
   const saved = await payload.update({ collection: 'users', id: user.id, data: { passShown: act === 'show' }, depth: 0, req })
   return { pass: await passOf(payload, saved) }
 }
 
 /** A pass its holder shows, by any of their player's names; null for one that isn't, or isn't there, which look the same. */
-export async function shownPass(payload: Payload, name: string): Promise<{ player: string; stamps: ShownStamp[] } | null> {
+export async function shownPass(payload: Payload, name: string): Promise<{ player: string; stamps: ShownStamp[]; books: ShownBook[] } | null> {
   const holder = (await accountsOf(payload, name)).find((account) => account.passShown)
   const player = holder && playerNames(holder)[0]
-  return holder && player ? { player, stamps: showStamps(await stampsOf(payload, holder.id)) } : null
+  if (!holder || !player) return null
+  const [stamps, books] = await Promise.all([stampsOf(payload, holder.id), heldBooks(payload, holder.id)])
+  return { player, stamps: showStamps(stamps), books: showBooks(books) }
 }
 
 /** How many have stamped at a place: read as its page is made, so no reader costs anything. */
