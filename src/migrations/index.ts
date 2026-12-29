@@ -70,6 +70,7 @@ import * as migration_20261223_210300_azeegle_holding from './20261223_210300_az
 import * as migration_20261223_210400_press_answers_for_itself from './20261223_210400_press_answers_for_itself';
 import * as migration_20261223_231322_paper_owner from './20261223_231322_paper_owner';
 import * as migration_20261224_160840_company_owners from './20261224_160840_company_owners';
+import * as migration_20261229_193000_year_in_review_draft from './20261229_193000_year_in_review_draft';
 
 export const migrations = [
   {
@@ -430,6 +431,11 @@ export const migrations = [
   {
     up: migration_20261224_160840_company_owners.up,
     down: migration_20261224_160840_company_owners.down,
-    name: '20261224_160840_company_owners'
+    name: '20261224_160840_company_owners',
+  },
+  {
+    up: migration_20261229_193000_year_in_review_draft.up,
+    down: migration_20261229_193000_year_in_review_draft.down,
+    name: '20261229_193000_year_in_review_draft',
   },
 ];
