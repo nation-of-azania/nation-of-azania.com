@@ -665,7 +665,7 @@ function Shelf({ books, places, mine, inked, has, who, onOpen }: { books: StampB
       {own && !mine.length ? (
         <p className="mt-2 max-w-2xl text-lg leading-relaxed">
           {has ? 'Every stamp you’ve made is in your pass, where it was. What’s new is the books to collect them in, and you haven’t picked one up yet. ' : 'You haven’t picked one up yet. '}
-          A book is handed over in the game, with the same “I’m here” that stamps your pass: a town’s at its town hall.
+          A book is handed over in the game, with the same “I’m here” that stamps your pass.
           {waiting ? ` The ${saidName(waiting.book.name)} book already has ${waiting.waiting === 1 ? 'one of your stamps' : `${waiting.waiting} of your stamps`} waiting for it: ${waiting.waiting === 1 ? 'it goes' : 'they go'} in the moment it’s yours.` : ''}
         </p>
       ) : who === 'nobody' ? (

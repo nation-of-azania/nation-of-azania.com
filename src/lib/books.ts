@@ -45,14 +45,12 @@ const madeOf = (book: CompanyBook, { id, name, slug, state }: { id: number; name
 /** Every book there is, by the map as it stands: what the pages work out from the map's data they've read already (./passPages.ts). */
 async function allBooks(req: PayloadRequest): Promise<StampBook[]> {
   const { payload } = req
-  const [places, towns, made] = await Promise.all([
+  const [places, made] = await Promise.all([
     payload.find({ collection: 'places', sort: 'name', ...ALL, select: { category: true, town: true, underConstruction: true }, req }),
-    payload.find({ collection: 'towns', where: { and: [{ azanian: { equals: true } }, { present: { equals: true } }] }, ...ALL, select: { name: true }, req }),
     madeBooks(payload, req),
   ])
   return booksOf(
     places.docs.map(({ id, category, town, underConstruction }) => ({ id, category: category as MapPlace['category'], town: idOf(town), underConstruction: underConstruction === true })),
-    towns.docs,
     made,
   )
 }

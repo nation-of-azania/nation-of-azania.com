@@ -23,7 +23,7 @@ export const getPassPlaces = cache(async (): Promise<{ places: PassPlace[]; town
       .filter((place) => isStampable(place.category))
       .map((place) => ({ id: place.id, name: place.name, category: place.category, town: place.town, townName: place.town === null ? null : (names.get(place.town) ?? null), underConstruction: place.underConstruction })),
     towns,
-    books: booksOf(data.places, towns, made),
+    books: booksOf(data.places, made),
   }
 })
 

@@ -1,6 +1,5 @@
 import { AWNINGS, isAwning, isSign, line, NAME_MAX, nameKey, prose, SIGNS, type Awning, type Sign } from '../business/rules'
 import type { MapPlace } from '../maps/data'
-import type { PlaceCategory } from '../maps/registry'
 
 import { isStampable, PASS_PATH, type Stamp } from './pass'
 
@@ -12,9 +11,8 @@ import { isStampable, PASS_PATH, type Stamp } from './pass'
  * seal, for good: a place that's added later opens it again and takes
  * nothing back.
  *
- * Every town of Azania with enough places has a book, given out at its town
- * hall, and so has every one of THEMES, given out at any of its places. The
- * rest are tours that companies put together (src/collections/Books.ts;
+ * Every book is somebody's making: none comes of itself from the map. Those
+ * there are now are tours that companies put together (src/collections/Books.ts;
  * written at their desk, src/lib/companyBooks.ts). Pure; tested by `pnpm test:books`.
  */
 
@@ -26,13 +24,8 @@ export const BOOKS_MAX = 5
 export const TITLE_MAX = NAME_MAX
 export const BLURB_MAX = 240
 
-/** Books of one kind of place, wherever in Azania it is. A stargate is as often on the map as the Nether portal it is, so the two are one kind here. */
-export const THEMES: Record<string, { name: string; categories: readonly PlaceCategory[] }> = {
-  stargates: { name: 'Stargates', categories: ['stargate', 'portal'] },
-}
-
 export type StampBook = {
-  /** "town-12", a theme's own, or "book-7" for a company's. */
+  /** "book-7". */
   key: string
   kind: 'town' | 'theme' | 'company'
   name: string
@@ -65,32 +58,17 @@ export type MadeBook = {
 
 type BookPlace = Pick<MapPlace, 'id' | 'category' | 'town' | 'underConstruction'>
 
-/** Every book there is, as the map stands: the towns' first, by name, then the themes', then the companies'. */
-export function booksOf(places: readonly BookPlace[], towns: readonly { id: number; name: string }[], made: readonly MadeBook[]): StampBook[] {
+/** The books there are, as the map stands. */
+export function booksOf(places: readonly BookPlace[], made: readonly MadeBook[]): StampBook[] {
   const open = places.filter(({ category }) => isStampable(category))
   const book = (of: BookPlace[], starts: BookPlace[], rest: Pick<StampBook, 'key' | 'kind' | 'name' | 'blurb' | 'company' | 'cover'>, given = true): StampBook => {
     const building = of.filter(({ underConstruction }) => underConstruction).map(({ id }) => id)
     const from = starts.filter(({ underConstruction }) => !underConstruction).map(({ id }) => id)
     return { ...rest, out: given && from.length > 0 && of.length - building.length >= BOOK_LEAST, starts: from, places: of.map(({ id }) => id), building }
   }
-  const plain = { blurb: null, company: null, cover: null }
   const byId = new Map(open.map((place) => [place.id, place]))
   const known = (ids: readonly (number | null)[]) => ids.flatMap((id) => byId.get(id ?? -1) ?? [])
-  return [
-    ...towns
-      .map(({ id, name }) => ({ id, name: name.replace(/_/g, ' ') }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'en'))
-      .flatMap(({ id, name }) => {
-        const of = open.filter(({ town }) => town === id)
-        const halls = of.filter(({ category, underConstruction }) => category === 'townhall' && !underConstruction)
-        return of.length ? [book(of, halls.length ? halls : of, { key: `town-${id}`, kind: 'town', name, ...plain })] : []
-      }),
-    ...Object.entries(THEMES).flatMap(([key, { name, categories }]) => {
-      const of = open.filter(({ category }) => categories.includes(category))
-      return of.length ? [book(of, of, { key, kind: 'theme', name, ...plain })] : []
-    }),
-    ...made.map(({ id, name, blurb, cover, company, start, places: stops, out }) => book(known(stops), known([start]), { key: `book-${id}`, kind: 'company', name, blurb, company, cover }, out)),
-  ]
+  return made.map(({ id, name, blurb, cover, company, start, places: stops, out }) => book(known(stops), known([start]), { key: `book-${id}`, kind: 'company', name, blurb, company, cover }, out))
 }
 
 /** What a place has to do with the books: the ones given out there now, and the others it has a page in. */

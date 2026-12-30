@@ -36,12 +36,14 @@ const HOW_TOWNS = ['Oasis', 'Georgetown', 'Bloemfontein', 'New Patown']
 
 export default async function PassPage() {
   const { places, books } = await getPassPlaces()
+  // Nothing is said of stamp books while there's none to be had.
+  const [book] = books.filter(({ out }) => out)
   return (
     <PassShell at="own">
       <div className="mx-auto max-w-6xl px-4 pb-14 pt-6 sm:px-6 md:pb-20 md:pt-10">
         <h1 className="max-w-[40rem] text-balance font-azeegle text-[2.5rem] font-semibold leading-[1] tracking-[-0.02em] md:text-[3.5rem]">A passport of places.</h1>
         <p className="mt-3 max-w-[38rem] text-lg leading-relaxed">
-          Stand somewhere in the game, press “I’m here”, and the place stamps your pass. Some places hand you a stamp book to fill as well. It proves nothing and opens no doors. It’s for the fun of having been.
+          Stand somewhere in the game, press “I’m here”, and the place stamps your pass.{book ? ' Some places hand you a stamp book to fill as well.' : ''} It proves nothing and opens no doors. It’s for the fun of having been.
         </p>
         <div className="mt-6 md:mt-8">
           <Book books={books} places={places} />
@@ -63,23 +65,26 @@ export default async function PassPage() {
                 </div>
               </li>
             ))}
-            <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4">
-              <BookCover book={{ key: 'town-0', kind: 'town', name: 'Oasis' }} className="w-[4.25rem] justify-self-center" hidden state="held" />
-              <div>
-                <h3 className="font-azeegle text-xl font-medium">Books are found, not issued</h3>
-                <p className="mt-1 leading-relaxed">
-                  Stamps are collected in stamp books, and a book is handed over in the game: a town’s at its town hall, a company’s tour where the company says. The same “I’m here” does it, and the stamps you
-                  had already go in with it.
-                </p>
-              </div>
-            </li>
-            <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4">
-              <BookCover book={{ key: 'stargates', kind: 'theme', name: 'Stargates' }} className="w-[4.25rem] justify-self-center" hidden number={1} state="sealed" />
-              <div>
-                <h3 className="font-azeegle text-xl font-medium">A full book is sealed</h3>
-                <p className="mt-1 leading-relaxed">For good, and with a number. No. 1 is the first pass that ever filled that book. A place added later opens it again and takes no seal back.</p>
-              </div>
-            </li>
+            {book ? (
+              <>
+                <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4">
+                  <BookCover book={book} className="w-[4.25rem] justify-self-center" hidden state="held" />
+                  <div>
+                    <h3 className="font-azeegle text-xl font-medium">Books are found, not issued</h3>
+                    <p className="mt-1 leading-relaxed">
+                      Stamps are collected in stamp books, and each is handed over somewhere in the game. The same “I’m here” does it, and the stamps you had already go in with it.
+                    </p>
+                  </div>
+                </li>
+                <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4">
+                  <BookCover book={book} className="w-[4.25rem] justify-self-center" hidden number={1} state="sealed" />
+                  <div>
+                    <h3 className="font-azeegle text-xl font-medium">A full book is sealed</h3>
+                    <p className="mt-1 leading-relaxed">For good, and with a number. No. 1 is the first pass that ever filled that book. A place added later opens it again and takes no seal back.</p>
+                  </div>
+                </li>
+              </>
+            ) : null}
           </ul>
         </div>
       </section>
@@ -94,8 +99,7 @@ export default async function PassPage() {
           </div>
           <ul className="space-y-3 leading-relaxed">
             <li>
-              <strong className="font-semibold">Kept:</strong> the place or the event, and the date you pressed. That’s the stamp. Of a stamp book: that you have it, the day you picked it up, and the day it was full, with its
-              number.
+              <strong className="font-semibold">Kept:</strong> the place or the event, and the date you pressed. That’s the stamp.{book ? ' Of a stamp book: that you have it, the day you picked it up, and the day it was full, with its number.' : ''}
             </li>
             <li>
               <strong className="font-semibold">Not kept:</strong> the time, where you were standing, where you went before or after, or that you tried and were too far away.
@@ -107,7 +111,7 @@ export default async function PassPage() {
               <strong className="font-semibold">If you stay the minute,</strong> we look once more when it’s up, and keep that you may review the place, for a week. Leave early and nothing is kept of the stay. A review you write is kept with the name you signed it, and your pass shows you the stars you gave. Nobody else’s does.
             </li>
             <li>
-              <strong className="font-semibold">Yours alone,</strong> until you choose to show it. Shown, it gives the month and not the day. A stamp you take out, or a book you put down, is gone from our records too. A sealed one leaves its number behind with nobody’s name on it, so no number is given out twice.
+              <strong className="font-semibold">Yours alone,</strong> until you choose to show it. Shown, it gives the month and not the day. A stamp you take out is gone from our records too.{book ? ' So is a book you put down; a sealed one leaves its number behind with nobody’s name on it, so no number is given out twice.' : ''}
             </li>
             <li>
               People’s homes have no stamp and no reviews. Everywhere else on{' '}

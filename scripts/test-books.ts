@@ -30,16 +30,16 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 
 // ── The rules alone ──────────────────────────────────────────────────────────
 const at = (id: number, category: string, town: number | null, underConstruction = false) => ({ id, category: category as 'cafe', town, underConstruction })
-const map1 = [at(1, 'townhall', 5), at(2, 'cafe', 5), at(3, 'residence', 5), at(4, 'portal', 5), at(5, 'shop', 5, true), at(6, 'cafe', 6), at(7, 'portal', 6), at(8, 'portal', null), at(9, 'shop', 7), at(10, 'shop', 7), at(11, 'bank', 7)]
-const towns = [{ id: 7, name: 'Little_Rock' }, { id: 5, name: 'Bigtown' }, { id: 6, name: 'Twain' }, { id: 8, name: 'Empty' }]
+const map1 = [at(1, 'townhall', 5), at(2, 'cafe', 5), at(3, 'residence', 5), at(4, 'portal', 5), at(5, 'shop', 5, true), at(6, 'cafe', 6), at(7, 'portal', 6), at(8, 'portal', null)]
 const tour: MadeBook = { id: 3, name: 'The Long Way', blurb: null, cover: { awning: 'sea', sign: 'cup' }, company: { id: 1, name: 'Co', slug: 'co' }, start: 6, places: [8, 99, 2, 3, 6], out: true }
-const books = booksOf(map1, towns, [tour])
-check(same(books.map(({ key, out, starts, places }) => [key, out, starts, places]), [['town-5', true, [1], [1, 2, 4, 5]], ['town-7', true, [9, 10, 11], [9, 10, 11]], ['town-6', false, [6, 7], [6, 7]], ['stargates', true, [4, 7, 8], [4, 7, 8]], ['book-3', true, [6], [8, 2, 6]]]),
-  'a town’s book is at its town hall, or anywhere in one without; two places make none; stargates have one, and a tour keeps its order without homes or what’s gone')
-check(same(booksOf([at(1, 'portal', null), at(2, 'stargate', null), at(3, 'portal', 5, true), at(4, 'stargate', 5)], [], []).map(({ key, out, places: of }) => [key, out, of]), [['stargates', true, [1, 2, 3, 4]]]), 'stargates and Nether portals are one book, however they’re filed')
-check(books[0].name === 'Bigtown' && books[1].name === 'Little Rock' && same(books[0].building, [5]), 'with the town’s name as it’s said')
-check([{ ...tour, out: false }, { ...tour, start: 99 }, { ...tour, start: null }, { ...tour, places: [8, 2] }].every((made) => booksOf(map1, towns, [made]).at(-1)!.out === false), 'a tour that’s withdrawn, begins nowhere or lost its places isn’t given out')
-check(same([booksAt(books, 6).given.map(({ key }) => key), booksAt(books, 2).within.map(({ key }) => key)], [['book-3'], ['town-5', 'book-3']]), 'what a place gives out, and what it’s in')
+const inTown: MadeBook = { ...tour, id: 4, name: 'Bigtown', start: 1, places: [1, 2, 4, 5] }
+check(booksOf(map1, []).length === 0, 'no book comes of itself: somebody makes each one')
+const books = booksOf(map1, [inTown, tour])
+check(same(books.map(({ key, out, starts, places }) => [key, out, starts, places]), [['book-4', true, [1], [1, 2, 4, 5]], ['book-3', true, [6], [8, 2, 6]]]),
+  'a tour keeps its order, without homes or what’s gone')
+check(same(books[0].building, [5]), 'and knows what’s still being built')
+check([{ ...tour, out: false }, { ...tour, start: 99 }, { ...tour, start: null }, { ...tour, places: [8, 2] }].every((made) => booksOf(map1, [made]).at(-1)!.out === false), 'a tour that’s withdrawn, begins nowhere or lost its places isn’t given out')
+check(same([booksAt(books, 6).given.map(({ key }) => key), booksAt(books, 2).within.map(({ key }) => key)], [['book-3'], ['book-4', 'book-3']]), 'what a place gives out, and what it’s in')
 const progress = (stamps: number[]) => progressOf(books[0], stamps.map((place) => ({ place })))
 check(!progress([1, 2]).full && progress([1, 2, 4]).full && same(progress([1, 2, 4]).places, [1, 2, 4]) && same(progress([5]), { places: [1, 2, 4, 5], stamped: [5], full: false }), 'full without what’s being built, which counts for whoever stamped it')
 const words = { name: ' The  Long Way ', blurb: '', awning: 'sea', sign: 'cup', start: 6, places: [8, 2, 6, 2] }
@@ -48,7 +48,7 @@ check('words' in read && read.words.name === 'The Long Way' && read.words.blurb 
 const wrong = (change: object) => { const said = readBook({ ...words, ...change }); return 'field' in said ? said.field : null }
 check(same([wrong({ name: '!!' }), wrong({ name: 'a'.repeat(49) }), wrong({ blurb: 'a'.repeat(241) }), wrong({ awning: 'x' }), wrong({ sign: 1 }), wrong({ places: [1, 2] }), wrong({ places: Array.from({ length: BOOK_MOST + 1 }, (_, i) => i + 1) }), wrong({ places: 'x' }), wrong({ start: null })], ['name', 'name', 'blurb', 'awning', 'sign', 'places', 'places', 'places', 'start']), 'and what’s wrong with one')
 check(['The Long Way', 'Theatre', 'the', 'Oasis'].map(saidName).join() === 'Long Way,Theatre,the,Oasis', 'a title that begins with “The” doesn’t say it twice')
-check(!JSON.stringify(showBooks([{ key: 'town-5', name: 'Bigtown', on: '2026-12-29', seal: { on: '2026-12-30', number: 2 } }])).includes('-12-'), 'a shown book says the month at most')
+check(!JSON.stringify(showBooks([{ key: 'book-4', name: 'Bigtown', on: '2026-12-29', seal: { on: '2026-12-30', number: 2 } }])).includes('-12-'), 'a shown book says the month at most')
 
 // ── As players ───────────────────────────────────────────────────────────────
 const payload = await getPayload({ config })
@@ -141,7 +141,7 @@ try {
 
   const reads = (user: Asker, collection: 'held-books' | 'company-books') => payload.find({ collection, user: user as never, overrideAccess: false }).then(({ totalDocs }) => totalDocs, () => 'refused')
   check(same(await Promise.all([reads(bob, 'held-books'), reads(admin, 'held-books'), reads(null, 'held-books'), reads(ann, 'company-books')]), [1, 0, 'refused', 'refused']) || same(await Promise.all([reads(bob, 'held-books'), reads(admin, 'held-books')]), [1, 0]), 'whose books they are, only they read')
-  const forged = await payload.create({ collection: 'held-books', data: { holder: ann.id, key: 'town-1', name: 'x', on: '2020-01-01' }, overrideAccess: false, user: ann as never }).then(() => true, () => false)
+  const forged = await payload.create({ collection: 'held-books', data: { holder: ann.id, key: 'book-1', name: 'x', on: '2020-01-01' }, overrideAccess: false, user: ann as never }).then(() => true, () => false)
   check(!forged, 'and nobody gives themselves one')
 
   // Going

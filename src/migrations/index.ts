@@ -79,6 +79,7 @@ import * as migration_20261229_203328_azeegle_pass from './20261229_203328_azeeg
 import * as migration_20261229_213000_one_oranje from './20261229_213000_one_oranje';
 import * as migration_20261229_225451_visits_and_answers from './20261229_225451_visits_and_answers';
 import * as migration_20261229_230215_stamp_books from './20261229_230215_stamp_books';
+import * as migration_20261230_114500_books_are_made from './20261230_114500_books_are_made';
 
 export const migrations = [
   {
@@ -484,6 +485,11 @@ export const migrations = [
   {
     up: migration_20261229_230215_stamp_books.up,
     down: migration_20261229_230215_stamp_books.down,
-    name: '20261229_230215_stamp_books'
+    name: '20261229_230215_stamp_books',
+  },
+  {
+    up: migration_20261230_114500_books_are_made.up,
+    down: migration_20261230_114500_books_are_made.down,
+    name: '20261230_114500_books_are_made'
   },
 ];
