@@ -11,14 +11,17 @@ import { isStampable, PASS_PATH, type Stamp } from './pass'
  * seal, for good: a place that's added later opens it again and takes
  * nothing back.
  *
- * Every book is somebody's making: none comes of itself from the map. Those
- * there are now are tours that companies put together (src/collections/Books.ts;
- * written at their desk, src/lib/companyBooks.ts). Pure; tested by `pnpm test:books`.
+ * Every book is somebody's making: none comes of itself from the map. Azeegle
+ * Pass's own are put together by admins, and tours by companies
+ * (src/collections/Books.ts; both written at the desk, src/lib/companyBooks.ts).
+ * Pure; tested by `pnpm test:books`.
  */
 
 /** The fewest places that make a book, and the most in a company's. */
 export const BOOK_LEAST = 3
 export const BOOK_MOST = 20
+/** The most in one of Azeegle Pass's own, which may be a whole town's. */
+export const OWN_MOST = 60
 /** Books a company may have at a time. */
 export const BOOKS_MAX = 5
 export const TITLE_MAX = NAME_MAX
@@ -27,12 +30,12 @@ export const BLURB_MAX = 240
 export type StampBook = {
   /** "book-7". */
   key: string
-  kind: 'town' | 'theme' | 'company'
+  /** Whose: Azeegle Pass's own, or a company's tour. */
+  kind: 'pass' | 'company'
   name: string
   blurb: string | null
-  /** Whose it is, and its cover, for a company's; null for the others, whose looks are their own. */
   company: { id: number; name: string; slug: string } | null
-  cover: { awning: Awning; sign: Sign } | null
+  cover: { awning: Awning; sign: Sign }
   /** Whether it's given out now. Whoever has it keeps it, and may still fill it. */
   out: boolean
   /** Where it's picked up: at any of these, by id. */
@@ -43,16 +46,17 @@ export type StampBook = {
   building: number[]
 }
 
-/** A company's book as it's kept. */
+/** A book as it's kept. */
 export type MadeBook = {
   id: number
   name: string
   blurb: string | null
   cover: { awning: Awning; sign: Sign }
-  company: { id: number; name: string; slug: string }
+  /** None: Azeegle Pass's own. */
+  company: { id: number; name: string; slug: string } | null
   start: number | null
   places: number[]
-  /** Its maker gives it out, and the company is in business. */
+  /** Its maker gives it out, and the company, if it has one, is in business. */
   out: boolean
 }
 
@@ -68,7 +72,7 @@ export function booksOf(places: readonly BookPlace[], made: readonly MadeBook[])
   }
   const byId = new Map(open.map((place) => [place.id, place]))
   const known = (ids: readonly (number | null)[]) => ids.flatMap((id) => byId.get(id ?? -1) ?? [])
-  return made.map(({ id, name, blurb, cover, company, start, places: stops, out }) => book(known(stops), known([start]), { key: `book-${id}`, kind: 'company', name, blurb, company, cover }, out))
+  return made.map(({ id, name, blurb, cover, company, start, places: stops, out }) => book(known(stops), known([start]), { key: `book-${id}`, kind: company ? 'company' : 'pass', name, blurb, company, cover }, out))
 }
 
 /** What a place has to do with the books: the ones given out there now, and the others it has a page in. */
@@ -100,19 +104,19 @@ export type ShownBook = { key: string; name: string; seal: { month: string; numb
 export const showBooks = (held: readonly HeldBook[]): ShownBook[] => held.map(({ key, name, seal }) => ({ key, name, seal: seal && { month: seal.on.slice(0, 7), number: seal.number } }))
 
 export const bookHref = (key: string): string => `${PASS_PATH}/books/${encodeURIComponent(key)}`
-/** The id of a company's book, by its key; null for the others. */
+/** The id of a book, by its key; null for what isn't one. */
 export const madeId = (key: string): number | null => (/^book-\d+$/.test(key) ? Number(key.slice(5)) : null)
 
-// ── What a company writes ────────────────────────────────────────────────────
+// ── What a book's maker writes ───────────────────────────────────────────────
 
-/** `out`: given out; `withdrawn`: not any more, by its keeper; `down`: taken away by an admin, and nobody sees it. */
-export const BOOK_STATES = ['out', 'withdrawn', 'down'] as const
+/** `draft`: being put together, and nobody but its maker sees it; `out`: given out; `withdrawn`: not any more, by its maker; `down`: taken away by an admin, and nobody sees it. */
+export const BOOK_STATES = ['draft', 'out', 'withdrawn', 'down'] as const
 export type BookState = (typeof BOOK_STATES)[number]
 
 /** Its title inside a sentence, "the … book" or "your … book": one that begins with "The" leaves that to the sentence. */
 export const saidName = (name: string): string => name.replace(/^the\s+(?=\S)/i, '')
 
-/** What its keeper does with one, at the desk. */
+/** What its maker does with one, at the desk. `reissue-book` gives out a draft too. */
 export type BookAct = 'make-book' | 'change-book' | 'withdraw-book' | 'reissue-book' | 'discard-book'
 export const BOOK_ACTS: readonly BookAct[] = ['make-book', 'change-book', 'withdraw-book', 'reissue-book', 'discard-book']
 
@@ -123,8 +127,8 @@ const isId = (value: unknown): value is number => typeof value === 'number' && N
 /** The places as kept, in their order, each once. */
 export const readStops = (value: unknown): number[] => (Array.isArray(value) ? [...new Set(value.filter(isId))] : [])
 
-/** The first thing wrong with a book as its company wrote it, by its field, or the book as it'll be kept. */
-export function readBook(sent: Record<string, unknown>): { words: BookWords } | { field: keyof BookWords; message: string } {
+/** The first thing wrong with a book as its maker wrote it, by its field, or the book as it'll be kept. `most`: the places it may have. */
+export function readBook(sent: Record<string, unknown>, most: number = BOOK_MOST): { words: BookWords } | { field: keyof BookWords; message: string } {
   const name = line(sent.name)
   if (name.length < 3 || !nameKey(name)) return { field: 'name', message: 'A book’s title has at least three characters.' }
   if (name.length > TITLE_MAX) return { field: 'name', message: `A book’s title has at most ${TITLE_MAX} characters.` }
@@ -134,7 +138,7 @@ export function readBook(sent: Record<string, unknown>): { words: BookWords } | 
   if (!isSign(sent.sign)) return { field: 'sign', message: `Choose what’s on its cover: ${Object.values(SIGNS).join(', ')}.` }
   const places = readStops(sent.places)
   if (places.length < BOOK_LEAST) return { field: 'places', message: `A book has at least ${BOOK_LEAST} places.` }
-  if (places.length > BOOK_MOST) return { field: 'places', message: `A book has at most ${BOOK_MOST} places.` }
+  if (places.length > most) return { field: 'places', message: `A book has at most ${most} places.` }
   if (!isId(sent.start)) return { field: 'start', message: 'Say where it’s picked up.' }
   return { words: { name, blurb: blurb || null, awning: sent.awning, sign: sent.sign, start: sent.start, places } }
 }

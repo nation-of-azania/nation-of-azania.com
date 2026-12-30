@@ -13,33 +13,32 @@ import type { CompanyBook, HeldBook as HeldRow } from '../payload-types'
 const ALL = { limit: 0, pagination: false as const, depth: 0 }
 const idOf = (value: number | { id: number } | null | undefined): number | null => (value == null ? null : typeof value === 'number' ? value : value.id)
 
-/** The companies' books, those that are down and those of struck companies left out. */
+/** The books people see: Azeegle Pass's own and the companies', without drafts, those that are down and those of struck companies. */
 export async function madeBooks(payload: Payload, req?: PayloadRequest): Promise<MadeBook[]> {
-  const { docs } = await payload.find({ collection: 'company-books', where: { state: { not_equals: 'down' } }, sort: 'name', ...ALL, req })
+  const { docs } = await payload.find({ collection: 'company-books', where: { state: { in: ['out', 'withdrawn'] } }, sort: 'name', ...ALL, req })
   if (!docs.length) return []
-  const companies = await payload.find({
-    collection: 'companies',
-    where: { and: [{ id: { in: [...new Set(docs.map(({ company }) => idOf(company)))] } }, { state: { in: ['registered', 'closed'] } }] },
-    ...ALL,
-    select: { name: true, slug: true, state: true },
-    req,
-  })
-  const byId = new Map(companies.docs.map((company) => [company.id, company]))
+  const ids = [...new Set(docs.flatMap(({ company }) => idOf(company) ?? []))]
+  const companies = ids.length
+    ? (await payload.find({ collection: 'companies', where: { and: [{ id: { in: ids } }, { state: { in: ['registered', 'closed'] } }] }, ...ALL, select: { name: true, slug: true, state: true }, req })).docs
+    : []
+  const byId = new Map(companies.map((company) => [company.id, company]))
   return docs.flatMap((book) => {
-    const company = byId.get(idOf(book.company) ?? -1)
+    const of = idOf(book.company)
+    if (of === null) return [madeOf(book, null)]
+    const company = byId.get(of)
     return company ? [madeOf(book, company)] : []
   })
 }
 
-const madeOf = (book: CompanyBook, { id, name, slug, state }: { id: number; name: string; slug: string; state: string }): MadeBook => ({
+const madeOf = (book: CompanyBook, company: { id: number; name: string; slug: string; state: string } | null): MadeBook => ({
   id: book.id,
   name: book.name,
   blurb: book.blurb || null,
   cover: { awning: book.awning, sign: book.sign },
-  company: { id, name, slug },
+  company: company && { id: company.id, name: company.name, slug: company.slug },
   start: idOf(book.start),
   places: readStops(book.places),
-  out: book.state === 'out' && state === 'registered',
+  out: book.state === 'out' && (!company || company.state === 'registered'),
 })
 
 /** Every book there is, by the map as it stands: what the pages work out from the map's data they've read already (./passPages.ts). */

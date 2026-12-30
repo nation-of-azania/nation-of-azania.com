@@ -8,18 +8,19 @@ import { getPassPlaces } from '@/lib/passPages'
 import type { Company } from '@/payload-types'
 
 /**
- * What the two pages for a company's stamp book share (./new, ./[id]): the
- * map's places for the form to search, which come with the page as it's
- * made so the desk itself stays light, and the page's head.
+ * What the two pages for a stamp book share (./new, ./[id]): the map's
+ * places for the form to search, which come with the page as it's made so
+ * the desk itself stays light, and the page's head. Without a company it's
+ * one of Azeegle Pass's own.
  */
-export async function bookFormData(payload: Payload, company: Company) {
-  const [{ places }, { docs }] = await Promise.all([
+export async function bookFormData(payload: Payload, company: Company | null) {
+  const [{ places }, docs] = await Promise.all([
     getPassPlaces(),
-    payload.find({ collection: 'places', where: { company: { equals: company.id } }, sort: 'name', limit: 0, pagination: false, depth: 0, overrideAccess: true, select: {} }),
+    company ? payload.find({ collection: 'places', where: { company: { equals: company.id } }, sort: 'name', limit: 0, pagination: false, depth: 0, overrideAccess: true, select: {} }).then((found) => found.docs) : [],
   ])
   const stampable = new Set(places.map(({ id }) => id))
   return {
-    company: { id: company.id, name: company.name, slug: company.slug, awning: company.awning as Awning, sign: company.sign as Sign },
+    company: company && { id: company.id, name: company.name, slug: company.slug, awning: company.awning as Awning, sign: company.sign as Sign },
     places,
     own: docs.map(({ id }) => id).filter((id) => stampable.has(id)),
   }

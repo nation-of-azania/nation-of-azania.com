@@ -1,5 +1,6 @@
 import { APIError, type Payload, type PayloadRequest } from 'payload'
 
+import { hasRole } from '../access'
 import { worldTowns } from '../access/standing'
 import { playerNames } from '../maps/cartography'
 import { mapEvent, mapPlace, spoken, type MapPlace } from '../maps/data'
@@ -45,7 +46,7 @@ async function stampsOf(payload: Payload, holder: number): Promise<Stamp[]> {
 
 const passOf = async (payload: Payload, user: User): Promise<Pass> => {
   const [stamps, reviews, books] = await Promise.all([stampsOf(payload, user.id), reviewsBy(payload, user.id), heldBooks(payload, user.id)])
-  return { player: playerNames(user)[0] ?? null, shown: user.passShown === true, stamps, reviews, books }
+  return { player: playerNames(user)[0] ?? null, shown: user.passShown === true, stamps, reviews, books, ...(hasRole(user, 'admin') ? { maker: true as const } : {}) }
 }
 
 /** The signed-in reader's own. */

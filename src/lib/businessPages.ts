@@ -232,6 +232,8 @@ export type Desk = {
   offered: CompanyMark[]
   /** Where they're named already, in companies someone else keeps: they may leave. */
   named: { tie: number; company: CompanyMark; kind: 'owner' | 'staff'; as: string; share: number | null; role: string | null }[]
+  /** For admins: Azeegle Pass's own stamp books, drafts among them. Null for everyone else. */
+  passBooks: DeskBook[] | null
   /** For admins: every company someone else keeps, struck ones too, the newest first. */
   ledger: LedgerLine[]
 }
@@ -244,7 +246,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
     payload.find({ collection: 'company-ties', sort: 'createdAt', ...ALL }),
     payload.find({ collection: 'places', where: { company: { exists: true } }, sort: 'name', ...ALL, select: { company: true, name: true } }),
     payload.find({ collection: 'press-licences', where: { and: [{ company: { exists: true } }, { state: { in: ['granted', 'suspended'] } }] }, sort: 'name', ...ALL, select: { company: true, name: true, home: true } }),
-    payload.find({ collection: 'company-books', where: { 'company.keeper': { equals: user.id } }, sort: 'createdAt', ...ALL }),
+    payload.find({ collection: 'company-books', where: admin ? { or: [{ 'company.keeper': { equals: user.id } }, { company: { exists: false } }] } : { 'company.keeper': { equals: user.id } }, sort: 'createdAt', ...ALL }),
   ])
   const held = books.docs.length ? (await payload.find({ collection: 'held-books', where: { key: { in: books.docs.map(({ id }) => `book-${id}`) }, holder: { exists: true } }, ...ALL, select: { key: true, sealedOn: true } })).docs : []
   const byId = new Map(all.docs.map((company) => [company.id, company]))
@@ -306,6 +308,7 @@ export async function getDesk(payload: Payload, user: User): Promise<Desk> {
     asked: others.filter(({ agreed }) => !agreed).map(({ line }) => line),
     offered: all.docs.filter((company) => company.state === 'registered' && isMe(company.offeredTo)).map(markOf),
     named: others.filter(({ agreed }) => agreed).map(({ line }) => line),
+    passBooks: admin ? books.docs.filter((book) => idOf(book.company) === null).map((book) => deskBook(book, held)) : null,
     ledger: theirs.map((company) => ({
       ...markOf(company),
       state: company.state,

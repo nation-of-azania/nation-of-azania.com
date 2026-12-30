@@ -19,7 +19,8 @@ export const dynamic = 'force-dynamic'
 const SAID: Record<string, string> = {
   founded: 'Registered. It’s in the register and on the street now.',
   changed: 'Saved. The words are changed.',
-  'book-made': 'The book is given out. Whoever stands where it’s picked up and presses gets one.',
+  'book-made': 'The book is given out. Whoever stands where it’s handed over and presses gets one.',
+  'book-draft': 'Kept as a draft. Nobody else sees it until you give it out.',
   'book-changed': 'Saved. The book is changed.',
 }
 

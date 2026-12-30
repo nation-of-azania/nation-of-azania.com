@@ -55,7 +55,7 @@ const ABOUT_STAMP = 'Stand here in the game and press “I’m here”: the plac
 export type BooksHere = { given: StampBook[]; within: StampBook[] }
 const NO_BOOKS: BooksHere = { given: [], within: [] }
 
-/** "Oasis", "Oasis and Stargates", "Oasis, Stargates and Tea Tour". */
+/** "One", "One and Two", "One, Two and Three". */
 const listed = (names: string[]): string => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
 const people = (count: number): string =>

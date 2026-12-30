@@ -1837,7 +1837,7 @@ export interface CompanyTie {
   createdAt: string;
 }
 /**
- * Tours that companies put together for Azeegle Pass. They write their own at /business/desk. To take one away, set it to “Taken down”: then nobody sees it, not even those who have it.
+ * Azeegle Pass’s own books, and the tours companies put together. Both are easier to write at /business/desk. To take one away, set it to “Taken down”: then nobody sees it, not even those who have it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "company-books".
@@ -1845,8 +1845,11 @@ export interface CompanyTie {
 export interface CompanyBook {
   id: number;
   name: string;
-  company: number | Company;
-  state: 'out' | 'withdrawn' | 'down';
+  /**
+   * Whose tour it is. Empty: one of Azeegle Pass’s own.
+   */
+  company?: (number | null) | Company;
+  state: 'draft' | 'out' | 'withdrawn' | 'down';
   blurb?: string | null;
   awning: 'sea' | 'lamp' | 'sky' | 'deep' | 'coral' | 'blossom' | 'leaf' | 'clay' | 'plum';
   sign:
@@ -1873,7 +1876,7 @@ export interface CompanyBook {
     | 'chest'
     | 'key';
   /**
-   * One of its places, or one of the company’s own.
+   * One of its places, or one of the company’s own. One of Azeegle Pass’s own books: anywhere.
    */
   start?: (number | null) | Place;
   /**

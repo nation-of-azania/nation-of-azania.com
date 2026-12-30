@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { placeHref } from '../maps/url'
 import { PASS_PATH } from '../pass/pass'
 
-/** The pages that show a company's book, each made again on its next visit: the pass, the books' own, the register's, and those of `places`, by id. */
+/** The pages that show a book, each made again on its next visit: the pass, the books' own, the register's, and those of `places`, by id. */
 export function remakeBooks(places: readonly unknown[] = []): void {
   try {
     revalidatePath(PASS_PATH)

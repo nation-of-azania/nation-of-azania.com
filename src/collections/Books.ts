@@ -3,13 +3,13 @@ import type { CollectionAfterChangeHook, CollectionBeforeDeleteHook, CollectionC
 import { hasRole, isAdmin, type Role } from '../access'
 import { AWNINGS, SIGNS } from '../business/rules'
 import { remakeBooks } from '../lib/remakeBooks'
-import { BLURB_MAX, BOOK_LEAST, BOOK_MOST, BOOK_STATES, readStops, TITLE_MAX, type BookState } from '../pass/books'
+import { BLURB_MAX, BOOK_LEAST, BOOK_MOST, BOOK_STATES, OWN_MOST, readStops, TITLE_MAX, type BookState } from '../pass/books'
 
 /**
- * The stamp books companies put together for Azeegle Pass
- * (src/pass/books.ts), and which books are in whose pass. Keepers write
- * theirs at the desk (src/lib/companyBooks.ts), which knows the rules; here,
- * in the admin and over the API, only admins do.
+ * The stamp books of Azeegle Pass (src/pass/books.ts), its own and those
+ * companies put together, and which books are in whose pass. They're written
+ * at the desk (src/lib/companyBooks.ts), which knows the rules; here, in the
+ * admin and over the API, only admins do.
  */
 
 const options = <T extends string>(labels: Record<T, string>) => (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ label, value }))
@@ -33,7 +33,7 @@ export const CompanyBooks: CollectionConfig = {
     group: 'Azeegle Business',
     hidden: ({ user }) => !hasRole(user as { role?: Role | null }, 'admin'),
     defaultColumns: ['name', 'company', 'state'],
-    description: 'Tours that companies put together for Azeegle Pass. They write their own at /business/desk. To take one away, set it to “Taken down”: then nobody sees it, not even those who have it.',
+    description: 'Azeegle Pass’s own books, and the tours companies put together. Both are easier to write at /business/desk. To take one away, set it to “Taken down”: then nobody sees it, not even those who have it.',
   },
   // Pages read them past this, with the ones that are down left out.
   access: { read: isAdmin, create: isAdmin, update: isAdmin, delete: isAdmin },
@@ -49,8 +49,8 @@ export const CompanyBooks: CollectionConfig = {
   },
   fields: [
     { name: 'name', type: 'text', label: 'Title', required: true, maxLength: TITLE_MAX },
-    { name: 'company', type: 'relationship', relationTo: 'companies', required: true, index: true },
-    { name: 'state', type: 'select', required: true, defaultValue: 'out', options: options({ out: 'Given out', withdrawn: 'Withdrawn', down: 'Taken down' } satisfies Record<(typeof BOOK_STATES)[number], string>) as { label: string; value: BookState }[], admin: { position: 'sidebar' } },
+    { name: 'company', type: 'relationship', relationTo: 'companies', index: true, admin: { description: 'Whose tour it is. Empty: one of Azeegle Pass’s own.' } },
+    { name: 'state', type: 'select', required: true, defaultValue: 'draft', options: options({ draft: 'Draft, nobody sees it', out: 'Given out', withdrawn: 'Withdrawn', down: 'Taken down' } satisfies Record<(typeof BOOK_STATES)[number], string>) as { label: string; value: BookState }[], admin: { position: 'sidebar' } },
     { name: 'blurb', type: 'textarea', maxLength: BLURB_MAX },
     {
       type: 'row',
@@ -59,14 +59,15 @@ export const CompanyBooks: CollectionConfig = {
         { name: 'sign', type: 'select', label: 'On the cover', required: true, defaultValue: 'sun', options: options(SIGNS), admin: { width: '50%' } },
       ],
     },
-    { name: 'start', type: 'relationship', relationTo: 'places', label: 'Picked up at', admin: { description: 'One of its places, or one of the company’s own.' } },
+    { name: 'start', type: 'relationship', relationTo: 'places', label: 'Picked up at', admin: { description: 'One of its places, or one of the company’s own. One of Azeegle Pass’s own books: anywhere.' } },
     {
       name: 'places',
       type: 'json',
       required: true,
-      validate: (value: unknown) => {
+      validate: (value: unknown, { data }: { data: { company?: unknown } }) => {
         const stops = readStops(value)
-        return (Array.isArray(value) && value.length === stops.length && stops.length >= BOOK_LEAST && stops.length <= BOOK_MOST) || `${BOOK_LEAST} to ${BOOK_MOST} places, by their numbers on the map, each once: [12, 7, 30].`
+        const most = data?.company ? BOOK_MOST : OWN_MOST
+        return (Array.isArray(value) && value.length === stops.length && stops.length >= BOOK_LEAST && stops.length <= most) || `${BOOK_LEAST} to ${most} places, by their numbers on the map, each once: [12, 7, 30].`
       },
       admin: { description: 'Its places in order, by their numbers on the map.' },
     },

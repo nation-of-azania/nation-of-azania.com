@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { useMediaQuery } from '@/components/maps/hooks'
+import { DESK_PATH } from '@/business/rules'
 import { eventHref, placeHref } from '@/maps/url'
 import { bookHref, progressOf, saidName, type HeldBook, type ShownBook, type StampBook } from '@/pass/books'
 import { hashOf, kindLabel, PAPER, seedOf, shapeOf, spokenDate, type StampShape } from '@/pass/look'
@@ -47,7 +48,7 @@ type Leaf = { kind: 'title' } | { kind: 'start' } | { kind: 'blank' } | { kind: 
 
 /** A book in the pass, one's own or shown: when it was picked up (one's own only) and its seal, by the day or the month. */
 type Shelved = { key: string; name: string; since: string | null; seal: { when: string; number: number } | null }
-/** With the book as it is now (none once its town or tour is gone) and how full it is. */
+/** With the book as it is now (none once it’s no longer made) and how full it is. */
 type Mine = Shelved & { book: StampBook | null; places: number[]; stamped: number[] }
 const ownBook = ({ key, name, on, seal }: HeldBook): Shelved => ({ key, name, since: on, seal: seal && { when: seal.on, number: seal.number } })
 const shownBook = ({ key, name, seal }: ShownBook): Shelved => ({ key, name, since: null, seal: seal && { when: seal.month, number: seal.number } })
@@ -216,7 +217,7 @@ export function Book({ places, books, shown }: BookProps) {
                   <div className="absolute inset-0 flex flex-col items-center justify-center px-[12%] text-center">
                     <BookCover book={{ key: view, name: leaf.name }} className="w-[34%]" hidden state={set?.seal ? 'sealed' : 'held'} number={set?.seal?.number} />
                     <p className="mt-5 text-[15px] leading-relaxed">
-                      {view.startsWith('town-') ? 'Its town is gone from the map' : 'Its tour is no longer made'}, and its pages went with it. The book is still {shown ? 'theirs' : 'yours'}, and so is every stamp that was in it.
+                      It’s no longer made, and its pages went with it. The book is still {shown ? 'theirs' : 'yours'}, and so is every stamp that was in it.
                     </p>
                   </div>
                 ) : null}
@@ -263,6 +264,15 @@ export function Book({ places, books, shown }: BookProps) {
           places={places}
           who={specimen ? 'nobody' : shown ? shown.player : pass?.player ? 'me' : null}
         />
+      ) : null}
+      {/* For an admin alone, and only once the server has said so: the way to where Azeegle Pass's own books are made. It stands here whether or not there's a shelf above. */}
+      {!shown && status === 'here' && pass?.maker ? (
+        <p className="mt-8 text-[15px] leading-relaxed">
+          You’re one of the admins who make Azeegle Pass’s own stamp books.{' '}
+          <Link className="inline-flex min-h-11 items-center font-semibold text-azeegle-sea underline underline-offset-4" href={`${DESK_PATH}#pass-books`} prefetch={false}>
+            Go to the books at the desk
+          </Link>
+        </p>
       ) : null}
       <Held mine={!shown} onClose={() => setHeld(null)} stamp={held} />
     </div>
@@ -469,7 +479,7 @@ function StartPage({ places, player }: { places: PassPlace[]; player: string | n
     <div className="absolute inset-0 flex flex-col px-[8%] pb-[6%] pt-[8%]">
       <p className="font-azeegle text-[1.45rem] font-semibold leading-[1.1] md:text-[1.7rem]">Nothing stamped yet. Good: the first one is the best one.</p>
       <ol className="mt-3 space-y-1.5 text-[14px] leading-snug md:text-[15px]">
-        {['Go somewhere in the game. A café, a stargate, a town hall.', 'Open that place on Azeegle Maps.', 'Standing there, press Stamp my pass.'].map((step, index) => (
+        {['Go somewhere in the game. A café, a stargate, a town hall.', 'Open that place on Azeegle Maps.', 'Standing there, press “I’m here”.'].map((step, index) => (
           <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-1.5" key={step}>
             <span aria-hidden="true" className="font-typewriter font-bold" style={{ color: PAPER.mute }}>
               {index + 1}.
@@ -627,9 +637,6 @@ function clueOf(book: StampBook, places: Map<number, PassPlace>): string {
   const starts = book.starts.flatMap((id) => places.get(id) ?? [])
   const [first] = starts
   if (!first) return 'Nobody is giving it out just now.'
-  const anywhere = starts.length > 1 && starts.length === book.places.length - book.building.length
-  if (book.kind === 'theme') return `Any ${book.key === 'stargates' ? 'stargate or Nether portal' : 'of its places'} hands it over: the first you stamp.`
-  if (book.kind === 'town') return anywhere ? `${book.name} has no town hall yet, so any place there hands it over.` : `Ask at ${starts.slice(0, 3).map(({ name }) => name).join(' or ')}.`
   return `Ask at ${first.name}${first.townName ? `, ${first.townName}` : ''}.${book.company ? ` A tour by ${book.company.name}.` : ''}`
 }
 
@@ -705,7 +712,7 @@ function Shelf({ books, places, mine, inked, has, who, onOpen }: { books: StampB
                     ) : null}
                   </>
                 ) : (
-                  <span className="text-[14px] opacity-80">{one.key.startsWith('town-') ? 'Its town is gone from the map' : 'Its tour is no longer made'}</span>
+                  <span className="text-[14px] opacity-80">It’s no longer made</span>
                 )}
               </p>
               {one.book ? (

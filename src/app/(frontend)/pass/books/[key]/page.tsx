@@ -10,7 +10,7 @@ import { PassShell } from '@/components/pass/Shell'
 import type { BookCounts } from '@/lib/books'
 import { getBookCounts, getPassPlaces } from '@/lib/passPages'
 import { placeHref } from '@/maps/url'
-import { bookHref, BOOK_LEAST, type StampBook } from '@/pass/books'
+import { bookHref, type StampBook } from '@/pass/books'
 import { PASS_PATH, type PassPlace } from '@/pass/pass'
 
 /**
@@ -39,13 +39,10 @@ const Count = (n: number, one: string, more?: string) => count(n, one, more).rep
 
 /** What a book is, in a sentence, where its maker wrote none. */
 function about(book: StampBook, n: number): string {
-  if (book.kind === 'town') return `Every place in ${book.name} that has a stamp: ${count(n, 'place')} just now. Towns grow, and so does the book.`
-  if (book.key === 'stargates') return `Every stargate and Nether portal on the map of Azania, ${count(n, 'gate')} just now. You arrive at once. Collecting them takes longer.`
-  if (book.kind === 'theme') return `${book.name}, wherever in Azania they are: ${count(n, 'place')} just now.`
-  return `A tour of ${count(book.places.length, 'place')}, put together by ${book.company?.name ?? 'a company'}.`
+  return book.company ? `A tour of ${count(n, 'place')}, put together by ${book.company.name}.` : `${Count(n, 'place')} to visit, chosen by Azeegle Pass.`
 }
 
-const kindOf = (book: StampBook) => (book.kind === 'town' ? 'A town’s book' : book.kind === 'theme' ? 'A theme book' : 'A company’s tour')
+const kindOf = (book: StampBook) => (book.kind === 'pass' ? 'Azeegle Pass’s own' : 'A company’s tour')
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await find((await params).key)
@@ -71,53 +68,29 @@ const LINK = 'font-semibold text-azeegle-sea underline decoration-azeegle-shoal 
 const PRESS =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-azeegle-sea bg-azeegle-sea px-5 py-1.5 text-center font-azeegle text-[1.0625rem] font-medium text-white transition-colors hover:border-azeegle-deep hover:bg-azeegle-deep'
 
-/** Where it's handed over: the one place, a few by name, or any of its own. */
+/** Where it's handed over: one place, a stop of the book's or not. */
 function PickUp({ book, places }: { book: StampBook; places: Map<number, PassPlace> }) {
-  const starts = book.starts.flatMap((id) => places.get(id) ?? [])
-  if (!book.out || !starts.length) {
+  const start = book.starts.flatMap((id) => places.get(id) ?? [])[0]
+  if (!book.out || !start) {
     return (
       <div className="mt-5 max-w-xl rounded-xl border-2 border-dashed border-azeegle-ink/40 bg-white/70 px-4 py-3 leading-relaxed">
-        {book.kind === 'company' ? (
-          <>
-            <strong className="font-semibold">It isn’t given out just now.</strong> Whoever has it keeps it, and can still fill it and have it sealed.
-          </>
-        ) : (
-          <>
-            <strong className="font-semibold">It isn’t given out yet.</strong> A book needs {BOOK_LEAST} finished places, and this has {count(book.places.length - book.building.length, 'place')}. We’re as impatient as you
-            are.
-          </>
-        )}
+        <strong className="font-semibold">It isn’t given out just now.</strong> Whoever has it keeps it, and can still fill it and have it sealed.
       </div>
     )
   }
-  const anywhere = starts.length > 1 && starts.length === book.places.length - book.building.length
-  const named = starts.slice(0, 3)
   return (
     <div className="mt-5 max-w-xl">
       <p className="text-lg leading-relaxed [overflow-wrap:anywhere]">
-        <strong className="font-semibold">Picked up</strong>{' '}
-        {anywhere ? (
-          'at any of its places: the first one you stamp hands it over.'
-        ) : (
-          <>
-            at{' '}
-            {named.map((place, index) => (
-              <span key={place.id}>
-                {index ? (index === named.length - 1 && starts.length <= 3 ? ' or ' : ', ') : ''}
-                <Link className={LINK} href={placeHref(place.id)} prefetch={false}>
-                  {place.name}
-                </Link>
-              </span>
-            ))}
-            {starts.length > 3 ? ` or ${count(starts.length - 3, 'other place')}` : ''}
-            {starts.length === 1 && starts[0].townName ? ` in ${starts[0].townName}` : ''}.
-          </>
-        )}{' '}
-        Stand there in the game and press “I’m here”.
+        <strong className="font-semibold">Picked up</strong> at{' '}
+        <Link className={LINK} href={placeHref(start.id)} prefetch={false}>
+          {start.name}
+        </Link>
+        {start.townName ? ` in ${start.townName}` : ''}
+        {book.places.includes(start.id) ? '' : ', which isn’t one of its stops'}. Stand there in the game and press “I’m here”.
       </p>
       <p className="mt-4">
-        <Link className={PRESS} href={placeHref(starts[0].id)} prefetch={false}>
-          {anywhere ? 'Find one on the map' : 'Show it on the map'} <span aria-hidden="true">→</span>
+        <Link className={PRESS} href={placeHref(start.id)} prefetch={false}>
+          Show it on the map <span aria-hidden="true">→</span>
         </Link>
       </p>
     </div>

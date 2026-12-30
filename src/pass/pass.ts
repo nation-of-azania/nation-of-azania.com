@@ -56,6 +56,8 @@ export type Pass = {
   stamps: Stamp[]
   /** What they've made of the places, for their own eyes: the stars they gave, or until when (in ms) they may still write a review. */
   reviews: { place: number; stars: number | null; until: number | null }[]
+  /** They put Azeegle Pass's own stamp books together (admins): a way to the desk is shown them, and nobody else. */
+  maker?: true
   /** In the order they were picked up (./books.ts). */
   books: HeldBook[]
 }

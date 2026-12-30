@@ -14,7 +14,8 @@ import { bookCounts, madeBooks } from '../src/lib/books'
 import { doBusiness, type BusinessAct } from '../src/lib/business'
 import { doPass, ownPass, shownPass } from '../src/lib/pass'
 import type { LivePlayers } from '../src/maps/players'
-import { BOOK_MOST, BOOKS_MAX, booksAt, booksOf, progressOf, readBook, saidName, showBooks, type MadeBook } from '../src/pass/books'
+import { getDesk } from '../src/lib/businessPages'
+import { BOOK_MOST, BOOKS_MAX, OWN_MOST, booksAt, booksOf, progressOf, readBook, saidName, showBooks, type MadeBook } from '../src/pass/books'
 import type { PassAct } from '../src/pass/pass'
 import type { User } from '../src/payload-types'
 
@@ -35,6 +36,7 @@ const tour: MadeBook = { id: 3, name: 'The Long Way', blurb: null, cover: { awni
 const inTown: MadeBook = { ...tour, id: 4, name: 'Bigtown', start: 1, places: [1, 2, 4, 5] }
 check(booksOf(map1, []).length === 0, 'no book comes of itself: somebody makes each one')
 const books = booksOf(map1, [inTown, tour])
+check(same(booksOf(map1, [{ ...tour, company: null, start: 1 }]).map(({ kind, company, starts }) => [kind, company, starts]), [['pass', null, [1]]]) && books[0].kind === 'company', 'one of no company is Azeegle Pass’s own, and may be picked up away from its places')
 check(same(books.map(({ key, out, starts, places }) => [key, out, starts, places]), [['book-4', true, [1], [1, 2, 4, 5]], ['book-3', true, [6], [8, 2, 6]]]),
   'a tour keeps its order, without homes or what’s gone')
 check(same(books[0].building, [5]), 'and knows what’s still being built')
@@ -96,7 +98,7 @@ try {
   const key = `book-${id}`
   undo.push(() => payload.delete({ collection: 'held-books', where: { key: { equals: key } } }).catch(() => null))
   const other = (await desk(ann, 'make-book', { ...book, name: `Office ${mark}`, start: office.id })).book!
-  check((await madeBooks(payload)).filter(({ company: { id: of } }) => of === company.id).every(({ out }) => out), 'it’s given out at once, at a place of the tour or of the company’s own')
+  check((await madeBooks(payload)).filter(({ company: of }) => of?.id === company.id).every(({ out }) => out), 'it’s given out at once, at a place of the tour or of the company’s own')
   for (let n = 2; n < BOOKS_MAX; n++) await desk(ann, 'make-book', { ...book, name: `Extra ${n} ${mark}`, start: office.id })
   check((await refused(desk(ann, 'make-book', book))) === 429, `${BOOKS_MAX} books at most`)
 
@@ -144,11 +146,31 @@ try {
   const forged = await payload.create({ collection: 'held-books', data: { holder: ann.id, key: 'book-1', name: 'x', on: '2020-01-01' }, overrideAccess: false, user: ann as never }).then(() => true, () => false)
   check(!forged, 'and nobody gives themselves one')
 
+  // Azeegle Pass's own
+  const plan = { name: `Ours ${mark}`, blurb: '', awning: 'plum', sign: 'sun', start: far.id, places: [one.id, two.id, three.id] }
+  check(same([await refused(desk(ann, 'make-book', plan)), await refused(desk(null, 'make-book', plan))], [403, 401]), 'only admins put one of Azeegle Pass’s own together')
+  const made = await desk(admin, 'make-book', { ...plan, draft: true })
+  const ours = made.book!
+  undo.unshift(() => payload.delete({ collection: 'company-books', id: ours }).catch(() => null))
+  undo.unshift(() => payload.delete({ collection: 'held-books', where: { key: { equals: `book-${ours}` } } }).catch(() => null))
+  const seen = async () => (await madeBooks(payload)).some(({ id: of }) => of === ours)
+  check(made.company === null && !(await seen()) && !(await press(cat, far)).books, 'made as a draft: nobody sees it, and nobody is handed it')
+  const listed = async (user: NonNullable<Asker>) => (await getDesk(payload, user as never)).passBooks?.filter(({ id: of }) => of === ours).map(({ state, held }) => [state, held]) ?? null
+  check(same(await listed(admin), [['draft', 0]]) && (await listed(ann)) === null, 'but admins, on their desk')
+  check(same([await refused(desk(ann, 'change-book', { ...plan, book: ours })), await refused(desk(ann, 'reissue-book', { book: ours })), await refused(desk(ann, 'discard-book', { book: ours })), await refused(desk(admin, 'withdraw-book', { book: ours }))], [403, 403, 403, 409]), 'nobody else changes it, gives it out or throws it away, and a draft can’t be withdrawn')
+  await desk(admin, 'change-book', { ...plan, book: ours, blurb: 'Bring a hat.' })
+  check(!(await seen()), 'saved again, it’s still a draft')
+  await desk(admin, 'change-book', { ...plan, book: ours, give: true })
+  check((await seen()) && (await press(cat, far)).books?.got[0]?.name === plan.name && same(await listed(admin), [['out', 1]]), 'given out, it’s handed over where they said, though that’s none of its places')
+  const long = readBook({ ...words, places: Array.from({ length: OWN_MOST }, (_, i) => i + 1) }, OWN_MOST)
+  check('words' in long && 'field' in readBook({ ...words, places: Array.from({ length: OWN_MOST }, (_, i) => i + 1) }), `and it may have ${OWN_MOST} places, for a whole town`)
+  check((await own(admin)).maker === true && !('maker' in (await own(ann))), 'the pass knows who puts them together')
+
   // Going
   await desk(ann, 'close', { id: company.id })
-  check((await madeBooks(payload)).filter(({ company: { id: of } }) => of === company.id).every(({ out }) => !out), 'a closed company gives out none')
+  check((await madeBooks(payload)).filter(({ company: of }) => of?.id === company.id).every(({ out }) => !out), 'a closed company gives out none')
   await payload.delete({ collection: 'companies', id: company.id })
-  check((await payload.count({ collection: 'company-books', where: { name: { contains: mark } } })).totalDocs === 0 && (await own(bob)).books.length === 1 && (await own(ann)).books.length === 0, 'gone with the company, the filled ones stay in their passes')
+  check((await payload.count({ collection: 'company-books', where: { and: [{ name: { contains: mark } }, { id: { not_equals: ours } }] } })).totalDocs === 0 && (await own(bob)).books.length === 1 && (await own(ann)).books.length === 0, 'gone with the company, the filled ones stay in their passes')
   await payload.delete({ collection: 'users', id: bob.id })
   const { docs: left } = await payload.find({ collection: 'held-books', where: { and: [{ key: { equals: key } }, { holder: { exists: false } }] } })
   check(left.some(({ number }) => number === 1) && left.every(({ on, sealedOn, number }) => on === '-' && !sealedOn && number), 'an account’s books go with it, all but the bare number of a sealed one')

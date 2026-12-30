@@ -1,15 +1,15 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 
 import { AWNING_COLOUR, INK, SIGN_PATH } from '@/components/business/look'
-import { ICONS } from '@/maps/icons'
 import type { StampBook } from '@/pass/books'
-import { fitName, inkOf, isLatin, PAPER, widthOf } from '@/pass/look'
+import { fitName, isLatin, PAPER, widthOf } from '@/pass/look'
 
 /**
  * A stamp book of Azeegle Pass as a thing to hold (src/pass/books.ts): a
- * small clothbound book, its title on a paper label. A town's is bound in
- * the town's ink, a theme's has a look of its own, and a company's tour
- * hangs the company's awning over its sign.
+ * small clothbound book, its title on a paper label, in the cloth and with
+ * the sign its maker chose. One of Azeegle Pass's own carries the sign in a
+ * sun, as Azeegle's name does; a company's tour hangs the shop's awning
+ * over its sign in the window.
  *
  * How to use it: give it the book and a width, and it keeps its shape
  * (5 by 7, a little more for the ribbon):
@@ -19,8 +19,8 @@ import { fitName, inkOf, isLatin, PAPER, widthOf } from '@/pass/look'
  *   <BookCover book={book} className="w-24" state="held" />        in a pass: a ribbon marks the place
  *   <BookCover book={book} className="w-24" state="sealed" number={seal.number} />   full: its seal and number
  *
- * `book` is any StampBook, or as little as { key, name } for one whose town
- * or tour is gone (a HeldBook): the kind is read from the key. It says its
+ * `book` is any StampBook, or as little as { key, name } for one that's no
+ * longer made (a HeldBook): that one is bound in plain slate. It says its
  * name and state to a screen reader; where the name stands beside it, pass
  * `hidden`. One SVG with no filters, drawn by the server too, and legible
  * from a 3 rem thumbnail to a hero.
@@ -43,19 +43,15 @@ export type BookCoverProps = {
 const SANS = 'var(--font-encode)'
 const LAMP = '#f6a81f'
 
-/** The themes' own cloth and foil; a theme not drawn yet is bound in plain slate. */
-const THEME_LOOK: Record<string, { cloth: string; foil: string }> = {
-  stargates: { cloth: '#10293f', foil: '#cfe6f3' },
-}
+/** One that's no longer made has no cloth of its own left. */
+const SLATE = { cloth: '#2e333c', foil: PAPER.page }
 
-export const coverKind = (book: CoverBook): StampBook['kind'] => book.kind ?? (book.key.startsWith('town-') ? 'town' : book.key.startsWith('book-') ? 'company' : 'theme')
+export const coverKind = (book: CoverBook): StampBook['kind'] => book.kind ?? (book.company ? 'company' : 'pass')
 
 /** What a cover is bound in: the cloth, and what's printed on it. */
 export function coverInks(book: CoverBook): { cloth: string; foil: string } {
-  const kind = coverKind(book)
-  if (kind === 'town') return { cloth: inkOf(book.name), foil: PAPER.page }
-  if (kind === 'theme') return THEME_LOOK[book.key] ?? { cloth: '#2e333c', foil: PAPER.page }
-  const { stripe, pale } = AWNING_COLOUR[book.cover?.awning ?? 'sea'] ?? AWNING_COLOUR.sea
+  if (!book.cover) return SLATE
+  const { stripe, pale } = AWNING_COLOUR[book.cover.awning] ?? AWNING_COLOUR.sea
   return { cloth: stripe, foil: pale ? INK : '#fff' }
 }
 
@@ -96,16 +92,16 @@ const SEAL = (() => {
   return `M${at(0)}${Array.from({ length: bumps }, (_, index) => `A5.6 5.6 0 0 1 ${at((index + 1) % bumps)}`).join('')}Z`
 })()
 
-/** The nine chevrons round a stargate's ring. */
-const CHEVRONS = Array.from({ length: 9 }, (_, index) => {
-  const angle = (2 * Math.PI * index) / 9 - Math.PI / 2
-  return { x: 38 * Math.cos(angle), y: 38 * Math.sin(angle), turn: (angle * 180) / Math.PI + 90 }
-})
+/** The rays of the sun on one of Azeegle Pass's own, long and short by turns. */
+const RAYS = Array.from({ length: 24 }, (_, index) => {
+  const angle = (2 * Math.PI * index) / 24
+  const point = (r: number) => `${(r * Math.cos(angle)).toFixed(1)} ${(r * Math.sin(angle)).toFixed(1)}`
+  return `M${point(35)}L${point(index % 2 ? 40 : 45)}`
+}).join('')
 
 /** What's on the cloth above the label, around 0,0: 100 across and 92 high at most. */
-function Emblem({ book, foil, ghost, id }: { book: CoverBook; foil: string; ghost: boolean; id: string }): ReactNode {
+function Emblem({ book, foil, ghost }: { book: CoverBook; foil: string; ghost: boolean }): ReactNode {
   const kind = coverKind(book)
-  const line = { fill: 'none', stroke: foil, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   if (kind === 'company') {
     const sign = SIGN_PATH[book.cover?.sign ?? 'book'] ?? SIGN_PATH.book
     return (
@@ -118,49 +114,23 @@ function Emblem({ book, foil, ghost, id }: { book: CoverBook; foil: string; ghos
       </>
     )
   }
-  if (book.key === 'stargates') {
-    return (
-      <>
-        {/* The ring with its nine chevrons, the pool inside, and the steps up to it. */}
-        <circle fill={ghost ? 'none' : '#7cc0e6'} fillOpacity={0.5} r={27} />
-        <circle {...line} r={38} strokeWidth={3} />
-        <circle {...line} r={27} strokeWidth={1.5} />
-        <path {...line} d="M-14-4Q-7-10 0-4T14-4M-14 8Q-7 2 0 8T14 8" strokeWidth={1.8} />
-        {CHEVRONS.map(({ x, y, turn }, index) => (
-          <path d="M-4.5-4.5H4.5L0 4.5Z" fill={ghost ? 'none' : foil} key={index} stroke={foil} strokeLinejoin="round" strokeWidth={1.2} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(0)})`} />
-        ))}
-        <path {...line} d="M-26 44H26M-36 50H36" strokeWidth={2.5} />
-      </>
-    )
-  }
-  const glyph = ICONS[kind === 'town' ? 'townhall' : 'other']
-  const arc = (r: number, sweep: 0 | 1) => `M${-r} 0A${r} ${r} 0 0 ${sweep} ${r} 0`
+  const sign = book.cover ? (SIGN_PATH[book.cover.sign] ?? SIGN_PATH.sun) : null
   return (
     <>
-      {/* A town's medallion: its hall, in a ring. */}
-      <circle {...line} r={44} strokeWidth={3} />
-      <circle {...line} r={27} strokeWidth={1.5} />
-      <path d={arc(32.5, 1)} fill="none" id={`${id}a`} />
-      <path d={arc(39, 0)} fill="none" id={`${id}b`} />
-      <text fill={foil} fontFamily={SANS} fontSize={8.5} fontWeight={800} style={{ letterSpacing: '0.2em' }} textAnchor="middle">
-        <textPath href={`#${id}a`} startOffset="50%">
-          {kind === 'town' ? 'TOWN BOOK' : 'STAMP BOOK'}
-        </textPath>
-      </text>
-      <text fill={foil} fontFamily={SANS} fontSize={8.5} fontWeight={800} style={{ letterSpacing: '0.2em' }} textAnchor="middle">
-        <textPath href={`#${id}b`} startOffset="50%">
-          AZANIA
-        </textPath>
-      </text>
-      <circle cx={-35.5} cy={0} fill={foil} r={1.8} />
-      <circle cx={35.5} cy={0} fill={foil} r={1.8} />
-      <path {...line} d={glyph.d} fill={glyph.fill ? foil : 'none'} strokeWidth={1.7} transform="translate(-17 -18) scale(1.42)" />
+      {/* Azeegle's sun, and in it the book's sign on the pass's own paper. */}
+      <path d={RAYS} fill="none" stroke={foil} strokeLinecap="round" strokeWidth={3} />
+      <circle fill={ghost ? 'none' : PAPER.page} r={30} stroke={ghost ? foil : INK} strokeWidth={2.5} />
+      {ghost ? null : <circle fill="none" r={25.5} stroke={INK} strokeDasharray="1.5 3.2" strokeLinecap="round" strokeWidth={1.2} />}
+      {sign ? (
+        <path d={sign} fill="none" stroke={ghost ? foil : INK} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.3} transform="scale(1.3)" />
+      ) : (
+        <circle fill={ghost ? 'none' : INK} r={5} stroke={ghost ? foil : 'none'} strokeWidth={2} />
+      )}
     </>
   )
 }
 
 export function BookCover({ book, state, number, className, style, hidden }: BookCoverProps) {
-  const id = useId()
   const kind = coverKind(book)
   const ghost = state === 'unfound'
   const inks = coverInks(book)
@@ -170,7 +140,7 @@ export function BookCover({ book, state, number, className, style, hidden }: Boo
   const lead = title.size * 1.1
   const top = 181 - ((title.lines.length - 1) * lead) / 2
   const company = kind === 'company'
-  const foot = company ? (book.company?.name ?? 'A tour').toUpperCase() : kind === 'theme' ? 'THEME BOOK' : 'AZEEGLE PASS'
+  const foot = company ? (book.company?.name ?? 'A tour').toUpperCase() : 'STAMP BOOK'
   const says = `${book.name}: a stamp book${state === 'sealed' ? `, sealed${number ? `, number ${number}` : ''}` : state === 'held' ? ', picked up' : ghost ? ', not picked up yet' : ''}`
   const naming = hidden ? ({ 'aria-hidden': true } as const) : ({ role: 'img', 'aria-label': says } as const)
   const board = 'M12 6H182A8 8 0 0 1 190 14V248A8 8 0 0 1 182 256H12A4 4 0 0 1 8 252V10A4 4 0 0 1 12 6Z'
@@ -219,11 +189,11 @@ export function BookCover({ book, state, number, className, style, hidden }: Boo
         ) : (
           <>
             <path d="M38 16H180V246H38Z" fill="none" opacity={0.55} stroke={foil} strokeWidth={1.2} />
-            {kind === 'theme' ? <Words fill={foil} max={120} size={8} spacing={0.24} text="AZEEGLE PASS" weight={800} x={109} y={32} /> : null}
+            <Words fill={foil} max={120} size={8} spacing={0.24} text="AZEEGLE PASS" weight={800} x={109} y={33} />
           </>
         )}
-        <g transform={`translate(109 ${company ? 96 : kind === 'theme' ? 90 : 84})`}>
-          <Emblem book={book} foil={foil} ghost={ghost} id={id} />
+        <g transform={`translate(109 ${company ? 96 : 93})`}>
+          <Emblem book={book} foil={foil} ghost={ghost} />
         </g>
 
         {/* The label, pasted on: the title in the pass's own lettering. */}
@@ -251,7 +221,7 @@ export function BookCover({ book, state, number, className, style, hidden }: Boo
           )
         })}
 
-        <Words anchor={state === 'sealed' ? 'start' : 'middle'} fill={foil} max={state === 'sealed' ? 80 : 134} size={8} spacing={company ? 0.1 : 0.24} text={foot} weight={800} x={state === 'sealed' ? 40 : 109} y={236} />
+        <Words anchor={state === 'sealed' ? 'start' : 'middle'} fill={foil} max={state === 'sealed' ? 74 : 134} size={8} spacing={company ? 0.1 : 0.24} text={foot} weight={800} x={state === 'sealed' ? 40 : 109} y={236} />
       </g>
 
       {state === 'sealed' ? (

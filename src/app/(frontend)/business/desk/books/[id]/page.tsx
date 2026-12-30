@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic'
 
 const idOf = (value: number | { id: number } | null | undefined): number | null => (value == null ? null : typeof value === 'number' ? value : value.id)
 
-/** Changing a company's stamp book: for whoever keeps the company, and for admins. One the Government took down is an admin's alone. */
+/** Changing a stamp book: a company's for whoever keeps the company, Azeegle Pass's own for admins, and any for admins. One the Government took down is an admin's alone. */
 export default async function EditBookPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params
   const payload = await getPayload({ config })
@@ -29,14 +29,18 @@ export default async function EditBookPage({ params }: { params: Promise<{ id: s
   const admin = hasRole(user, 'admin')
   const book = Number.isInteger(id) ? await payload.findByID({ collection: 'company-books', id, depth: 1, disableErrors: true, overrideAccess: true }) : null
   const company = book && typeof book.company === 'object' ? book.company : null
-  if (!book || !company || (!admin && (idOf(company.keeper) !== user.id || company.state === 'struck' || book.state === 'down'))) notFound()
+  // One whose company can't be read is nobody's to change here; one without a company is Azeegle Pass's own.
+  if (!book || (book.company != null && !company)) notFound()
+  if (!admin && (!company || idOf(company.keeper) !== user.id || company.state === 'struck' || book.state === 'down')) notFound()
   const held = (await payload.count({ collection: 'held-books', where: { key: { equals: `book-${book.id}` }, holder: { exists: true } }, overrideAccess: true })).totalDocs
+  const whose = company ? `a tour by ${company.name}` : 'one of Azeegle Pass’s own'
+  const now = book.state === 'draft' ? 'It’s a draft: nobody else sees it until you give it out.' : book.state === 'out' ? 'It’s given out, so what you save shows at once.' : 'It isn’t given out just now.'
 
   return (
-    <BookDeskPage lead={`${book.name}, a tour by ${company.name}. ${book.state === 'out' ? 'What you save shows on its page at once.' : 'It isn’t given out just now; what you save is kept for when it is.'}`} title="Change the book">
+    <BookDeskPage lead={`${book.name}, ${whose}. ${now}`} title={book.state === 'draft' ? 'Go on with the draft' : 'Change the book'}>
       <BookForm
         {...(await bookFormData(payload, company))}
-        book={{ id: book.id, name: book.name, blurb: book.blurb || null, awning: book.awning, sign: book.sign, start: idOf(book.start), places: readStops(book.places), held }}
+        book={{ id: book.id, name: book.name, blurb: book.blurb || null, awning: book.awning, sign: book.sign, start: idOf(book.start), places: readStops(book.places), state: book.state, held }}
       />
     </BookDeskPage>
   )
