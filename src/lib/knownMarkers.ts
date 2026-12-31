@@ -7,8 +7,9 @@ import known from './known-markers.json'
  * them. In late December 2026 the server's Dynmap dropped every marker with
  * an icon of Rulercraft's own: towns' homes, and with them which town is a
  * capital, outposts' spawns, and the server's trading posts. The claims and
- * the towns' facts stayed. Until the markers are back, a town's are taken
- * from here (townsOf in ./dynmap.ts), as long as they still lie on its land.
+ * the towns' facts stayed. They were back by the 31st. While they're gone,
+ * a town's are taken from here (townsOf in ./dynmap.ts), as long as they
+ * still lie on its land.
  *
  * Written by `pnpm keep:markers`, by hand, from a file that has them all:
  * by Towny's id, so a renamed town keeps its own.
